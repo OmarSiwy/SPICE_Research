@@ -185,7 +185,7 @@ pass	dc/device_hicum2_output.sp
 pass	dc/device_hisim2.sp	
 refused	dc/device_hisimhv.sp	this build has no model 'hisimhv_va' (zig build -Dmodels=... names those it has)
 pass	dc/device_jfet2.sp	
-wrong	dc/device_jfet2_temp.sp	DC transfer characteristic: i(vgs)[49] = -9.1036308e-05, not -9.102832635071503e-05, 1.75328 tolerances off
+wrong	dc/device_jfet2_temp.sp	DC transfer characteristic: i(vgs)[49] = -9.1036308e-05, not -9.102832635071503e-05, 1.75328 tolerances off; kept: the kept answer is ngspice's at reltol=1e-3, whose Newton ends 8.8e-5 short there; at reltol=1e-9 ngspice 47 is within 2.5e-12 of ours
 pass	dc/device_jfet_output.sp	
 pass	dc/device_jfet_transfer.sp	
 pass	dc/device_mesa_inverter.sp	
@@ -216,7 +216,7 @@ pass	dc/diode_forward.sp
 pass	dc/diode_reverse.sp	
 pass	dc/diode_reverse_continuation.sp	
 pass	dc/fine_step.sp	
-unjudged	dc/hysteresis_segments_schmitt.sp	stderr_line
+pass	dc/hysteresis_segments_schmitt.sp	
 pass	dc/mixed_voltage_current.sp	
 pass	dc/nested_sources.sp	
 pass	dc/nodeset_sweep_latch.sp	
@@ -442,9 +442,9 @@ refused	hspice/sn_rc.sp	'.sn' is no card this reader knows
 refused	hspice/snac_rc.sp	'.sn' is no card this reader knows
 refused	hspice/snnoise_rc.sp	'.sn' is no card this reader knows
 refused	hspice/snxf_rc.sp	'.sn' is no card this reader knows
-wrong	hspice/temp_list.sp	Operating Point (temp=-55): v(a)[0] = 0.897614569, not 0.8918258085313189, 649.018 tolerances off
+wrong	hspice/temp_list.sp	Operating Point (temp=-55): v(a)[0] = 0.897614569, not 0.8918258085313189, 649.018 tolerances off; kept: HSPICE's rule, temperatures from 25 degrees where the deck has no tnom; ngspice 47 asked for one temperature at a time says the same to 1e-15, and with tnom=25 ours is the kept answer to 1e-15
 other	hspice/tnom_default.sp	Operating Point: v(a)[0] = 0.791142267, not 0.7859038965696223, 666.456 tolerances off; ngspice 47 answers this deck as we do
-wrong	hspice/tran_segments.sp	Transient Analysis: v(out)[0] = nan, not 0.18126924692201818, nan tolerances off
+wrong	hspice/tran_segments.sp	Transient Analysis: v(out)[0] = nan, not 0.18126924692201818, nan tolerances off; kept: HSPICE's rule, that a second pair on a .tran is its next stretch; in ngspice 47 and here the third number is where the output begins, here 1 ns, and the fourth the longest step, so that no row stands at the first sample, 1 ns
 refused	hspice/value_modifier.sp	a source by formula takes m, tc1, tc2, temp, dtemp and reciproctc after it
 refused	hspice/vec_stim.sp	'.vec' is no card this reader knows
 refused	hspice/vec_stim_ngspice.sp	'.vec' is no card this reader knows
@@ -477,12 +477,12 @@ other	invalid/hspice_brace_measure.sp	accepted, and it must be refused; ngspice 
 other	invalid/hspice_exponent_scale.sp	accepted, and it must be refused; ngspice 47 answers this deck as we do
 other	invalid/hspice_percent_operator.sp	accepted, and it must be refused; ngspice 47 answers this deck as we do
 pass	invalid/hspice_unary_not.sp	
-wrong	invalid/hspice_unquoted_expression.sp	accepted, and it must be refused
+wrong	invalid/hspice_unquoted_expression.sp	accepted, and it must be refused; kept: HSPICE's rule, no expression without quotes; ours reads one after `key=` (docs/frontend/2-language.md) and says 2 kohm
 pass	invalid/limit_three_args.sp	'limit' takes 2 arguments, not 3: it is PSpice's, and SPRack translates it
 pass	invalid/ltra_card_len.sp	the length of an O stands in its .model, 'len='
 pass	invalid/model_kind_mismatch_refused.sp	this model is another element's
-wrong	invalid/netlist_swept_param_on_analysis.sp	accepted, and it must be refused
-wrong	invalid/netlist_swept_param_on_analysis_order.sp	accepted, and it must be refused
+wrong	invalid/netlist_swept_param_on_analysis.sp	accepted, and it must be refused; kept: ESpice's own limit, no rule: ours runs a .tran to each end that the .step gives, at 0.6319 and 0.8646 V of an RC as by hand
+wrong	invalid/netlist_swept_param_on_analysis_order.sp	accepted, and it must be refused; kept: ESpice's own limit, no rule: ours runs a .tran to each end that the .step gives, at 0.6319 and 0.8646 V of an RC as by hand
 pass	invalid/noise_missing_output.sp	no node of the circuit is called 'missing'
 pass	invalid/noise_missing_source.sp	no source is called 'Missing'
 pass	invalid/noise_zero_frequency.sp	a sweep of 10 points from 0e0 to 1e2
@@ -536,7 +536,7 @@ refused	multi_analysis/bench_ngspice_res_array.sp	a value of its own for small s
 refused	multi_analysis/bench_ngspice_res_partition.sp	a value of its own for small signals is not built
 pass	multi_analysis/bench_ngspice_rtlinv.sp	
 pass	multi_analysis/bench_pz_filt_bridge_t.sp	
-wrong	multi_analysis/bench_sens_diffpair.sp	Sensitivity Analysis: no column v(q1:ise)
+refused	multi_analysis/bench_sens_diffpair.sp	Sensitivity Analysis: no column v(q1:ise)
 refused	multi_analysis/bsource_power_ngspice.sp	a power to what follows the circuit, of a base that may be negative, is not built
 pass	multi_analysis/device_jfet_vds_vgs.sp	
 refused	multi_analysis/device_vbic_ce_amp.sp	the input is a voltage: '.pz in 0 out 0 vol pz'
@@ -550,7 +550,7 @@ pass	noise/behavioural_resistor_noisy.sp
 pass	noise/bench_noise_amp_noise.sp	
 pass	noise/bench_noise_bjt_flicker.sp	
 pass	noise/clamped_output.sp	
-wrong	noise/contributions.sp	Integrated Noise: no column v(onoise_total_d1_rs)
+wrong	noise/contributions.sp	Integrated Noise: v(onoise_total_d1_rs)[0] = 1.06435582e-07, not 1.0641544002413643e-07, 189.281 tolerances off; kept: ngspice's totals at 2 points a decade, 4e-4 from what both programs give at 1,000, where ours are 2e-4 from it, the parts and the whole alike (docs/DECISIONS.md NL44)
 pass	noise/current_source_input.sp	
 wrong	noise/device_bsim4_noise.sp	Integrated Noise: v(onoise_total)[0] = 0.000176274959, not 0.00017556026944509664, 40.7091 tolerances off; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
 wrong	noise/device_bsim4_noise_ad_body_bias.sp	Integrated Noise: v(onoise_total)[0] = 0.000171157046, not 0.00017048339592032688, 39.5141 tolerances off; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
@@ -566,7 +566,7 @@ wrong	noise/device_bsim4_noise_ad_tnoimod0.sp	Integrated Noise: v(onoise_total)[
 wrong	noise/device_bsim4_noise_ad_velocity.sp	Noise Spectral Density Curves: inoise_spectrum[0] = 3.33271269e-08, not 3.3638561492285394e-08, 92.5826 tolerances off; kept: ngspice's conductances hold a factor of VTL's limit fixed; ours are the slopes of its current; and ngspice's total at 3 points a decade; at 1,000 it is ours
 wrong	noise/device_bsim4_noise_ad_velocity_lc_explicit.sp	Noise Spectral Density Curves: inoise_spectrum[0] = 3.33271269e-08, not 3.3638561492285394e-08, 92.5826 tolerances off; kept: ngspice's conductances hold a factor of VTL's limit fixed; ours are the slopes of its current; and ngspice's total at 3 points a decade; at 1,000 it is ours
 wrong	noise/device_bsim4_noise_ad_velocity_lc_zero.sp	Noise Spectral Density Curves: inoise_spectrum[0] = 3.34099177e-08, not 3.372213279713735e-08, 92.5846 tolerances off; kept: ngspice's conductances hold a factor of VTL's limit fixed; ours are the slopes of its current; and ngspice's total at 3 points a decade; at 1,000 it is ours
-wrong	noise/device_bsim4_noise_rsh_nrd.sp	Noise Spectral Density Curves: onoise_spectrum[0] = 2.02090098e-09, not 2.0209009628190556e-09, 7.05602 tolerances off
+wrong	noise/device_bsim4_noise_rsh_nrd.sp	Noise Spectral Density Curves: onoise_spectrum[0] = 2.02090098e-09, not 2.0209009628190556e-09, 7.05602 tolerances off; kept: Boltzmann's constant of 2014 in ngspice's load resistor: with the resistor quiet, or warmer by the ratio of the two, the spectra are alike to 4e-15; and ngspice's total at 3 points a decade; at 1,000 it is ours
 wrong	noise/device_bsim4_noise_tnoimod1.sp	Integrated Noise: v(onoise_total)[0] = 0.000169482565, not 0.0001689558344698984, 31.1757 tolerances off; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
 wrong	noise/device_bsim4_noise_triode.sp	Integrated Noise: v(onoise_total)[0] = 0.00012640469, not 0.00012623758615883267, 13.2373 tolerances off; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
 wrong	noise/device_vbic_noise_scale.sp	Integrated Noise: v(inoise_total)[0] = 0.000125236788, not 0.00012926517230443, 31.1637 tolerances off; kept: ngspice's total at 25 points a decade; at 1,000 it is ours
@@ -832,8 +832,8 @@ refused	sens/ac_ladder.sp	a source has no 'acphase'
 refused	sens/ac_parallel_rc.sp	the sensitivity of a small signal is not built
 pass	sens/balanced.sp	
 pass	sens/bench_sens_bridge.sp	
-wrong	sens/bjt_infinite_defaults.sp	Sensitivity Analysis: no column v(q1:vaf)
-wrong	sens/diode_ngspice.sp	Sensitivity Analysis: no column v(d1:is)
+refused	sens/bjt_infinite_defaults.sp	Sensitivity Analysis: no column v(q1:vaf)
+refused	sens/diode_ngspice.sp	Sensitivity Analysis: no column v(d1:is)
 pass	sens/divider.sp	
 pass	sens/high_impedance.sp	
 pass	sens/low_impedance.sp	
@@ -876,7 +876,7 @@ refused	stb/one_pole_1e-06.sp	'.stb' is no card this reader knows
 refused	stb/one_pole_1e-09.sp	'.stb' is no card this reader knows
 pass	stress/scaling_divider_chain.sp	
 pass	stress/scaling_inverter_chain_256.sp	
-wrong	stress/scaling_inverter_chain_4k.sp	Transient Analysis: v(s173)[102] = 0.000248634708, not 0.00015013899302444, 40.1955 tolerances off
+wrong	stress/scaling_inverter_chain_4k.sp	Transient Analysis: v(s173)[102] = 0.000248634713, not 0.00015013899302444, 40.1955 tolerances off; kept: the kept answer is ngspice's at its own steps, by which the wave passes stage 347 1.2% late in both programs, so that both are 1.8 V off on an edge; the careful runs of the two are 0.04 mV apart
 pass	stress/scaling_parallel_inverters_100.sp	
 pass	stress/scaling_parallel_inverters_2000.sp	
 pass	stress/scaling_rc_ladder_100k.sp	
@@ -889,7 +889,7 @@ pass	stress/sweep_opamp_wl_5000.sp
 pass	stress/vacask_graetz.sp	
 pass	stress/vacask_mul.sp	
 other	stress/vacask_rc.sp	Transient Analysis: v(2)[16] = 0.000350598582, not 0.00034043942810839, 3.36249 tolerances off; ngspice 47 answers this deck as we do
-unjudged	stress/vacask_ring.sp	oscillation
+pass	stress/vacask_ring.sp	
 pass	syntax/global_net.sp	
 pass	syntax/hspice_suffix.sp	
 pass	syntax/ngspice_expressions.sp	
@@ -924,7 +924,7 @@ pass	tf/ideal_voltage_output.sp
 pass	tf/low_impedance.sp	
 pass	tf/negative_bias.sp	
 pass	tf/second_source.sp	
-wrong	tf/tiny_input_conductance.sp	Transfer Function: input_resistance[0] = 1e+30, not 1e+20, 5e+14 tolerances off
+wrong	tf/tiny_input_conductance.sp	Transfer Function: input_resistance[0] = 1e+30, not 1e+20, 5e+14 tolerances off; kept: 1e30 ohm by hand; ngspice says 1e20 for whatever is above it
 pass	tran/bbd_ten_cells.sp	
 wrong	tran/behavioural_capacitor.sp	vc1 = 2.156470e-01, not 0.2583179581272428, 1651.88 tolerances off; kept: ngspice divides a capacitor by formula by its temperature factor and multiplies a plain one; ours multiplies both (docs/DECISIONS.md NL19)
 refused	tran/behavioural_inductor.sp	an inductance that follows the circuit is not built
@@ -951,8 +951,8 @@ pass	tran/bench_tline_ideal_tline.sp
 wrong	tran/bench_tline_ltra1_1_line.sp	Transient Analysis: v(2)[100] = 2.22233762, not 2.1844204394673, 5.78424 tolerances off; kept: the kept answer is ngspice's at its own steps, 86 to 194 mV from its own fine run at the worst; ours is 54 mV from that and from its own, which are 1.8 mV apart (docs/DECISIONS.md T18)
 wrong	tran/bench_tline_ltra2_2_line.sp	Transient Analysis: v(2)[101] = 2.76422863, not 2.7367642161123, 3.34431 tolerances off; kept: the kept answer is ngspice's at its own steps, 86 to 194 mV from its own fine run at the worst; ours is 54 mV from that and from its own, which are 1.8 mV apart (docs/DECISIONS.md T18)
 pass	tran/bench_tline_terminated.sp	
-wrong	tran/bench_tline_txl1_1_line.sp	Transient Analysis: v(2)[92] = 4.43013017, not 4.450281902416, 1.50917 tolerances off; kept: over the whole wave, not at this first sample alone, the kept answer of ngspice 44 is 0.48 V from ours at v(2) and 0.56 V at v(3); 47 is within 0.06 V of 44. TXL is no line at such a loss: this one, 0.72 neper, behind 200 ohm of a 1 V source settles at 1.042 V in 47; the telegraph equations and LTRA say 0.9993, and so does ours (docs/DECISIONS.md T18)
-wrong	tran/bench_tline_txl2_3_line.sp	Transient Analysis: v(2)[91] = 3.92352578, not 3.9377548034834, 1.20429 tolerances off; kept: over the whole wave, not at this first sample alone, the kept answer of ngspice 44 is 0.48 V from ours at v(2) and 0.56 V at v(3); 47 is within 0.06 V of 44. TXL is no line at such a loss: this one, 0.72 neper, behind 200 ohm of a 1 V source settles at 1.042 V in 47; the telegraph equations and LTRA say 0.9993, and so does ours (docs/DECISIONS.md T18)
+wrong	tran/bench_tline_txl1_1_line.sp	Transient Analysis: v(2)[92] = 4.43013017, not 4.450281902416, 1.50917 tolerances off; kept: over the whole wave, not at this first sample alone, the kept answer of ngspice 44 is 0.48 V from ours at v(2) and 0.56 V at v(3); 47 is within 0.06 V of 44. TXL is no line at such a loss, 0.72 neper: the same line by ngspice 47's own LTRA card is 1.0 mV from ours in steps of 10 ps, its TXL card 0.48 V; and behind 200 ohm of a 1 V source it goes to 1.06 V at 25 ns before it comes to 1 (docs/DECISIONS.md T18)
+wrong	tran/bench_tline_txl2_3_line.sp	Transient Analysis: v(2)[91] = 3.92352578, not 3.9377548034834, 1.20429 tolerances off; kept: over the whole wave, not at this first sample alone, the kept answer of ngspice 44 is 0.48 V from ours at v(2) and 0.56 V at v(3); 47 is within 0.06 V of 44. TXL is no line at such a loss, 0.72 neper: the same line by ngspice 47's own LTRA card is 1.0 mV from ours in steps of 10 ps, its TXL card 0.48 V; and behind 200 ohm of a 1 V source it goes to 1.06 V at 25 ns before it comes to 1 (docs/DECISIONS.md T18)
 pass	tran/bench_tran_exp_source.sp	
 pass	tran/bench_tran_fourbitadder.sp	
 other	tran/bench_tran_rc_pulse.sp	Transient Analysis: v(out)[23] = 0.024971265, not 0.022772045857090212, 1.06329 tolerances off; ngspice 47 answers this deck as we do
@@ -965,16 +965,16 @@ refused	tran/cpl_tran_sine_past_2048.sp	the engine has no 'P' element
 pass	tran/dc_only.sp	
 refused	tran/device_coupled_tlines.sp	the engine has no 'P' element
 pass	tran/device_cswitch.sp	
-wrong	tran/device_hfet_inverter.sp	Transient Analysis: v(3)[90] = 0.441630449, not 0.43877528389051, 2.16575 tolerances off
+wrong	tran/device_hfet_inverter.sp	Transient Analysis: v(3)[90] = 0.441630449, not 0.43877528389051, 2.16575 tolerances off; kept: the kept answer is ngspice's at its own steps, further than ours from a careful run of either program: 0.50 V at the worst, ours 0.45, and the careful runs of the two programs 0.5 mV apart
 pass	tran/device_ic_no_uic.sp	
 pass	tran/device_ic_uic.sp	
 pass	tran/device_inductor.sp	
 pass	tran/device_kinduc.sp	
 pass	tran/device_lossy_tline.sp	
 pass	tran/device_mesa_oscillator.sp	
-unjudged	tran/device_mesa_oscillator_fast.sp	oscillation
+pass	tran/device_mesa_oscillator_fast.sp	
 pass	tran/device_mos1_large_signal.sp	
-wrong	tran/device_mos6_inverter.sp	Transient Analysis: v(13)[54] = 0.89439617, not 0.89166217040845, 1.0213 tolerances off
+wrong	tran/device_mos6_inverter.sp	Transient Analysis: v(13)[54] = 0.89439617, not 0.89166217040845, 1.0213 tolerances off; kept: the kept answer is ngspice's at its own steps, further than ours from a careful run of either program: 175 mV at the worst, ours 141, and the careful runs of the two programs 0.02 mV apart
 pass	tran/device_mos6_simpleinv.sp	
 pass	tran/device_switch.sp	
 pass	tran/device_switch_hysteresis.sp	
@@ -1003,7 +1003,7 @@ refused	tran/ltra_tran_uic_initial_conditions.sp	a line of 'r' and 'c' alone has
 refused	tran/meas_param_expr.sp	'max' takes 2 arguments, not 1
 pass	tran/mfactor_scale_rlc.sp	
 refused	tran/mos2_mos3_meyer_weak_inversion.sp	an order of 1 is not built: a transient runs at order two
-unjudged	tran/output_start_time.sp	axis_bounds
+pass	tran/output_start_time.sp	
 pass	tran/pwl_isource_breakpoints.sp	
 pass	tran/pwl_long.sp	
 pass	tran/pwl_nonzero_start.sp	
@@ -1040,7 +1040,7 @@ refused	tran/spectre_skipdc_euler.sp	the deck asks for no analysis (.op, .dc, .a
 pass	tran/switch_w_on_uic.sp	
 refused	tran/trap_maxord1_ngspice.sp	an order of 1 is not built: a transient runs at order two
 refused	tran/trap_xmu_damping.sp	a damped trapezoid is not built
-unjudged	tran/tstart_tmax_ngspice.sp	axis_bounds
+pass	tran/tstart_tmax_ngspice.sp	
 wrong	tran/txl_tran_card_length_ignored.sp	o_8 = 4.999500e-01, not 0.5, 99.8004 tolerances off; kept: 0.5 exp(-0.01/100), by hand: the line has 0.01 ohm, which ngspice's TXL throws away
 pass	tran/txl_tran_long_run_past_2048.sp	
 pass	tran/txl_tran_lossless_r0.sp	
@@ -1049,7 +1049,7 @@ pass	tran/txl_tran_matched_step.sp
 pass	tran/txl_tran_mismatched_load.sp	
 pass	tran/txl_tran_sine_past_2048.sp	
 pass	tran/txl_wide_batch_1000.sp	
-wrong	tran/uic_t0_row.sp	Transient Analysis: v(b)[0] = 1.99998e-05, not 0.0, 19.9998 tolerances off
+pass	tran/uic_t0_row.sp	
 pass	tran/vdmos_gate_charge.sp	
 refused	tran/zero_abstol_vntol.sp	'abstol' is out of its range
 refused	tran/zero_vntol_chgtol.sp	'vntol' is out of its range
