@@ -24,7 +24,11 @@ const probe = @import("probe");
 const integrate = @import("integrate");
 const events = @import("events");
 const clock = integrate.clock;
+const laneIndex = @import("core").lanes.laneIndex;
 const Grid = @import("flow.zig").Grid;
+
+/// The points behind a step's end that its test reads.
+const reach = 3;
 
 /// The steps of a period, as they are taken.
 pub const Steps = struct {
@@ -155,34 +159,44 @@ pub fn walk(gpa: Allocator, context: anytype, flow: anytype, start: []f64, lengt
 }
 
 /// Whether the equal steps of each lane's last period on `flow` would stand in a transient: its own test of the charges (`policy.bounds`),
-/// from the third step on, into `serves`. Errors: `OutOfMemory`. Asserts a flow of equal steps with its map.
+/// from the third step on, into `serves`. Every step of a period is a lane of one test. Errors: `OutOfMemory`. Asserts a flow of equal steps with its map.
 pub fn serve(gpa: Allocator, context: anytype, flow: anytype, serves: []bool) Allocator.Error!void {
     const map = &flow.map.?;
     const plane = flow.rate.len;
     const lanes = flow.lane_count;
+    const points = @as(usize, flow.steps) + 1;
     assert(flow.grid.isEven() and serves.len == lanes);
     const site = context.site;
     const judged = probe.begin(site.io, site.ledger);
     defer probe.end(judged, site.io, site.ledger, site.worker, site.query, .step_control, flow.steps);
-    const memory = try gpa.alloc(f64, 4 * plane + 2 * lanes);
+    const rows = std.mem.countScalar(bool, flow.charge_rows, true);
+    const size = rows * points;
+    const memory = try gpa.alloc(f64, size + reach + 2 * points);
     defer gpa.free(memory);
-    var charges: [4][]f64 = undefined;
-    for (&charges, 0..) |*one, back| one.* = memory[back * plane ..][0..plane];
-    const step, const bound = .{ memory[4 * plane ..][0..lanes], memory[4 * plane + lanes ..] };
-    for (step, flow.lengths) |*one, length| one.* = length / @as(f64, @floatFromInt(flow.steps));
-    @memset(serves, true);
-    @memcpy(charges[0], map.started);
-    for (0..@as(usize, flow.steps) + 1) |at| {
-        // The first step has two solves, the end of the second being its own.
-        if (at != 1) std.mem.rotate([]f64, &charges, 3);
-        for (charges[0], charges[if (at == 1) 0 else 1], map.changes[at * plane ..][0..plane]) |*charge, last, change| charge.* = last + change;
-        if (at < 3) continue;
-        integrate.policy.bounds(.trapezoid, null, .{ .charges = &charges, .rates = null, .steps = .{ step, step, step }, .lane_count = lanes }, context.accuracy, bound, context.pool, context.width);
-        var some = false;
-        for (serves, bound, step) |*one, allowed, taken| {
-            one.* = one.* and allowed > 0.9 * taken;
-            some = some or one.*;
-        }
-        if (!some) return;
+    // A row's charge at every point of the period, one behind the other, and behind the last row's the numbers that no step is judged by.
+    const charges, const step, const bound = .{ memory[0 .. size + reach], memory[size + reach ..][0..points], memory[size + reach + points ..] };
+    @memset(charges[size..], 0);
+    for (serves, flow.lengths, 0..) |*stands, length, lane| {
+        var next: usize = 0;
+        for (flow.charge_rows, 0..) |has, row| if (has) {
+            const at = laneIndex(row, lane, lanes);
+            const own = charges[next..][0..points];
+            own[0] = map.started[at];
+            // The first step has two solves.
+            var sum = own[0] + map.changes[at];
+            for (own[1..], 1..) |*charge, solve| {
+                sum += map.changes[solve * plane + at];
+                charge.* = sum;
+            }
+            next += points;
+        };
+        @memset(step, length / @as(f64, @floatFromInt(flow.steps)));
+        // Lane `l` is the step to point `l + reach`: `k` points back is the same plane, `k` entries on.
+        var back: [reach + 1][]const f64 = undefined;
+        for (&back, 0..) |*one, k| one.* = charges[reach - k ..][0..size];
+        integrate.policy.bounds(.trapezoid, null, .{ .charges = &back, .rates = null, .steps = .{ step, step, step }, .lane_count = @intCast(points) }, context.accuracy, bound, context.pool, context.width);
+        stands.* = for (bound[0..points -| reach]) |allowed| {
+            if (!(allowed > 0.9 * step[0])) break false;
+        } else true;
     }
 }

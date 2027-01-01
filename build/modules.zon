@@ -167,6 +167,8 @@
         .{ .path = "frontend/unlike.zig" },
         // What a transient holds for its deck's cards.
         .{ .path = "frontend/kept.zig" },
+        // A period with edges, on steps of its own lengths.
+        .{ .path = "frontend/edges.zig" },
         // A period that no circuit keeps is told.
         .{ .path = "frontend/lasting.zig" },
         // Coupled coils of a netlist.

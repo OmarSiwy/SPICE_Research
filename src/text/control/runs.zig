@@ -476,7 +476,7 @@ fn sayStrayed(deck: *const Deck, notes: *Notes, job: *const Job, report: *const 
         const place, const percent = .{ try placeOf(arena, job, strayed.unknown), 100 * strayed.share };
         // Not more harmonics: a period told at 32 was further off at 64, and silent.
         const text = if (control.kind == .pss)
-            try arena.print("run once more with finer steps from its own start, this period is not kept: {s} is off by {d:.1}% of its swing, and a slow node may be by more. Its edges fall between the steps: ask for four times as many", .{ place, percent })
+            try arena.print("with steps half as long this period moves by {d:.1}% of its swing at {s}: what is given is theirs, and may still be off by as much. Ask for four times as many", .{ percent, place })
         else if (asked.shape == .harmonics)
             try arena.print("run once more in time from its own start, this period is not kept: {s} is off by {d:.1}% of its swing, and a slow node may be by more. {d} harmonics are too few here: ask for a '.pss' of 1024 steps", .{ place, percent, asked.shape.harmonics })
         else

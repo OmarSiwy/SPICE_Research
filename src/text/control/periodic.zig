@@ -530,7 +530,7 @@ fn mustRepeat(asker: *Asker, control: Control, tone: ?f64, points: ?u32) Error!v
 }
 
 /// Warns of source `name` where a card that is solved at `points` of its period does not see it as it is: a sine that they take for a slower
-/// one, or corners between them, with nine tenths of the swing or less on them. A sawtooth's tip is always between two: it keeps 97% on 65.
+/// one, or corners between them, with nine tenths of the swing or less on them, on which a `.pss` lands. A sawtooth's tip is always between two: it keeps 97% on 65.
 fn sayUnseen(asker: *Asker, control: Control, tone: f64, points: u32, name: []const u8, kind: core.circuit.waveform.Kind, parameters: []const f64) Error!void {
     const evaluator = asker.evaluator;
     const files = &evaluator.outline.files;
@@ -542,6 +542,7 @@ fn sayUnseen(asker: *Asker, control: Control, tone: f64, points: u32, name: []co
         const wanted, const of = if (is_steps) .{ 16 * turns, "steps" } else if (turns <= harmonics_max) .{ turns, "harmonics" } else .{ 16 * turns, "steps of a '.pss'" };
         return evaluator.notes.warn(files, .unsettled, control.card, "'{s}' has {d} Hz, {d} times the card's, and is taken for a slower sine: this is solved at {d} points of the period. Ask for {d} {s} or more", .{ name, parameters[2], turns, points, wanted, of });
     }
+    if (is_steps) return;
     const least, const most = core.circuit.waveform.span(kind, parameters);
     var low, var high = .{ std.math.inf(f64), -std.math.inf(f64) };
     for (0..points) |at| {
@@ -556,8 +557,8 @@ fn sayUnseen(asker: *Asker, control: Control, tone: f64, points: u32, name: []co
     const flat = @min(width, (if (own > 0) own else 1 / tone) - rise - width - fall);
     const needed = 1 / (tone * (flat + 0.1 * (rise + fall)));
     const harmonics = @ceil((needed - 1) / 4);
-    const wanted, const of = if (is_steps) .{ @ceil(4 * needed), "steps" } else if (harmonics <= harmonics_max) .{ harmonics, "harmonics" } else .{ @ceil(4 * needed), "steps of a '.pss'" };
-    try evaluator.notes.warn(files, .unsettled, control.card, "'{s}' has a pulse of {e:.1} s that falls between the {d} points of the period this is solved at: they see {d:.0}% of its swing. Ask for {d} {s} or more", .{ name, flat + (rise + fall) / 2, points, seen, wanted, of });
+    const instead = if (harmonics <= harmonics_max) try evaluator.notes.arena.allocator().print("{d} harmonics or more", .{harmonics}) else "a '.pss', whose steps land on its corners";
+    try evaluator.notes.warn(files, .unsettled, control.card, "'{s}' has a pulse of {e:.1} s that falls between the {d} points of the period this is solved at: they see {d:.0}% of its swing. Ask for {s}", .{ name, flat + (rise + fall) / 2, points, seen, instead });
 }
 
 /// The harmonics of a period's samples: the mean, and per harmonic the
