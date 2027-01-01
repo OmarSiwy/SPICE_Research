@@ -6669,18 +6669,18 @@ With every transistor its own `four_amplifier_unlike_10000` takes 34 MB for 197.
 | a folded circuit's spreading, `.trannoise` | every unknown at every point |
 | `advise`, a card's window | nothing; a window publishes through the same list |
 
-All but two of them go through the points once and forward. So the smallest design is none that changes them: **the points stay a slice, and the slice is a mapped file** (`core.Spool`). `Waveform` keeps its list up to 16 MB, which nearly every run stays under and where nothing changes. From there on it writes the list out in blocks of 256 KB, and when the run has ended the file is mapped and lent to the result. A reader that goes forward takes them a megabyte at a time (`Result.stretches`), and the one behind is let go (`MADV_DONTNEED`; the kernel has it in the file); of points in memory there is one stretch, so nothing is asked at a sample. (A question at each, tried first, cost measurements of long waves 10 to 16% more instructions.) Names are changed without a copy; where the reader's own nodes have to go out of a row, the new table is written the same way.
+All but two of them go through the points once and forward. So the smallest design is none that changes them: **the points stay a slice, and the slice is a mapped file** (`core.Spool`). `Waveform` keeps its list up to 16 MB, which nearly every run stays under and where nothing changes. From there on it writes the list out in blocks of 256 KB, and when the run has ended the file is mapped and lent to the result. A reader that goes forward takes them a megabyte at a time (`Result.stretches`), and the one behind is let go (`MADV_DONTNEED`; the kernel has it in the file); of points in memory there is one stretch, so nothing is asked at a sample. (A question at each, tried first, cost measurements of long waves 10 to 16% more instructions.) Where the loop over a stretch begins, `.meas` now asks once whether it reads a column or a formula, which it had asked at every sample: 1.3 to 3.0% fewer instructions on the ledger's four decks that measure long waves. Names are changed without a copy; where the reader's own nodes have to go out of a row, the new table is written the same way.
 *The file* lies beside the answers', whose disk has to have room for as much anyway, or in the folder the command is in; it has no name (`O_TMPFILE`), so it is gone with the program however that ends. A run stops, as in KM11, where the disk would have under a gigabyte left beside what the answers still need; where a folder takes no file the points stay in memory and KM11 holds. Points before the third number of `.tran` are never written. Results of other runs of a deck, which wait for the last one, go there too from 16 MB on together, if they have a megabyte each.
 *Measured* (Ryzen 9 3950X, `ru_maxrss`, raw, one thread; five nodes, a source; the same bytes in each):
 
 | 1e7 points | File | Before | Now |
 |---|---|---|---|
-| every column | 560 MB | 2,522 MB | @ALL@ |
-| `.meas` of one column beside it | 560 MB | 2,525 MB | @MEAS@ |
-| `.save` of one node | 160 MB | 853 MB | @SAVE@ |
-| `.save` of one and `.meas` of another | 160 MB | 1,265 MB | @SAVEMEAS@ |
-| from a fifth of the run on | 448 MB | 2,527 MB | @FROM@ |
-| `uic` | 560 MB | 2,528 MB | @UIC@ |
+| every column | 560 MB | 2,522 MB | **60** |
+| `.meas` of one column beside it | 560 MB | 2,525 MB | 60 |
+| `.save` of one node | 160 MB | 853 MB | 56 |
+| `.save` of one and `.meas` of another | 160 MB | 1,265 MB | 59 |
+| from a fifth of the run on | 448 MB | 2,527 MB | 68 |
+| `uic` | 560 MB | 2,528 MB | 60 |
 
 *Time:* @TIME@
 *Not taken:* a writer that is fed point by point. The header's number of points, the reader's names, the spectra, the measurements and the notes would each need a second way for points that come one at a time, beside the one for sweeps that are there at once; and a `.csv` of several runs its order. *Nor* blocks in memory that are never copied: the peak is then the file's size, and grows with it.
