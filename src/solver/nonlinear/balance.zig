@@ -187,7 +187,8 @@ fn sheet(comptime loose: bool, room: []f64, context: anytype, point: anytype, la
             const current = point.cells[laneIndex(term.cell, lane, lanes)];
             sum.* += if (term.negate) -current else current;
             size.* += @abs(current);
-            if (system.voltage[row]) {
+            // What several nodes of a device bring to a wire together is no current of the device.
+            if (system.voltage[row] and term.cell < layout.cell_count) {
                 const most = &largest[instanceOf(layout, term.cell)];
                 most.* = @max(most.*, @abs(current));
             }

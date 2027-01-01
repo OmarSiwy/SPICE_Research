@@ -61,6 +61,7 @@ const Topology = @import("topology.zig").Topology;
 const names = @import("names.zig").names;
 const Planning = @import("planning.zig").Planning;
 const publish = @import("publish.zig").publish;
+const wired = @import("wired.zig");
 const request = @import("request.zig").request;
 const sparse_lu = @import("sparse_lu");
 const dense_lu = @import("matrix").dense_lu;
@@ -330,18 +331,56 @@ const Spine = struct {
         if (count == 0) return;
         // Of a run made for its operating points nobody reads anything else.
         if (spine.session.keep) |kept| if (kept.wants_points and view.analysis != tagOf("op")) return spine.settle(view, lane_outcomes, null);
+        // A row whose matrix wants the sums of wires has a topology of its own, and is run by itself.
+        const topology = if (spine.topology.*) |*built| built else return spine.settle(view, lane_outcomes, if (spine.structurally_singular) .structurally_singular else .out_of_memory);
+        count = 0;
+        for (view.lanes, lane_outcomes, 0..) |lane, *status, at| if (status.* == .pending) {
+            var alone = view;
+            alone.lanes = view.lanes[at..][0..1];
+            spine.runWired(alone, lane_outcomes[at..][0..1], topology, worker, whole_pool) catch spine.settle(alone, lane_outcomes[at..][0..1], .out_of_memory);
+            live[count] = lane;
+            count += @intFromBool(status.* == .pending);
+        };
+        if (count == 0) return;
         var running = view;
         running.lanes = live[0..count];
-        spine.settle(view, lane_outcomes, spine.runLanes(running, worker, whole_pool));
+        spine.settle(view, lane_outcomes, spine.runLanes(running, topology, worker, whole_pool));
+    }
+
+    /// Runs the one lane of `view` on a topology of its own where its analysis wants the sums of wires (`wired.zig`), and leaves it pending elsewhere.
+    fn runWired(spine: *Spine, view: sched.Batch, status: []sched.Status, topology: *const Topology, worker: u32, whole_pool: ?*exec.Pool) Allocator.Error!void {
+        if (spine.planning != null) return;
+        switch (@as(analyses.Tag, @fromBackingInt(view.analysis))) {
+            inline else => |tag| {
+                const A = analyses.Module(tag);
+                if (comptime !wired.wanted(A)) return;
+                const lane = view.lanes[0].index();
+                const row = @field(spine.session.parameters, A.name)[spine.row_queries[lane].params];
+                const circuit = spine.session.circuit;
+                const needs = spine.schedule.prerequisitesOf(view.lanes[0]);
+                const start: ?usize = if (needs.len > 0) needs[0].index() else null;
+                var arena: std.heap.ArenaAllocator = .init(spine.gpa);
+                defer arena.deinit();
+                const pool = whole_pool orelse &spine.solo;
+                const n: usize = circuit.unknown_count;
+                const site: assembly.Site = .{ .io = spine.io, .ledger = spine.ledger, .worker = worker, .query = view.lanes[0] };
+                const wires = try wired.of(A, arena.allocator(), circuit, topology.layout, pool, spine.session.overrides.lane_width orelse .w4, site, row, if (start) |at| &spine.rows.items(.continuation)[at] else null, if (start) |at| spine.solutions[at * n ..][0..n] else &.{}) orelse return;
+                var own = Topology.initSummed(spine.gpa, pool, circuit, topology.layout, wires) catch |err| switch (err) {
+                    error.OutOfMemory => return error.OutOfMemory,
+                    error.StructurallySingular => return, // as its own rows have it
+                };
+                defer own.deinitSummed(spine.gpa);
+                spine.settle(view, status, spine.runLanes(view, &own, worker, whole_pool));
+            },
+        }
     }
 
     /// Runs the lanes of `view`: their features and plan, then their
     /// analysis on the technique and linear solver the plan names. Returns
     /// why they did not run, or null.
-    fn runLanes(spine: *Spine, view: sched.Batch, worker: u32, whole_pool: ?*exec.Pool) ?Refusal {
+    fn runLanes(spine: *Spine, view: sched.Batch, topology: *const Topology, worker: u32, whole_pool: ?*exec.Pool) ?Refusal {
         assert(view.lanes.len >= 1);
         const first = view.lanes[0];
-        const topology = if (spine.topology.*) |*built| built else return if (spine.structurally_singular) .structurally_singular else .out_of_memory;
         switch (@as(analyses.Tag, @fromBackingInt(view.analysis))) {
             inline else => |tag| {
                 const A = analyses.Module(tag);
@@ -378,6 +417,11 @@ const Spine = struct {
                 if (@hasField(A.Params, "published")) for (view.lanes) |lane| {
                     if (rows[spine.row_queries[lane.index()].params].published == .linearised and overrides.window == null) overrides.window = 1;
                 };
+                // The sums of wires stand in the whole matrix alone, and its one factor is the sparse one.
+                if (topology.system.summed != null) {
+                    overrides.linear, overrides.ordering, overrides.bypass = .{ .sparse_lu, .minimum_degree, .none };
+                    if (overrides.window == null and A.family == .transient) overrides.window = 1;
+                }
                 const placing = plan.place(spine.session.machine, &problem, overrides);
                 probe.end(planned, spine.io, spine.ledger, worker, first, .plan, view.lanes.len);
                 const placed = placing catch |cause| {
@@ -512,8 +556,7 @@ const Spine = struct {
             spine.out_of_memory = true;
         };
         for (view.lanes, lane_outcomes) |lane, *status| {
-            if (status.* == .cancelled) continue;
-            assert(status.* == .pending);
+            if (status.* != .pending) continue; // or a row that had a topology of its own
             spine.rows.items(.refusal)[lane.index()] = why;
             // A preview takes every query it plans as solved, so those that need it are planned too.
             if (spine.planning) |planning| planning.refuse(lane, why);

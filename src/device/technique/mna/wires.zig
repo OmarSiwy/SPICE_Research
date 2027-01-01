@@ -43,6 +43,9 @@ pub const none = std.math.maxInt(u32);
 /// A link out of a wire this much weaker than its strongest one closes it: eight of sixteen digits are then left for what holds it.
 const gap = 1e-8;
 
+/// And in a transient: what rounding leaves of a step then moves a wire's level by a ten-millionth of it at the most.
+const gap_in_steps = 1e-9;
+
 /// A sum this small beside its terms is their rounding.
 const nothing = 1e-13;
 
@@ -326,7 +329,7 @@ const Clusters = struct {
         first: u32,
         last: u32,
         count: u32 = 1,
-        /// Its strongest link, and what its capacitors hold it by in a step.
+        /// Its strongest link that is a conductance, and what its capacitors hold it by in a step.
         strongest: f64 = 0,
         by_charge: f64,
         /// Who gives up a row, and by how much it is held: a node that is on no wire inside this cluster, or the wire there that is held best.
@@ -366,7 +369,7 @@ const Clusters = struct {
         clusters.next[one.last] = other.first;
         one.last = other.last;
         one.count += other.count;
-        one.strongest = @max(one.strongest, other.strongest, link.strength);
+        one.strongest = @max(one.strongest, other.strongest, if (link.is_ideal) 0 else link.strength);
         one.by_charge += other.by_charge;
         if (one.candidate == none or other.candidate != none and other.candidate_held > one.candidate_held) {
             one.candidate, one.candidate_held, one.is_wire = .{ other.candidate, other.candidate_held, other.is_wire };
@@ -379,7 +382,9 @@ const Clusters = struct {
     fn close(clusters: *Clusters, arena: Allocator, root: u32, strength: f64) Allocator.Error!void {
         const own = &clusters.of[root];
         if (own.closed_at == own.count or own.candidate == none) return;
-        if (if (own.count == 1) !clusters.at_rest or own.candidate_held != 0 else !(strength + own.by_charge < gap * own.strongest)) return;
+        const holds = strength + own.by_charge;
+        const weakly = if (clusters.at_rest) holds < gap * own.strongest or holds == 0 and (own.count > 1 or own.candidate_held == 0) else holds < gap_in_steps * own.strongest;
+        if (!weakly) return;
         // A wire inside gives its row, for what it says is said by this one and the others.
         const row = if (own.is_wire) clusters.closed.items[own.candidate].row else own.candidate;
         if (own.is_wire) clusters.closed.items[own.candidate].count = 0;

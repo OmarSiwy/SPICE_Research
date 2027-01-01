@@ -1,0 +1,76 @@
+//! Which rows of a session want the sums of wires that are too weakly held (`technique.Wires`, DECISIONS C27), and of which: a row and what it starts from in;
+//! the wires, or none, out. A small signal is as good as the matrix it is solved on, so where its operating point needed the sums it does, at that point.
+//! A step in time has the wire's charge over its length beside the wire's resistors: what rounding leaves of a step's currents, 2^-53 of the strongest, moves
+//! the level by that many siemens times seconds over farads, every step, and nothing that is as weak brings it back. A run is asked before it begins, by its
+//! longest step; what its transistors or switches do on the way is none of it, for the wires are those of its resistors.
+//!
+//! Contents:
+//! - `pub fn wanted(comptime A: type) bool`
+//! - `pub fn of(comptime A: type, arena: Allocator, circuit: *const Circuit, layout: assembly.Layout, pool: *exec.Pool, width: exec.Width, site: assembly.Site, row: A.Params, record: ?*const Record, point: []const f64) Allocator.Error!?*const technique.Wires`
+
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const exec = @import("exec");
+const assembly = @import("assembly");
+const technique = @import("technique");
+const Record = @import("nonlinear").continuation.Record;
+const Circuit = core.circuit.Circuit;
+
+/// What a step may leave of a wire's level, over all of it.
+const step_share = 1e-7;
+/// The last digit of a sum of a volt's currents.
+const last_digit = 0x1p-53;
+
+/// Whether rows of analysis `A` are asked: its file says so (`sums_wires`), for its own rows and solves must agree with such a matrix.
+pub fn wanted(comptime A: type) bool {
+    return @hasDecl(A, "sums_wires");
+}
+
+/// The wires whose sums `row` of analysis `A` wants in its matrix, in `arena`, or null for none: of a transient by its steps, of any other by the operating
+/// point `point`, its unknowns, that it stands on, and how that was reached. Errors: `OutOfMemory`.
+pub fn of(comptime A: type, arena: Allocator, circuit: *const Circuit, layout: assembly.Layout, pool: *exec.Pool, width: exec.Width, site: assembly.Site, row: A.Params, record: ?*const Record, point: []const f64) Allocator.Error!?*const technique.Wires {
+    var asked: technique.Asked = .{};
+    if (A.family == .transient) {
+        const longest = assembly.longestStep(circuit, row)[0];
+        if (!try mayLeave(arena, circuit, longest)) return null;
+        asked.per_second = 1 / longest;
+    } else {
+        if (!record.?.summed) return null;
+        const at = try arena.alloc(f64, point.len + 1);
+        @memcpy(at[0..point.len], point);
+        at[point.len] = 0;
+        asked.at = at;
+    }
+    var open = layout.opened();
+    open.dropBlocks();
+    const wires = try arena.create(technique.Wires);
+    wires.* = try .of(arena, circuit, open, pool, width, site, asked);
+    return if (wires.list.len == 0) null else wires;
+}
+
+// ---- private ----
+
+/// Whether some resistor of `circuit` is so strong beside the linear capacitors at its ends that steps of up to `longest` could move the level of its wire:
+/// what most circuits are asked, and no more.
+fn mayLeave(arena: Allocator, circuit: *const Circuit, longest: f64) Allocator.Error!bool {
+    const resistors = circuit.resistors;
+    var strongest: f64 = 0;
+    for (resistors.siemens) |siemens| strongest = @max(strongest, @abs(siemens));
+    const per_siemens = last_digit / step_share * longest;
+    // No node has less than an attofarad.
+    if (strongest * per_siemens < 1e-18) return false;
+    const farads = try arena.alloc(f64, circuit.nodeCount());
+    @memset(farads, 0);
+    for (circuit.grounded_capacitors.node, circuit.grounded_capacitors.farads) |node, own| {
+        if (node != core.circuit.ground) farads[node.index()] += @abs(own);
+    }
+    const coupling = circuit.coupling_capacitors;
+    for (coupling.a, coupling.b, coupling.farads) |a, b, own| for ([_]core.circuit.NodeId{ a, b }) |node| {
+        if (node != core.circuit.ground) farads[node.index()] += @abs(own);
+    };
+    return for (resistors.a, resistors.b, resistors.siemens) |a, b, siemens| {
+        if (a == core.circuit.ground or b == core.circuit.ground) continue;
+        if (@abs(siemens) * per_siemens > farads[a.index()] + farads[b.index()]) break true;
+    } else false;
+}

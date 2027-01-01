@@ -32,6 +32,7 @@
 //!
 //! Contents:
 //! - `pub const name`, `pub const requires`, `pub const family`, `pub const reduces`
+//! - `pub const sums_wires`: that its matrix may have the sums of wires.
 //! - `pub const iterations_estimate`: the planner's guess of a row's Newton iterations.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const Start = union(enum)`: where a lane starts.
@@ -79,6 +80,9 @@ pub const family = .transient;
 /// Every matrix it factors goes through `linear.direct`, so a session of
 /// such analyses is solved without the nodes that ideal sources fix.
 pub const reduces = true;
+
+/// Its rows may stand on a matrix with the sums of weakly held wires in some of its own (`technique.Wires`).
+pub const sums_wires = true;
 
 /// Newton iterations the planner may expect of one row: 100 steps of 3,
 /// the planner's own worked example (`plan.Features`). An estimate, never a limit.

@@ -538,9 +538,11 @@ pub fn goRound(comptime T: type, gpa: Allocator, context: anytype, batch: anytyp
 // ---- private ----
 
 /// Whether lane `lane` of `batch` stands on a pivot, taken or left for another row, that rounding alone can have made. Where some node has no DC path that is no
-/// point, for its last pivot is nothing (DECISIONS C17). Of a point that holds nodes nobody asks: nothing settles around them (C16).
+/// point, for its last pivot is nothing (DECISIONS C17). Of a climb around nodes that are held for it nobody asks.
 fn isRounded(batch: anytype, lane: usize) bool {
-    return batch.anchors.items.len == 0 and batch.numeric.isRounded(lane);
+    return for (batch.anchors.items) |anchor| {
+        if (!anchor.isHeld()) break false;
+    } else batch.numeric.isRounded(lane);
 }
 
 /// The matrix of the one lane of `alone` where it stands.

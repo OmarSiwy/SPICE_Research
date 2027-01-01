@@ -13,6 +13,7 @@
 //!     - `pub fn init(arena: Allocator, circuit: *const Circuit, wires: *const Wires, g: Pattern, charge_slots: []const u32) Allocator.Error!Rested`
 //!     - `pub fn valuesNeeded(rested: *const Rested) usize`
 //!     - `pub fn begin(rested: *const Rested, system: anytype, cells: []const f64, planes: anytype, x: []const f64) void`
+//!     - `pub fn judge(rested: *const Rested, system: anytype, planes: anytype) void`
 //!     - `pub fn apply(rested: *const Rested, system: anytype, cells: []const f64, planes: anytype, x: []const f64, accuracy: core.Accuracy) void`
 //!     - `pub fn shareOf(rested: *const Rested, planes: anytype, row: usize) ?f64`
 //!     - `pub fn missedBy(rested: *const Rested, planes: anytype, row: usize) f64`
@@ -83,11 +84,16 @@ pub const Rested = struct {
         for (rested.wires.list, 0..) |wire, index| rested.valueOf(planes, index).* = .{ .began = chargeOf(system, cells, planes, x, wire.row), .current = 0, .share = 0, .is_held = 1 };
     }
 
+    /// Finds which wires a current holds, by the matrix of `planes` at rest (`isHeld`). Asserts one lane.
+    pub fn judge(rested: *const Rested, system: anytype, planes: anytype) void {
+        assert(planes.lane_count == 1);
+        for (rested.wires.list, 0..) |wire, index| rested.valueOf(planes, index).is_held = @floatFromInt(@intFromBool(rested.isMoved(planes, index) and rested.isFelt(system, planes, wire, index)));
+    }
+
     /// The rows of the wires over those of `planes`, a system assembled at rest at `x`. Scalar: some wires, with a handful of entries each. Asserts one lane.
     pub fn apply(rested: *const Rested, system: anytype, cells: []const f64, planes: anytype, x: []const f64, accuracy: core.Accuracy) void {
-        assert(planes.lane_count == 1);
         // By the matrix as it is: below, a row has its charge as well.
-        for (rested.wires.list, 0..) |wire, index| rested.valueOf(planes, index).is_held = @floatFromInt(@intFromBool(rested.isMoved(planes, index) and rested.isFelt(system, planes, wire, index)));
+        rested.judge(system, planes);
         for (rested.wires.list, 0..) |wire, index| {
             const own = rested.valueOf(planes, index);
             const current = planes.residual[wire.row];
@@ -134,7 +140,7 @@ pub const Rested = struct {
         return rested.valueOf(planes, rested.wires.wire_of[row]).current;
     }
 
-    /// Whether a current holds wire `wire` at the last `apply`, and not its charge.
+    /// Whether a current held wire `wire` at the last `judge`, and not its charge.
     pub fn isHeld(rested: *const Rested, planes: anytype, wire: usize) bool {
         return rested.valueOf(planes, wire).is_held != 0;
     }

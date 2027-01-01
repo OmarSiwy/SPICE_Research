@@ -62,6 +62,8 @@ pub const Bar = union(enum) {
     state: device.Kind,
     /// This linear model holds a charge.
     charge: device.Kind,
+    /// A wire of it is held by so little that its steps want the sum of its nodes' equations, which the tables of a card have no row for.
+    wire,
 };
 
 /// What the tables are made of; `lanes` steps in the window.

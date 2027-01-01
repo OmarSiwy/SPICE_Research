@@ -22,8 +22,8 @@ const Asked = @import("wires.zig").Asked;
 const laneIndex = core.lanes.laneIndex;
 const Circuit = core.circuit.Circuit;
 
-/// How strongly two unknowns are linked, in siemens.
-pub const Link = struct { strength: f64, a: u32, b: u32 };
+/// How strongly two unknowns are linked, in siemens; by a source or a coil `is_ideal`, whose current cancels in the sum of their rows without rounding.
+pub const Link = struct { strength: f64, a: u32, b: u32, is_ideal: bool = false };
 
 /// What the circuit shows at the points it was looked at.
 pub const Looked = struct {
@@ -37,7 +37,7 @@ pub const Looked = struct {
 
 /// What holds a node from outside is stronger than any wire.
 const held_siemens = 1e10;
-/// An ideal source is a wire whose row has one, whatever it is beside siemens.
+/// Where an ideal source stands among the siemens: its row has ones.
 const branch_siemens = 1;
 
 /// A sum this small beside its terms is their rounding.
@@ -79,7 +79,7 @@ pub fn look(arena: Allocator, circuit: *const Circuit, layout: assembly.Layout, 
         try links.append(arena, .{ .strength = @abs(siemens), .a = indexOf(a, n), .b = indexOf(b, n) });
         for ([_]core.circuit.NodeId{ a, b }) |node| looked.own[indexOf(node, n)] += @abs(siemens);
     }
-    for (s.plus, s.minus) |a, b| try links.append(arena, .{ .strength = branch_siemens, .a = indexOf(a, n), .b = indexOf(b, n) });
+    for (s.plus, s.minus) |a, b| try links.append(arena, .{ .strength = branch_siemens, .a = indexOf(a, n), .b = indexOf(b, n), .is_ideal = true });
     for (asked.held) |node| try links.append(arena, .{ .strength = held_siemens, .a = node, .b = n });
     for (circuit.grounded_capacitors.node, circuit.grounded_capacitors.farads) |node, farads| looked.farads[indexOf(node, n)] += @abs(farads);
     const c = circuit.coupling_capacitors;
@@ -266,7 +266,7 @@ const Device = struct {
     }
 
     fn add(own: *const Device, arena: Allocator, links: *std.ArrayList(Link), one: usize, other: usize, strength: f64) Allocator.Error!void {
-        if (strength > 0 and strength < std.math.inf(f64)) try links.append(arena, .{ .strength = strength, .a = own.unknowns[one], .b = own.unknowns[other] });
+        if (strength > 0 and strength < std.math.inf(f64)) try links.append(arena, .{ .strength = strength, .a = own.unknowns[one], .b = own.unknowns[other], .is_ideal = own.cuts[1][one][other] > 0 });
     }
 };
 

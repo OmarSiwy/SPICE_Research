@@ -9,11 +9,12 @@
 //! - `pub const Held = struct`: what a held factor is made on.
 //! - `pub const Topology = struct`
 //!     - `pub fn init(gpa: Allocator, pool: *exec.Pool, session: Session) sparse_lu.Error!Topology`
+//!     - `pub fn initSummed(gpa: Allocator, pool: *exec.Pool, circuit: *const Circuit, layout: assembly.Layout, wires: *const technique.Wires) sparse_lu.Error!Topology`
 //!     - `pub fn factored(topology: *const Topology) Pattern`
 //!     - `pub fn hold(topology: *Topology, gpa: Allocator, session: Session) Allocator.Error!void`
 //!     - `pub fn extend(topology: *Topology, gpa: Allocator, session: Session) sparse_lu.Error!void`
 //!     - `pub fn cardBar(topology: *const Topology, circuit: *const Circuit, steps: bool) ?window.card.Bar`
-//!     - `pub fn deinit(topology: *Topology, gpa: Allocator) void`
+//!     - `pub fn deinit(topology: *Topology, gpa: Allocator) void`, `pub fn deinitSummed(topology: *Topology, gpa: Allocator) void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -28,6 +29,7 @@ const window = @import("window");
 const admission = @import("admission.zig");
 const root = @import("root.zig");
 const Session = root.Session;
+const Circuit = core.circuit.Circuit;
 const Pattern = core.pattern.Pattern;
 const sparse_lu = @import("sparse_lu");
 const dense_lu = @import("matrix").dense_lu;
@@ -83,6 +85,24 @@ pub const Topology = struct {
     pub fn init(gpa: Allocator, pool: *exec.Pool, session: Session) sparse_lu.Error!Topology {
         const static = admission.readsNoCharge(session.queries);
         return buildOn(gpa, pool, session, static) catch |err| if (static and err == error.StructurallySingular) buildOn(gpa, pool, session, false) else err;
+    }
+
+    /// That of one row whose point or whose steps want the sums of `wires`, which must outlive it: the whole matrix under minimum degree, and no other choice.
+    /// Its layout is `layout`'s, opened, and must not be freed: free it with `deinitSummed`.
+    pub fn initSummed(gpa: Allocator, pool: *exec.Pool, circuit: *const Circuit, layout: assembly.Layout, wires: *const technique.Wires) sparse_lu.Error!Topology {
+        var open = layout.opened();
+        open.dropBlocks();
+        open.share_cell_count = @intCast(wires.shares.len);
+        var begun = try technique.begin(gpa, circuit, open, .{ .wires = wires });
+        var halves: Halves = .{ .order = .minimum_degree, .gpa = gpa, .circuit = circuit, .layout = open, .begun = &begun, .pattern = begun.factored() };
+        pool.run(2, &halves, Halves.half);
+        var system = halves.system catch |err| {
+            if (halves.sparse) |*made| made.deinit(gpa) else |_| {}
+            begun.deinit(gpa);
+            return err;
+        };
+        errdefer system.deinit();
+        return .{ .layout = open, .system = system, .sparse = try halves.sparse, .dissected = null, .put_off = false, .dense = null, .fixed_nodes = .none };
     }
 
     /// The pattern the direct solvers factor: the whole matrix, or the one without the fixed nodes.
@@ -164,8 +184,9 @@ pub const Topology = struct {
     }
 
     /// What keeps `circuit`, as the session split it, off a card (`window.card.barOf`); null for nothing. `steps`: whether what is asked is a transient as a card walks it.
-    pub fn cardBar(topology: *const Topology, circuit: *const core.circuit.Circuit, steps: bool) ?window.card.Bar {
+    pub fn cardBar(topology: *const Topology, circuit: *const Circuit, steps: bool) ?window.card.Bar {
         if (!steps) return .transient;
+        if (topology.system.summed != null) return .wire;
         if (topology.system.delays.len > 0) return .{ .state = .line };
         const held = if (topology.held) |*made| made else return if (topology.held_refused != null) .current else .matrix;
         const reduced = if (topology.system.reduced) |*split| split else return .matrix;
@@ -184,6 +205,12 @@ pub const Topology = struct {
         topology.layout.deinit(gpa);
     }
 
+    /// Frees what `initSummed` built.
+    pub fn deinitSummed(topology: *Topology, gpa: Allocator) void {
+        topology.sparse.deinit(gpa);
+        topology.system.deinit();
+    }
+
     // ---- private ----
 
     fn laneCounts(topology: *const Topology) ?sparse_lu.row_lanes.Counts {
@@ -195,7 +222,7 @@ pub const Topology = struct {
     /// the frozen order fails on; taken out, a grid of resistors stays, whose
     /// diagonal is its pivots. Null without one, or with a coil, whose own
     /// diagonal is zero at rest, a controlled source or a loop of them.
-    fn tiedOf(gpa: Allocator, circuit: *const core.circuit.Circuit, begun: *const technique.Begun) Allocator.Error!?Taken {
+    fn tiedOf(gpa: Allocator, circuit: *const Circuit, begun: *const technique.Begun) Allocator.Error!?Taken {
         const voltage = try technique.voltagesOf(gpa, circuit);
         defer gpa.free(voltage);
         switch (try Taken.init(gpa, begun.factored(), if (begun.split) |*split| split.unknowns else null, voltage, idealEnd(circuit), null)) {
@@ -210,7 +237,7 @@ pub const Topology = struct {
     }
 
     /// The first unknown past the nodes and the currents of the ideal sources.
-    fn idealEnd(circuit: *const core.circuit.Circuit) u32 {
+    fn idealEnd(circuit: *const Circuit) u32 {
         return circuit.nodeCount() + @as(u32, @intCast(circuit.voltage_sources.volts.len));
     }
 
@@ -264,7 +291,7 @@ pub const Topology = struct {
 const Halves = struct {
     order: sparse_lu.Ordering,
     gpa: Allocator,
-    circuit: *const core.circuit.Circuit,
+    circuit: *const Circuit,
     layout: assembly.Layout,
     begun: *technique.Begun,
     /// `begun`'s, which its finishing leaves in place.

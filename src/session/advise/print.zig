@@ -151,6 +151,7 @@ pub fn printRefusal(why: @FieldType(Answer, "refusal"), writer: *std.Io.Writer) 
             .transistor => try writer.writeAll("no transistor of it has a kernel made for a card"),
             .state => |kind| try writer.print("{t} keeps something from one step to the next, and a card takes many steps at once", .{kind}),
             .charge => |kind| try writer.print("{t} holds a charge by constants, which the host beside a card does not evaluate", .{kind}),
+            .wire => try writer.writeAll("a wire of resistors is held by so small a capacitance that it needs an equation of its own, which a card has no place for"),
         },
         .card => |room| try writer.print("the card {f}", .{room}),
         .out_of_memory => try writer.writeAll("memory ran out while planning it"),
