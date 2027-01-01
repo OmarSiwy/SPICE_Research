@@ -277,7 +277,7 @@ pub const Placer = struct {
                 if (one.letter == 'w') try placer.putSwitch(one.placed, .{ a, b }, .{ felt, minus }, one.place) else try placer.device(one.placed, &.{ a, b, felt, minus }, one.place, one.letter == 'h');
                 minus = felt;
             }
-            try placer.putSource(source, plus, try placer.metered(variant, 'v', row, minus), place, false);
+            try placer.putSource(source, plus, try placer.metered(variant, 'v', row, minus), .{ .name = try placer.nameAt(place), .place = place, .drives = false, .ends = nodes.pair(at) });
             if (Reached.behind(&placer.elaborator.evaluator)) |list| try list.toSpot(&variant.sources[row], .sources, placer.sources.items.len);
         }
         const currents = variant.template.of('i');
@@ -285,12 +285,12 @@ pub const Placer = struct {
             const control = try placer.own(place);
             const a, const b = nodes.pair(at);
             try placer.device(driver, &.{ a, b, control, ground }, place, false);
-            try placer.putSource(source, control, ground, place, true);
+            try placer.putSource(source, control, ground, .{ .name = try placer.nameAt(place), .place = place, .drives = true, .ends = .{ a, b } });
             if (Reached.behind(&placer.elaborator.evaluator)) |list| try list.toSpot(&variant.currents[row], .sources, placer.sources.items.len);
         }
     }
 
-    fn putSource(placer: *Placer, source: Source, plus: NodeId, minus: NodeId, place: Place, drives: bool) Error!void {
+    fn putSource(placer: *Placer, source: Source, plus: NodeId, minus: NodeId, named: naming.Named) Error!void {
         const waveform = core.circuit.waveform;
         const settings = &placer.elaborator.settings;
         var values: [8]f64 = undefined;
@@ -306,7 +306,7 @@ pub const Placer = struct {
         const rest = source.constant orelse start;
         placer.parted = placer.parted or (settings.clock != null and settings.rests and rest != start);
         if (settings.clock != null and shape != .constant) placer.builder.voltageWaveform(plus, minus, shape) else placer.builder.voltageSource(plus, minus, rest);
-        placer.sources.appendAssumeCapacity(.{ .name = try placer.nameAt(place), .place = place, .drives = drives });
+        placer.sources.appendAssumeCapacity(named);
         placer.signals.appendAssumeCapacity(source);
     }
 

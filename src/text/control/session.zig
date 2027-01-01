@@ -36,6 +36,7 @@ const ports_module = @import("netlist").ports;
 const search = @import("search.zig");
 const spectra = @import("spectra.zig");
 const starts = @import("netlist").starts;
+const varied = @import("varied.zig");
 const Built = place.Built;
 const Code = @import("reader").notes.Code;
 const Cursor = @import("reader").cursor.Cursor;
@@ -53,10 +54,10 @@ const Control = outlines.Control;
 /// sweep is called; what the names of columns nobody asked for start with;
 /// whether every point of its result is one the circuit was solved at; and of
 /// a run that drives one port the circuit's ports, in the order of their runs;
-/// what the core's result becomes; whether its period was an unknown; what
-/// the nodes of a transient were told to start at, null for one that starts from rest;
+/// what the core's result becomes; whether its period was an unknown;
+/// whether a transient starts from given volts and not from rest;
 /// and which parts of a noise are given, null for all.
-pub const Ask = struct { control: u32, solves: bool, from: f64 = 0, phase: f64 = 0, scale: []const u8 = "", without: []const u8 = "", ports: []const ports_module.Port = &.{}, shape: periodic.Shape = .as_it_is, oscillates: bool = false, held: ?[]const Nodeset = null, parts: ?naming.Asked = null };
+pub const Ask = struct { control: u32, solves: bool, from: f64 = 0, phase: f64 = 0, scale: []const u8 = "", without: []const u8 = "", ports: []const ports_module.Port = &.{}, shape: periodic.Shape = .as_it_is, oscillates: bool = false, starts_given: bool = false, parts: ?naming.Asked = null };
 
 /// Turns analysis cards into rows and queries.
 pub const Asker = struct {
@@ -151,10 +152,9 @@ pub const Asker = struct {
             .sens => {
                 const output, const against = try asker.quantity(cursor);
                 if (cursor.peek() != 0) return asker.refuse(.unsupported, cursor.place(), "the sensitivity of a small signal is not built", .{});
-                const gains = try gainsOf(arena, asker.built);
+                const gains = try varied.gainsOf(arena, asker.built);
                 if (small_signal.parameters.count(&asker.built.circuit, gains) == 0) return asker.refuse(.form, control.card, "nothing in this circuit can be varied: a sensitivity is by the value of an R, C, L, V, I, E, F, G or H", .{});
-                // What has charges is a transistor or a diode; the linear sources and the coils have none.
-                for (asker.built.circuit.batches) |batch| if (device.productionOf(device.kindOf(batch)) != null and device.layoutOf(device.kindOf(batch)).site_count > 0) break try evaluator.notes.warn(&evaluator.outline.files, .ignored, control.card, "the sensitivity to what a transistor's or a diode's card says is not given", .{});
+                if (try varied.leftOut(arena, asker.built)) |named| try evaluator.notes.warn(&evaluator.outline.files, .ignored, control.card, "the sensitivity to what the card of{s} says is not given: none of a transistor, a diode, a switch or a formula is built", .{named});
                 try asker.sens.append(arena, .{ .output = output, .against = against, .devices = gains });
                 try asker.query("sens", asker.sens.items.len - 1);
             },
@@ -230,9 +230,11 @@ pub const Asker = struct {
         const against = try asker.nodeOrGround(cursor);
         if (against == output) return asker.refuse(.value, control.card, "both nodes of this output are one", .{});
         if (cursor.name() != comptime names.of("vol")) return asker.refuse(.unsupported, control.card, "the input is a voltage: '.pz in 0 out 0 vol pz'", .{});
-        const row = for (sources.plus, sources.minus, 0..) |plus, minus, row| {
-            if (plus == ends[0] and minus == ends[1] and !asker.built.names.sources[row].drives) break row;
+        const row = for (asker.built.names.sources, 0..) |source_of, row| {
+            // Which way round moves no root.
+            if (!source_of.drives and (std.meta.eql(source_of.ends, ends) or std.meta.eql(source_of.ends, .{ ends[1], ends[0] }))) break row;
         } else return asker.refuse(.unknown, control.card, "no voltage source stands between the input's nodes", .{});
+        for (asker.built.ports) |port| if (port.source == row) return asker.refuse(.unsupported, control.card, "the source between the input's nodes is a port and stands behind its {d} ohms, so its volts are not theirs: '.pz v(out) {s}' goes from the source itself", .{ port.ohms, asker.built.names.sources[row].name });
         try asker.pz.append(asker.arena, .{ .source = .from(row), .output = unknownOf(output), .against = unknownOf(against) });
         return switch (cursor.name()) {
             names.of("pol") => "zero(",
@@ -273,6 +275,8 @@ pub const Asker = struct {
         const from, var longest = rest;
         if (longest == 0) longest = asker.asked.longest;
         if (!(from >= 0) or !(from < end) or !(longest >= 0)) return asker.refuse(.value, control.card, "a transient from {e} to {e} by {e} at most", .{ from, end, longest });
+        // Only what the card itself says: an `.option delmax` may be for another.
+        if (rest[1] > end) try evaluator.notes.warn(&evaluator.outline.files, .ignored, control.card, "the longest step is longer than the run and bounds nothing: the card is '.tran step end [from [longest step]]', and a second pair of step and end, as in HSPICE, is not read", .{});
         var row: Row("tran") = .{ .end = end, .print_step = step, .step_max = longest, .method = asker.asked.method };
         // ngspice's own bound rests on what is printed, the core's on the whole run.
         if (from > 0 and longest == 0) row.step_max = @min(step, (end - from) / 50);
@@ -298,8 +302,7 @@ pub const Asker = struct {
         try asker.tran.append(asker.arena, row);
         try asker.query("tran", asker.tran.items.len - 1);
         asker.last().from = from;
-        // Beside a capacitor's own an .ic is where the search began, and no node is held at it.
-        if (given) asker.last().held = if (asker.built.charges.len == 0) asker.initial.items else &.{};
+        asker.last().starts_given = given;
     }
 
     /// `Params.kept` of the deck's transients: the nodes and sources that its `.save`, `.four`, `.fft` and `.meas` cards name. Every unknown where they ask for
@@ -580,25 +583,6 @@ fn driveOf(built: *const Built, row: usize) @FieldType(Row("tf"), "drive") {
 /// Whether `batch` is of the model called `model`.
 fn isOf(batch: core.circuit.Batch, model: []const u8) bool {
     return std.mem.eql(u8, @tagName(device.modelOfKernel(device.kindOf(batch))), model);
-}
-
-/// The gains of the deck's linear E, F, G and H: parameters of cards, which a sensitivity gives to those that name them.
-fn gainsOf(arena: Allocator, built: *const Built) Allocator.Error!@FieldType(Row("sens"), "devices") {
-    var gains: std.ArrayList(std.meta.Child(@FieldType(Row("sens"), "devices"))) = .empty;
-    for (built.circuit.batches, built.names.devices, 0..) |batch, called, row| {
-        for ([_][]const u8{ "vcvs", "vccs", "cccs", "ccvs" }) |linear| {
-            if (isOf(batch, linear)) break;
-        } else continue;
-        // One of no gain has no size that says how far to move it, and any step is exact.
-        const none = (device.parameterOf(batch, "gain") catch unreachable) == 0;
-        for (called, 0..) |name, instance| {
-            const leaf = name[if (std.mem.findScalarLast(u8, name, '.')) |point| point + 1 else 0];
-            // The reader made the others: a current source's, a switch's, a coupling's.
-            if (std.mem.findScalar(u8, "efgh", leaf) == null) continue;
-            try gains.append(arena, .{ .batch = @intCast(row), .name = "gain", .instance = @intCast(instance), .step = if (none) 1 else null });
-        }
-    }
-    return gains.items;
 }
 
 /// Whether a card of this kind asks for an analysis; one of a Monte Carlo's scatter asks of its runs alone.

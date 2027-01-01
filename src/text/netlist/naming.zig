@@ -14,12 +14,14 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const hidden = @import("place.zig").hidden;
+const NodeId = @import("core").circuit.NodeId;
 const Place = @import("reader").cursor.Place;
 
 /// A source: its name with the path of its call, in small letters, and its
 /// card. `drives`: a current source, whose row of the circuit's table is the
-/// voltage that drives it.
-pub const Named = struct { name: []const u8, place: Place, drives: bool };
+/// voltage that drives it. `ends`: the nodes its card names, where the source itself may stand behind a port's impedance or
+/// before what follows its current.
+pub const Named = struct { name: []const u8, place: Place, drives: bool, ends: [2]NodeId };
 
 /// Names somebody asks after, for many names to be held against in one walk.
 pub const Asked = struct {

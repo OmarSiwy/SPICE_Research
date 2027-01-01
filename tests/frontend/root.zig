@@ -1561,6 +1561,27 @@ test "an output between two nodes is one, whatever is asked of it" {
     try testing.expectApproxEqRel(@sqrt(variance), try last(run_to.results[run_to.results.len - 1], "onoise"), 1e-3);
 }
 
+test "a sensitivity names the elements whose cards it leaves out" {
+    // Oracle: what stands in the deck: a diode, a switch and sources and resistors by formula have no column; what has one is not named, nor are
+    // the reader's own elements behind a current source, a switch and a coupling.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_]struct { []const u8, ?[]const u8 }{
+        .{ "d1 b 0 dd\n.model dd d is=1e-14\n", " d1" },
+        .{ "x1 b 0 pair\n.subckt pair p q\nd1 p q dd\nd2 q p dd\n.ends\n.model dd d is=1e-14\n", " x1.d1, x1.d2" },
+        .{ "b1 b 0 i='v(b)*v(b)*1u'\nr3 b 0 r='1k*(1+v(b)*v(b))'\ns1 b 0 a 0 sm\n.model sm sw vt=5 ron=1 roff=1meg\n", " r3, s1, b1" },
+        .{ "i1 0 b 1m\ne1 c 0 b 0 2\nl1 c d 1m\nr5 d g 1k\nl2 g 0 1m\nk1 l1 l2 0.5\ng1 b 0 a 0 1m\nh1 h 0 v1 2\nf1 b 0 v1 2\nr4 h 0 1k\nc1 b 0 1n\n", null },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        _ = try answerWith(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ "left out\nv1 a 0 1\nr1 a b 1k\nr2 b 0 1k\n", case[0], ".sens v(b)\n" }));
+        errdefer for (notes.rows.items) |note| std.debug.print("{s}\n", .{note.text});
+        try testing.expectEqual(@intFromBool(case[1] != null), notes.rows.items.len);
+        if (case[1]) |named| try testing.expectEqualStrings(try arena.allocator().print("the sensitivity to what the card of{s} says is not given: none of a transistor, a diode, a switch or a formula is built", .{named}), notes.rows.items[0].text);
+    }
+}
+
 test "a transfer and a sensitivity beside a node that only capacitors hold, and of its own level" {
     // Oracle: by hand. The divider of r1 and r2 is as without the wire: 0.5, 500 ohm, 2 kohm, and by its resistors
     // -/+ v r / (r1 + r2)^2. A wire between c1 and c2 keeps its charge, so a slow change moves it by c1 / (c1 + c2) = 3/4;
@@ -1725,6 +1746,61 @@ test "a noise holds the part of an element where the deck names it, of all where
     for ([_]f64{ 1e3, 3e3 }, [_][]const u8{ "onoise_r1", "onoise_r2_thermal" }) |ohms, name| try testing.expectApproxEqRel(@sqrt(4 * 1.380649e-23 * 300.15 / ohms) * 750, try last(all, name), 1e-6);
 }
 
+test "the parts of an integrated noise have their totals, which add up to the whole" {
+    // Oracle: by hand. A divider of 1k and 3k with a quiet input: each resistor sends `4 k T / R` through the 750 ohm of both, flat over 99 kHz, the input's are
+    // those by 4/3. The first has `kf I^af / f` besides, whose integral is a logarithm. Then a capacitor, and the squares of the parts add up
+    // to the whole's. Last ngspice 47 at 1,000 points a decade on a diode's stage.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "parts\nv1 a 0 dc 4 ac 1\nr1 a b rm 1k\nr2 b 0 3k\n.model rm r kf=1e-12 af=2\n.noise v(b) v1 dec 3 1k 100k 1\n";
+    const told = (try answer(arena.allocator(), deck)).results[1];
+    try testing.expectEqualStrings("Integrated Noise", told.plotname);
+    try testing.expectEqualStrings("onoise_total", told.varnames[0]);
+    try testing.expectEqualStrings("inoise_total", told.varnames[1]);
+    const white = 4 * 1.380649e-23 * 300.15 * 750 * 750 * 99e3;
+    const flicker = 1e-12 * 1e-6 * 750 * 750 * @log(100.0);
+    for ([_][]const u8{ "r1_thermal", "r1_1overf", "r1", "r2" }, [_]f64{ white / 1e3, flicker, white / 1e3 + flicker, white / 3e3 }) |name, square| {
+        errdefer std.debug.print("{s}\n", .{name});
+        for ([_][]const u8{ "onoise_total_", "inoise_total_" }, [_]f64{ 1, 4.0 / 3.0 }) |side, times| try testing.expectApproxEqRel(@sqrt(square) * times, try last(told, try std.mem.concat(arena.allocator(), u8, &.{ side, name })), 1e-5);
+    }
+    const filtered = (try answer(arena.allocator(), "parts\nv1 a 0 dc 4 ac 1\nr1 a b rm 1k\nr2 b c 3k\nc1 b 0 1n\nc2 c 0 1n\n.model rm r kf=1e-12 af=2\n.noise v(c) v1 dec 3 1k 100meg 1\n")).results[1];
+    for ([_][]const u8{ "onoise_total", "inoise_total" }) |side| {
+        var sum: f64 = 0;
+        for ([_][]const u8{ "_r1", "_r2" }) |name| {
+            const part = try last(filtered, try std.mem.concat(arena.allocator(), u8, &.{ side, name }));
+            sum += part * part;
+        }
+        try testing.expectApproxEqRel(try last(filtered, side), @sqrt(sum), 1e-12);
+    }
+    // An output that hears nothing of the source, and a part that the output does not hear.
+    const deaf = (try answer(arena.allocator(), "deaf\nv1 a 0 dc 0 ac 1\nr1 a 0 1k\nr2 b 0 1k\n.noise v(b) v1 dec 3 1k 100k 1\n")).results[1];
+    for ([_][]const u8{ "onoise_total_r1", "onoise_total_r2", "inoise_total", "inoise_total_r2" }, [_]f64{ 0, try last(deaf, "onoise_total"), std.math.inf(f64), std.math.inf(f64) }) |name, value| try testing.expectEqual(value, try last(deaf, name));
+    const stage = (try answer(arena.allocator(), "stage\nvin in 0 dc 1 ac 1\nr1 in out 1k\nr2 out 0 3k\nc1 out 0 1n\nd1 out 0 dmod\n.model dmod d is=1e-14 rs=10\n.noise v(out) vin dec 1000 1k 100k 1\n")).results[1];
+    for ([_][]const u8{ "onoise_total_d1_rs", "onoise_total_d1_id", "onoise_total_d1", "onoise_total_r1", "onoise_total_r2", "inoise_total_d1", "inoise_total_r1_thermal" }, [_]f64{ 1.064539e-7, 2.832274e-7, 3.025726e-7, 1.613543e-7, 9.315795e-8, 2.402196e-6, 1.28103e-6 }) |name, value| {
+        errdefer std.debug.print("{s}\n", .{name});
+        try testing.expectApproxEqRel(value, try last(stage, name), 1e-5);
+    }
+}
+
+test "the total of one part of a noise is given where a card names it" {
+    // Oracle: the same deck that asks for every part; ngspice 47's names, which for a part of a BSIM3 or BSIM4 have points.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "one\nv1 a 0 dc 4 ac 1\nr1 a b 1k\nr2 b 0 3k\n.noise v(b) v1 dec 3 1k 100k";
+    const all = (try answer(arena.allocator(), deck ++ " 1\n")).results[1];
+    for ([_]struct { []const u8, []const []const u8 }{
+        .{ "\n", &.{ "onoise_total", "inoise_total" } },
+        .{ "\n.print noise inoise_total_r2\n", &.{ "onoise_total", "inoise_total", "onoise_total_r2", "inoise_total_r2" } },
+        .{ "\n.save onoise_r1\n", &.{ "onoise_total", "inoise_total", "onoise_total_r1", "inoise_total_r1" } },
+        .{ "\n.save onoise_total_r1_thermal inoise_total\n", &.{ "onoise_total", "onoise_total_r1_thermal", "inoise_total" } },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        const told = (try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ deck, case[0] }))).results[1];
+        try testing.expectEqual(case[1].len, told.varnames.len);
+        for (case[1]) |name| try testing.expectEqual(try last(all, name), try last(told, name));
+    }
+}
+
 test "a resistor has the 1/f noise of its model, by its current, its size and how many of it there are" {
     // Oracle: by hand, ngspice 47's `resnoise.c` and `ressetup.c`: m kf |I/m|^af / (L^lf W^wf f^ef), L and W without
     // twice `short` and `narrow`, and an area of 1 where the element names no size; beside it 4 k T / R. Both go through
@@ -1884,6 +1960,21 @@ test "a source that rests elsewhere than it starts has each analysis at its own 
     try testing.expectEqual(@as(f64, 3), try last(told.results[1], "v(a)"));
 }
 
+test "a longest step beyond the run is told once, for HSPICE means something else by it" {
+    // Oracle: HSPICE's `.tran 0.1n 10n 1n 40n` goes on to 40 ns in steps of 1 ns; ngspice 47 and this reader start to print at 1 ns and end at 10.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_]struct { []const u8, usize }{ .{ ".tran 0.1n 10n 1n 40n\n", 1 }, .{ ".tran 0.1n 10n 1n 40n\n.step param ohms 1k 3k 1k\n", 1 }, .{ ".tran 0.1n 10n 0 10n\n", 0 }, .{ ".tran 0.1n 10n\n.options delmax=40n\n", 0 } }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = try answerWith(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ "stretches\n.param ohms=1k\nv1 a 0 1\nr1 a b {ohms}\nc1 b 0 1p\n", case[0] }));
+        try testing.expectApproxEqRel(10e-9, told.results[0].data[told.results[0].data.len - told.results[0].varnames.len], 1e-12);
+        try testing.expectEqual(case[1], notes.rows.items.len);
+        if (case[1] > 0) try testing.expectStringStartsWith(notes.rows.items[0].text, "the longest step is longer than the run and bounds nothing");
+    }
+}
+
 test "two transients with uic, and a word behind one, come to an end" {
     // Oracle: by hand. A loop that skipped the word it had no more use for ran for ever.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -1980,11 +2071,42 @@ test "under uic every node starts at zero, and a source's first step goes throug
         const told = try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ "uic\n", case[0] }));
         try testing.expectEqual(.complete, told.statuses[0]);
         try testing.expectApproxEqAbs(case[1], try last(told.results[0], "v(out)"), 1e-3);
-        // The row at zero has what an .ic holds and else what the first step finds: no source is seen to rise there.
-        for (told.results[0].varnames, 0..) |name, column| if (std.mem.eql(u8, name, "v(in)")) {
-            try testing.expectEqual(told.results[0].data[told.results[0].varnames.len + column], told.results[0].data[column]);
-        };
+        // The source is at its value at time zero: nothing is seen to rise there.
+        try testing.expectApproxEqRel(1, (try asks.at(told.results[0], "v(in)", 0)).re, 1e-14);
     }
+}
+
+test "under uic the row at time zero is the circuit just after it, however fast that is" {
+    // Oracle: by hand. What a capacitor holds and a coil carries does not jump at time zero, a source's volts are there, and the rest follows from both:
+    // also where a time constant, 1 ps in the second, is a tenth of the run's first step. A source that jumps onto capacitors in a row divides over
+    // them, and what remains then flows through the resistor: `C1 v / R (C1 + C2)`, and no impulse. What the line through two steps of 1 fs leaves
+    // out is `3 (1 fs / 1 ps)^2` of the swing.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_]struct { []const u8, []const []const u8, []const f64 }{
+        .{ "v1 a 0 2\nr1 a b 100\nc1 b 0 1p ic=0\n", &.{ "v(a)", "v(b)", "i(v1)" }, &.{ 2, 0, -0.02 } },
+        .{ "v1 a 0 2\nr1 a b 1\nc1 b 0 1p\n", &.{ "v(a)", "v(b)", "i(v1)" }, &.{ 2, 0, -2 } },
+        .{ "v1 a 0 2\nr1 a b 10\nc1 b 0 1p ic=1\n", &.{ "v(b)", "i(v1)" }, &.{ 1, -0.1 } },
+        .{ "v1 a 0 2\nr1 a b 1k\nr2 b c 1k\nc1 c 0 1p\n.ic v(c)=0.5\n", &.{ "v(b)", "v(c)", "i(v1)" }, &.{ 1.25, 0.5, -0.75e-3 } },
+        .{ "v1 a 0 2\nr1 a b 10\nl1 b 0 1n ic=0.1\n", &.{ "v(b)", "i(l1)" }, &.{ 1, 0.1 } },
+        .{ "v1 a 0 1\nc1 a b 1p\nc2 b 0 1p\nr1 b 0 1k\n", &.{ "v(b)", "i(v1)" }, &.{ 0.5, -0.25e-3 } },
+        .{ "v1 a 0 pulse(0 1 0 1n 1n 5n 20n)\nr1 a b 1k\nc1 b 0 1p\n", &.{ "v(a)", "v(b)" }, &.{ 0, 0 } },
+        .{ "i1 0 a 1m\nr1 a 0 1k\nc1 a 0 1p ic=0.25\nd1 a b dd\nr2 b 0 1k\n.model dd d is=1e-14\n", &.{"v(a)"}, &.{0.25} },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        const text = try std.mem.concat(arena.allocator(), u8, &.{ "uic\n", case[0], ".tran 10n 1u uic\n" });
+        const told = (try answer(arena.allocator(), text)).results[0];
+        try testing.expectEqual(0, told.data[0]);
+        for (case[1], case[2]) |name, value| try testing.expectApproxEqAbs(value, (try asks.at(told, name, 0)).re, @max(1e-5 * @abs(value), 1e-5));
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const many = (try asks.answerBy(arena.allocator(), &notes, 4, text)).results[0];
+        try testing.expectEqualSlices(f64, told.data[0..told.varnames.len], many.data[0..told.varnames.len]);
+    }
+    // One of two transients, beside an analysis at rest, and of a few columns.
+    const told = try answer(arena.allocator(), "uic\nv1 a 0 2 ac 1\nr1 a b 100\nc1 b 0 1p\n.tran 10n 1u\n.ac lin 1 1k 1k\n.tran 10n 2u uic\n.save i(v1) v(b)\n");
+    try testing.expectApproxEqRel(2, (try asks.at(told.results[0], "v(b)", 0)).re, 1e-6);
+    try testing.expectApproxEqRel(-0.02, (try asks.at(told.results[2], "i(v1)", 0)).re, 1e-5);
 }
 
 test "under uic a junction that the given volts put far forward does not hold the run at its start" {
@@ -3020,6 +3142,36 @@ test "a pole-zero card gives what its form asks for" {
     }
 }
 
+test "a pole-zero finds the source between its two nodes whichever way round, and whatever follows its current" {
+    // Oracle: by hand. 1k into 1 nF has its pole at -1e6, and what a source's current drives beside it moves nothing. A port stands behind its
+    // impedance: the volts of its nodes are not its own, and ngspice 47, which drives the nodes, has the pole without the 50 ohms.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const load = "r1 a b 1k\nc1 b 0 1n\nr2 z 0 1k\n";
+    for ([_][]const u8{ "r3 z 0 1k\n", "h1 z 0 v1 10\n", "f1 z 0 v1 2\nh1 y 0 v1 3\nr3 y 0 1k\n", "b1 z 0 v=i(v1)*3\n", "w1 z 0 v1 on\n.model on csw it=1 ron=1 roff=1meg\n" }) |beside| {
+        for ([_][]const u8{ "a 0", "0 a" }) |ends| {
+            errdefer std.debug.print("{s}{s}\n", .{ beside, ends });
+            const told = try answer(arena.allocator(), try arena.allocator().print("t\nv1 a 0 1\n{s}{s}.pz {s} b 0 vol pz\n", .{ load, beside, ends }));
+            try testing.expectEqual(1, told.results[0].varnames.len);
+            try testing.expectApproxEqRel(-1e6, told.results[0].data[0], 1e-9);
+        }
+    }
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    try testing.expectError(error.Refused, answerWith(arena.allocator(), &notes, "t\nv1 a 0 1 portnum 1 z0 50\n" ++ load ++ ".pz a 0 b 0 vol pz\n"));
+    try testing.expectStringStartsWith(notes.rows.items[0].text, "the source between the input's nodes is a port and stands behind its 50 ohms");
+}
+
+test "a pole-zero of two ways through capacitors has its zero at no frequency and the one they make between them" {
+    // Oracle: by hand. 10 nF and 1 nF, each behind 1k, into 10k: the currents into a node at 0 V sum to nothing at 0 and at `-(c1 + c2) / (2 r c1 c2)`.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const told = try answer(arena.allocator(), "two paths\nv1 a 0 1\nr1 a b 1k\nc1 b c 10n\nr2 a d 1k\nc2 d c 1n\nr3 c 0 10k\n.pz a 0 c 0 vol zer\n");
+    try testing.expectEqual(2, told.results[0].varnames.len);
+    try testing.expectApproxEqRel(-5.5e5, told.results[0].data[0], 1e-9);
+    try testing.expectEqualSlices(f64, &.{ 0, 0 }, told.results[0].data[2..4]);
+}
+
 test "poles fifteen decades apart are all given, and the plot names one that rounding may have made" {
     // Oracle: by hand. Two sections of 1k with 1 uF and 10 fF have the roots of 1e-14 s^2 + (1e-3 + 2e-11) s + 1,
     // and no zero. A farad between two nodes of 1 ohm and 1 fF from one of them, of which a sum with the farad
@@ -3134,6 +3286,49 @@ test "a VBIC transistor stays as cold as ngspice's with four nodes, whatever its
     var five = try frontend.readText(testing.allocator, testing.io, &pool, &notes, "deck", try arena.allocator().print(body, .{ "rth=300", "t " }));
     defer five.deinit();
     try testing.expectError(error.Refused, buildAll(testing.allocator, &five, &pool, &notes));
+}
+
+test "every level whose card may say tnom hears the option where it does not" {
+    // Oracle: the same card with the option's number on it: a model measured at 50 degrees, at 100. Not there: level 68, whose silence is 27 in ngspice's
+    // C; 5 and 6 of a HEMT and 2 to 4 of a MESFET, whose cards ngspice reads no `tnom` of; what has a reference of another name, `tr` of PSP103 and
+    // JUNCAP200, `tref` of MEXTRAM. HICUM and BSIM-CMG had 27.
+    const mos = "vd d 0 2\nvg g 0 1.5\nvb b 0 -0.3\nm1 d g 0 b q l=1u w=10u\n";
+    const soi = "vd d 0 1\nvg g 0 1.5\nm1 d g 0 0 q l=1u w=10u\n";
+    const bipolar = "vd d 0 3\nvb b 0 0.7\nq1 d b 0 0 q\n";
+    const junction = "vd d 0 0.6\nd1 d 0 q\n";
+    var heard: usize = 0;
+    for ([_]struct { []const u8, []const u8, []const u8 }{
+        .{ "mos1", mos, "nmos level=1 vto=0.7 kp=1e-4" },             .{ "mos2", mos, "nmos level=2 vto=0.7 kp=1e-4" },
+        .{ "mos3", mos, "nmos level=3 vto=0.7 kp=1e-4" },             .{ "mos6", mos, "nmos level=6 vto=0.7 kc=5e-5 nc=1.2 kv=0.9 nv=0.6" },
+        .{ "bsim3", mos, "nmos level=8 version=3.3.0 vth0=0.5" },     .{ "bsim3", mos, "nmos level=49 version=3.2.4 vth0=0.5" },
+        .{ "mos9", mos, "nmos level=9 vto=0.7 kp=1e-4" },             .{ "bsim4va", mos, "nmos level=14 vth0=0.5" },
+        .{ "bsim4va", mos, "nmos level=54 vth0=0.5 version=4.5" },    .{ "b3soifd", soi, "nmos level=55 vth0=0.5" },
+        .{ "b3soidd", soi, "nmos level=56 vth0=0.5" },                .{ "bsimcmg", "vd d 0 1\nvg g 0 0.8\nm1 d g 0 0 q l=30n nfin=10\n", "nmos level=72" },
+        .{ "vdmos", "vd d 0 2\nvg g 0 1.5\nm1 d g 0 q\n", "vdmos nchan vto=0.7 kp=1" }, .{ "gummel_poon", bipolar, "npn bf=100 is=1e-16" },
+        .{ "vbic13_4t", bipolar, "npn level=4" },                     .{ "hicumL2_va", bipolar, "npn level=8 flcomp=2.4" },
+        .{ "diode", junction, "d is=1e-14" },                         .{ "diode", junction, "d level=3 is=1e-14" },
+        .{ "jfet", "vd d 0 3\nvg g 0 0.6\nvx g y 0\nj1 y y 0 q\n", "njf is=1e-14" },
+        .{ "jfet2", "vd d 0 3\nvg g 0 0.6\nj1 d g 0 q\n", "njf level=2 is=1e-14" },
+        .{ "resistor", "vd d 0 1\nr1 d 0 q 1k\n", "r tc1=1e-3" },
+    }) |case| {
+        const known = for (@typeInfo(device.Kind).@"enum".field_names) |name| {
+            if (std.mem.eql(u8, name, case[0])) break true;
+        } else false;
+        if (!known) continue; // `-Dmodels=all` has it
+        errdefer std.debug.print("{s}\n", .{case[2]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var currents: [4]f64 = undefined;
+        for (&currents, [_][2][]const u8{ .{ "", "" }, .{ ".options tnom=50\n", "" }, .{ "", " tnom=50" }, .{ ".options tnom=10\n", " tnom=50" } }) |*current, words| {
+            const told = try answer(arena.allocator(), try arena.allocator().print("t\n{s}.model q {s}{s}\n.temp 100\n{s}.op\n", .{ case[1], case[2], words[1], words[0] }));
+            current.* = try last(told.results[0], if (std.mem.eql(u8, case[0], "jfet")) "i(vx)" else if (std.mem.eql(u8, case[0], "jfet2")) "i(vg)" else "i(vd)");
+        }
+        try testing.expect(@abs(currents[0] / currents[2] - 1) > 1e-4);
+        try testing.expectApproxEqRel(currents[2], currents[1], 1e-12);
+        try testing.expectApproxEqRel(currents[2], currents[3], 1e-12);
+        heard += 1;
+    }
+    try testing.expect(heard >= 5);
 }
 
 test "a HICUM transistor names its three nodes or four, and its temperature is its own" {
