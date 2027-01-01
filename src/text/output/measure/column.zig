@@ -161,7 +161,7 @@ pub fn columnIndex(names: []const []const u8, name: []const u8) ?usize {
 /// Folds measure postfix; `leaves.leaf(op, v)` values each `num`, `measure`
 /// and `vector` op, `v` counting the vector ops before it. Returns NaN on a
 /// stack overflow or underflow, or a malformed tail. The four operations stand
-/// here and are no calls for the clock: a wave has a million samples.
+/// here and are no calls, each a branch of its own, for a wave has a million samples.
 // comptime interface: the leaves vary (a PARAM card's earlier results, a
 // `par()` sample's columns); two cases, and a runtime pointer per leaf would
 // cost a call per sample.
@@ -170,26 +170,32 @@ pub fn fold(ops: []const core.MeasureOp, leaves: anytype) f64 {
     var n: usize = 0;
     var vectors: usize = 0;
     for (ops) |op| switch (op) {
-        .num, .measure, .vector => {
+        .num => |x| {
+            if (n == stack.len) return nan;
+            stack[n] = x;
+            n += 1;
+        },
+        .measure, .vector => {
             if (n == stack.len) return nan;
             stack[n] = leaves.leaf(op, vectors);
             vectors += @intFromBool(op == .vector);
             n += 1;
         },
-        .add, .sub, .mul, .div => {
+        inline .add, .sub, .mul, .div => |_, kind| {
             if (n < 2) return nan;
             n -= 1;
             const b = stack[n];
             const x = &stack[n - 1];
-            x.* = switch (op) {
+            x.* = switch (kind) {
                 .add => x.* + b,
                 .sub => x.* - b,
                 .mul => x.* * b,
                 .div => x.* / b,
-                else => unreachable, // the four of this prong
+                else => comptime unreachable,
             };
         },
         .call => |call| {
+            @branchHint(.unlikely);
             assert(call.takes > 0);
             if (n < call.takes) return nan;
             n -= call.takes;
