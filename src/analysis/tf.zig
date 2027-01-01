@@ -136,12 +136,13 @@ pub fn run(
     sparse_lu.solveTransposed(&numeric, adjoint[0 .. n * count], context.pool, context.width);
     sparse_lu.solve(&numeric, response, context.pool, context.width);
     for (lanes.rows, 0..) |_, lane| {
-        // Beside nodes that only capacitors hold `G` has no factor, or one of its rounding.
+        // Beside nodes that only capacitors hold, or a loop of coils, `G` has no factor, or one of its rounding.
         const record = outcome.continuation[lanes.prerequisite(lane, 0).index()];
-        if (!numeric.singular[lane] and !record.adrift and record.stray == null) continue;
+        const has_loop = record.loop != std.math.maxInt(u32);
+        if (!numeric.singular[lane] and !record.adrift and record.stray == null and !has_loop) continue;
         const row = table[lanes.parameterRow(lane)];
         var resting: operating_point.Resting = undefined;
-        if (!try resting.init(gpa, context, linearized, lane)) continue;
+        if (!try resting.init(gpa, context, linearized, lane, has_loop)) continue;
         defer resting.deinit(gpa);
         const own = try gpa.alloc(f64, 3 * n);
         defer gpa.free(own);
@@ -152,6 +153,9 @@ pub fn run(
         forth[system.source_rows[row.source.index()]] = 1;
         resting.solveTransposed(context, back);
         resting.solve(context, forth);
+        // A volt that lasts, across a coil, has no answer.
+        numeric.singular[lane] = true;
+        if (resting.isShort(context, forth)) continue;
         // By a current, not by the island's charge; and one that lasts goes nowhere from an island.
         _ = resting.charges(back, held);
         if (!resting.takesCurrent(row.output, row.against)) back[row.output.index()] = std.math.inf(f64);

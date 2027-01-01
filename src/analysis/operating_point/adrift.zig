@@ -22,6 +22,7 @@
 //! - `pub fn knownOf(gpa: Allocator, circuit: *const Circuit) Allocator.Error![]bool`: the nodes that ideal sources alone hold.
 //! - `pub fn told(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assembly.Site, records: []const Record, asked: bool) Allocator.Error![]const core.UnknownId`
 //! - `pub fn atDevice(gpa: Allocator, circuit: *const Circuit, nodes: []const core.UnknownId, trait: Trait) Allocator.Error!?core.UnknownId`
+//! - `pub fn byOrder(gpa: Allocator, circuit: *const Circuit, nodes: []const core.UnknownId) Allocator.Error!?core.UnknownId`
 //! - `pub fn rootOf(parent: []u32, one: u32) u32`
 
 const std = @import("std");
@@ -150,33 +151,50 @@ const Choices = struct {
         choices.sets.deinit(gpa);
     }
 
-    /// Joins to ground, from what is held outwards until nothing changes, each node of a row all of whose sets have a held one in them.
+    /// Joins to ground, from what is held outwards until nothing changes, each node of a row all of whose sets have a held one in them; then those of a row
+    /// that no set without one parts, for they move together: an ammeter's two ends, where a copy of its current of gain one goes to a node that is held.
     fn settle(choices: *const Choices, graphs: *const [2][]u32, ground: u32) void {
-        const rows = choices.rows.items;
+        const count = choices.rows.items.len;
         var changed = true;
         // Each turn holds one more node. Forwards and backwards by turns: a chain is then done in two, whichever way it is written.
         var backwards = false;
         while (changed) : (backwards = !backwards) {
             changed = false;
-            for (0..rows.len) |turn| {
-                const at = if (backwards) rows.len - 1 - turn else turn;
-                const row = rows[at];
-                const parent = graphs[@backingInt(row.side)];
-                const last = at + 1 == rows.len;
-                const nodes = choices.nodes.items[row.first_node..if (last) choices.nodes.items.len else rows[at + 1].first_node];
-                var free: u64 = 0;
-                for (nodes, 0..) |node, bit| free |= @as(u64, @intFromBool(rootOf(parent, node) != rootOf(parent, ground))) << @intCast(bit);
+            for (0..count) |turn| {
+                const open = choices.openOf(graphs, ground, if (backwards) count - 1 - turn else turn);
                 var may_move: u64 = 0;
-                for (choices.sets.items[row.first_set..if (last) choices.sets.items.len else rows[at + 1].first_set]) |set| {
-                    if (set & ~free == 0) may_move |= set;
-                }
-                var held = free & ~may_move;
+                for (open.sets) |set| if (set & ~open.free == 0) {
+                    may_move |= set;
+                };
+                var held = open.free & ~may_move;
                 while (held != 0) : (held &= held - 1) {
-                    join(parent, nodes[@ctz(held)], ground);
+                    join(open.parent, open.nodes[@ctz(held)], ground);
                     changed = true;
                 }
             }
         }
+        for (0..count) |at| {
+            const open = choices.openOf(graphs, ground, at);
+            for (open.nodes, 0..) |node, bit| {
+                var together = if (open.free >> @intCast(bit) & 1 != 0) open.free else 0;
+                for (open.sets) |set| if (set & ~open.free == 0) {
+                    together &= if (set >> @intCast(bit) & 1 != 0) set else ~set;
+                };
+                while (together != 0) : (together &= together - 1) join(open.parent, node, open.nodes[@ctz(together)]);
+            }
+        }
+    }
+
+    /// Row `at`: its graph, its nodes and sets, and which of its nodes are off ground so far.
+    fn openOf(choices: *const Choices, graphs: *const [2][]u32, ground: u32, at: usize) struct { parent: []u32, nodes: []const u32, sets: []const u64, free: u64 } {
+        const rows = choices.rows.items;
+        const row = rows[at];
+        const last = at + 1 == rows.len;
+        const parent = graphs[@backingInt(row.side)];
+        const nodes = choices.nodes.items[row.first_node..if (last) choices.nodes.items.len else rows[at + 1].first_node];
+        var free: u64 = 0;
+        for (nodes, 0..) |node, bit| free |= @as(u64, @intFromBool(rootOf(parent, node) != rootOf(parent, ground))) << @intCast(bit);
+        return .{ .parent = parent, .nodes = nodes, .sets = choices.sets.items[row.first_set..if (last) choices.sets.items.len else rows[at + 1].first_set], .free = free };
     }
 };
 
@@ -278,6 +296,14 @@ pub fn atDevice(gpa: Allocator, circuit: *const Circuit, nodes: []const core.Unk
         }
     }
     return null;
+}
+
+/// One of `nodes` whose level can hang on the order in which the sources come on, or null: at a device that sums its charge along the way, where two sources or
+/// more give volts. Errors: `OutOfMemory`.
+pub fn byOrder(gpa: Allocator, circuit: *const Circuit, nodes: []const core.UnknownId) Allocator.Error!?core.UnknownId {
+    var sources_on: usize = 0;
+    for (circuit.voltage_sources.volts) |volts| sources_on += @intFromBool(volts != 0);
+    return if (sources_on > 1) atDevice(gpa, circuit, nodes, .path) else null;
 }
 
 /// The root of `one`'s set, every second link on the way shortened.

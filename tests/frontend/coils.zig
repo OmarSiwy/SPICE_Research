@@ -152,6 +152,72 @@ test "two equal coils swing in their two modes" {
     try testing.expectApproxEqAbs(4, worst[0] / worst[1], 0.6);
 }
 
+test "at rest the current round a loop of coils and sources is the one that leaves it without a flux" {
+    // Oracle: by hand, L1 i1 + M i2 + ... = 0 round each loop, and ngspice 47's transient operating point, which is there within the 10 us it takes. Side by side two coils
+    // share by their henries; a winding straight on its source carries the turns of what another takes at rest, -M / L1 of it.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_]struct { []const u8, []const []const u8, []const f64 }{
+        .{ "v1 a 0 sin(0 1 1k)\nl1 a 0 1m\n", &.{ "i(l1)", "i(v1)", "v(a)" }, &.{ 0, 0, 0 } },
+        .{ "v1 a 0 1\nr1 a b 1k\nl1 b 0 1u\nl2 b 0 2u\n", &.{ "i(l1)", "i(l2)", "v(b)" }, &.{ 2e-3 / 3.0, 1e-3 / 3.0, 0 } },
+        .{ "v1 a 0 1\nr1 a b 1k\nl2 0 b 2u\nl1 b 0 1u\n", &.{ "i(l1)", "i(l2)", "v(b)" }, &.{ 2e-3 / 3.0, -1e-3 / 3.0, 0 } },
+        .{ "v1 a 0 1\nr1 a b 1k\nl1 b c 1u\nl2 c 0 2u\nl3 b 0 1u\n", &.{ "i(l1)", "i(l2)", "i(l3)" }, &.{ 2.5e-4, 2.5e-4, 7.5e-4 } },
+        .{ "v1 a 0 sin(0 1 1k)\nl1 a 0 1m\nl2 b 0 4m\nk1 l1 l2 0.9\nr2 b c 1k\nv2 c 0 5\n", &.{ "i(l1)", "i(l2)", "i(v1)" }, &.{ -9e-3, 5e-3, 9e-3 } },
+        // So tightly coupled that the currents are sensed by an H; and round an ammeter, whose current a source copies, and a source by formula.
+        .{ "v1 a 0 sin(0 1 1k)\nl1 a 0 1m\nl2 b 0 4m\nk1 l1 l2 0.9999\nr2 b c 1k\nv2 c 0 5\n", &.{ "i(l1)", "i(l2)", "i(v1)" }, &.{ -9.999e-3, 5e-3, 9.999e-3 } },
+        .{ "v1 in 0 2\nr1 in 0 1k\nb1 a 0 v='v(in)-2'\nva a b 0\nl1 b 0 1m\nf1 0 c va 2\nr2 c 0 1k\n", &.{ "i(l1)", "v(c)" }, &.{ 0, 0 } },
+        .{ "v1 a 0 5\nl1 a b 1m\nv2 b 0 5\nr1 b 0 1k\n", &.{ "i(l1)", "i(v2)" }, &.{ 0, -5e-3 } },
+        .{ "v1 in 0 0\nr1 in 0 1\ne1 a 0 in 0 2\nl1 a 0 1m\nl2 b 0 1m\nr2 b 0 1k\nk1 l1 l2 0.9\n", &.{ "i(l1)", "v(b)" }, &.{ 0, 0 } },
+        .{ "v1 a 0 sin(0 1 1k)\nl1 a 0 1m\nl2 b c 1m\nk1 l1 l2 0.5\nc1 v b 1n\nc2 c 0 3n\nv2 v 0 4\n", &.{ "v(b)", "v(c)", "i(l1)" }, &.{ 1, 1, 0 } },
+        .{ "v1 a 0 sin(0 1 1k)\nl1 a 0 1m\nl2 b c 1m\nk1 l1 l2 0.5\nc1 v b 1n\nc2 c 0 3n\nv2 v 0 4\nd1 0 x dd\nr1 x v 1k\n.model dd d is=1e-14\n", &.{ "v(b)", "v(c)", "i(l1)" }, &.{ 1, 1, 0 } },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        for ([_][]const u8{ ".op\n", ".tran 1n 1n\n", ".ac lin 1 1k 1k\n" }, 0..) |card, which| {
+            var notes: frontend.Notes = .init(testing.allocator);
+            defer notes.deinit();
+            const told = try answer(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ "loop\n", case[0], card }));
+            try testing.expectEqual(.complete, told.statuses[0]);
+            // Said only where something in the loop has a current: a transformer on its source is no news.
+            const flows = for (case[1], case[2]) |name, due| (if (name[0] == 'i' and due != 0) break true) else false;
+            try testing.expectEqual(flows, for (notes.rows.items) |note| (if (std.mem.find(u8, note.text, "nothing says what current goes round") != null) break true) else false);
+            if (which == 2) continue;
+            for (case[1], case[2]) |name, due| try testing.expectApproxEqAbs(due, told.results[0].data[try columnOf(told.results[0], name)], 1e-12);
+        }
+    }
+}
+
+test "every small signal and sweep runs beside a transformer on its source" {
+    // Oracle: by hand. 1 V over r3 and r4, 1 and 3 kilohm, beside the transformer: 0.75 of it, 0.75 kilohm, whatever the coils do; at 1e6 radians a second the open
+    // winding has k sqrt(L2 / L1) = 1.8 of the primary's volts. A change of the source that lies across a coil has no answer that lasts.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const told = try answer(arena.allocator(), &notes, "beside\nv1 a 0 dc 0 ac 1\nl1 a 0 1m\nl2 b 0 4m\nk1 l1 l2 0.9\nv2 c 0 1\nr3 c d 1k\nr4 d 0 3k\n" ++
+        ".tf v(d) v2\n.sens v(d)\n.dc v2 0 2 1\n.ac lin 1 159154.94309189535 159154.94309189535\n.noise v(d) v2 lin 1 1k 1k\n.tf v(b) v1\n");
+    for (told.statuses[0..5]) |status| try testing.expectEqual(.complete, status);
+    for ([_]f64{ 0.75, 750, 4e3 }, told.results[0].data) |due, value| try testing.expectApproxEqRel(due, value, 1e-12);
+    const sweep = told.results[2];
+    for (0..3) |point| try testing.expectApproxEqAbs(0.75 * @as(f64, @floatFromInt(point)), sweep.data[point * sweep.varnames.len + try columnOf(sweep, "v(d)")], 1e-12);
+    try testing.expectApproxEqRel(1.8, told.results[3].data[2 * try columnOf(told.results[3], "v(b)")], 1e-9);
+    try testing.expectEqual(.failed, told.statuses[5]);
+    try testing.expect(std.mem.find(u8, notes.rows.items[notes.rows.items.len - 1].text, "has no transfer at rest") != null);
+}
+
+test "a period beside a loop of coils is not told, and the coil is named" {
+    // Oracle: by hand. What goes round a loop without a resistance stays what it was for ever: any amount is a period.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_][]const u8{ ".hb 1k 8\n", ".pss 1k 64\n" }) |card| {
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = try answer(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ "period\nv1 a 0 sin(0 1 1k)\nl1 a 0 1m\nl2 b 0 1m\nk1 l1 l2 0.5\nr2 b 0 10\n", card }));
+        try testing.expectEqual(.failed, told.statuses[0]);
+        try testing.expectEqual(1, notes.rows.items.len);
+        try testing.expect(std.mem.startsWith(u8, notes.rows.items[0].text, "l1 closes a loop"));
+    }
+}
+
 test "coils coupled to the last digit run where no resistor lies in their loop" {
     // Oracle: ngspice 47 runs each. What is left of a coil's row at the end is `1 - k^2` of it, under the least pivot of 1e-13 once
     // the row is in microsiemens. The first is a deck of the stranger's. By an `F` alone the six pairs in series end at the first step;
