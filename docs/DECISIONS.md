@@ -1820,6 +1820,16 @@ on. Our step had failed there and come back by backward Euler, which lets go of 
 *Held by* `research/hard_steps/judge.py`, circuits drawn by seed against careful runs of both programs: 450 of 464 converters end for 415 and ngspice's 457, 400 of 400 bipolars for 367; none is lost, none that was right is wrong, one that was wrong is right, and the medians are 4.7e-3 and 1.29e-2 as before. In the ledger `ecl_chain_1k` takes 11% fewer iterations and 7% fewer
 instructions, `buck_converter` 2% fewer iterations; no other line moves by over 0.4%.
 
+**T21. At volts that capacitors alone were given a junction does not start with the charge of a current that no part has.** (31 December 2026)
+*What went wrong.* NL32 gives the nodes the volts of the capacitors' own `ic` and reads every device's charge there, on purpose, for gates. A free node stands at 0 V beside them. So a diode with a transit time between 10 V on 1 uF and such a node started 10 V forward, with the charge of 1e24 A, and had to let go of it: 7.91 V for 9.39 after
+0.2 us, complete and without a word; without `rs` it found no first step. ngspice has every device at 0 V there, and both programs run with care say 9.39298 and, at 20 us, 8.20311.
+*The rule* (`assembly.startCharges`): where some of the volts that a run starts from are of capacitors alone (`tran.Params.charged`), a device that conducts more than 1e6 S there, more than any part has, takes its stored charges (T20) from its first iteration from zero volts, where its limiter leaves it, on the line to the given volts. A junction of 1e-14 A conducts so much from
+1.1 V on. Every other charge is NL32's, a gate's above all. One function for the loop and the window.
+*Not where an `.ic` names the node.* The first form asked every given start, from the critical voltage on, and lost the state of latches: two bipolars that hold each other at 0.8 V went off, and a latch of diodes of which an `.ic` puts one 5 V forward came up in the other state (19 faults of `latches.py`, 3 to 10 of `states.py`). Whoever names a node's volts means
+them, and ngspice reads the devices there as well. So with `.ic v(out)=10` in place of the `ic` that diode still starts with its 1e24 A; ngspice stops there.
+*Not on a card:* it finds no first step from 1.6 V forward on, before and after, and says so.
+*Held by* the two judges of NL32's kind, `research/stranger/transient/states.py` and `latches.py`, 0 faults of 380 and 2,774 runs and no state changed; `tests/frontend/hard_steps.zig` and `tests/card_window.zig`.
+
 **C19. The level of an island is its charge, found without time; and what nobody feels does not move the rest.** (26 December 2026.)
 *What went wrong* (found by `rivals`). C13 took for rest the first point of its settling that balances and stands still. Its first steps are 10 ns, and in those a slow node has not moved either: 4 V through 10 megohm onto 1 uF, with 1 ohm in series, stood at 4.3e-7 V as soon as some other node of the circuit hung on capacitors alone, exit 0 and no word.
 Of 1,500 drawn linear circuits (`research/stranger/transient/islands.py`, the truth by exact fractions) 55 of 628 with an island were wrong, 36 not found, and 108 of 258 without any point were told one.

@@ -114,6 +114,8 @@ pub const Params = struct {
     /// The longest step; 0 takes ngspice's `min(print_step, end / 50)`.
     step_max: f64 = 0,
     start: Start = .{ .operating_point = 0 },
+    /// Whether some of `start`'s volts are what capacitors alone were given, by an `ic` of their own (DECISIONS NL32): a junction beside them was given none.
+    charged: bool = false,
     /// How far beside its start the run begins, so that it leaves a point that does not hold (`assembly.loosen`); 0 for a caller who has pushed the circuit.
     trace: f64 = assembly.loosen.trace,
     grid: clock.Grid = .ngspice,
@@ -237,7 +239,7 @@ pub fn run(
             .rejected = batch.clock.column(.rejected)[lane],
             .unresolved = batch.clock.column(.unresolved)[lane],
             .restless = if (batch.clock.column(.status)[lane] == .failed) batch.watch.restless(lane) else null,
-            .moved = if (batch.clock.column(.status)[lane] == .failed) batch.mover(context.circuit, lane) else null,
+            .moved = if (batch.clock.column(.status)[lane] == .failed) batch.unknowns.mover(context.circuit, lane) else null,
             .stopped = if (batch.clock.column(.status)[lane] == .failed) assembly.stopped(context.circuit, context.layout, &batch.stage, lane) else std.math.maxInt(u32),
             .iterations = batch.iterations[lane],
             .rounds = batch.iterations[lane],
@@ -267,6 +269,7 @@ fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: regis
         .held_volts = row.volts,
         .start = startOf(context.system.unknown_count, lanes, 0, row, outcome),
         .given = row.start == .initial,
+        .charged = row.charged,
         .trace = row.trace,
         .crossings = row.crossings,
         .lanes = context.window,
@@ -442,8 +445,7 @@ fn Batch(comptime T: type) type {
         /// (`evaluate`), the past of both quantities at rest there, and the
         /// side of each watched node.
         fn start(self: *Self, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) void {
-            const n: usize = context.system.unknown_count;
-            const count, const site, const unknowns = .{ self.lane_count, context.site, self.x[0 .. n * self.lane_count] };
+            const n: usize, const count, const site, const unknowns = .{ context.system.unknown_count, self.lane_count, context.site, self.x[0..self.dx.len] };
             @memset(self.volts, 0);
             if (std.debug.runtime_safety) assert(std.mem.allEqual(f64, self.x, 0));
             assembly.linearize(.step_size, context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
@@ -465,6 +467,8 @@ fn Batch(comptime T: type) type {
             @memset(self.flags[0], true);
             assembly.acceptStep(context.circuit, context.layout, &self.stage, self.x, self.flags[0], context.pool, context.width, site);
             assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
+            for (self.flags[0], 0..) |*charged, lane| charged.* = table[lanes.parameterRow(lane)].charged;
+            assembly.startCharges(context.circuit, context.layout, &self.stage, self.flags[0], context.pool, context.width);
             T.charges(context.system, &self.stage, &self.planes, unknowns, self.dx, context.pool, context.width);
             self.charges.start(self.dx);
             self.unknowns.start(unknowns);
@@ -722,23 +726,6 @@ fn Batch(comptime T: type) type {
             for (self.results) |result| moved += result.planesMoved();
             probe.end(committed, site.io, site.ledger, site.worker, site.query, .commit_snapshot, moved * context.system.unknown_count * @sizeOf(f64));
             assembly.acceptStep(context.circuit, context.layout, &self.stage, self.x, self.flags[0], context.pool, context.width, site);
-        }
-
-        /// The node that moved most from one to the next of the three points lane `lane`'s past still has; not one that a source ties to ground, which moves and has its value.
-        fn mover(self: *const Self, circuit: *const Circuit, lane: usize) ?core.UnknownId {
-            const at, const sources = .{ self.unknowns.at, circuit.voltage_sources };
-            var most: f64 = 0;
-            var found: ?core.UnknownId = null;
-            for (0..circuit.nodeCount()) |node| {
-                const own = laneIndex(node, lane, self.lane_count);
-                const step = @max(@abs(at[1][own] - at[2][own]), @abs(at[2][own] - at[3][own]));
-                if (step <= most) continue;
-                const is_given = for (sources.plus, sources.minus) |plus, minus| {
-                    if ((if (minus == core.circuit.ground) plus else if (plus == core.circuit.ground) minus else continue) == core.circuit.NodeId.from(node)) break true;
-                } else false;
-                if (!is_given) most, found = .{ step, .from(node) };
-            }
-            return found;
         }
 
         /// Appends each lane flagged accepted in `results` (every lane when

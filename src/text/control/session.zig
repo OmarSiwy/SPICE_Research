@@ -286,7 +286,7 @@ pub const Asker = struct {
             for (asker.built.flows) |flow| values[flow.unknown.index()] = flow.value;
             const charges = asker.built.charges;
             if (charges.len > 0 and !try starts.settle(asker.arena, &asker.built.circuit, charges, values)) return asker.refuse(.unsettled, control.card, "no volts were found that give the nodes the charge of the capacitors' 'ic', as with hundreds in series of very unlike sizes: give the nodes with .ic", .{});
-            row.start = .{ .initial = values };
+            row.start, row.charged = .{ .{ .initial = values }, charges.len > 0 };
         } else if (asker.initial.items.len != 0) {
             const held = try starts.last(asker.arena, asker.initial.items);
             row.start = .{ .operating_point = @intCast(asker.op.items.len) };

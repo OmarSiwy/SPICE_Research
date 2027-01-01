@@ -100,6 +100,8 @@ pub const Problem = struct {
     trace: f64 = assembly.loosen.trace,
     /// Whether the caller gave the start, and no operating point stands behind it.
     given: bool = false,
+    /// As `tran.Params.charged`.
+    charged: bool = false,
     /// Levels whose crossing by a node is an event of the run (`integrate.watch`).
     crossings: []const integrate.watch.Crossing,
     /// Consecutive steps iterated together.
@@ -215,7 +217,7 @@ pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem,
     const begun = try gpa.dupe(f64, problem.start);
     defer gpa.free(begun);
     assembly.loosen.loosen(context.circuit, problem.start, begun, 0, 1, problem.trace);
-    if (!try window.start(begun)) return .{ .refused = .device_state };
+    if (!try window.start(begun, problem.charged)) return .{ .refused = .device_state };
     try waveform.append(gpa, 0, problem.start, 0, 1);
     switch (context.backend) {
         .cpu => if (builtin.is_test and card_on_host != null) return onCard(.cpu, &window, context.pool, problem.lanes, context.worth, begun, last) else context.pool.run(window.owners, &window, Window(T).own),
@@ -390,7 +392,7 @@ fn Window(comptime T: type) type {
         /// Evaluates the start point on lane 0, publishes it as step 0 and
         /// gives every lane its first step. False when a device reads its
         /// committed state back.
-        fn start(window: *Self, values: []const f64) Allocator.Error!bool {
+        fn start(window: *Self, values: []const f64, charged: bool) Allocator.Error!bool {
             const context = window.context;
             const n: usize = context.system.unknown_count;
             const lane = &window.lanes[0];
@@ -398,6 +400,7 @@ fn Window(comptime T: type) type {
             @memcpy(point.x[0..n], values);
             assembly.seedLimits(context.circuit, context.layout, &lane.stage, point.x, context.pool);
             if (try window.readsState(lane, point.x)) return false;
+            assembly.startCharges(context.circuit, context.layout, &lane.stage, &.{charged}, context.pool, context.width);
             T.charges(context.system, &lane.stage, &lane.planes, point.x[0..n], point.charge, context.pool, context.width);
             @memcpy(point.carried, point.charge);
             window.charges.start(context.circuit, &lane.stage, point.x, context.pool, context.width);

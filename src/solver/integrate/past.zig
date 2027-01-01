@@ -21,6 +21,7 @@
 //!     - `pub fn discard(past: *const Past, lanes: []const bool, into: []f64) void`
 //!     - `pub fn predict(past: *const Past, factors: []const f64, lanes: []const bool, into: []f64, pool: *exec.Pool, width: exec.Width) void`
 //!     - `pub fn isFinite(past: *const Past, lane: usize) bool`
+//!     - `pub fn mover(past: *const Past, circuit: *const core.circuit.Circuit, lane: usize) ?core.UnknownId`
 //!     - `pub fn replace(past: *Past, lane: usize, values: []const f64, rates: []const f64) void`
 
 const std = @import("std");
@@ -139,6 +140,24 @@ pub const Past = struct {
             if (!std.math.isFinite(past.at[0][laneIndex(entry, lane, past.lane_count)])) return false;
         }
         return true;
+    }
+
+    /// The node of `circuit`, whose unknowns these are, that moved most from one to the next of the three accepted points lane `lane` still has; not one that a source
+    /// ties to ground, which moves and has its value. Null where none moved.
+    pub fn mover(past: *const Past, circuit: *const core.circuit.Circuit, lane: usize) ?core.UnknownId {
+        const at, const sources = .{ past.at, circuit.voltage_sources };
+        var most: f64 = 0;
+        var found: ?core.UnknownId = null;
+        for (0..circuit.nodeCount()) |node| {
+            const own = laneIndex(node, lane, past.lane_count);
+            const step = @max(@abs(at[1][own] - at[2][own]), @abs(at[2][own] - at[3][own]));
+            if (step <= most) continue;
+            const is_given = for (sources.plus, sources.minus) |plus, minus| {
+                if ((if (minus == core.circuit.ground) plus else if (plus == core.circuit.ground) minus else continue) == core.circuit.NodeId.from(node)) break true;
+            } else false;
+            if (!is_given) most, found = .{ step, .from(node) };
+        }
+        return found;
     }
 
     /// Makes lane `lane`'s new point and its rate those of `values` and

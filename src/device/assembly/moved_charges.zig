@@ -9,6 +9,7 @@
 //! Contents:
 //! - `pub const Which = enum`: the charges that hold a current, or all.
 //! - `pub fn carryCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, which: Which, lanes: []const bool) void`
+//! - `pub fn startCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, charged: []const bool, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn moveCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, step: []const f64, pool: *exec.Pool, width: exec.Width) void`
 
 const std = @import("std");
@@ -18,6 +19,7 @@ const exec = @import("exec");
 const device = @import("device");
 const planes = @import("stage.zig");
 const replay = @import("replay.zig");
+const run = @import("run.zig");
 const staging = device.staging;
 const laneIndex = core.lanes.laneIndex;
 const Circuit = core.circuit.Circuit;
@@ -26,6 +28,9 @@ const Stage = planes.Stage;
 
 /// Which charges `carryCharges` takes: those that hold a current by its transit time (`Properties.stores`), or all.
 pub const Which = enum { stored, all };
+
+/// More siemens than any part has: a junction of 1e-14 A has them from 1.1 V on.
+const siemens_most = 1e6;
 
 /// A displacement of a batch's columns by a step of the circuit's unknowns.
 const ByStep = struct {
@@ -75,6 +80,37 @@ pub fn carryCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, whic
         if (!record.limits or sites.count == 0) continue;
         if (stage.kept) |kept| if (kept.replays(index)) continue;
         for (lanes, stage.moved_lanes, 0..) |asked, moved, lane| if (asked and moved) moveLane(circuit, layout, stage, index, lane, .{ .iterate = stage.unknowns, .point = stage.limited, .sites = sites });
+    }
+}
+
+/// Behind the `linearize` at the start: in the lanes `charged`, which start at volts that capacitors alone were given (`tran.Params.charged`), gives every device that conducts
+/// more than `siemens_most` there the stored charges of its first iteration from zero volts, where its limiter leaves it. A free node starts at 0 V beside a charged
+/// capacitor, and a diode between them would begin with the transit time of 1e24 A and take the run to let go of it; ngspice has every device at 0 V there. What its
+/// capacitance holds on a line to those volts it keeps, and every gate all it has (docs/DECISIONS.md NL32, T21). Allocates nothing. Asserts one flag a lane.
+pub fn startCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, charged: []const bool, pool: *exec.Pool, width: exec.Width) void {
+    const lanes: usize = stage.lane_count;
+    assert(charged.len == lanes);
+    if (std.mem.findScalar(bool, charged, true) == null) return;
+    for (circuit.batches, layout.offsets, layout.staged, 0..) |batch, offsets, staged, index| {
+        const sites = storesOf(device.kindOf(batch));
+        if (sites.count == 0) continue;
+        const elements = @as(usize, offsets.instance_count) * lanes;
+        var found = false;
+        // Scalar: once a run.
+        for (0..elements) |element| {
+            if (!charged[element % lanes]) continue;
+            var most: f64 = 0;
+            for (staged.outputs, 0..) |output, number| if (output.plane == .g) {
+                most = @max(most, @abs(staging.column(f64, stage.cells, offsets.first_cell, offsets.instance_count, @intCast(number), stage.lane_count)[element]));
+            };
+            if (most <= siemens_most) continue;
+            found = true;
+            for (0..batch.terminal_count + batch.internal_count) |unknown| stage.limited[columnOf(offsets, unknown) * lanes + element] = 0;
+        }
+        if (!found) continue;
+        // The others stand where they stood.
+        run.linearize(batch, offsets, stage, .{ .first = 0, .end = elements }, .nothing, pool, layout.widthOf(index, width));
+        for (charged, 0..) |is_charged, lane| if (is_charged) moveLane(circuit, layout, stage, index, lane, .{ .iterate = stage.unknowns, .point = stage.limited, .sites = sites });
     }
 }
 
@@ -263,7 +299,7 @@ fn evaluateAt(circuit: Circuit, layout: Layout, stage: *Stage, x: []const f64, p
         stage.unknowns[at * stage.lane_count + lane] = value;
         stage.limited[at * stage.lane_count + lane] = value;
     };
-    @import("run.zig").linearize(circuit.batches[0], layout.offsets[0], stage, .{ .first = 0, .end = @as(usize, layout.offsets[0].instance_count) * stage.lane_count }, .nothing, pool, .w4);
+    run.linearize(circuit.batches[0], layout.offsets[0], stage, .{ .first = 0, .end = @as(usize, layout.offsets[0].instance_count) * stage.lane_count }, .nothing, pool, .w4);
 }
 
 /// Every staged charge of `stage` against `want`, within a hundredth of the

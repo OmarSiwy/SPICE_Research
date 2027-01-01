@@ -94,12 +94,12 @@ fn reported(arena: std.mem.Allocator, circuit: *const core.circuit.Circuit, para
 }
 
 /// Four inverters of the chain's cards, each loaded by what a card has no kernel for: a junction with a node behind its resistance, a PSP103 transistor with
-/// a node inside, one of BSIM4 that VerA's own code evaluates, and a current that follows the input, whose partials are constants.
-fn mixed(gpa: std.mem.Allocator, conducts: bool) !core.circuit.Circuit {
+/// a node inside, one of BSIM4 that VerA's own code evaluates, and a current that follows the input, whose partials are constants. The junction is of the kind `junction`.
+fn mixed(gpa: std.mem.Allocator, junction: device.Kind, conducts: bool) !core.circuit.Circuit {
     const sizes = [2]f64{ 0.4e-6, 0.8e-6 };
     var words: [6][]f64 = undefined;
     for (words[0..2], sizes, [_][]const device.Parameter{ shape.n, shape.p }) |*own, width, parameters| own.* = try device.prepare(gpa, .bsim4va, parameters, &.{ .{ .name = "w", .value = width }, .{ .name = "l", .value = 0.1e-6 } });
-    words[2] = try device.example(gpa, .diode_plain);
+    words[2] = try device.example(gpa, junction);
     words[3] = try device.example(gpa, .psp103_n);
     words[4] = try device.example(gpa, .bsim4va_bench);
     device.withoutKernel(.bsim4va, words[4]);
@@ -280,7 +280,7 @@ test "beside a card the host evaluates what has no image, and the steps stay the
     const memory = arena.allocator();
     const accuracy: core.Accuracy = .{};
     for ([_]bool{ true, false }) |conducts| {
-        var circuit = try mixed(testing.allocator, conducts);
+        var circuit = try mixed(testing.allocator, .diode_plain, conducts);
         defer circuit.deinit();
         var without: usize = 0;
         for (circuit.batches) |batch| without += @intFromBool(!windowed.card.hasImage(device.kindOf(batch)));
@@ -316,6 +316,43 @@ test "beside a card the host evaluates what has no image, and the steps stay the
         if (!exec.capability(.cuda).available()) continue;
         const there = try ranWith(memory, &circuit, params, .{ .linear = .held_factor, .evaluate = .cuda }, 1);
         try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(got.data), std.mem.sliceAsBytes(there.data));
+    }
+}
+
+test "a junction given far forward starts without the charge of its current, in the loop; a window and a card have it so or say that they find no first step" {
+    // Oracle: by hand. A rectifier of 5 us given 2.4 V would hold the coulombs of a million amperes, and with them the node there. Without them it has what its 25 pF hold on a line, 60 pC,
+    // and some twice that of the same line over its current's foot; and conducting it stands where so much is its current's: 1.8 Vt ln(q / (5 us 7 nA)), 0.35 to 0.41 V. The inverter beside it brings 2 pC in the whole run.
+    if (comptime !@import("fixtures/models/circuits.zig").has_images) return error.SkipZigTest;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const memory = arena.allocator();
+    var circuit = try mixed(testing.allocator, .diode_stored, true);
+    defer circuit.deinit();
+    const start = try memory.alloc(f64, circuit.unknown_count);
+    @memset(start, 0);
+    const held = 2;
+    start[held] = 2.4;
+    // And its inner node, which the loop alone sets behind its terminal (DN5).
+    for (circuit.batches) |batch| if (device.kindOf(batch) == .diode_stored) {
+        start[batch.internal(0, 0).index()] = 2.4;
+    };
+    const row = circuit.unknown_count + 1;
+    for ([_]plan.Overrides{ .{ .window = 1, .bypass = .none }, as_a_card, as_a_card }, 0..) |pins, way| {
+        errdefer std.debug.print("way {d}\n", .{way});
+        windowed.card_on_host = if (way == 2) std.math.maxInt(u32) else null;
+        defer windowed.card_on_host = null;
+        var params = paramsOf(start);
+        params.charged = true;
+        const report = try reported(memory, &circuit, params, pins, 1, false);
+        // A window begins no run anew (C12), and a card, which solves in single precision, found no first step from 1.6 V on before this rule either.
+        if (way == 0) try testing.expectEqual(.complete, report.statuses[0]);
+        const data = report.results[0].data;
+        for (1..data.len / row) |point| {
+            const volts = data[point * row + 1 + held];
+            errdefer std.debug.print("{d} V at {e}\n", .{ volts, data[point * row] });
+            // The node's own femtofarad goes into the junction through 0.04 ohm.
+            if (data[point * row] > 1e-14) try testing.expectApproxEqAbs(0.38, volts, 0.03);
+        }
     }
 }
 

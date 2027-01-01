@@ -1,6 +1,6 @@
 //! Suite: steps of a transient that a shorter one does not make easier: over junctions that store their current by a transit time and have no capacitance
-//! beside it.
-//! Cites: ngspice 47 `spicelib/devices/dio/dioload.c`, `bjt/bjtload.c`; docs/DECISIONS.md T20.
+//! beside it, switched on and begun from given volts.
+//! Cites: ngspice 47 `spicelib/devices/dio/dioload.c`, `bjt/bjtload.c`; docs/DECISIONS.md T20 and T21.
 //!
 //! Contents: tests only.
 
@@ -39,4 +39,26 @@ test "a switch hands its current to a junction that stores it by a transit time 
             try testing.expectApproxEqAbs(thermal * @log(current / case.saturation) + case.ohms * case.amperes, try valueAt(told.results[0], "v(x)", time), 2e-3);
         }
     };
+}
+
+test "under uic a junction given far forward starts without the charge of a current that nobody brought, and one given as it conducts with its own" {
+    // Oracle: ngspice 47 at reltol=1e-6 and a fiftieth of the step, where a run of ours at the same meets it in six digits: a capacitor of 10 V over a diode, a bipolar as one, and a coil. It has
+    // no charge in either at the start; ours began with 1e24 C and was 1.5 V off, or found no first step. And by hand a junction left alone, whose current is its charge over
+    // the transit time: its volts fall by Vt in each, from the first on.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_]struct { []const u8, f64, f64 }{
+        .{ "d1 out x dm\n.model dm d is=1e-13 tt=40n rs=0.3\n", 9.39298, 8.20311 },
+        .{ "d1 out x dm\n.model dm d is=1e-13 tt=40n\n", 9.39354, 8.19954 },
+        .{ "q1 out out x qn\n.model qn npn is=1e-15 bf=100 tf=40n\n", 9.27495, 8.22246 },
+    }) |case| {
+        if (std.mem.find(u8, case[0], "npn") != null and !@hasField(device.Kind, "gummel_poon")) continue;
+        errdefer std.debug.print("{s}", .{case[0]});
+        const told = try asks.answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ "far forward\n", case[0], "l1 x 0 1m\nc1 out 0 1u ic=10\n.tran 0.1u 20u uic\n" }));
+        try testing.expectEqual(.complete, told.statuses[0]);
+        try testing.expectApproxEqAbs(case[1], try valueAt(told.results[0], "v(x)", 0.2e-6), 2e-3);
+        try testing.expectApproxEqAbs(case[2], try valueAt(told.results[0], "v(out)", 19.99999e-6), 1e-3);
+    }
+    const own = try asks.answer(arena.allocator(), "its own\nd1 a 0 dm\nr1 a 0 1t\n.model dm d is=1e-14 tt=40n\n.ic v(a)=0.7\n.tran 0.2n 100n uic\n");
+    for ([_]f64{ 1e-9, 40e-9, 90e-9 }) |time| try testing.expectApproxEqAbs(0.7 - thermal * time / 40e-9, try valueAt(own.results[0], "v(a)", time), 1e-4);
 }
