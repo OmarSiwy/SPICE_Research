@@ -152,7 +152,7 @@ const trtol_chosen = 1;
 /// The periods that a circuit runs by itself before its start is looked for, in all: first none; the rounds that are given to each but the last, for a search that
 /// goes astray does so for as many as it gets; and how much longer than `trtol` lets them the steps are on the way.
 const behind = [_]u16{ 0, 10, 30 };
-const rounds_first = 12;
+const rounds_first = 8;
 const trtol_way = 8;
 
 /// How near a period's end comes to its start, in SPICE's tolerances, for the next move to be the last; and how near for none to be left to make: rounding.
