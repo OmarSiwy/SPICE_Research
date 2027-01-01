@@ -84,6 +84,8 @@ pub const Outline = struct {
     models: std.ArrayList(Model) = .empty,
     controls: std.ArrayList(Control) = .empty,
     globals: std.ArrayList(Key) = .empty,
+    /// Whether every node and current is kept whatever the deck's own `.save` cards name: one stands in a body.
+    keeps_all: bool = false,
     /// How the condition of each `.if` and `.elseif` that was asked turned out, in the deck's order: two walks of one deck with
     /// the same answers are the same outline.
     turns: std.ArrayList(bool) = .empty,

@@ -6,8 +6,10 @@
 //!
 //! Contents:
 //! - `pub const Extent = struct`: what one placing of a variant takes.
+//! - `pub const Sizes = struct`: what the circuit's own tables take.
 //! - `pub const ladder_mark`: the bytes that mark a node inside a line.
-//! - `pub fn measure(arena: Allocator, elaborator: *const Elaborator, variant: *const Variant, extents: []const Extent, touched: []bool) Allocator.Error!Extent`
+//! - `pub fn measure(arena: Allocator, elaborator: *Elaborator, variant: *const Variant, extents: []const Extent, touched: []bool) Allocator.Error!Extent`
+//! - `pub fn sizesOf(elaborator: *const Elaborator, extents: []Extent, counts: []u64) Sizes`
 //! - `pub fn terminalsOf(elaborator: *const Elaborator, placed: elaborate.Placed) u8`
 //! - `pub fn writtenOf(letter: u8, placed: elaborate.Placed) u32`
 
@@ -15,7 +17,9 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const engine = @import("device");
+const inside_of = @import("inside.zig");
 const elaborate = @import("elaborate.zig");
+const line_module = @import("line.zig");
 const outlines = @import("reader").outline;
 const templates = @import("reader").template;
 const Elaborator = elaborate.Elaborator;
@@ -34,6 +38,9 @@ pub const Extent = struct {
     /// Which of its ports an element inside touches.
     ports: []const bool = &.{},
 };
+
+/// The elements that are rows of the circuit's own tables, and the numbers of its sources' shapes.
+pub const Sizes = struct { resistors: u64 = 0, capacitors: u64 = 0, coils: u64 = 0, lines: u64 = 0, sources: u64 = 0, waveforms: u64 = 0 };
 
 /// The bytes of the name of a node inside a line, its element's not counted (`place.zig`).
 pub const ladder_mark = 7;
@@ -58,7 +65,7 @@ const Marks = struct {
 };
 
 /// The extent of `variant`, those of the variants it calls being known; `touched` gets the global nodes an element is at.
-pub fn measure(arena: Allocator, elaborator: *const Elaborator, variant: *const Variant, extents: []const Extent, touched: []bool) Allocator.Error!Extent {
+pub fn measure(arena: Allocator, elaborator: *Elaborator, variant: *const Variant, extents: []const Extent, touched: []bool) Allocator.Error!Extent {
     const template = variant.template;
     const files = &elaborator.outline.files;
     const calls = template.of('x');
@@ -99,9 +106,12 @@ pub fn measure(arena: Allocator, elaborator: *const Elaborator, variant: *const 
         extent.own += @intFromBool(is);
     }
     if (own.len == 0) extent.own = @intCast(named);
-    for (0..named) |node| {
-        if (own.len == 0 or own[node] != outlines.none) extent.bytes += template.spelling(files, @intCast(node)).len;
-    }
+    for (0..named) |node| if (own.len == 0 or own[node] != outlines.none) {
+        const word = template.spelling(files, @intCast(node));
+        extent.bytes += word.len;
+        if (own.len > 0 and std.mem.findScalar(u8, word, '.') != null and try inside_of.holds(elaborator, variant, word))
+            try elaborator.evaluator.notes.fault(files, .unsupported, template.named[node], "'{s}' is a node inside a call, and an element outside of it at one is not built: list it on the .subckt, or follow it by a formula", .{word});
+    };
     // A node of the reader's own for each current source, each current followed, each switch's control and each temperature.
     var inner: usize = 0;
     for ("ifhwws") |letter| {
@@ -124,8 +134,9 @@ pub fn measure(arena: Allocator, elaborator: *const Elaborator, variant: *const 
         inner += nodes;
         extent.bytes += nodes * (files.wordAt(place).len + ladder_mark);
     }
-    // Two for each current that a formula follows, one for each part of one.
+    // Two for each current that a formula follows, one for each part of one; a node inside a call is there already.
     for (variant.inner) |one| {
+        if (one.placed.card == outlines.none) continue;
         const count = 1 + @as(usize, @intFromBool(one.letter != 0));
         inner += count;
         extent.bytes += count * (files.wordAt(one.place).len + ladder_mark);
@@ -139,6 +150,50 @@ pub fn measure(arena: Allocator, elaborator: *const Elaborator, variant: *const 
     extent.ranks = own;
     extent.ports = ports;
     return extent;
+}
+
+/// How often each body is placed, `Extent.times`, and so how many elements each card takes, added to `counts`, and each table of the circuit.
+pub fn sizesOf(elaborator: *const Elaborator, extents: []Extent, counts: []u64) Sizes {
+    const order = elaborator.order.items;
+    extents[order[order.len - 1]].times = 1;
+    var sizes: Sizes = .{};
+    for (0..order.len) |back| {
+        const row = order[order.len - 1 - back];
+        const variant = &elaborator.variants.items[row];
+        const times = extents[row].times;
+        for (variant.template.of('x').tail) |tail| extents[variant.calls[tail]].times += times;
+        for (elaborate.device_letters) |letter| {
+            for (variant.template.of(letter).tail) |tail| {
+                const placed = variant.devices[letter - 'a'][tail];
+                counts[placed.card] += times;
+                if (placed.lead != outlines.none) counts[placed.lead] += times;
+            }
+        }
+        for (variant.inner) |one| if (one.placed.card != outlines.none) {
+            counts[one.placed.card] += times;
+        };
+        if (variant.coupled.count > 0) {
+            counts[variant.coupled.wire] += times * variant.coupled.count;
+            counts[variant.coupled.source] += times * (variant.coupled.shares.len + if (variant.coupled.is_tight) 0 else variant.coupled.count);
+        }
+        for (variant.template.of('u').tail) |tail| {
+            const line = &variant.ladders[tail];
+            sizes.resistors += times * 2 * line.steps;
+            if (line.diodes.len == 0) sizes.capacitors += times * line.nodes();
+            for (line.diodes, 1..) |card, step| counts[card] += times * @as(u64, if (step == line.steps) 1 else 2);
+        }
+        // A current source is a voltage source and what it drives.
+        sizes.sources += times * variant.currents.len;
+        for (variant.drivers) |driver| counts[driver.card] += times;
+        for (variant.carried) |list| for (list) |placed| if (placed.card != outlines.none) {
+            counts[placed.card] += times;
+        };
+        for (variant.currents) |source| sizes.waveforms += times * if (source.shape) |shape| shape.parameterCount() else 0;
+        for (line_module.letters) |letter| sizes.lines += times * variant.template.of(letter).place.len;
+        for ("rclv", [_]*u64{ &sizes.resistors, &sizes.capacitors, &sizes.coils, &sizes.sources }) |letter, size| size.* += times * variant.template.of(letter).place.len;
+        for (variant.sources) |source| sizes.waveforms += times * if (source.shape) |shape| shape.parameterCount() else 0;
+    }
+    return sizes;
 }
 
 /// How many terminals the model of an element has.

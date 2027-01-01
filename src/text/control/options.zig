@@ -1,7 +1,8 @@
 //! What a deck says before there is a circuit: its options, its temperature,
 //! and of its analysis cards what the circuit has to be made for, in; the
 //! settings it is made under and the core's own options out.
-//! Cites: ngspice 47 `spicelib/analysis/cktsopt.c` (the names); HSPICE's names for four of them.
+//! Cites: ngspice 47 `spicelib/analysis/cktsopt.c` (the names); HSPICE's names for four of them; ESpice
+//! `src/frontend/analysis_options.zig` (which of ngspice's the language has).
 //!
 //! Contents:
 //! - `pub const Asked = struct`: what the options say.
@@ -44,6 +45,19 @@ pub const Asked = struct {
 
 /// The options this reader looks at itself; the core's own are the fields of `core.Accuracy`.
 const Option = enum { scale, temp, tnom, wnflag, rshunt, gshunt, cshunt, delmax, maxord, xmu, fold };
+
+/// Options of ngspice's that change an answer, which ESpice does not have either, and what does the same. Nothing is changed by a zero.
+const unbuilt = [_][2][]const u8{
+    .{ "defw", "write 'w=' on each transistor" },
+    .{ "defl", "write 'l=' on each transistor" },
+    .{ "defad", "write 'ad=' on each transistor" },
+    .{ "defas", "write 'as=' on each transistor" },
+    .{ "rseries", "put a resistor in series with each coil" },
+    .{ "diode_rser", "write 'rs=' on the .model of each diode" },
+    .{ "diode_cj0", "write 'cjo=' on the .model of each diode" },
+    .{ "ramptime", "let each source begin with a ramp of its own" },
+    .{ "badmos3", "without it level 3 is ngspice's corrected one" },
+};
 
 /// Reads the option and temperature cards, and the step and end of the first
 /// transient. An option nothing here reads is named once and set aside.
@@ -126,6 +140,13 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
                 continue;
             }
             const settings = &asked.settings;
+            const missing = for (unbuilt) |row| {
+                if (std.mem.eql(u8, name, row[0])) break row;
+            } else null;
+            if (missing) |row| {
+                if (item.key == 0 or try evaluator.value(cursor) != 0) return evaluator.refuse(.unsupported, item.place, "option '{s}' is ngspice's, would change the answer and is not built: {s}", .{ row[0], row[1] });
+                continue;
+            }
             if (item.key != 0) {
                 if (std.meta.stringToEnum(Option, name)) |known| {
                     const value = try evaluator.value(cursor);
@@ -152,6 +173,7 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
         // A value inside a device is asked for by the device's name.
         .save, .probe, .print, .measure, .four, .fft => {
             asked.saves = asked.saves or control.kind == .save;
+            asked.currents = asked.currents or evaluator.outline.keeps_all;
             while (cursor.peek() != 0) : (cursor.at += 1) {
                 const rest = cursor.text[cursor.at..cursor.end];
                 switch (rest[0]) {
@@ -191,9 +213,10 @@ fn accuracy(evaluator: *Evaluator, cursor: *Cursor, into: *core.Accuracy, writte
     return false;
 }
 
-/// Options that change no answer here: the solver ngspice is told to use, what it prints.
+/// Options that change no answer here: the solver ngspice is told to use, what it prints; `noopac`, which leaves out the operating point of a
+/// linear circuit alone; and `seed`, which `passes.zig` reads.
 fn isSettled(name: []const u8) bool {
-    for ([_][]const u8{ "klu", "sparse", "numdgt", "nopage", "noacct", "acct", "list", "node", "nomod", "opts", "post", "probe", "ingold", "filetype" }) |known| {
+    for ([_][]const u8{ "klu", "sparse", "numdgt", "nopage", "noacct", "acct", "list", "node", "nomod", "opts", "post", "probe", "ingold", "filetype", "noopac", "seed" }) |known| {
         if (std.mem.eql(u8, known, name)) return true;
     }
     return false;

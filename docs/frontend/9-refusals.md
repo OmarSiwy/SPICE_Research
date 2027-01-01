@@ -4,7 +4,7 @@ The reader never leaves something out in silence. What it cannot run it refuses,
 
 ```text
 amp.sp:14: refused: no .model is called this
-amp.sp:22: warning: option 'seed' is not read
+amp.sp:22: warning: option 'convstep' is not read
 ```
 
 It goes on after a fault, so one run tells you of all of them. `circuit-spice` then ends with 2.
@@ -18,6 +18,10 @@ It goes on after a fault, so one run tells you of all of them. `circuit-spice` t
 | no .subckt is called this | the same; or the call lists a parameter without its `=` |
 | this call names 4 nodes and its subcircuit 5 | a node forgotten on the `X` card |
 | no parameter is called 'x' | defined in another subcircuit, or misspelled |
+| no variable of the environment and no '~' is read in a path | `$PDK_ROOT/...` in an `.include` or a `.lib`: write the path out |
+| 'x1.n' is a node inside a call, and an element outside of it ... | list the node on the `.subckt` and on the call |
+| option 'defw' is ngspice's, would change the answer and is not built | the message says what to write instead |
+| a second value: '4k7' is 4k and a 7 to ngspice and 4.7k to others | write `4.7k` |
 | this build has no model 'gummel_poon' | build with `-Dmodels=all`, or name it |
 | 'x' of an R is not read; 'x' is no parameter of mos1 | a key this element does not have |
 | an .if of this file has no .endif in it | they must stand in one file |
@@ -102,7 +106,7 @@ Of several values on one `.param` card, `.param b=1 a=b * 2`, the second ends at
 - The small signal of `sqrt(x)` where `x` is exactly 0 is 0 here and 1e32 in ngspice; by hand it is infinite.
 - A pulse that begins sooner than the first step of a long run ends, 1 ns after the start of 20 s for one, is run here. ngspice steps over it and says nothing: its source stands at the first value all the way.
 - `.step` is ESpice's; ngspice has no such card.
-- Statistical functions give their nominal value, but under an `.mc`. Its numbers are not ngspice's, only their spread is: a run is the same on any number of threads, alone or among others.
+- Statistical functions give their nominal value, but under an `.mc` or with `.option seed=`. Its numbers are not ngspice's, only their spread is: a run is the same on any number of threads, alone or among others.
 - A `.param` with a random function is drawn once a run, so all that use it move together. ngspice draws anew at every use: with SkyWater's process variation on, two equal transistors on one chip are uncorrelated there (-0.04 over 200 runs), and a current mirror looks far worse than it is.
 - `.end` does not end the deck: cards after it are read, as in ngspice.
 - Results named `i(...)` exist for V, L, E and H.

@@ -5,7 +5,7 @@
 //! everything, and a large circuit asks for its factor again at every point
 //! anyway.
 //! Cites: ESpice `docs/using/reference.md` (`.step`: the first card moves
-//! slowest; `.temp`); ngspice 47 `spicelib/analysis/dctrcurv.c` (`.dc` of a
+//! slowest; `.temp`; `.option seed`, which draws a deck's numbers once without a Monte Carlo); ngspice 47 `spicelib/analysis/dctrcurv.c` (`.dc` of a
 //! source, of a resistor, of `temp`, and one sweep inside another).
 //!
 //! Contents:
@@ -68,7 +68,7 @@ pub const Pass = struct {
     at: f64 = 0,
     /// What the `.step` cards put into the names of its plots: `rl=1000, temp=85`.
     label: []const u8 = "",
-    /// Its numbers, where it is a run of a Monte Carlo; and the row of the card that asks for one.
+    /// Its numbers, where it is a run of a Monte Carlo, or where the deck's options have a seed; and the row of the card that asks for one.
     draw: ?Draw = null,
     scatter: u32 = outlines.none,
     /// Of a point of a search, which is no run of the deck's own.
@@ -181,13 +181,17 @@ pub fn whole(evaluator: *Evaluator, deck: anytype, combinations: []const Pass) E
     const controls = evaluator.outline.controls.items;
     var steps: std.ArrayList(Pass) = .empty;
     try steps.appendSlice(arena, combinations);
+    const seed = try seedOf(evaluator);
+    if (seed) |given| for (steps.items) |*step| {
+        step.draw = .{ .seed = given, .run = 0 };
+    };
     for (controls, 0..) |control, row| if (control.kind == .scatter and combinations[0].asks(.scatter)) {
         const before = steps.items;
-        if (before.len > 0 and before[0].draw != null) return evaluator.refuse(.form, control.card, "a second .mc", .{});
+        if (before.len > 0 and before[0].scatter != outlines.none) return evaluator.refuse(.form, control.card, "a second .mc", .{});
         steps = .empty;
         for (before) |outer| {
             var within = try deck.under(arena, evaluator.notes, outer);
-            const told = try scatterOf(&within.evaluator, control);
+            const told = try scatterOf(&within.evaluator, control, seed orelse 1);
             if (steps.items.len + @as(u64, told.runs) > passes_max) return evaluator.refuse(.form, control.card, "more than {d} runs of the deck", .{passes_max});
             for (0..told.runs) |k| {
                 var pass = outer;
@@ -228,10 +232,26 @@ pub fn whole(evaluator: *Evaluator, deck: anytype, combinations: []const Pass) E
 
 // ---- private ----
 
-/// `.mc runs [sigma] [seed=n] [first=n]`: how many runs, and the first of them.
-fn scatterOf(evaluator: *Evaluator, control: Control) Error!struct { runs: u32, first: Draw } {
+/// What `.option seed=n` says, the last of them; null for none. ngspice's `seed=random` is another number at each run, and 1 here, as in ESpice.
+fn seedOf(evaluator: *Evaluator) Error!?u64 {
+    var seed: ?u64 = null;
+    for (evaluator.outline.controls.items) |control| if (control.kind == .option) {
+        var cursor = evaluator.outline.files.at(control.rest);
+        while (cursor.item()) |item| : (cursor.skipUnbroken()) {
+            if (item.key != comptime names.of("seed")) continue;
+            var ahead = cursor;
+            const value = if (ahead.name() == comptime names.of("random")) 1 else try evaluator.value(&cursor);
+            if (!(value >= 0 and value <= std.math.maxInt(u32)) or value != @trunc(value)) return evaluator.refuse(.value, item.place, "a seed is a whole number from 0 on, or 'random'", .{});
+            seed = @intFromFloat(value);
+        }
+    };
+    return seed;
+}
+
+/// `.mc runs [sigma] [seed=n] [first=n]`, by `seed` where it says none: how many runs, and the first of them.
+fn scatterOf(evaluator: *Evaluator, control: Control, seed: u64) Error!struct { runs: u32, first: Draw } {
     var cursor = evaluator.outline.files.at(control.rest);
-    var draw: Draw = .{ .run = 0 };
+    var draw: Draw = .{ .seed = seed, .run = 0 };
     var runs: u32 = 0;
     var numbers: usize = 0;
     while (cursor.item()) |item| {

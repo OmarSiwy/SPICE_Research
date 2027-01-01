@@ -28,7 +28,7 @@
 //!     - `pub fn noneLeft(evaluator: *Evaluator, cursor: *Cursor) Error!void`
 //!     - `pub fn parameter(evaluator: *Evaluator, name: Key, place: Place) Error!f64`
 //!     - `pub fn movesIn(evaluator: *Evaluator, frame: *Frame, name: Key, place: Place) Error!bool`
-//!     - `pub fn knowsModel(evaluator: *const Evaluator, name: Key) bool`
+//!     - `pub fn knowsModel(evaluator: *const Evaluator, name: Key) bool`, `pub fn knowsParameter(evaluator: *const Evaluator, name: Key) bool`
 //!     - `pub fn enter(evaluator: *Evaluator, frame: *Frame) Caller`
 //!     - `pub fn leave(evaluator: *Evaluator, caller: Caller) void`
 //!     - `pub fn refuse(evaluator: *const Evaluator, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Error`
@@ -268,6 +268,15 @@ pub const Evaluator = struct {
             if (frame.scope != outlines.none and evaluator.outline.scopes.items[frame.scope].models.contains(name)) return true;
         }
         return false;
+    }
+
+    /// Whether `name` is a parameter to the evaluator's frame.
+    pub fn knowsParameter(evaluator: *const Evaluator, name: Key) bool {
+        var at: ?*Frame = evaluator.frame;
+        while (at) |frame| : (at = frame.up) {
+            if (frame.scope != outlines.none and evaluator.outline.scopes.items[frame.scope].parameters.contains(name)) return true;
+        }
+        return name == comptime names.of("temper");
     }
 
     /// Reads in the names of `frame` from here on, until `leave` is given what

@@ -182,12 +182,15 @@ const Walker = struct {
         switch (meaning) {
             .ask => |kind| {
                 if (!reading.* or !walker.isReading()) return;
+                // `.temp=27` is `.temp 27`, in ESpice and in ngspice.
+                _ = cursor.take('=');
                 const control: Control = .{ .kind = kind, .card = card, .rest = cursor.place() };
                 if (walker.scope == 0) {
                     try walker.outline.controls.append(walker.arena, control);
                     return if (kind == .dc or kind == .ac or kind == .tran) walker.search(control, &cursor);
                 }
                 if (kind == .initial or kind == .nodeset) return walker.outline.scopes.items[walker.scope].starts.append(walker.arena, control);
+                if (kind == .save) return walker.keepAll(card, &cursor);
                 return walker.refuse(.unsupported, card, "'{s}' inside a subcircuit", .{word});
             },
             .structure => |what| switch (what) {
@@ -203,6 +206,15 @@ const Walker = struct {
                 },
             },
         }
+    }
+
+    /// A `.save` in a body, which names nodes of each of its calls: all there is holds them.
+    fn keepAll(walker: *Walker, card: Place, cursor: *Cursor) Error!void {
+        while (cursor.peek() != 0) : (cursor.at += 1) {
+            if (cursor.text[cursor.at] == '@') return walker.refuse(.unsupported, card, "a value inside a device is saved outside of the subcircuit, by its path: '.save @m.x1.m1[gm]'", .{});
+        }
+        walker.outline.keeps_all = true;
+        try walker.notes.once(&walker.outline.files, .ignored, card, "a .save inside a subcircuit is not read call by call: every node and current is kept, those it names among them; '.save v(x1.out)' outside of it keeps one alone");
     }
 
     /// Ends `control`, whose words are at the cursor, before a `sweep optimize=` on it, which becomes a card of its own.
@@ -367,14 +379,17 @@ const Walker = struct {
 
     /// Reads the file `path` names, from the folder of the file that names it.
     fn include(walker: *Walker, card: Place, path: []const u8, section: Key) Error!void {
-        if (path.len == 0) return walker.refuse(.form, card, "a file is not named", .{});
+        // Behind a blank a `$` opens a comment, and the path is empty.
+        const named = if (path.len > 0) path else walker.lineOf(card);
+        const told = if (std.mem.findAny(u8, named, "$~") != null) ": no variable of the environment and no '~' is read in a path, write it out" else "";
+        if (path.len == 0) return walker.refuse(.form, card, "a file is not named{s}", .{told});
         if (walker.depth == depth_max) return walker.refuse(.file, card, "files are inside each other more than {d} deep", .{depth_max});
         const files = &walker.outline.files;
         const folder = std.fs.path.dirname(files.rows.items[card.file].path) orelse ".";
         const whole = try std.fs.path.resolveAlloc(walker.arena, &.{ folder, path });
         const row = files.open(walker.arena, walker.io, walker.pool, whole) catch |err| switch (err) {
             error.OutOfMemory => return error.OutOfMemory,
-            else => return walker.refuse(.file, card, "'{s}' cannot be read: {t}", .{ whole, err }),
+            else => return walker.refuse(.file, card, "'{s}' cannot be read: {t}{s}", .{ whole, err, told }),
         };
         walker.depth += 1;
         defer walker.depth -= 1;
@@ -384,6 +399,12 @@ const Walker = struct {
             walker.scope = scope;
             return walker.refuse(.structure, card, "'{s}' opens a subcircuit it does not end, or ends one it did not open", .{whole});
         }
+    }
+
+    /// The line that `place` is on, from there.
+    fn lineOf(walker: *const Walker, place: Place) []const u8 {
+        const row = walker.outline.files.rows.items[place.file];
+        return std.mem.sliceTo(row.text[place.at .. row.bytes + 1], '\n');
     }
 
     fn choose(walker: *Walker, what: Card, card: Place, cursor: *Cursor) Error!void {

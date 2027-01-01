@@ -6,7 +6,7 @@ A transistor card says where the device stands and how large it is. How it behav
 .model name type (parameter=value ...)
 ```
 
-The parentheses may be left out, and so may every parameter: the model has defaults.
+The parentheses may be left out, and so may every parameter: the model has defaults. A maker's words, `mfg=Vishay`, are left out with a warning; where the model takes a number a word is a parameter's name, and refused if there is none.
 
 ```spice
 Diode: its forward voltage

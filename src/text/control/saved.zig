@@ -34,7 +34,7 @@ pub const Saved = struct { column: []const u8, place: @import("reader").cursor.P
 pub fn read(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, bool } {
     var list: std.ArrayList(Saved) = .empty;
     var inside: std.StringHashMapUnmanaged(void) = .empty;
-    var all = false;
+    var all = evaluator.outline.keeps_all;
     var names_some = false;
     for (evaluator.outline.controls.items) |control| if (control.kind == .save or control.kind == .probe or control.kind == .print or control.kind == .measure) {
         var cursor = evaluator.outline.files.at(control.rest);

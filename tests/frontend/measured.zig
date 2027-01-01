@@ -1,6 +1,6 @@
 //! Suite: the formulas of `.meas` and of `par()`. Cards in; that they are worth what a `.param` and a source's formula of the same
 //! numbers are, and what is said of one that is not.
-//! Cites: docs/DECISIONS.md NL44; ngspice 47's manual, 11.4.
+//! Cites: docs/DECISIONS.md NL45; ngspice 47's manual, 11.4.
 //!
 //! Contents: tests only.
 

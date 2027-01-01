@@ -418,7 +418,7 @@ pub const Asker = struct {
     }
 
     fn sourceCalled(asker: *Asker, called: @import("reader").cursor.Called) Error!@FieldType(Row("ac"), "source") {
-        for (asker.built.names.sources, 0..) |named, row| if (std.ascii.eqlIgnoreCase(named.name, called.word)) return .from(row);
+        for (asker.built.names.sources, 0..) |named, row| if (std.ascii.eqlIgnoreCase(named.name, naming.unlettered(called.word))) return .from(row);
         return asker.refuse(.unknown, called.at, "no source is called '{s}'", .{called.word});
     }
 

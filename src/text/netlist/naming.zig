@@ -10,6 +10,7 @@
 //! - `pub const Names = struct`: what the deck calls the elements the core numbers.
 //!     - `pub fn of(all: *const Names, called: []const u8) ?Part`
 //!     - `pub fn find(all: *const Names, arena: Allocator, asked: []const []const u8) Allocator.Error![]const ?[2]u32`
+//! - `pub fn unlettered(name: []const u8) []const u8`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -98,10 +99,7 @@ pub const Names = struct {
         @memset(found, null);
         var rows: Asked = .{};
         for (asked, firsts, 0..) |name, *first, row| {
-            const leaf = if (std.mem.findScalarLast(u8, name, '.')) |point| point + 1 else 0;
-            // Only a call's name goes before a point, and that starts with an 'x'.
-            const lettered = leaf > 2 and name[1] == '.' and name[0] != 'x' and leaf < name.len and name[0] == name[leaf];
-            first.* = try rows.put(arena, if (lettered) name[2..] else name, @intCast(row));
+            first.* = try rows.put(arena, unlettered(name), @intCast(row));
         }
         var left = rows.rows.count();
         walk: for (all.devices, 0..) |batch, at| for (batch, 0..) |known, instance| {
@@ -115,3 +113,11 @@ pub const Names = struct {
         return found;
     }
 };
+
+/// `name`, in letters of any size, as a path and a name alone: `x1.v2` of `v.x1.v2`, which is how ngspice and ESpice write an element inside a call.
+pub fn unlettered(name: []const u8) []const u8 {
+    const leaf = if (std.mem.findScalarLast(u8, name, '.')) |point| point + 1 else 0;
+    // Only a call's name goes before a point, and that starts with an 'x'.
+    const is_lettered = leaf > 2 and name[1] == '.' and std.ascii.toLower(name[0]) != 'x' and leaf < name.len and std.ascii.toLower(name[0]) == std.ascii.toLower(name[leaf]);
+    return if (is_lettered) name[2..] else name;
+}

@@ -70,7 +70,9 @@ pub fn next(evaluator: *Evaluator, cursor: *Cursor) Error!?Pair {
     if (cursor.peek() == 0) return null;
     const form = "this card is 'v(node)=value ...'";
     const start = cursor.place();
-    if (cursor.name() != (comptime names.of("v")) or !cursor.take('(')) return evaluator.refuse(.form, start, form, .{});
+    const first = cursor.name();
+    if (first == comptime names.of("all")) return evaluator.refuse(.unsupported, start, "'all' is not read: a node is given its volts by its name, and " ++ form, .{});
+    if (first != (comptime names.of("v")) or !cursor.take('(')) return evaluator.refuse(.form, start, form, .{});
     const at = cursor.nextPlace();
     const word = cursor.word();
     if (!cursor.take(')') or !cursor.take('=')) return evaluator.refuse(.form, start, form, .{});

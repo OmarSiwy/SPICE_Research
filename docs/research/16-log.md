@@ -15,6 +15,9 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | open: the step behind a corner is judged by the long one before it, as in ngspice | where a second node follows a fast fall late, 8 of 100 periods are 1 to 4% off, for 23 | DECISIONS T26 |
 | in (meas-formula): `.meas` and `par()` are read by the deck's own evaluator | every function, comparison, `? :` and `.func`, to the last bit what a `.param` gives; 75 lines of a second reader gone. A `par()` at a million points: 21 instructions more a sample, 1.08 of its own work, 0.7% of a run of four elements | DECISIONS NL45, `tests/frontend/measured.zig` |
 | found beside it, ngspice's: `max(x)` of one argument is the greater of `x` and 1, `min(x)` the lesser | not taken: refused here, for 0.5 would become 1 without a word; `tran/meas_param_expr.sp` is refused by it alone | DECISIONS NL45 |
+| in (small-words): six spellings that ESpice and ngspice both read, and names inside a call in formulas | of fourteen asked of both; eight are ngspice's alone and refused in words | DECISIONS NL46, `tests/frontend/words.zig` |
+| fault, mended: `.option defw=10u` and eight more gave a wrong number with a warning | -0.1 mA for -1; ESpice reads none, so the deck is refused by the option's name | DECISIONS NL46 |
+| fault, mended by a refusal: an element outside of a call at a node inside it stood at another node of the same name, in silence | `e1 c 0 x1.m 0 2` ended "singular", `r7 x1.m 0 1k` ran; joined as in ngspice it takes some 50 lines | open; DECISIONS NL46 |
 
 ## 31 December 2026
 

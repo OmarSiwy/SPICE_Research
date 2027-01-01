@@ -24,6 +24,7 @@ const Cursor = @import("reader").cursor.Cursor;
 const Place = @import("reader").cursor.Place;
 const Error = @import("reader").notes.Notes.Error;
 const Evaluator = @import("reader").expression.Evaluator;
+const unlettered = @import("netlist").naming.unlettered;
 
 /// What ngspice calls the plot of a noise's totals.
 pub const totals_plot = "Integrated Noise";
@@ -39,9 +40,9 @@ pub fn width(result: Result) usize {
     return if (result.is_complex) 2 else 1;
 }
 
-/// The column of node or source `name`: `v(out)`, `i(vdd)`, in small letters.
+/// The column of node or source `name`: `v(out)`, `i(vdd)`, in small letters; of `i(v.x1.v2)` it is `i(x1.v2)`.
 pub fn columnOf(arena: Allocator, letter: u8, name: []const u8) Allocator.Error![]const u8 {
-    const made = try arena.print("{c}({s})", .{ letter, name });
+    const made = try arena.print("{c}({s})", .{ letter, if (letter == 'i') unlettered(name) else name });
     return std.ascii.lowerString(made, made);
 }
 

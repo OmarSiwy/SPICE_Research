@@ -118,7 +118,7 @@ Read and ignored: `.end .title .print .plot .graph .width .protect .unprotect .c
 | Name | |
 |---|---|
 | `v(node)`, `v(x1.node)` | a voltage, inside a call with its path |
-| `i(v1)`, `i(l1)`, `i(e1)`, `i(h1)` | the current that enters the first node |
+| `i(v1)`, `i(l1)`, `i(e1)`, `i(h1)`, `i(x1.v1)` | the current that enters the first node; a card may say `i(v.x1.v1)` too |
 | `time`, `frequency` | the axis of `.tran`, and of `.ac` and `.noise` |
 | `v(v-sweep)`, `i(i-sweep)`, `temp-sweep`, `res-sweep`, the parameter's name | the axis of a `.dc` |
 | `onoise_spectrum`, `inoise_spectrum`; `onoise_total`, `inoise_total` | `.noise` |

@@ -22,6 +22,7 @@
 //!     - `pub fn add(cards: *Cards, model: *const Model, geometry: []const device.Parameter, place: Place) Allocator.Error!u32`
 //!     - `pub fn prepare(cards: *Cards, gpa: Allocator, pool: *exec.Pool, evaluator: *const Evaluator) Error!void`
 //!     - `pub fn countsItself(cards: *Cards, gpa: Allocator, model: *const Model) Allocator.Error!bool`
+//!     - `pub fn has(cards: *Cards, gpa: Allocator, kind: device.Kind, name: []const u8) Allocator.Error!bool`
 //!     - `pub fn release(cards: *Cards, gpa: Allocator) void`
 //! - `pub fn differing(one: []const f64, other: []const f64, room: *[held_words_max]u16) []const u16`: where two cards differ.
 
@@ -47,6 +48,7 @@ const Key = names.Key;
 const Place = cursors.Place;
 const Error = Notes.Error;
 const Reached = @import("reached.zig").Reached;
+const left_out = @import("left_out.zig");
 
 /// A `.model` card evaluated: its letter, the engine's model for it (null for
 /// a resistor's, a capacitor's or a coil's, which the reader computes with), its values
@@ -222,6 +224,7 @@ pub const Cards = struct {
         var version: f64 = 4.8;
         var released = false;
         const from = evaluator.notedCount();
+        var words: std.ArrayList(left_out.Worded) = .empty;
         while (true) {
             const item = cursor.item() orelse break;
             if (item.key == 0) {
@@ -233,7 +236,7 @@ pub const Cards = struct {
                 };
                 if (kind.letter == 'o' and models.manners.has(names.spelled(&names.of(flag)))) continue;
                 if (flag.len == 0 or !std.ascii.isAlphabetic(flag[0])) return evaluator.refuse(.form, item.place, "a value without a name", .{});
-                return evaluator.refuse(.unsupported, item.place, "'{s}' in a .model is not read", .{flag});
+                return evaluator.refuse(.unsupported, item.place, "'{s}' in a .model is not read: 'name=value' gives a parameter its value", .{flag});
             }
             // Which release of ngspice's own code to run: BSIM3's card asks, and `inUnits`. `3.2.4` is 3.24.
             if (item.key == comptime names.of("version")) {
@@ -244,11 +247,16 @@ pub const Cards = struct {
                 cursor.skipUnbroken();
                 continue;
             }
-            const value = try evaluator.value(&cursor);
-            if (item.key == comptime names.of("level")) level = value;
             // Cut here, not read as a word: 0.3% of reading a deck of cards.
             const spelled = outline.files.at(item.place);
             const end = std.mem.findAnyPos(u8, spelled.text[0..spelled.end], spelled.at, " \t\r\n=").?;
+            if (left_out.wordAt(evaluator, cursor)) |word_at| {
+                try words.append(cards.arena, .{ .name = spelled.text[spelled.at..end], .at = word_at });
+                cursor.skipUnbroken();
+                continue;
+            }
+            const value = try evaluator.value(&cursor);
+            if (item.key == comptime names.of("level")) level = value;
             try list.append(cards.arena, .{ .name = spelled.text[spelled.at..end], .value = value });
             evaluator.becomes(.{ .parameter = spelled.text[spelled.at..end] }, 0);
         }
@@ -290,24 +298,25 @@ pub const Cards = struct {
             const sign = if (kind.polarity != null or list.items[0].value < 0) models.polarityOf(name) else null;
             if (sign) |parameter| list.items[0].name = parameter else if (list.items[0].value > 0) made.parameters = list.items[1..] else return evaluator.refuse(.unsupported, card, "'{s}' has no {s}", .{ name, word });
             // Its LEVEL chose the model; these two read it themselves.
-            if (!passive.isIn(&.{ "diode", "mesa" }, name)) made.parameters = dropped(made.parameters, "level");
+            if (!passive.isIn(&.{ "diode", "mesa" }, name)) made.parameters = left_out.without(made.parameters, "level");
             if (!models.isShaped(name) and made.worth("m") != null) {
                 try evaluator.notes.warn(&outline.files, .ignored, card, "'m' on a .model is left out, as ngspice does: devices side by side are an element's to count", .{});
-                made.parameters = dropped(made.parameters, "m");
+                made.parameters = left_out.without(made.parameters, "m");
             }
             for (made.parameters) |*parameter| parameter.name = models.synonymOf(name, parameter.name) orelse parameter.name;
             for (models.unread) |row| if (std.mem.eql(u8, row[0], name) and made.worth(row[1]) != null) {
                 try evaluator.notes.warn(&outline.files, .ignored, card, "'{s}' of this .model is left out, as ngspice does{s}", .{ row[1], row[2] });
-                made.parameters = dropped(made.parameters, row[1]);
+                made.parameters = left_out.without(made.parameters, row[1]);
             };
             if (!cards.noise) for (models.noisy) |row| {
-                if (std.mem.eql(u8, row[0], name)) made.parameters = dropped(made.parameters, row[1]);
+                if (std.mem.eql(u8, row[0], name)) made.parameters = left_out.without(made.parameters, row[1]);
             };
             if (version < 4.6 and std.mem.eql(u8, name, "bsim4va")) try cards.asBefore46(made);
             models.inUnits(name, version, made.parameters);
             if (std.mem.eql(u8, name, "bsim4va")) if (made.unlikeVersion(version)) |what| try evaluator.notes.once(&outline.files, .ignored, card, what);
-            if (released and std.mem.eql(u8, name, "bsim3")) made.parameters = try ofRelease(cards, evaluator, &outline.files, card, made.parameters, version);
+            if (released and std.mem.eql(u8, name, "bsim3")) made.parameters = try left_out.ofRelease(cards, evaluator, &outline.files, card, made.parameters, version);
         } else made.parameters = try passive.heard(evaluator, kind.letter, made.parameters, card);
+        if (words.items.len > 0) try left_out.tell(cards, evaluator, made, words.items);
         if (Reached.behind(evaluator)) |reached| if (made.kind != null) try reached.toModel(from, made, version);
         made.hash = hashOf(if (made.kind) |engine| @backingInt(engine) else 0, made.parameters);
         // A model that moves is no other of the same values: its first entry is its own.
@@ -442,16 +451,16 @@ pub const Cards = struct {
     /// divides by the oxide twice before `ud` counts, so that it does nothing there (`b4v5ld.c`).
     fn asBefore46(cards: *Cards, made: *Model) Allocator.Error!void {
         const form = made.worth("mobmod") orelse 0;
-        if (form > 2) made.parameters = dropped(made.parameters, "mobmod");
+        if (form > 2) made.parameters = left_out.without(made.parameters, "mobmod");
         if (form == 2) {
-            made.parameters = dropped(made.parameters, "ud");
+            made.parameters = left_out.without(made.parameters, "ud");
         } else if (made.worth("ud") == null) {
             made.parameters = try std.mem.concat(cards.arena, device.Parameter, &.{ made.parameters, &.{.{ .name = "ud", .value = 1e14 }} });
         }
     }
 
     /// Whether the model `kind` has a parameter `name`.
-    fn has(cards: *Cards, gpa: Allocator, kind: device.Kind, name: []const u8) Allocator.Error!bool {
+    pub fn has(cards: *Cards, gpa: Allocator, kind: device.Kind, name: []const u8) Allocator.Error!bool {
         const entry = try cards.known.getOrPut(cards.arena, .{ kind, names.of(name) });
         if (!entry.found_existing) {
             const words = device.prepare(gpa, kind, &.{.{ .name = name, .value = 1 }}, &.{}) catch |err| {
@@ -620,30 +629,6 @@ fn within(value: f64, limits: [2]f64) bool {
 fn beginsLater(one: Limits, other: Limits) bool {
     const longer = one.length[0] - other.length[0];
     return if (@abs(longer) < 1e-9) one.width[0] >= other.width[0] - 1e-9 else longer > 0;
-}
-
-/// `parameters`, in place, without those called `name`.
-fn dropped(parameters: []device.Parameter, name: []const u8) []device.Parameter {
-    var kept: usize = 0;
-    for (parameters) |parameter| {
-        parameters[kept] = parameter;
-        kept += @intFromBool(!std.ascii.eqlIgnoreCase(parameter.name, name));
-    }
-    return parameters[0..kept];
-}
-
-/// The card of a BSIM3 with its `version` in it, and at 3.1 without what ngspice's of that release does not know.
-fn ofRelease(cards: *Cards, evaluator: *Evaluator, files: anytype, card: Place, parameters: []device.Parameter, version: f64) Error![]device.Parameter {
-    var kept = parameters;
-    // `b3v1ld.c` has no such model, and gives the channel no charge at all.
-    if (version < 3.15) for (parameters) |parameter| if (std.ascii.eqlIgnoreCase(parameter.name, "capmod") and parameter.value > 2) return evaluator.refuse(.unsupported, card, "BSIM3 of version 3.1 has 'capmod' 0 to 2", .{});
-    var names_of = std.mem.tokenizeScalar(u8, models.since_3_2, ' ');
-    if (version < 3.15) while (names_of.next()) |name| {
-        const before = kept.len;
-        kept = dropped(kept, name);
-        if (kept.len != before) try evaluator.notes.warn(files, .ignored, card, "'{s}' of this .model is left out, as ngspice does at version 3.1", .{name});
-    };
-    return std.mem.concat(cards.arena, device.Parameter, &.{ kept, &.{.{ .name = "version", .value = version }} });
 }
 
 /// A hash of the names and bits of `parameters`, in their order.

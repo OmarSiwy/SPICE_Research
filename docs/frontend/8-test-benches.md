@@ -204,6 +204,7 @@ Monte Carlo: 200 runs
 - **Threads:** the runs go side by side on all your cores, and the program says how many at a time; `threads=4` keeps it to four. The results are the same to the last bit on any number: 1,000 runs of 1,000 transistors at rest in about 35 seconds on 16 cores. So do the values of a `.step`. A warning that holds for every run is said once.
 - **Memory:** as much as the runs that go at once, not as all of them: 33 MB for 10 runs and for 160 of a small circuit, some 80 kB a transistor and run with mismatch. Waves that a `.meas` has read are let go; without one, every run's are kept.
 - **To look at one run,** the worst perhaps: `.mc 1 first=176` is run 176 again, alone; they are counted from 0. `seed=2` is another set of numbers.
+- **One chip without a table:** `.option seed=7` and no `.mc` draws every number once. It is run 0 of `.mc 1 seed=7`, with its waves.
 - **How many?** A sigma from `n` runs is known to 1 in `√(2n)`: 13% from 30, 5% from 200, 2% from 1,000. The mean is known sooner. To say something of 1 chip in 1,000 you need several thousand. Two examples from checking this against ngspice:
 
   | SkyWater, sigma of | few runs | many runs |
