@@ -94,3 +94,7 @@ Measured on 7040abab (`research/leave-one-out/README.md`), so first again on the
 ## Three trials of the ledger no longer find their text
 
 30 December 2026, on d73698ca: `research/audit/trial.py` 12 (huge pages), 26 (tied nodes) and 33 (tables only listed) stop with "is not there", so nothing shows whether the ledger still sees these three go. `check.py` holds a trial by its row's name alone and does not look for its text.
+
+## The channel's noise of BSIM3SOI by its charge is not quite ngspice's
+
+31 December 2026, found beside M22: levels 55 and 56 with `noimod=2` or 4 have 2.7% more power in the channel's thermal noise than ngspice 47 (`.model x nmos level=55 vth0=0.4 noimod=2`, w=4u l=0.4u, 0.8 V on the gate, 1.5 V over 300 ohm: 3.536e-10 for 3.490e-10 V at 1 GHz), with the same current and the same flicker noise. `noimod` 1 and 3 agree. Not looked into: `b3soifd.va` has the formula of `b3soifdld.c:2213` word for word, so one of what goes into it is another at the point the noise is asked.

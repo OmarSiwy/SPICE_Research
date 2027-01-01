@@ -12,6 +12,7 @@
 //
 // Changed in circuit-core on 24 December 2026, not VerA's or ESpice's bytes any more: docs/PROVENANCE.md. On 31 December 2026 the overlaps'
 // charge went into the gate's three sums, as in mos1.va: the currents are the same, and what the model keeps is what bounds the time step.
+// The same day: the flicker noise of M devices is that of as many side by side, as in mos1.va; ngspice has no noise at this level.
 //
 // Laid out section for section like mos1.va; only the parameter set and the
 // drain-current block differ. Channel (mos6load.c): power-law Vdsat/Idsat,
@@ -464,7 +465,7 @@ module mos6(d, g, s, b);
         // mos1noi.c:319 substitutes a nominal TOX = 1e-7 when Cox' is zero
         // rather than dropping the flicker source.
         if (kf > 0.0)
-            I(di, si) <+ flicker_noise(kf * pow(abs(id), af)
-                                       / (weff * m * leff * coxn * coxn), 1.0, "flicker");
+            I(di, si) <+ flicker_noise(m * kf * pow(abs(id) / m, af)
+                                       / (weff * leff * coxn * coxn), 1.0, "flicker");
     end
 endmodule

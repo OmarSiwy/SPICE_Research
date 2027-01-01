@@ -14,6 +14,7 @@
 // Changed here, 25 December 2026, from ngspice 47's b3ld.c, b3temp.c, b3set.c, b3check.c and their namesakes of bsim3v32 and bsim3v1:
 // the charges (capmod 0 to 3, xpart, overlaps, junctions), the length, width and product versions of 82 parameters, and three
 // places where a version is another (docs/DECISIONS.md M18); 26 December, the slope at rest. A2 over 1 is 1 where the card asks for the check.
+// 31 December: the inversion charge of CAPMOD 0 is above zero, as the others' is; the noise of NOIMOD 2 to 4 before 3.2.4 is those releases' own.
 // The software is Berkeley's BSIM Research Group's: B3TERMS_OF_USE lets it be used, changed and passed on, with its notice kept.
 //
 // Not implemented:
@@ -317,7 +318,7 @@ module bsim3(d, g, s, b);
     real tmp1, tmp2, tmp3, tmp4;
     // noise
     real gsum, sid, fln, qinv, noian, noibn, noicn;
-    real lnoi, delclm, n0, nl, ssi, swi;
+    real lnoi, delclm, n0, nl, ssi, swi, vgn, bulk, past;
     // charges
     real qgate, qbulk, qdrn, qsrc, qgdo, qgso, qgb, coxwl, vbseffcv, vfbq, vthq, vgstq, vfbeff, qac0, qsub0, arg1, alphaz;
     real leffcv, weffcv, abulkcv, vgstcv, vgdp, vfbzb, tcen, coxcv, vdsatcv, vdscv;
@@ -1007,7 +1008,7 @@ module bsim3(d, g, s, b);
                             qdrn = t4 * (vdsx - t1 - t2 / t1 * (8.0 * vdsatcv * vdsatcv - 6.0 * vdsatcv * vdsx + 1.2 * vdsx * vdsx));
                         else qdrn = -t4 * (t1 + t3);
                     end
-                    qinv = -(qgate + qbulk);
+                    qinv = qgate + qbulk;
                 end
             end else begin
                 vbseffcv = (vbseff < 0.0) ? vbseff : phi - phis;
@@ -1130,7 +1131,9 @@ module bsim3(d, g, s, b);
         if (gdrain > 0.0) I(d, di) <+ white_noise(4.0 * 1.38064852e-23 * tk * gdrain, "rd");
         if (gsource > 0.0) I(s, si) <+ white_noise(4.0 * 1.38064852e-23 * tk * gsource, "rs");
         if ((noimod == 2) || (noimod == 4)) begin
-            sid = m * ueff * qinv / (leff * leff + ueff * qinv * rds);
+            // 3.1 has a layer for this alone, whatever CAPMOD says (b3v1ld.c:1135), and none before 3.2.4 counts RDSW (b3v32noi.c:276).
+            if (version < 3.15) sid = m * betax * fgche1;
+            else sid = m * ueff * qinv / (leff * leff + ((version < 3.235) ? 0.0 : ueff * qinv * rds));
         end else begin
             gsum = abs((mode > 0.0) ? ddx(id, V(si)) : ddx(id, V(di)));
             if (noimod >= 5) sid = (3.0 - min(vdsx, vdsat) / vdsat) * gsum / 3.0 * m;
@@ -1145,19 +1148,31 @@ module bsim3(d, g, s, b);
             noibn = $param_given(noib) ? noib : ((type > 0.0) ? 5.0e4 : 2.4e3);
             noicn = $param_given(noic) ? noic : ((type > 0.0) ? -1.4e-12 : 1.4e-12);
             lnoi = leff - 2.0 * lintnoi;
+            if (version < 3.235) begin
+                // Before 3.2.4 (b3v1noi.c, b3v32noi.c's StrongInversionNoiseEvalOld): the layer by the volts over the threshold, at least 0.1.
+                vgn = max(vgsx - vth, 0.1);
+                n0 = cox * vgn / 1.6021766208e-19;
+                nl = max(cox * (vgn - min(vdsx, vdsat)) / 1.6021766208e-19, 0.0);
+                bulk = 1.0;
+                past = vdsx - vdsat;
+            end else begin
+                n0 = cox * vgsteff / 1.6021766208e-19;
+                nl = n0 * (1.0 - abulk / vgst2vtm * vdseff);
+                bulk = abulk;
+                past = vdsx - vdseff;
+            end
             delclm = 0.0;
-            if (em > 0.0)
-                delclm = max(litl * ln(max(((vdsx - vdseff) / litl + em) / esat, 1.0e-38)), 0.0);
-            n0 = cox * vgsteff / 1.6021766208e-19;
-            nl = n0 * (1.0 - abulk / vgst2vtm * vdseff);
+            if (((em > 0.0) || (version < 3.225)) && ((past > 0.0) || (version >= 3.235)))
+                delclm = max(litl * ln(max((past / litl + em) / esat, 1.0e-38)), 0.0);
             ssi = 1.6021766208e-19 * 1.6021766208e-19 * 8.62e-5 * id * tk * ueff
-                / (1.0e8 * abulk * cox * lnoi * lnoi)
+                / (1.0e8 * bulk * cox * lnoi * lnoi)
                 * (noian * ln(max((n0 + 2.0e14) / (nl + 2.0e14), 1.0e-38))
                  + noibn * (n0 - nl) + noicn * 0.5 * (n0 * n0 - nl * nl))
                 + 8.62e-5 * tk * id * id / (1.0e8 * lnoi * lnoi * weff) * delclm
                 * (noian + noibn * nl + noicn * nl * nl) / ((nl + 2.0e14) * (nl + 2.0e14));
             swi = noian * 8.62e-5 * tk / (weff * leff * 4.0e36) * id * id;
-            fln = (ssi + swi > 0.0) ? m * ssi * swi / (ssi + swi) : 0.0;
+            if ((version < 3.235) && (vgsx - vth >= 0.1)) fln = m * ssi;
+            else fln = (ssi + swi > 0.0) ? m * ssi * swi / (ssi + swi) : 0.0;
         end
         I(di, si) <+ flicker_noise(fln, ef, "1overf");
     end

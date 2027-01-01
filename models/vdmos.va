@@ -9,6 +9,8 @@
 // Parameter names, units and defaults are ngspice's.
 // Changed here, 24 December 2026: VTO and KP are 3 V and 20 for an n channel where not given, -3 and 10 for a p
 // (vdmosset.c:35, 38), not 0 and 1.
+// 31 December 2026, against ngspice 47: TCVTH adds to VTO as the card has it (vdmostemp.c:50), where releases up to 45 took it away for an
+// n channel; THETA counts the volts over the threshold and none under it, not the smoothed ones; the noise takes the current's own slope.
 //
 // Topology: D-RD-d', G-RG-g', S-RS-s'; channel d'-s' driven by v(g's'); RB
 // from S to b' and the body diode b'->D on the external nodes, outside RS
@@ -152,7 +154,7 @@ module vdmos(d, g, s);
     (* desc = "Drain-Source capacitance", units = "F" *) real cds;
     // bias-dependent
     real vdsi, vgd, vgdi, msign, vdse, vgst, vgste, sarg, betaeff;
-    real vknee, idch, dvgste, gmn, coxn, grd, rdq, vdsn;
+    real vknee, idch, coxn, grd, rdq, vdsn;
     real vd, ibd, qbd, arg, argc, qgd, ax;
 
     // Resistance temperature curve: quadratic in dT times a (T/Tnom)
@@ -182,9 +184,9 @@ module vdmos(d, g, s);
         // Threshold, mapped through ty: an ngspice vdmosp card carries a
         // negative Vto and the whole channel is evaluated in the ty frame, so
         // the threshold enters that frame too (as mos1.va's
-        // `von = vbit*type + ...`). TCVTH does not flip with it: von =
-        // type*(VTO - type*TCVTH*dT) (vdmostemp.c:50, vdmosload.c:351).
-        vto_t = ty * vto - tcvth * dt;
+        // `von = vbit*type + ...`): von = type*(VTO + TCVTH*dT)
+        // (vdmostemp.c:50, vdmosload.c:351).
+        vto_t = ty * (vto + tcvth * dt);
         leff = l - 2.0 * ld;
         // ponytail: silent clamp, no diagnostics channel in this frontend
         // (mos1.va does the same for LD >= L/2).
@@ -331,7 +333,8 @@ module vdmos(d, g, s);
         else
             vgste = ksub_t * ln(1.0 + exp(sarg));
 
-        betaeff = beta_t / (1.0 + theta * vgste);        // mobility degradation
+        // Mobility degradation, by the overdrive as it is (vdmosload.c, `vdsat`). Not by max(): at the threshold the slope is ngspice's.
+        betaeff = beta_t / (1.0 + theta * (vgst >= 0.0 ? vgst : 0.0));
 
         // Three-region core. MTRIODE scales the linear-region conductance and
         // pulls the knee to vgste/mtriode, which keeps I and dI/dvds continuous.
@@ -370,15 +373,8 @@ module vdmos(d, g, s);
         // m^(2-AF) times 44.2's and 45's (equal at AF = 2).
         // cox is a 1e-7 m oxide's: vdmosset.c:233 always sets
         // VDMOSoxideCapFactor to it, and vdmosnoi.c:55-60 squares it.
-        // gm by hand: the mode-frame d(idch)/d(vgst), VDMOSgm of
-        // vdmosload.c:373-387 taken of this file's idch. VerA's noisePsd
-        // evaluates on unseeded values, so ddx() (the gm op var) reads 0 here.
-        dvgste = (sarg > 30.0) ? 1.0 : exp(sarg) / (1.0 + exp(sarg));
-        gmn = ((vdse < vknee) ? betaeff * mtriode * vdse : betaeff * vgste)
-                * (1.0 + lambda * vdsi) * dvgste
-            - idch * theta / (1.0 + theta * vgste) * dvgste;
         coxn = 3.9 * 8.854214871e-12 / 1.0e-7;
-        I(dp, sp) <+ white_noise(4.0 * 1.38064852e-23 * $temperature * 2.0 / 3.0 * abs(gmn), "id");
+        I(dp, sp) <+ white_noise(4.0 * 1.38064852e-23 * $temperature * 2.0 / 3.0 * abs(gm), "id");
         I(dp, sp) <+ flicker_noise(m * kf * pow(max(abs(idch) / m, 1.0e-38), af) / (coxn * coxn),
                                    1.0, "1overf");
 

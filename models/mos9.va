@@ -13,6 +13,7 @@
 //
 // Changed in circuit-core on 24 December 2026, not VerA's or ESpice's bytes any more: docs/PROVENANCE.md. On 31 December 2026 the overlaps'
 // charge went into the gate's three sums, as in mos1.va: the currents are the same, and what the model keeps is what bounds the time step.
+// The same day: the flicker noise of M devices is that of as many side by side (mos9noi.c:97).
 //
 // Laid out section for section like mos1.va; the drain-current block is the
 // mos3.va channel chain with the mos9load.c deltas.
@@ -500,7 +501,7 @@ module mos9(d, g, s, b);
         I(di, si) <+ white_noise(4.0 * 1.38064852e-23 * tk * (2.0 / 3.0) * abs(gmch),
                                  "channel");
         if (kf > 0.0)
-            I(di, si) <+ flicker_noise(kf * pow(abs(id), af)
-                                       / (weff * m * leff * coxp * coxp), 1.0, "flicker");
+            I(di, si) <+ flicker_noise(m * kf * pow(abs(id) / m, af)
+                                       / (weff * leff * coxp * coxp), 1.0, "flicker");
     end
 endmodule
