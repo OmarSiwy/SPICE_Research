@@ -58,6 +58,8 @@ pub const Pass = struct {
     /// Which combination of the `.step` cards' values it is.
     step: u32 = 0,
     part: Part = .all,
+    /// Whether its transients start from given volts whatever their cards say, as with `uic`: they have no operating point (`restless.zig`).
+    starts_given: bool = false,
     /// The one sweep card this pass is a point or a stretch of, by row of
     /// `Outline.controls`; `none` for a pass of every other card.
     control: u32 = outlines.none,

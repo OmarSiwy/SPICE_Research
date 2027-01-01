@@ -344,7 +344,7 @@ ripple_high         =  -1.608098e+01
 
 ## A ring oscillator
 
-It has an operating point, all nodes at half the supply, and would sit there for ever. `.ic` and `uic` push it off.
+It has an operating point, all nodes at half the supply, and leaves it by itself, as a real one does from its noise: a run begins a ten-trillionth of a volt beside that point. That takes it a while, some thirty of its time constants. `.ic` and `uic` push it off at once.
 
 ```spice
 Ring oscillator of three inverters
