@@ -170,7 +170,7 @@ pub const Wires = struct {
         for (g.node, g.farads) |node, farads| try wires.across(arena, 1, inside, indexOf(node), none, farads);
         for (c.a, c.b, c.farads) |a, b, farads| try wires.across(arena, 1, inside, indexOf(a), indexOf(b), farads);
         const s = circuit.voltage_sources;
-        for (s.plus, s.minus, s.first_branch.index()..) |plus, minus, branch| for ([_][2]core.circuit.NodeId{ .{ plus, minus }, .{ minus, plus } }, [_]f64{ 1, -1 }) |ends, sign| {
+        if (s.volts.len > 0) for (s.plus, s.minus, s.first_branch.index()..) |plus, minus, branch| for ([_][2]core.circuit.NodeId{ .{ plus, minus }, .{ minus, plus } }, [_]f64{ 1, -1 }) |ends, sign| {
             var at = inside.smallestOf(indexOf(ends[0]));
             while (at != none and !inside.has(at, indexOf(ends[1]))) : (at = inside.list[at].above) try wires.stamp(arena, 0, at, @intCast(branch), sign);
         };
