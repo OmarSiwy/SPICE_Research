@@ -69,7 +69,7 @@ pub fn elementAt(elaborator: *Elaborator, place: Place, parallel: f64, bound: *b
     var cursor = outline.files.behind(place, 1);
     var ahead = cursor;
     // Its nodes are those before its model's name.
-    const nodes = for (0..references('n') + 1) |count| {
+    const nodes = for (0..references(outline, 'n') + 1) |count| {
         if (evaluator.knowsModel(ahead.nodeName())) break count;
     } else return elaborator.refuse(.unknown, place, "no word of this element is a .model, nor a module: '.hdl \"file.va\"' brings one in Verilog-A", .{});
     if (outline.modules.count() == 0) return null;

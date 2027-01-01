@@ -9,7 +9,7 @@
 //! - `pub const ladder_mark`: the bytes that mark a node inside a line.
 //! - `pub fn measure(arena: Allocator, elaborator: *const Elaborator, variant: *const Variant, extents: []const Extent, touched: []bool) Allocator.Error!Extent`
 //! - `pub fn terminalsOf(elaborator: *const Elaborator, placed: elaborate.Placed) u8`
-//! - `pub fn writtenOf(letter: u8, placed: elaborate.Placed) u32`
+//! - `pub fn writtenOf(elaborator: *const Elaborator, letter: u8, placed: elaborate.Placed) u32`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -73,7 +73,7 @@ pub fn measure(arena: Allocator, elaborator: *const Elaborator, variant: *const 
     // A deck of one body and no global node has nothing to look for.
     const is_plain = own.len == 0 and ports.len == 0 and touched.len == 0;
     for (template.letters, 'a'..) |rows, letter| {
-        const count = templates.references(@intCast(letter));
+        const count = templates.references(elaborator.outline, @intCast(letter));
         if (count == 0 or is_plain) continue;
         for (rows.node) |first| for (template.nodes[first..][0..count]) |node| marks.touch(node);
     }
@@ -102,7 +102,7 @@ pub fn measure(arena: Allocator, elaborator: *const Elaborator, variant: *const 
     for (0..named) |node| {
         if (own.len == 0 or own[node] != outlines.none) extent.bytes += template.spelling(files, @intCast(node)).len;
     }
-    // A node of the reader's own for each current source, each current followed, each switch's control and each temperature.
+    // A node of the reader's own for each current source, each current followed, each switch's control and each temperature or other node that a card leaves out.
     var inner: usize = 0;
     for ("ifhwws") |letter| {
         inner += template.of(letter).place.len;
@@ -110,9 +110,9 @@ pub fn measure(arena: Allocator, elaborator: *const Elaborator, variant: *const 
     }
     for ("mqn") |letter| for (template.of(letter).tail, template.of(letter).place) |tail, place| {
         const placed = variant.devices[letter - 'a'][tail];
-        if (terminalsOf(elaborator, placed) <= writtenOf(letter, placed)) continue;
-        inner += 1;
-        extent.bytes += files.wordAt(place).len + 1;
+        const left = terminalsOf(elaborator, placed) -| writtenOf(elaborator, letter, placed);
+        inner += left;
+        extent.bytes += left * (files.wordAt(place).len + ladder_mark);
     };
     // Behind the wire of a coupled coil one, and one whose volts are its current.
     if (variant.coupled.count > 0) for (variant.coupled.ranks, template.of('l').place) |rank, place| if (rank != outlines.none) {
@@ -147,7 +147,7 @@ pub fn terminalsOf(elaborator: *const Elaborator, placed: elaborate.Placed) u8 {
 }
 
 /// How many nodes the card of an element gives, ground for those it may leave out: one less than its model has terminals where
-/// the last is a temperature that it does not name.
-pub fn writtenOf(letter: u8, placed: elaborate.Placed) u32 {
-    return if (letter == 'n') placed.nodes else templates.references(letter);
+/// the last is a temperature that it does not name, and fewer yet of a module of the deck's own.
+pub fn writtenOf(elaborator: *const Elaborator, letter: u8, placed: elaborate.Placed) u32 {
+    return if (letter == 'n') placed.nodes else templates.references(elaborator.outline, letter);
 }

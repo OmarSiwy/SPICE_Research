@@ -413,6 +413,7 @@ const Walker = struct {
         if (walker.call != null) return walker.refuse(.unsupported, card, "a module inside an .if of a subcircuit: put it outside", .{});
         for (module.notes) |note| try walker.notes.once(&outline.files, .ignored, card, note);
         try outline.modules.put(arena, names.of(name), module);
+        outline.widest = @max(outline.widest, device.layoutOf(module.kind).terminal_count);
         const exact = try outline.scopes.items[0].models.getOrPutValue(arena, names.of(name), .{});
         if (exact.value_ptr.exact != outlines.none) return;
         exact.value_ptr.exact = @intCast(outline.models.items.len);

@@ -144,7 +144,7 @@ n1 out 0 vres r=3k
 ```
 
 - The path counts from the folder of the file that names it. An `.include` of a file that ends in `.va`, `.vams` or `.veriloga` is the same card. A file is one module, its top one, and may `` `include`` others from its own folder.
-- `.model name vres r=3k` gives the module a card, which elements then name. `m=` is devices side by side, `temp=` and `dtemp=` the temperature of one, unless the module has parameters of those names. All other names are the module's own, and so is its own: a module called `diode` is that one and not the built-in.
+- `.model name vres r=3k` gives the module a card, which elements then name. `m=` is devices side by side, `temp=` and `dtemp=` the temperature of one, unless the module has parameters of those names. Ports at the end may be left out, and each is then a node of its own. All other names are the module's own, and so is its own: a module called `diode` is that one and not the built-in.
 - `$temperature` and `$vt` follow `.temp`, `$abstime` is the time of a transient, and `$simparam` knows `gmin`, `reltol`, `abstol`, `vntol` and `tnom`.
 - It runs in every analysis, in lanes of a `.step` and an `.mc` too, with the same bytes at any number of threads. It is as fast as a built-in model whose card has no code written for speed: a transistor takes some three times what the built-in BSIM4 does, and is not skipped while it rests. Never on a graphics card.
 

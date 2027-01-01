@@ -125,6 +125,38 @@ test "a module's names are its own, whatever a model of the build is called and 
     }
 }
 
+test "a module has as many ports as it says, and those left out at the end float, each a node of its own" {
+    // Oracle: Ohm's law, by hand: three dividers by two; a chain of 39 equal resistors and a fortieth to ground, whose node k stands at 1 - k/40.
+    var bench: Bench = try .init();
+    defer bench.deinit();
+    const arena = bench.arena.allocator();
+    const six = try bench.module("six", "a, b, c, d, e, f", "parameter real r = 1k;", "I(a, b) <+ V(a, b) / r; I(c, d) <+ V(c, d) / r; I(e, f) <+ V(e, f) / r;");
+    const three = try asks.answer(arena, try arena.print("bench\n{s}.global gnd2\nv1 in 0 1\nv2 gnd2 0 0\nr1 in x 1k\nr2 in y 1k\nr3 in z 1k\nx1 x y z cell\n.subckt cell p q s\nn1 p 0 q gnd2 s 0 six\n.ends\nr9 x far 1k\n.op\n", .{six}));
+    for ([_][]const u8{ "v(x)", "v(y)", "v(z)", "v(far)" }) |name| try testing.expectApproxEqRel(0.5, try only(three.results[0], name), 1e-9);
+
+    var ports: std.ArrayList(u8) = .empty;
+    var nodes: std.ArrayList(u8) = .empty;
+    var analog: std.ArrayList(u8) = .empty;
+    for (0..40) |k| {
+        try ports.print(arena, "{s}p{d}", .{ if (k == 0) "" else ", ", k });
+        try nodes.print(arena, " a{d}", .{k});
+        if (k > 0) try analog.print(arena, "I(p{d}, p{d}) <+ V(p{0d}, p{1d}) / 1k; ", .{ k - 1, k });
+    }
+    const wide = try bench.module("bus", ports.items, "", analog.items);
+    const chain = try asks.answer(arena, try arena.print("bench\n{s}v1 a0 0 1\nn1{s} bus\nr1 a39 0 1k\n.op\n", .{ wide, nodes.items }));
+    for (0..40) |k| try testing.expectApproxEqRel(1 - @as(f64, @floatFromInt(k)) / 40, try only(chain.results[0], try arena.print("v(a{d})", .{k})), 1e-9);
+
+    // Two left out hang at the volts of `p` behind their resistors, carry nothing and appear in no answer.
+    const loose = try bench.module("loose", "p, n, s, t", "", "I(p, n) <+ V(p, n) / 1k; I(s, p) <+ V(s, p) / 1k + 1n * ddt(V(s, p)); I(t, s) <+ V(t, s) / 1k;");
+    for ([_]struct { []const u8, usize }{ .{ "n1 b 0 loose", 3 }, .{ "n1 b 0 c loose", 4 }, .{ "n1 b 0 c d loose", 5 } }) |case| {
+        const told = try asks.answer(arena, try arena.print("bench\n{s}v1 a 0 1\nr1 a b 1k\n{s}\n.op\n.tran 10n 100n\n", .{ loose, case[0] }));
+        try testing.expectApproxEqRel(0.5, try only(told.results[0], "v(b)"), 1e-9);
+        try testing.expectEqual(case[1], told.results[0].varnames.len);
+        for (told.statuses) |status| try testing.expectEqual(.complete, status);
+    }
+    try bench.refused(try arena.print("bench\n{s}n1 a b c d e loose\nr1 a 0 1\n.op\n", .{loose}), &.{"module loose has 4 nodes and this element names 5"});
+}
+
 test "a module is told the time, the temperature and the tolerances of the deck" {
     // Oracle: LRM 9.10 ($abstime, in seconds), 9.14 ($temperature, in kelvin) and 9.15 ($simparam), by hand; 1 ohm turns amperes into volts.
     var bench: Bench = try .init();

@@ -88,6 +88,8 @@ pub const Outline = struct {
     globals: std.ArrayList(Key) = .empty,
     /// The modules that the deck brings (`.hdl`), by their names: a `.model` whose type is one of them is of it, whatever else is called so.
     modules: std.AutoHashMapUnmanaged(Key, Module) = .empty,
+    /// The most nodes an N names: of the built-in models, or of a module that has more.
+    widest: u32 = 5,
     /// How the condition of each `.if` and `.elseif` that was asked turned out, in the deck's order: two walks of one deck with
     /// the same answers are the same outline.
     turns: std.ArrayList(bool) = .empty,

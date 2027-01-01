@@ -423,7 +423,7 @@ pub const Elaborator = struct {
         // A bipolar transistor may leave its substrate out, and a power transistor has none.
         const before = cursor;
         const fourth = cursor.nodeName();
-        var nodes = templates.references(letter);
+        var nodes = templates.references(elaborator.outline, letter);
         const short = switch (letter) {
             'q' => evaluator.knowsModel(fourth),
             'm' => short: {
@@ -444,7 +444,7 @@ pub const Elaborator = struct {
             cursor = elaborator.outline.files.behind(place, 1);
             var ahead = cursor;
             // Four where none of them is a model, so that the fifth is named as one that is not there.
-            nodes = for (0..templates.references(letter) + 1) |count| {
+            nodes = for (0..templates.references(elaborator.outline, letter) + 1) |count| {
                 if (evaluator.knowsModel(ahead.nodeName())) break @intCast(count);
             } else 4;
             for (0..nodes) |_| _ = cursor.nodeName();

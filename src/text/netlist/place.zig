@@ -326,13 +326,13 @@ pub const Placer = struct {
                 continue;
             }
             // A card's nodes past the terminals of its model are ground; a terminal past those of its card is a temperature,
-            // ground too where the card does not heat itself.
+            // ground too where the card does not heat itself, or a port of a deck's own module that nothing else is at.
             const count = extents_of.terminalsOf(placer.elaborator, placed);
-            var terminals: [5]NodeId = undefined;
-            const written = @min(count, extents_of.writtenOf(letter, placed));
+            var terminals: [engine.contract.unknowns_max]NodeId = undefined;
+            const written = @min(count, extents_of.writtenOf(placer.elaborator, letter, placed));
             for (terminals[0..written], 0..) |*terminal, node| terminal.* = nodes.of(@intCast(at + node));
             if (letter == 'e') terminals[1] = try placer.metered(variant, letter, row, terminals[1]);
-            if (count > written) terminals[written] = if (placer.cards[placed.card].grounded >> @intCast(written) & 1 == 1) core.circuit.ground else try placer.own(place);
+            for (terminals[written..count], written..) |*terminal, nth| terminal.* = if (placer.cards[placed.card].grounded >> @intCast(nth) & 1 == 1) core.circuit.ground else if (nth == written) try placer.own(place) else try placer.marked(place, nth);
             // An N may name it all the same: ngspice leaves such a node to the others on it.
             if (letter == 'n') {
                 try @import("modules.zig").refuseTied(placer, placed, terminals[0..count], place);
