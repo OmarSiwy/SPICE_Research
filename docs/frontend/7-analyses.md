@@ -100,7 +100,7 @@ To start from volts of your own you have three ways:
 .tran 1p 5n
 ```
 
-- **`.ic` and a plain `.tran`.** The nodes you name are held at those volts while everything else settles around them, and are let go when the transient starts. The way to write a memory cell, and to push an oscillator off its balance. A node that a source holds stays the source's: naming it with the same volts does nothing, with others it is refused.
+- **`.ic` and a plain `.tran`.** The nodes you name are held at those volts while everything else settles around them, and are let go when the transient starts. The way to write a memory cell, and to push an oscillator off its balance. Nodes that only capacitors hold stand beside them as in an `.op`, where they divide the volts from no charge. A node that a source holds stays the source's: naming it with the same volts does nothing, with others it is refused.
 - **`.nodeset` and a plain `.tran`.** Only a hint of where to look for the operating point. A latch starts on the side you name, at rest.
 - **`.ic` and `uic`.** No operating point at all: what you do not name starts at 0 V. For a circuit that has none. Here `c1 a b 1n ic=2` starts with the charge of 2 V and `l1 a b 1m ic=1m` with 1 mA in it, and so in a subcircuit or with `ic={v0}`.
 

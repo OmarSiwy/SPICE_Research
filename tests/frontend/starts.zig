@@ -1,6 +1,6 @@
 //! Suite: where a capacitor and a coil start by their own `ic` when a transient has `uic`: alone, in chains, coupled, in a
-//! call, beside an `.ic`; and what cannot start so. And oscillators that nobody pushes.
-//! Cites: ngspice 47 `spicelib/devices/cap/capload.c`, `ind/indload.c`; docs/DECISIONS.md NL32, T19.
+//! call, beside an `.ic`; and what cannot start so. An `.ic` beside nodes that capacitors alone hold. And oscillators that nobody pushes.
+//! Cites: ngspice 47 `spicelib/devices/cap/capload.c`, `ind/indload.c`; docs/DECISIONS.md NL32, T19, C24.
 //!
 //! Contents: tests only.
 
@@ -32,6 +32,30 @@ fn at(wave: core.Result, name: []const u8, time: f64) !f64 {
 }
 
 // ---- tests ----
+
+test "an .ic holds its node beside nodes that capacitors alone hold, and they start without charge" {
+    // Oracle: by hand. Two capacitors of 10n and 1n in a row divide what is held, 3 V or 1.2 V, by 11, or by 2 two alike; through a resistor and a coil between them as well.
+    // Let go, v(a) goes from 3 V to its divider's 4.5 V by 500 ohm and 1n + 10n / 11. The transistor on such a gate takes kp w / 2 l (0.6 - 0.4)^2 = 8 uA. What is held on the
+    // way between two capacitors is no island. ngspice 47 runs the first and drops the .ic: 4.5 V from the start.
+    const Due = struct { []const u8, f64, f64 };
+    const divider = "vcc vcc 0 9\nr2 vcc a 1k\nr3 a 0 1k\nc9 a 0 1n\n";
+    const late = 4.5 - 1.5 * @exp(-1e-6 / (500 * (1e-9 + 1e-8 / 11.0)));
+    for ([_]struct { []const u8, []const Due }{
+        .{ divider ++ "c1 a t 10n\nc2 t 0 1n\n.ic v(a)=3\n", &.{ .{ "v(a)", 0, 3 }, .{ "v(t)", 0, 30.0 / 11.0 }, .{ "v(a)", 1e-6, late }, .{ "v(t)", 1e-6, late * 10 / 11.0 } } },
+        .{ divider ++ "c1 a t 10n\nl1 t u 1n\nr1 u w 1m\nc2 w 0 1n\n.ic v(a)=3\n", &.{ .{ "v(t)", 0, 30.0 / 11.0 }, .{ "v(w)", 0, 30.0 / 11.0 } } },
+        .{ divider ++ "c1 a t 10n\nc2 t 0 1n\n.ic v(t)=1\n", &.{ .{ "v(a)", 0, 4.5 }, .{ "v(t)", 0, 1 }, .{ "v(t)", 1e-6, 1 } } },
+        .{ "vdd d 0 1.8\nrd d o 10k\nm1 o g 0 0 n w=2u l=1u\n.model n nmos level=1 vto=0.4 kp=200u\nra d a 1k\nca a 0 1n\nc1 a g 10f\nc2 g 0 10f\n.ic v(a)=1.2\n", &.{ .{ "v(a)", 0, 1.2 }, .{ "v(g)", 0, 0.6 }, .{ "v(o)", 0, 1.72 } } },
+        .{ "vdd d 0 1.8\nr1 d q 20k\nr2 d p 20k\nm1 q p 0 0 n w=20u l=1u\nm2 p q 0 0 n w=20u l=1u\n.model n nmos level=1 vto=0.5 kp=100u\nc1 d g 10f\nc2 g 0 10f\n.ic v(q)=0 v(p)=1.8\n", &.{ .{ "v(q)", 0, 0 }, .{ "v(p)", 0, 1.8 }, .{ "v(g)", 0, 0.9 }, .{ "v(p)", 1e-6, 1.8 } } },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const wave = try answer(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ "held\n", case[0], ".tran 1n 2u 0 2n\n" }));
+        for (case[1]) |due| try testing.expectApproxEqAbs(due[2], if (due[1] == 0) (try asks.at(wave, due[0], 0)).re else try at(wave, due[0], due[1]), 1e-4);
+    }
+}
 
 test "a capacitor starts at its volts and a coil at its current" {
     // Oracle: the closed form exp(-t / tau) where there is one resistor and one that stores; else ngspice 47 with steps of

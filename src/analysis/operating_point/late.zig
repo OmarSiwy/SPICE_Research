@@ -208,7 +208,17 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
         // Whose currents sum to nothing with whose, where some node stands by its charge.
         var island_of: []u32 = if (nodes.len > 0) try adrift.islandsOf(gpa, context.circuit, context.system.voltage, context.pool, context.site, null) else &.{};
         defer gpa.free(island_of);
-        var felt = nodes.len > 0 and (try adrift.atDevice(gpa, context.circuit, nodes, .curve) != null or try adrift.areFelt(gpa, context.circuit, island_of, context.pool, context.site, null));
+        // One with a node that is held stands by that node.
+        const afloat_nodes = try gpa.alloc(core.UnknownId, nodes.len);
+        defer gpa.free(afloat_nodes);
+        for (held) |anchor| if (nodes.len > 0 and island_of[anchor.node.index()] != adrift.no_island) std.mem.replaceScalar(u32, island_of, island_of[anchor.node.index()], adrift.no_island);
+        var left: usize = 0;
+        for (nodes) |node| if (island_of[node.index()] != adrift.no_island) {
+            afloat_nodes[left] = node;
+            left += 1;
+        };
+        const fixed = afloat_nodes[0..left];
+        var felt = fixed.len > 0 and (try adrift.atDevice(gpa, context.circuit, fixed, .curve) != null or try adrift.areFelt(gpa, context.circuit, island_of, context.pool, context.site, null));
         // Nothing comes to rest in time around a node that is held (DECISIONS C16).
         if (alone.state.verdicts[0] != .converged and held.len == 0 and nodes.len == 0) {
             // What the devices remember before any time has passed.
@@ -240,13 +250,13 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
                 felt = strays.len > 0 and try adrift.areFelt(gpa, context.circuit, island_of, context.pool, context.site, alone.x);
             }
         }
-        const islands = if (nodes.len > 0) nodes else strays;
-        if (alone.state.verdicts[0] != .converged and held.len == 0 and islands.len > 0) {
+        const islands = if (fixed.len > 0) fixed else strays;
+        if (alone.state.verdicts[0] != .converged and islands.len > 0) {
             // From zero, so that the nodes without a DC path start without charge; where a gate's
             // charge is summed along the path the sources are raised, for the slow rise is that
             // path (DECISIONS C14). No solve of the resting circuit can confirm the point.
             const raised = try adrift.atDevice(gpa, context.circuit, islands, .memory) != null;
-            const afloat: Islands = .{ .nodes = islands, .of = island_of, .always = nodes.len > 0, .loops = alone.loops };
+            const afloat: Islands = .{ .nodes = islands, .of = island_of, .always = fixed.len > 0, .loops = alone.loops, .held = held };
             var climbed = false;
             // A point that rounding alone gave them is the rest's: its state stays, and they are let go from there (DECISIONS C17).
             if (converged) for (alone.x, 0..) |*value, unknown| {
@@ -258,7 +268,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
                 try settle(T, gpa, context, &alone.stage, alone.volts, alone.x, afloat, .at_rest);
             climbed = rests;
             // The settling of a layout is its wires': where it is mostly those, the circuit without them settles, and this one ends where that one stands (DECISIONS C21).
-            if (!rests and !raised and afloat.always and !context.circuit.isLinear() and try unwired.start(T, gpa, context, &alone.stage, alone.volts, alone.x)) {
+            if (!rests and !raised and afloat.always and held.len == 0 and !context.circuit.isLinear() and try unwired.start(T, gpa, context, &alone.stage, alone.volts, alone.x)) {
                 alone.ladder.refuseSettled(0);
                 alone.anchors.shrinkRetainingCapacity(held.len);
                 rests = try settle(T, gpa, context, &alone.stage, alone.volts, alone.x, afloat, .at_rest) and try isDecided(T, gpa, context, &alone);
@@ -274,7 +284,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
                 climbed = try climbHolding(gpa, context, &alone, islands);
                 rests = climbed and try settle(T, gpa, context, &alone.stage, alone.volts, alone.x, afloat, .as_it_is);
             }
-            alone.ladder.records[0].adrift = nodes.len > 0;
+            alone.ladder.records[0].adrift = fixed.len > 0;
             if (rests and strays.len > 0) alone.ladder.records[0].stray = strays[0].index();
             alone.state.verdicts[0] = if (rests) .converged else .failed;
             if (rests and !climbed) alone.ladder.acceptSettled(0);
@@ -396,6 +406,7 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
         while (state.running()) {
             assembly.linearize(.iteration, circuit, layout, &stage, next, pool, width, site);
             T.assembleTransient(&system, &stage, &planes, next[0..n], .{ .weights = &weight, .jacobian_step = jacobian_step, .history = history }, pool, width, site);
+            for (islands.held) |anchor| anchor.load(pattern, null, .{ .lane_count = 1, .jacobian = planes.jacobian, .residual = planes.residual, .x = next[0..n], .volts = &.{} }, height);
             const factored = probe.begin(site.io, site.ledger);
             const pairs = try sparse_lu.factor(&symbolic, &numeric, planes.jacobian, .of(context.accuracy), gpa, pool, width);
             state.fail(numeric.singular);
@@ -434,7 +445,7 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
             const point = .{ .circuit = circuit, .layout = layout, .system = &system, .accuracy = context.accuracy };
             const scratch = try gpa.alloc(f64, nonlinear.balance.roomOf(point));
             defer gpa.free(scratch);
-            break :balances nonlinear.balance.missing(scratch, point, .{ .lanes = 1, .x = x, .planes = &planes, .cells = stage.cells, .residual = step, .strict = true }, 0) == null;
+            break :balances nonlinear.balance.missing(scratch, point, .{ .lanes = 1, .x = x, .planes = &planes, .cells = stage.cells, .residual = step, .strict = true, .anchors = islands.held }, 0) == null;
         };
         if (islands.always) {
             // No current reaches it, so its charge is for good what it began with. What a step makes of it is off by the rounding of its currents times the step's length, soon more than all it has.
