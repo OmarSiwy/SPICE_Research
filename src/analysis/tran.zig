@@ -121,8 +121,8 @@ pub const Params = struct {
     grid: clock.Grid = .ngspice,
     /// The point of each converged step the row publishes; null leaves it
     /// to the run: `.updated` in a window of steps, else ngspice's,
-    /// `.linearised` (`integrate.published`). With `grid = .ngspice`,
-    /// `.linearised` is ngspice mode (DECISIONS SC7).
+    /// `.linearised` (`integrate.published`), or with `grid = .own` whichever a step's last update
+    /// calls for. With `grid = .ngspice`, `.linearised` is ngspice mode (DECISIONS SC7).
     published: ?Published = null,
     /// The method: `.trapezoid` (ngspice's default) or `.gear2`, each
     /// opening at backward Euler; `.backward_euler` throughout on a fixed grid only.
@@ -137,11 +137,11 @@ pub const Params = struct {
     /// the points of all of them are most of what a run holds. The caller owns them for the run.
     kept: []const core.UnknownId = &.{},
 
-    /// The breakpoint ngspice's grid has where no source has one: the first
+    /// The breakpoint ngspice's grid and ours have where no source has one: the first
     /// print step of a run from given values (`dctran.c`, `uic`), "to reduce
     /// ringing of current in devices"; infinity for none (DECISIONS SC14).
     pub fn corner(params: Params) f64 {
-        return if (params.start == .initial and params.grid == .ngspice) params.print_step else std.math.inf(f64);
+        return if (params.start == .initial and params.grid != .fixed) params.print_step else std.math.inf(f64);
     }
 };
 
@@ -270,13 +270,13 @@ fn once(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.a
 }
 
 /// Runs a batch of one transient with `context.window` steps iterated
-/// together, if it is over one or a card's, and says whether it did: a window takes ngspice's grid and no
+/// together, if it is over one or a card's, and says whether it did: a window takes ngspice's grid or ours and no
 /// device that depends on its own committed state, and leaves everything
 /// else to the loop, having written nothing. Writes what
 /// `run` writes. Errors: `OutOfMemory`.
 fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!bool {
     const row = table[lanes.parameterRow(0)];
-    if ((context.window == 1 and context.backend == .cpu) or lanes.count() != 1 or context.bypass != .none or row.grid != .ngspice or context.system.delays.len > 0) return false;
+    if ((context.window == 1 and context.backend == .cpu) or lanes.count() != 1 or context.bypass != .none or row.grid == .fixed or context.system.delays.len > 0) return false;
     const id = lanes.rows[0].index();
     const ran = try windowed.run(T, gpa, context, .{
         .lane = laneOf(row, context.circuit),
@@ -338,8 +338,10 @@ fn Batch(comptime T: type) type {
         /// `G_step + w C_step` per lane, and the weight each lane was last stamped at.
         jacobian_step: []f64,
         stamped: []f64,
-        /// The attempt's weights per lane: of `C` and on each plane `Past.reads` gives.
-        weights: [5][]f64,
+        /// The attempt's weights per lane: of `C`, on each plane `Past.reads` gives, and the first iterate's two.
+        weights: [6][]f64,
+        /// What the error of a step is tested by (`clock.Grid.tested`), one for the batch.
+        tested: core.Accuracy,
         /// Each lane's bound at its order, and at order 2.
         bounds: [2][]f64,
         /// Where in its step each lane's crossing lies.
@@ -357,8 +359,9 @@ fn Batch(comptime T: type) type {
         /// weight moves (no device), and each lane's restamps.
         cache: matrix.cache.Cache,
         lanes: []clock.Lane,
-        /// Which point of its converged steps each lane publishes.
+        /// Which point of its converged steps each lane publishes, and the lanes that choose anew at every step (`newton.choosePoints`).
         published: []Published,
+        chooses: []bool,
         /// The source each lane holds constant (`maxInt` for none), and its value.
         held: []u32,
         held_volts: []f64,
@@ -404,7 +407,7 @@ fn Batch(comptime T: type) type {
             inline for (.{ "weights", "bounds", "flags" }) |field| for (&@field(self, field)) |*column| {
                 column.* = try own.alloc(std.meta.Child(@TypeOf(column.*)), count);
             };
-            inline for (.{ "stamped", "theta", "held_volts", "outcomes", "results", "iterations", "held", "lanes", "published", "crossings", "given" }) |field| {
+            inline for (.{ "stamped", "theta", "held_volts", "outcomes", "results", "iterations", "held", "lanes", "published", "chooses", "crossings", "given" }) |field| {
                 @field(self, field) = try own.alloc(std.meta.Child(@FieldType(Self, field)), count);
             }
             const runs = try own.alloc(events.breakpoints.Run, count);
@@ -412,8 +415,8 @@ fn Batch(comptime T: type) type {
             for (self.lanes, self.held, self.held_volts, self.crossings, runs, 0..) |*lane, *held, *held_volts, *watched, *run_of, index| {
                 const row = table[lanes.parameterRow(index)];
                 assert(row.end > 0 and row.print_step > 0);
-                // One bound kernel serves the batch: its lanes share the method.
-                assert(row.method == table[lanes.parameterRow(0)].method);
+                // One bound kernel serves the batch: its lanes share the method, and ours is a grid of its own.
+                assert(row.method == table[lanes.parameterRow(0)].method and (row.grid == .own) == (table[lanes.parameterRow(0)].grid == .own));
                 if (row.source != .none) assert(row.source.index() < context.circuit.voltage_sources.volts.len);
                 lane.* = laneOf(row, context.circuit);
                 held.* = heldRow(row);
@@ -422,9 +425,11 @@ fn Batch(comptime T: type) type {
                 self.given[index], lane.given = .{ row.start == .initial, row.start == .initial };
                 // The spine refused a row that asks for a point the run does not publish.
                 self.published[index] = integrate.published.publishedBy(row.published, context.window, context.bypass == .budget).?;
+                // A linear circuit's step is one solve, whose point is its last (`newton.Options.linear`).
+                self.chooses[index] = row.grid == .own and row.published == null and self.published[index] == .linearised and !context.circuit.isLinear();
                 run_of.* = .{ .end = row.end, .merge = lane.grid.merge, .held = held.*, .corner = lane.corner };
             }
-            self.watch = try .init(own, self.crossings);
+            self.tested, self.watch = .{ self.lanes[0].kind.tested(context.accuracy), try .init(own, self.crossings) };
             self.starts = try own.alloc(u32, count + 1);
             self.breakpoints = try events.breakpoints.gather(own, context.circuit, runs, self.starts);
             self.clock = try .init(own, self.lanes, self.breakpoints, self.starts);
@@ -494,9 +499,8 @@ fn Batch(comptime T: type) type {
 
         /// One attempt of every running lane, through the spine's stages.
         fn attempt(self: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void {
-            const site = context.site;
-            const count = self.lane_count;
-            const weights: clock.Weights = .{ .current = self.weights[0], .previous = self.weights[1], .before = self.weights[2], .slope = self.weights[3], .predict = self.weights[4] };
+            const site, const count = .{ context.site, self.lane_count };
+            const weights: clock.Weights = .{ .current = self.weights[0], .previous = self.weights[1], .before = self.weights[2], .slope = self.weights[3], .predict = self.weights[4], .bend = self.weights[5] };
 
             // The attempt, its weights, and its first iterate limited against the point it leaves.
             const controlled = probe.begin(site.io, site.ledger);
@@ -507,7 +511,7 @@ fn Batch(comptime T: type) type {
             // put them, a junction far forward. The iterate keeps the given volts, and with them the state of a latch.
             for (self.clock.column(.patient), self.clock.column(.accepted), self.given, 0..) |patient, accepted, given, lane| if (patient and given and accepted == 0) assembly.zeroLimits(&self.stage, lane);
             for (self.flags[0], self.clock.column(.status)) |*running, status| running.* = status == .running;
-            self.unknowns.predict(self.weights[4], self.flags[0], self.x, context.pool, context.width);
+            self.unknowns.predict(self.weights[4], self.weights[5], self.flags[0], self.x, context.pool, context.width);
             probe.end(controlled, site.io, site.ledger, site.worker, site.query, .step_control, attempting);
 
             const stamping = probe.begin(site.io, site.ledger);
@@ -529,6 +533,7 @@ fn Batch(comptime T: type) type {
             probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, 2 * @as(u64, context.system.unknown_count) * count);
 
             try self.solve(gpa, context);
+            nonlinear.newton.choosePoints(&self.state, self.chooses, self.x[0..self.dx.len], self.dx, context.system.voltage, .of(context.accuracy), self.published);
             self.measure(context);
             self.locate(context);
             const settled = probe.begin(site.io, site.ledger);
@@ -553,8 +558,7 @@ fn Batch(comptime T: type) type {
         /// iteration then only tests the factor, and runs on a new exact one; a
         /// held one's answers are each tested on the matrix by the solve itself.
         fn solve(self: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void {
-            const unknowns = self.x[0 .. @as(usize, context.system.unknown_count) * self.lane_count];
-            const site = context.site;
+            const unknowns, const site = .{ self.x[0 .. @as(usize, context.system.unknown_count) * self.lane_count], context.site };
             @memset(self.state.verdicts, .converged);
             for (self.clock.column(.status), self.clock.column(.patient), 0..) |status, patient, lane| if (status == .running) self.state.restart(lane, clock.iterations(patient, context.accuracy));
             const step: T.Companion = .{ .weights = self.weights[0], .jacobian_step = self.jacobian_step, .history = self.history[0] };
@@ -633,7 +637,7 @@ fn Batch(comptime T: type) type {
             self.charges.rate(self.weights[0], self.history[0], context.pool, context.width);
             if (self.watch.sides.len > 0) self.unknowns.rate(self.weights[0], self.history[1], context.pool, context.width);
             self.bounding.measure(context.circuit, &self.stage, self.x, self.onPast(), self.weights[0], context.pool, context.width);
-            self.clock.bounds(&self.bounding.past, context.accuracy, self.bounds, context.pool, context.width);
+            self.clock.bounds(&self.bounding.past, self.tested, self.bounds, context.pool, context.width);
             for (self.outcomes, self.state.verdicts, self.bounds[0], self.bounds[1], 0..) |*outcome, verdict, bound, promoted, lane| outcome.* = .{ .converged = verdict == .converged, .bound = bound, .promoted = promoted, .lost = verdict == .failed and !self.unknowns.isFinite(lane) };
             probe.end(measured, context.site.io, context.site.ledger, context.site.worker, context.site.query, .step_control, self.lane_count);
         }
@@ -700,8 +704,7 @@ fn Batch(comptime T: type) type {
         /// `f` into `planes.residual`, the dynamic one `C x~'` into `dx`,
         /// and the charges into `defects[0]`.
         fn residualAt(self: *Self, context: Context(T), theta: []const f64) void {
-            const count = self.lane_count;
-            const site = context.site;
+            const count, const site = .{ self.lane_count, context.site };
             const at = self.interpolated[0 .. @as(usize, context.system.unknown_count) * count];
             const interpolated = probe.begin(site.io, site.ledger);
             integrate.dense_output.interpolate(self.interpolant(), theta, at, self.slope);

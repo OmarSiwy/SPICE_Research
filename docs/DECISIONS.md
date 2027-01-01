@@ -5903,6 +5903,34 @@ remembers the last breakpoint it passed (`State.passed`) and looks on from there
 the median, and 1.00 on `cell_corners`. *Its line, halved, is missed:* what is left is spread over 25 passes, none over a fifth of it, and a good part of the bound, the test and the charges is the circuit's by now. *Not told by a count:* two BSIM4 circuits took 5% more cycles in one build and 3% less in
 the next, by where the linker had put the model's 36 KB of code; 1 and 2.5 KB of padding turned it as well. *Rises:* `.hb` of a mixer 1.2% more instructions and no more cycles (one more `inc` in the turns of `spectral.deriveEntry`), `.trannoise` 0.4% and 3% of the cycles, 3,000 `.save` cards 0.4%.
 
+**SC26. A deck that names no `trtol` gets steps of our own: ngspice's rules with the error held six times tighter, a first iterate through three points, and the point after Newton's last update where that moved something.** (1 January 2027; the owner left the choice to the lead, who chose the accurate answer as the default. The lines were set before the code.)
+*What went wrong.* At SPICE's default tolerances 78 of 375 judged circuits as people type them were off by over 1% of a swing, 17 by over 5% (ngspice 85 and 25 of 359). `cktterr.c` multiplies the plain divided difference by 1/12 and 1/2, but a third divided difference is a sixth of a third derivative and a second one half of a second, so its estimate is 6 and 2 times under the error; `trtol=7`, "the factor by which it is too large", comes on top.
+A step may so miss 4% of a charge where `reltol` says 0.1%. A rectifier as everybody types it first stood at 10.35 V behind a source of 10 (ngspice 47: 10.18; by hand 9.29; now 9.61).
+*The rule,* a third value of `tran.Params.grid`, `.own` (`integrate.clock.Grid`), which the reader gives a deck that does not name `trtol`:
+1. The error is tested as ngspice tests it, by 1.2 for 7 and with a floor of five times `chgtol` (`Grid.tested`).
+2. A step's first iterate lies on the parabola through the last three points where no corner or event parts them; an unknown whose last two moves went opposite ways begins at its last point (`clock.propose`, `Past.predict`).
+3. In the loop, where nothing replays, a step publishes the point after Newton's last update, charge and current with it, unless no unknown moved by over three tenths of its tolerance (`newton.choosePoints`). A window and a run with replay publish that point anyway.
+*Who keeps ngspice's:* a deck with `.option trtol=` in it, whatever the number, so `trtol=7` is ngspice's steps for a comparison (756 decks of every kind have the bytes of the program before); the library, `vs-driver` and `circuit-core`, whose `grid` is `.ngspice` unless asked. SC12 had kept a second value of `grid` for steps of our own, if they earn it.
+*Why the floor.* `chgtol` is ten times a gate's charge, and below it ngspice's test is loose by design. With its own floor the nets of on-chip logic take a quarter more work for a tenth less error, since their answers hang on the longest step. 7 x 1e-14 and 1.2 x 5e-14 C are nearly the same charge, so nothing about a gate moves.
+*Why the last update.* What Newton's test lets pass is up to `reltol` of a node, and a junction's charge moves by a factor of e for 26 mV: of the error left in bipolars behind rule 1 it was the larger half. Taken at every step it costs 3% of a typed circuit's work; three tenths of the tolerance costs half of that for the same errors.
+*Why an unknown that turned begins where it stands.* The trapezoid leaves a node that is too fast for the step going to and fro undamped. The line through two such points foretells thrice that, a parabola sevenfold, and a comparator by formula then lies across its level in the first iterate and Newton settles on its other state: a period 8% short, for 1.9% on ngspice's steps and 0.4% so. It is also why the guess had cost rings (`r5t-C5`).
+| | Before | Rule 1 alone (`trtol=1`) | Now |
+|---|---|---|---|
+| of 375 circuits over 1, 2, 5% | 78, 40, 17 | 35, 18, 13 | @OVER@ |
+| error left where it was over 1%: typed, converters, bipolars (geometric mean) | 1, 1, 1 | 0.42, 0.21, 0.35 | @LEFT@ |
+| work, by instructions: the same sets, all circuits | 1, 1, 1 | 1.20, 1.40, 1.12 | @WORK@ |
+| the coverage's open transients, 103: work, the most; error left on the 92 with a careful run | 1; 1 | 1.19, 2.61; 0.68 | @LARGE@ |
+| 40 drawn comparators by formula: over 1% of the period, the worst | 8, 2.0% | 0, 0.20% | 0, 0.56% |
+*The lines:* error left at most 0.45, 0.25, 0.40 and at most 32 of 359 over 1%: met. No circuit within 1% leaves it: met. Work at most 1.05 on the large ones: met to a thousandth; on typed circuits 1.05 was asked and @TYPED@ came: **missed**, and not bent to (the lead). No single circuit over 1.5 but for those whose answer was wrong: **missed**, @FIFTEEN@.
+*Free swings* over a thousand periods, seven circuits (a tank alone, beside diodes that never open, with a diode's charge, two coupled, a crystal struck): the period is the trapezoid's own at the longest step, as before; the size at the end 0.8722 to 1.0045 of the careful run's for 0.971 to 1.171 before. *Switched currents:* into a coil the to and fro is a third of what it was, into a capacitor and across one the same; behind a switch of 0.1 ohm on 1 pF the second step is eight of its time constants and overshoots once, by 12% for 2 ps, as it did at other edges before (1.7%); the whole wave is 0.28% off for 1.41%.
+*One rule on every path.* The loop, a window and a card test by the same tolerances and take the same steps (`tests/window.zig`, `tests/card_window.zig`, both grids). Their guesses differ and may: a step that begins at points still under iteration takes the line (`clock.alongLine`), for a parabola carried many steps ahead leaves the wave sooner. The bytes are the same at every worker count.
+*The forecast* (FC2) goes to two and a half times the least steps for two; its middle stands, the median of 103 circuits being 1.00 of ngspice's steps. It counts no truncation, so the few that take many more, a transformer whose stray capacitance rings through a run of 100 ms, are told too little, as before.
+*Tried and not taken:* [sharper-steps](../research/sharper-steps/README.md).
+
+**SC27. A step that Newton solves only where the run would have ended stands, whatever its error, and is told.** (1 January 2027, with SC26, which asks the error more often.)
+T22 lets a run that would end go back once to the longest step that Newton left, with more iterations. Where it is solved there the error test still refused it and sent it down the same lengths to the same end: between a junction that snaps and the tighter test there was no step that both could do with. It now stands as one at the shortest length does (SC20), at the step's order 2, and the run says where and how often.
+A ladder of diodes with 13 ns of transit time, lost at `trtol` 1 to 1.5 in the program before as well, runs at all of six settings and is 0.5 to 0.6% from the answer on ngspice's steps. A circuit that Newton never leaves keeps its bytes.
+
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
 **ST1. A supply net is torn before P4's pass: a node its net holds takes the nearest source's voltage.**
@@ -6405,8 +6433,9 @@ step, which misses the ramps (200 on `tran_chain`).
 
 **FC2. The high end is what runs did, and it is not a bound.**
 A step may shrink 1e11 times, so no count is safe. Without a log the
-assumption is twice the least and 3.5 iterations a step (the comparison ran at
-1.00 to 1.30 and 2.06 to 2.77, all at one print step); from ten logged
+assumption is two and a half times the least and 3.5 iterations a step (the comparison ran at
+1.00 to 1.30 and 2.06 to 2.77, all at one print step, and on the steps of SC26 97 open circuits of the coverage
+take 1.00 of ngspice's in the median, 1.18 in the tenth that takes most, and 1.81 at most); from ten logged
 runs on it is their extreme and a fifth more.
 
 **FC3. Every price is a timed stage of a whole run.**

@@ -181,13 +181,13 @@ const rounds_max = std.math.maxInt(u32) - 1;
 /// before it returns; a waveform's growth and a fresh pivoted factor are
 /// the only allocations inside the loop. With `context.backend` a card the
 /// rounds are its (`card/loop.zig`), and the steps the same. Errors: `OutOfMemory`.
-/// Asserts ngspice's grid and between 1 and `lanes_max` lanes.
+/// Asserts ngspice's grid or ours and between 1 and `lanes_max` lanes.
 pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem, waveform: *registry.analysis.Waveform, last: []f64) Allocator.Error!Outcome {
     const n: usize = context.system.unknown_count;
     assert(problem.lanes >= 1);
     assert(problem.lanes <= lanes_max);
     assert(problem.lanes == 1 or problem.published == .updated);
-    assert(problem.lane.kind == .ngspice);
+    assert(problem.lane.kind != .fixed);
     assert(problem.start.len == n);
     assert(last.len == n);
     const site = context.site;

@@ -264,7 +264,7 @@ test "a queue on the host copies and runs what it is asked, in order" {
 test "a card's rounds take the steps of the host's window, and every unknown stands where it has it" {
     // Oracle: the host's own window of the same width, whose every step passes ngspice's test (`tests/window.zig`):
     // the same steps, their times but for the rounding of the bounds they come from, its values within a hundredth of reltol. From an operating point, and from
-    // given voltages, whose first step must balance its currents. The bytes are the same on one worker and on three.
+    // given voltages, whose first step must balance its currents; on ngspice's grid and on ours. The bytes are the same on one worker and on three.
     if (comptime !@import("fixtures/models/circuits.zig").has_images) return error.SkipZigTest;
     var circuit = try circuits.cmosChain(testing.allocator, .bsim4va, shape);
     defer circuit.deinit();
@@ -274,11 +274,13 @@ test "a card's rounds take the steps of the host's window, and every unknown sta
     const start = try memory.alloc(f64, circuit.unknown_count);
     @memset(start, 0);
     var moves: u32 = 0;
-    for ([_]?[]const f64{ null, start }) |given| {
-        const want = try ranWith(memory, &circuit, paramsOf(given), as_a_card, 1);
+    for ([_]@FieldType(tran.Params, "grid"){ .ngspice, .own }) |grid| for ([_]?[]const f64{ null, start }) |given| {
+        var params = paramsOf(given);
+        params.grid = grid;
+        const want = try ranWith(memory, &circuit, params, as_a_card, 1);
         windowed.card_on_host = std.math.maxInt(u32);
         defer windowed.card_on_host = null;
-        const got = try ranWith(memory, &circuit, paramsOf(given), as_a_card, 1);
+        const got = try ranWith(memory, &circuit, params, as_a_card, 1);
         try testing.expect(want.steps.accepted > 50);
         moves += got.steps.moves;
         try testing.expectEqual(want.steps.accepted, got.steps.accepted);
@@ -288,9 +290,9 @@ test "a card's rounds take the steps of the host's window, and every unknown sta
         for (want.data, got.data, 0..) |a, b, at| {
             if (at % row == 0) try testing.expectApproxEqRel(a, b, 1e-9) else try testing.expectApproxEqAbs(a, b, 1e-5 * @max(@abs(a), 1));
         }
-        const wide = try ranWith(memory, &circuit, paramsOf(given), as_a_card, 3);
+        const wide = try ranWith(memory, &circuit, params, as_a_card, 3);
         try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(got.data), std.mem.sliceAsBytes(wide.data));
-    }
+    };
     // Some step was moved in time while under iteration.
     try testing.expect(moves > 0);
 }

@@ -106,7 +106,7 @@ pub const Option = struct {
     standing: Standing,
     /// The point of each converged step a transient publishes under this
     /// option: the caller's setting (`tran.Params.published`), or what the run
-    /// takes where it left it open. Shown, never chosen here. Null without a transient.
+    /// takes where it left it open, as `run.Report.published`. Shown, never chosen here. Null without a transient.
     published: ?Published,
     /// By what a card that nobody asked for is left again: give it to the run. Null for every other way.
     worth: ?exec.Worth = null,

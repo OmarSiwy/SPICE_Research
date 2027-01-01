@@ -2520,7 +2520,7 @@ test "an edge of a tenth of a nanosecond is walked over in runs of twenty and of
 
 test "what a long run walked over is told with how often, and that the rest may be wrong" {
     // Oracle: by hand. Ten packets of charge, each a hundred ps wide with edges of ten, 0.1 s apart, in a run whose shortest step is
-    // 10 ps: 1 V in all on 1 pF, and it stands at the first. Four bits into a coil and 20 pF, 0 V at the end, take it twice. The
+    // 10 ps: 1 V in all on 1 pF, and it stands at the first. Four bits into a coil and 20 pF, 0 V at the end, take it twice on ngspice's steps. The
     // load draws the root of its own node and stops the run at 1.9 ns, when the edge at 1 ns has been walked over: no switch is there.
     var packets: std.ArrayList(u8) = .empty;
     defer packets.deinit(testing.allocator);
@@ -2534,7 +2534,7 @@ test "what a long run walked over is told with how often, and that the rest may 
     const all = [_][]const u8{ "at 1.0", "may be wrong", "a smaller longest step" };
     for ([_]struct { []const u8, []const []const u8, ?[]const u8, f64 }{
         .{ packets.items, &.{ "where i1 has an edge", "shortest step, 1e-11 s" }, null, 1 },
-        .{ "bits\nv1 s 0 pwl(0 0 1n 0 2n 1 10n 1 11n 0 20n 0 21n 1 30n 1 31n 0)\nr1 s a 50\nl1 a c 50n\nc1 c 0 20p\nr2 c b 1m\nr3 b 0 1k\n.tran 6 300\n", &.{ "where v1 has an edge", "shortest step, 6e-11 s", "So it was 2 times" }, null, 0 },
+        .{ "bits\nv1 s 0 pwl(0 0 1n 0 2n 1 10n 1 11n 0 20n 0 21n 1 30n 1 31n 0)\nr1 s a 50\nl1 a c 50n\nc1 c 0 20p\nr2 c b 1m\nr3 b 0 1k\n.tran 6 300\n.options trtol=7\n", &.{ "where v1 has an edge", "shortest step, 6e-11 s", "So it was 2 times" }, null, 0 },
         .{ load, &.{ "where v1 has an edge", "shortest step, 1e-11 s" }, "v(a) still moved most. A shorter run or a smaller longest step", 0 },
     }) |case| {
         const deck, const words, const stopped, const volts = case;

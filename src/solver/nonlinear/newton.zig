@@ -34,7 +34,8 @@
 //!     - `pub fn refuse(state: *State, lane: usize) void`
 //! - `pub fn accept(state: *State, x: []f64, step: []const f64, voltage: []const bool, options: Options, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn bound(step: []f64, voltage: []const bool, most: f64) void`
-//! - `pub fn voltsStand(x: []const f64, step: []const f64, voltage: []const bool, options: Options, lane: usize, lanes: u32) bool`
+//! - `pub fn choosePoints(state: *const State, chooses: []const bool, x: []const f64, step: []const f64, voltage: []const bool, options: Options, published: []Published) void`
+//! - `pub fn stands(comptime which: enum { volts, all }, x: []const f64, step: []const f64, voltage: []const bool, options: Options, lane: usize, lanes: u32) bool`
 //! - `pub inline fn rowWithin(comptime F: type, old: F.V, new: F.V, floor: F.V, reltol: f64) F.Mask`: the row test of one unknown.
 
 const std = @import("std");
@@ -45,6 +46,7 @@ const laneIndex = core.lanes.laneIndex;
 const exec = @import("exec");
 const groups = @import("matrix").groups;
 const elements = @import("integrate").elements;
+const Published = @import("integrate").published.Published;
 
 /// What one Newton solve is tested with: SPICE's tolerances and the step
 /// scale. The iteration limit is each lane's own (`State.limits`).
@@ -188,6 +190,9 @@ pub const State = struct {
     }
 };
 
+/// The share of its tolerances up to which a time step's last update is left out (`choosePoints`).
+const left_out = 0.3;
+
 /// Unknowns of a lone lane in a chunk of its test: at a cycle or two each,
 /// fewer are tested in the time that waking a second worker takes.
 const alone_chunk = 4 * exec.chunk_len;
@@ -237,14 +242,29 @@ pub fn bound(step: []f64, voltage: []const bool, most: f64) void {
     };
 }
 
-/// Whether every voltage of `lane` passes its test for the step `step` from `x`: what still refuses is then a current.
+/// The point that each lane flagged in `chooses` publishes of the time step it has converged on, into `published`: the one after Newton's last update, which errs by
+/// that update's square, or where no unknown moved by over `left_out` of its tolerance the one before, for then moving the charges costs more than it mends. What
+/// the test lets pass is up to `reltol` of a node, and a junction's charge moves by a factor of e for 26 mV (docs/DECISIONS.md SC26).
 /// Asserts the sizes of the planes.
-pub fn voltsStand(x: []const f64, step: []const f64, voltage: []const bool, options: Options, lane: usize, lanes: u32) bool {
+pub fn choosePoints(state: *const State, chooses: []const bool, x: []const f64, step: []const f64, voltage: []const bool, options: Options, published: []Published) void {
+    const lanes: u32 = @intCast(state.verdicts.len);
+    assert(chooses.len == lanes and published.len == lanes);
+    var smaller = options;
+    inline for (.{ "reltol", "abstol", "vntol" }) |name| @field(smaller, name) *= left_out;
+    for (chooses, state.verdicts, published, 0..) |chooses_now, verdict, *point, lane| if (chooses_now and verdict == .converged) {
+        point.* = if (stands(.all, x, step, voltage, smaller, lane, lanes)) .linearised else .updated;
+    };
+}
+
+/// Whether every voltage of `lane`, or every unknown, passes its test for the step `step` from `x`: of the voltages alone it says that
+/// what still refuses is a current. Asserts the sizes of the planes.
+pub fn stands(comptime which: enum { volts, all }, x: []const f64, step: []const f64, voltage: []const bool, options: Options, lane: usize, lanes: u32) bool {
     assert(x.len == voltage.len * lanes and step.len == x.len);
     const F = core.lanes.Lanes(f64, 1);
     return for (voltage, 0..) |is_voltage, unknown| {
         const at = laneIndex(unknown, lane, lanes);
-        if (is_voltage and !rowWithin(F, x[at], x[at] + options.scale * step[at], options.vntol, options.reltol)) break false;
+        if (which == .volts and !is_voltage) continue;
+        if (!rowWithin(F, x[at], x[at] + options.scale * step[at], if (is_voltage) options.vntol else options.abstol, options.reltol)) break false;
     } else true;
 }
 
@@ -406,6 +426,21 @@ test "a lane alone gets ngspice's verdict and moves as one unknown after another
         try std.testing.expectEqual(before + 1, state.iterations[0]);
         try std.testing.expectEqualSlices(u64, @ptrCast(want), @ptrCast(got));
     };
+}
+
+test choosePoints {
+    // Oracle: the rule by hand (docs/DECISIONS.md SC26). Of 2 V the test lets 2.001 mV pass and of 1 mA 1.001 uA, so three tenths of it are 0.6003 mV and 0.3003 uA: a
+    // lane under both publishes the point before its last update, one over either, or with an update that is no number, the one after it. A lane that has not converged
+    // and one that does not choose keep what they have.
+    var verdicts = [_]Verdict{ .converged, .converged, .converged, .converged, .failed, .converged };
+    var counts: [6]u16 = @splat(2);
+    var limited: [6]bool = @splat(false);
+    const state: State = .{ .verdicts = &verdicts, .iterations = &counts, .limits = &counts, .limited = &limited };
+    const x = [_]f64{ 2, 2, 2, 2, 2, 2, 1e-3, 1e-3, 1e-3, 1e-3, 1e-3, 1e-3 };
+    const step = [_]f64{ 6e-4, 6.01e-4, 0, std.math.nan(f64), 1, 1 } ++ [_]f64{ -3e-7, 0, 3.01e-7, 0, 1, 1 };
+    var points: [6]Published = .{ .updated, .linearised, .linearised, .linearised, .linearised, .linearised };
+    choosePoints(&state, &.{ true, true, true, true, true, false }, &x, &step, &.{ true, false }, .of(.{}), &points);
+    try std.testing.expectEqualSlices(Published, &.{ .linearised, .updated, .updated, .updated, .linearised, .linearised }, &points);
 }
 
 test bound {

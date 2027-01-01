@@ -165,6 +165,8 @@
         .{ .path = "frontend/periodic.zig" },
         // A card for every element: the work grows with the cards and not with their pairs.
         .{ .path = "frontend/unlike.zig" },
+        // The steps of a deck that asks for none: circuits known by hand that ngspice's steps miss.
+        .{ .path = "frontend/default_steps.zig" },
         // What a transient holds for its deck's cards.
         .{ .path = "frontend/kept.zig" },
         // A period that no circuit keeps is told.

@@ -637,7 +637,7 @@ pub fn Batch(comptime T: type) type {
             assert(batch.lane_count == 1);
             const unknowns = batch.x[0..context.system.unknown_count];
             const stood = batch.stood;
-            batch.stood = !batch.state.limited[0] and newton.voltsStand(unknowns, batch.step, context.system.voltage, optionsOf(context), 0, 1);
+            batch.stood = !batch.state.limited[0] and newton.stands(.volts, unknowns, batch.step, context.system.voltage, optionsOf(context), 0, 1);
             if (!batch.stood or !stood or batch.state.verdicts[0] != .active or batch.state.iterations[0] + 1 != batch.state.limits[0]) return;
             const room = try gpa.alloc(f64, unknowns.len);
             defer gpa.free(room);

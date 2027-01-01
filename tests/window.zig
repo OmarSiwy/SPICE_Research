@@ -314,13 +314,14 @@ test "the latest order the waits allow gives the bytes of the earliest" {
     };
 }
 
-test "every accepted step of a window passes ngspice's test and stands on ngspice's grid" {
+test "every accepted step of a window passes its grid's test and stands on that grid, ngspice's or ours" {
     // Oracle: a certificate, step by step from the published points alone (`certify`). At
     // each, one Newton iteration built with the loop's own companion against the points
     // before it must move no unknown by more than its tolerance (`niconv.c`), and the
     // truncation bound of the devices' charges must accept the step (`cktterr.c`,
     // `dctran.c`), whose end the clock proposes from the step before; only a step that was
-    // rejected first may end earlier, and none later.
+    // rejected first may end earlier, and none later. On our grid the bound is the tighter one
+    // (DECISIONS SC26), which steps five times as long feel, and the loop is held to the same.
     const gpa = testing.allocator;
     var circuit = try circuits.cmosChain(gpa, .bsim4va, shape);
     defer circuit.deinit();
@@ -328,11 +329,13 @@ test "every accepted step of a window passes ngspice's test and stands on ngspic
     defer gpa.free(start);
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
-    for ([_]u32{ 4, 8, 16 }) |lanes| {
-        const ran = try transient(gpa, arena.allocator(), &circuit, chainParams(start, print_step), lanes, 2);
-        const found = try fixture.certify(gpa, testing.io, &circuit, chainParams(start, print_step), ran.data, .each_step);
+    for ([_]integrate.clock.Grid{ .ngspice, .own }) |grid| for ([_]u32{ 1, 4, 8, 16 }) |lanes| {
+        var params = chainParams(start, if (grid == .own) 5 * print_step else print_step);
+        params.grid = grid;
+        const ran = try transient(gpa, arena.allocator(), &circuit, params, lanes, 2);
+        const found = try fixture.certify(gpa, testing.io, &circuit, params, ran.data, .each_step);
         try testing.expect(found.cut <= ran.steps.rejected);
-    }
+    };
 }
 
 test "every window wider than one publishes the point after the last update, charge and current with it" {
@@ -402,7 +405,7 @@ test "a window accepts and rejects the steps the loop does, corner after corner"
     // Oracle: the loop's own counts. The driven chain has a corner every edge of its pulse:
     // a step cut to land on one ends there whatever length was asked, and that length sets
     // the first step after it, so a guess kept for its end alone takes other steps from
-    // there on. On the fine grid and on the coarse one, which the truncation test cuts.
+    // there on. On the fine grid and on the coarse one, which the truncation test cuts, by ngspice's rule and by ours.
     const gpa = testing.allocator;
     var circuit = try circuits.cmosChain(gpa, .bsim4va, shape);
     defer circuit.deinit();
@@ -410,14 +413,18 @@ test "a window accepts and rejects the steps the loop does, corner after corner"
     defer gpa.free(start);
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
-    for ([_]f64{ print_step, 5 * print_step }) |step| {
-        const loop = try transient(gpa, arena.allocator(), &circuit, chainParams(start, step), 1, 1);
+    for ([_]integrate.clock.Grid{ .ngspice, .own }) |grid| for ([_]f64{ print_step, 5 * print_step }) |step| {
+        var params = chainParams(start, step);
+        params.grid = grid;
+        // What a step publishes sets the next on our grid, where the loop chooses it: here the point that a window has.
+        if (grid == .own) params.published = .updated;
+        const loop = try transient(gpa, arena.allocator(), &circuit, params, 1, 1);
         for ([_]u32{ 8, 16 }) |lanes| {
-            const ran = try transient(gpa, arena.allocator(), &circuit, chainParams(start, step), lanes, 2);
+            const ran = try transient(gpa, arena.allocator(), &circuit, params, lanes, 2);
             try testing.expectEqual(loop.steps.accepted, ran.steps.accepted);
             try testing.expectEqual(loop.steps.rejected, ran.steps.rejected);
         }
-    }
+    };
 }
 
 test "a transient that keeps two unknowns holds the whole one's columns of them, bit for bit: alone, in a window and beside another lane" {

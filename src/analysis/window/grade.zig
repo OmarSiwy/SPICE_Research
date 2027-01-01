@@ -57,9 +57,10 @@ pub fn boundsOf(window: anytype, context: anytype, turn: *const Turn, rates: ?[2
     };
     const method = window.track.lane.method;
     var bound: [1]f64 = undefined;
-    policy.bounds(method, &.{attempt.order}, history, context.accuracy, &bound, context.pool, context.width);
+    const tested = window.track.lane.kind.tested(context.accuracy);
+    policy.bounds(method, &.{attempt.order}, history, tested, &bound, context.pool, context.width);
     var promoted = bound;
-    if (attempt.order == 1) policy.bounds(method, &.{2}, history, context.accuracy, &promoted, context.pool, context.width);
+    if (attempt.order == 1) policy.bounds(method, &.{2}, history, tested, &promoted, context.pool, context.width);
     return .{ .bound = bound[0], .promoted = promoted[0] };
 }
 

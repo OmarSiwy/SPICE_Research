@@ -73,6 +73,7 @@ pub const Asked = struct {
     /// Of one lane, started; and what it staged of the devices whose partials are constants.
     charges: *const assembly.StepCharges,
     stage: *const assembly.Stage,
+    /// As the steps' error is tested with it (`clock.Grid.tested`).
     accuracy: core.Accuracy,
     lanes: u32,
 };

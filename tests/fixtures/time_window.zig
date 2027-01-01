@@ -166,9 +166,9 @@ const converge_max = 40;
 const converged_volts = 1e-11;
 const rounding_volts = 1e-9;
 
-/// The lane of a transient that takes ngspice's grid.
+/// The lane of a transient that takes ngspice's grid or ours.
 pub fn laneOf(params: tran.Params) clock.Lane {
-    return .{ .end = params.end, .print_step = params.print_step, .grid = .of(integrate.policy.stepMax(params.step_max, params.print_step, params.end)), .kind = .ngspice, .method = params.method, .corner = params.corner() };
+    return .{ .end = params.end, .print_step = params.print_step, .grid = .of(integrate.policy.stepMax(params.step_max, params.print_step, params.end)), .kind = params.grid, .method = params.method, .corner = params.corner() };
 }
 
 /// Solves the grid of `data` (time, then the unknowns) again, every step to
@@ -240,7 +240,7 @@ pub fn certify(gpa: Allocator, io: std.Io, circuit: *const Circuit, params: tran
             .rates = &bounding.past.rates,
             .steps = .{ &.{attempt.step}, &.{attempt.taken}, &.{attempt.taken_before} },
             .lane_count = 1,
-        }, .{}, out, pool, .w4);
+        }, lane.kind.tested(.{}), out, pool, .w4);
         grid, const result = clock.verdict(lane, breakpoints[0..starts[1]], attempt, .{ .converged = true, .bound = if (checks == .each_step) bound[0][0] else @max(bound[0][0], 0.91 * attempt.step), .promoted = bound[1][0] });
         try testing.expectEqual(clock.Result.accepted, result);
         rows.accept(&.{true});

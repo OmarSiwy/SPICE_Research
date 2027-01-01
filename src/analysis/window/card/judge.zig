@@ -170,7 +170,8 @@ fn enter(loop: anytype, k: usize) void {
     const step = &loop.steps[k];
     const last = if (k == 0) unit(loop.past[0].slot) else loop.steps[k - 1].weights;
     const second = if (k == 0) unit(loop.past[1].slot) else if (k == 1) unit(loop.past[0].slot) else loop.steps[k - 2].weights;
-    for (&step.weights, last, second) |*weight, a, b| weight.* = a + step.turn.weights.predict * (a - b);
+    const along = clock.alongLine(step.turn.attempt);
+    for (&step.weights, last, second) |*weight, a, b| weight.* = a + along * (a - b);
     step.seed = if (k == 0) loop.past[0].slot else loop.steps[k - 1].slot;
     step.moves = true;
     step.iterates = 0;

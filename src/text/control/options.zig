@@ -29,6 +29,8 @@ pub const Asked = struct {
     settings: Settings = .{},
     accuracy: core.Accuracy = .{},
     method: @FieldType(Row("tran"), "method") = .trapezoid,
+    /// Our steps; ngspice's for a deck that names `trtol`, which is the factor of ngspice's own test (docs/DECISIONS.md SC26).
+    grid: @FieldType(Row("tran"), "grid") = .own,
     /// The longest step of a transient that names none; 0 for ngspice's own bound.
     longest: f64 = 0,
     /// Of `gshunt`, which stands beside an `rshunt`.
@@ -144,6 +146,7 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
                     }
                     continue;
                 }
+                if (std.mem.eql(u8, name, "trtol")) asked.grid = .ngspice;
                 if (try accuracy(evaluator, cursor, &asked.accuracy, name)) continue;
                 cursor.skipUnbroken();
             }
