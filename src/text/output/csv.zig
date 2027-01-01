@@ -26,21 +26,16 @@ pub fn encode(w: *Io.Writer, plot: Plot) Io.Writer.Error!void {
     }
     try w.writeByte('\n');
     var stretches = plot.result.stretches();
-    while (stretches.next()) |of| try rows(w, plot, of[0], of[1]);
-}
-
-// ---- private ----
-
-/// The lines of the points from `first` to before `end`. By itself, or the loop over the columns shares its registers with those of every other format.
-noinline fn rows(w: *Io.Writer, plot: Plot, first: usize, end: usize) Io.Writer.Error!void {
-    for (first..end) |pt| {
+    while (stretches.next()) |of| for (of[0]..of[1]) |pt| {
         for (plot.point(pt), 0..) |x, i| {
             if (i > 0) try w.writeByte(',');
             try w.print("{e}", .{x});
         }
         try w.writeByte('\n');
-    }
+    };
 }
+
+// ---- private ----
 
 /// `name ++ suffix` as one RFC 4180 field (#61).
 fn field(w: *Io.Writer, name: []const u8, suffix: []const u8) Io.Writer.Error!void {

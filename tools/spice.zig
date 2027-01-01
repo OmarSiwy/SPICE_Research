@@ -117,7 +117,7 @@ pub fn main(init: std.process.Init) !void {
     // and unmaps 64 KB for each length it meets, 38 calls to the kernel for a deck of 16 lines.
     const gpa = std.heap.c_allocator;
     var notes: frontend.Notes = .init(gpa);
-    const status = answer(gpa, init, arguments, &notes, writer) catch |err| status: {
+    const status = answer(gpa, init, arguments, &notes, writer, complaints) catch |err| status: {
         if (err != error.Refused) try complaints.print("{s}: {t}\n", .{ arguments.deck, err });
         break :status 2;
     };
@@ -181,7 +181,7 @@ fn waited(advice: *const advise.Answer, pick: *const advise.Option, io: std.Io, 
 }
 
 /// Reads and runs the deck; the process's status.
-fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, notes: *frontend.Notes, writer: *std.Io.Writer) !u8 {
+fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, notes: *frontend.Notes, writer: *std.Io.Writer, complaints: *std.Io.Writer) !u8 {
     const arena = init.arena.allocator();
     const io = init.io;
     const bytes = if (std.Io.Dir.cwd().statFile(io, arguments.deck, .{})) |file| file.size else |_| 0; // no file: `read` says so
@@ -235,7 +235,13 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
         elements -= job.built.ports.len + job.built.shunts;
         try writer.print("{s}\n{d} node{s}, {d} element{s}, {d} run{s}\n", .{ deck.title(), nodes, plural(nodes), elements, plural(elements), passes.len, plural(passes.len) });
         if (arguments.checks) return 0;
+        const warnings = notes.warnings;
         try frontend.checkRoom(&deck, gpa, &readers, notes, &advise.borrowed.machine, passes, &spool, arguments.out != null);
+        // Of a run that may not fit one wants to hear before it, not behind it.
+        if (notes.warnings > warnings) {
+            try notes.write(complaints);
+            try complaints.flush();
+        }
         if (arguments.threads == null) {
             const work = try advise.leastRounds(gpa, arena, job.session) *| elements *| passes.len;
             var transistors: u64 = 0;

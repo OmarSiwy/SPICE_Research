@@ -117,6 +117,13 @@ test "what fits is run, and what may not is a warning alone" {
         try checked(&notes, row[0]);
         try testing.expectEqual(row[1], notes.rows.items.len);
         try testing.expectEqual(0, notes.refusals);
+        // Written before the run, it is not written again behind it.
+        for ([_]usize{ row[1], 0 }) |lines| {
+            var said: std.Io.Writer.Allocating = .init(testing.allocator);
+            defer said.deinit();
+            try notes.write(&said.writer);
+            try testing.expectEqual(lines, std.mem.countScalar(u8, said.written(), '\n'));
+        }
     }
 }
 
