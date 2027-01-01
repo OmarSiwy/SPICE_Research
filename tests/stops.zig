@@ -96,7 +96,7 @@ test "a model that asks which analysis it is in is told so at the operating poin
         .op = &.{.{}},
         .dc = &.{.{ .swept = .{ .source = .from(0) }, .start = 1, .stop = 2, .step = 1 }},
         .tran = &.{.{ .end = 1e-9, .print_step = 1e-10 }},
-        .ac = &.{.{ .source = .from(0), .sweep = one }},
+        .ac = &.{.{ .drives = &.{.{ .source = .from(0) }}, .sweep = one }},
         .noise = &.{.{ .output = .from(1), .source = .from(0), .sweep = one, .contributions = true }},
         .pss = &.{ .{ .period = 1e-9, .solver = .shooting }, .{ .period = 1e-9, .solver = .harmonic_balance } },
         .pac = &.{.{ .source = .from(0), .sweep = one, .sidebands = 1 }},
@@ -175,7 +175,7 @@ test "a model that samples is refused by name by frequency and in a period, one 
     inline for (names, &queries) |name, *query| query.* = .{ .analysis = run.tagOf(name), .params = 0 };
     const report = try answers(arena.allocator(), &circuit, 1, &queries, .{
         .op = &.{.{}},
-        .ac = &.{.{ .source = .from(0), .sweep = one }},
+        .ac = &.{.{ .drives = &.{.{ .source = .from(0) }}, .sweep = one }},
         .noise = &.{.{ .output = .from(1), .source = .from(0), .sweep = one }},
         .sp = &.{.{ .ports = .{ .from(0), .from(0) }, .sweep = one }},
         .pz = &.{.{ .source = .from(0), .output = .from(1) }},

@@ -3669,7 +3669,7 @@ width 4 on this host. Now `lane_width` is the width of the kernels over the
 planes and `model_width` that of the dearest model; every other model takes
 its own row's (`plan.modelWidths`), or the build's default where it has
 none. No plane is laid out by either: a batch's cells are columns, and its
-width reaches it through `assembly.Layout.widths`. Results are the same bits
+width reaches it through `assembly.Own.widths`. Results are the same bits
 at every pair of widths (`tests/transient.zig`, `tests/model_kernels.zig`).
 A pin of `lane_width` still sets both; `model_width` pins the models alone.
 The plan's `threads` is applied since KR3.
