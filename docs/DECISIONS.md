@@ -7613,6 +7613,21 @@ tenth of what has been seen, and sees five decades farther; four shifts at most.
 494; 25,787 over sixteen decades, one lost (its digits are not in the matrix) where 5,233 were. Beside ngspice 47, 3,000 circuits, 6,780 roots of its own: 35 that it alone gives, 25 of them of 1e19 to 1e22 on circuits of kilohms and nanofarads, the other ten in two
 circuits, and five that we alone give; both circuits and our fifth root settled by determinants in 120 digits, which have ours and not its. Our roots rebuild the circuit's own `.ac` in all 3,000.
 
+**SS17. The roots at the origin of a pole-zero go as those at infinity do.** (31 December 2026.)
+*The fault.* A circuit with a zero at no frequency lost all its zeros, complete and in silence: 102 of 600 drawn networks of R and C with a coupling capacitor. The search for a root at 0 goes
+down to ever smaller shifts and meets one whose factor is rounding alone; `dense_eigen` said `SingularPencil`, and `pz` reads that as a transfer that vanishes. Where the
+last shift just passed, the root came out as rounding: 1e-8 to 0.4 rad/s, of either sign, so that a zero at rest could stand in the right half plane.
+*What does:* a root at the origin of `A + s B` is one at infinity of `B + t A`, so the elimination of SS15 takes it out with the two exchanged (`dense_eigen.withoutOrigin`), exactly and as often as it
+stands. It is done in a copy, only where the first search has seen a root within a hundredth of its shift; the roots far out are still searched in the whole, which has all their digits. A shift that
+has no factor is no longer a singular pencil, for after the elimination `B` is regular: near the origin it says that what is left stands there, elsewhere that the search does not converge, and the windows of PZ1 take over.
+*The bound on rounding* is another one there. SS15's carries the errors of a multiplier and of what it multiplies, which along a hundred conductances in a row are one error and cancel; each on
+its own they grow by a third a step, and a leak of 1e-12 S behind them was called rounding, its slow root 0: 43 of 300 drawn lines. So conductances carry none by a multiplier, and eight times the rest is the bound: 300 of 300.
+*Judged* against rational arithmetic and 70 digits, 1,500 networks a kind, before and now right: ordinary parts 1,061 and 1,499; four to eight capacitors in a row 928 and 1,496; parts over fifteen decades 1,065 and 1,461, over
+leaks of 1e9 to 1e14 ohms 1,030 and 1,459; what is left has a zero told as 1e-8, or a slow root that the digits of the matrix hardly hold. Of 8,221 right before, twice as many drawn, six of the last two kinds are not to 1e-6, one of them a root of 0.016 rad/s beside 2e13 told as 0.
+The 600 networks: 600 right. Of 300 drawn linear decks scipy gives 24 zeros where we give none: in each the transfer vanishes, its `.ac` is 0. The corpus' pole-zeros have their bytes.
+*Cost:* the elimination and the factor go four elements at a time now (`deflation.widths`, the same bits), which pays for the second one: a block of 100 unknowns with a slow root takes 0.92 of its instructions, one of ten 1.14, 15,000 more.
+*Not reached:* a root at the origin of more than some 80 unknowns in a row in one block, which is told as small as before, with PZ1's warning.
+
 **PZ1. Every pole and zero is given, found by windows and counted by the determinant.** (29 December 2026; the owner: "fix .pz to find them all".)
 *The fault.* Past 200 unknowns a `.pz` gave the 40 roots nearest the origin (SS13), and only the plot's name said so; a circuit of 243 unknowns whose largest block has 57 was cut as well.
 *What finds them:* `sparse_eigen/window.zig` looks from a shift with 48 to 100 Arnoldi vectors and keeps the values nearest it that stand, with the disc they fill. Sixteen windows a round, whatever the workers, each on a core; the next go where a disc as large as its neighbours would just touch them. A shift on the real line is real arithmetic, one off it complex.

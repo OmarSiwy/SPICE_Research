@@ -3020,6 +3020,16 @@ test "a pole-zero card gives what its form asks for" {
     }
 }
 
+test "a pole-zero of two ways through capacitors has its zero at no frequency and the one they make between them" {
+    // Oracle: by hand. 10 nF and 1 nF, each behind 1k, into 10k: the currents into a node at 0 V sum to nothing at 0 and at `-(c1 + c2) / (2 r c1 c2)`.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const told = try answer(arena.allocator(), "two paths\nv1 a 0 1\nr1 a b 1k\nc1 b c 10n\nr2 a d 1k\nc2 d c 1n\nr3 c 0 10k\n.pz a 0 c 0 vol zer\n");
+    try testing.expectEqual(2, told.results[0].varnames.len);
+    try testing.expectApproxEqRel(-5.5e5, told.results[0].data[0], 1e-9);
+    try testing.expectEqualSlices(f64, &.{ 0, 0 }, told.results[0].data[2..4]);
+}
+
 test "poles fifteen decades apart are all given, and the plot names one that rounding may have made" {
     // Oracle: by hand. Two sections of 1k with 1 uF and 10 fF have the roots of 1e-14 s^2 + (1e-3 + 2e-11) s + 1,
     // and no zero. A farad between two nodes of 1 ohm and 1 fF from one of them, of which a sum with the farad

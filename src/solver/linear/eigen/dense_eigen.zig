@@ -4,7 +4,7 @@
 //! with one entry left are peeled: such an entry `a + s b` is a factor of
 //! the determinant, so its root is exact. Then the infinite eigenvalues
 //! (the directions `B` does not reach, as the algebraic rows of a circuit)
-//! are taken out by elimination (`deflation.zig`). Then shift and invert on what is left: with a real
+//! are taken out by elimination (`deflation.zig`), and those at the origin alike. Then shift and invert on what is left: with a real
 //! shift `sigma` at which `A + sigma B` factors well, the pencil's
 //! eigenvalues are `s = sigma - 1 / mu` for the eigenvalues `mu` of the
 //! dense matrix `M = (A + sigma B)^-1 B`; those within `reach` of `sigma` are
@@ -18,7 +18,7 @@
 //! eigenvalues recognised and discarded) and section 6 (dense, small
 //! circuits only); Press et al., Numerical Recipes in C, 2nd ed., 11.5
 //! (`balanc`, `elmhes`) and 11.6 (`hqr`, EISPACK's double-shift QR),
-//! ported to zero-based indices; docs/DECISIONS.md SS8.
+//! ported to zero-based indices; docs/DECISIONS.md SS8, SS17.
 //!
 //! Contents:
 //! - `pub const unknowns_max`: the largest pencil it takes.
@@ -49,10 +49,11 @@ pub const Error = Allocator.Error || error{
     /// The pencil is larger than `unknowns_max`.
     TooLarge,
     /// The pencil is singular, its determinant zero for every `s`: a row or
-    /// column is empty once others are peeled, or `A + sigma B` has a pivot
-    /// of rounding alone at every shift tried.
+    /// column is empty once others are peeled, or `A` has nothing but rounding
+    /// where an equation without `s` should give an unknown.
     SingularPencil,
-    /// The QR iteration took over 30 sweeps for one eigenvalue.
+    /// The QR iteration took over 30 sweeps for one eigenvalue, or `A + sigma B` has a
+    /// pivot of rounding alone at every shift tried though `B` is regular.
     NoConvergence,
 };
 
@@ -77,6 +78,9 @@ const Part = struct { a: []const f64, b: []const f64, stride: usize, rows: []con
 /// How far from a shift, in either direction, an eigenvalue may lie and keep ten digits.
 const reach = 1e5;
 
+/// How many roots a search found, and how many are nearer than those it was asked for.
+const Seen = struct { count: usize, nearer: usize };
+
 /// Shift and invert on a pencil whose `B` is regular.
 const Search = struct {
     pencil: *const Shrinking,
@@ -85,8 +89,9 @@ const Search = struct {
     pivots: []usize,
     out: []Root,
 
-    /// Writes the eigenvalues whose size is over `least` and up to `most`, by a shift of about `shift`, and tells how many, and how many are smaller.
-    fn within(search: Search, shift: f64, least: f64, most: f64) Error!struct { count: usize, nearer: usize } {
+    /// Writes the eigenvalues whose size is over `least` and up to `most`, by a shift of about `shift`, and tells how many, and how many are smaller;
+    /// the sizes of all are left in `pencil.largest[0]`. Null where rounding cannot tell the pencil there from a singular one.
+    fn within(search: Search, shift: f64, least: f64, most: f64) Error!?Seen {
         const n = search.pencil.size;
         const stride = search.pencil.stride;
         const shifted = search.scratch[0 .. n * n];
@@ -97,7 +102,7 @@ const Search = struct {
                 k.* = x + times * shift * y;
             };
             if (factor(shifted, work, search.pivots[0..n], n)) break times * shift;
-        } else return error.SingularPencil;
+        } else return null;
         const column = work[0..n];
         for (0..n) |j| {
             for (column, 0..) |*value, i| value.* = search.pencil.b.values[i * stride + j];
@@ -110,9 +115,10 @@ const Search = struct {
         try qr(m, n, real, imaginary);
         var count: usize = 0;
         var nearer: usize = 0;
-        for (real, imaginary) |re, im| {
-            const s = Complex.init(sigma, 0).sub(Complex.init(1, 0).div(.init(re, im)));
+        for (real, imaginary) |*re, im| {
+            const s = Complex.init(sigma, 0).sub(Complex.init(1, 0).div(.init(re.*, im)));
             const size = s.magnitude();
+            re.* = size;
             nearer += @intFromBool(size <= least);
             if (!(size > least and size <= most)) continue;
             if (count == search.out.len) return error.NoConvergence;
@@ -120,6 +126,46 @@ const Search = struct {
             count += 1;
         }
         return .{ .count = count, .nearer = nearer };
+    }
+
+    /// Every root, from a search about `start` on.
+    fn every(search: Search, whole: *const Shrinking, start: f64) Error!usize {
+        if (search.pencil.size == 0) return 0;
+        return search.onwards(whole, try search.within(start, start / reach, start * reach) orelse return error.NoConvergence, start);
+    }
+
+    /// Goes on from what a search about `start` has `seen` of the roots, nearer and nearer and then farther out, until all are found, and returns how many.
+    /// What is far out has all its digits in `whole` alone, of which the pencil here may lack the roots at the origin.
+    fn onwards(search: Search, whole: *const Shrinking, seen: Seen, start: f64) Error!usize {
+        var count = seen.count;
+        var near = seen.nearer;
+        var far = search.pencil.size - @min(search.pencil.size, near + count);
+        var edge = start / reach;
+        while (near > 0) : (edge /= reach * reach) {
+            const found = (if (edge < start * 1e-40) null else try search.from(search.pencil, count).within(edge / reach, edge / reach / reach, edge)) orelse {
+                // No shift between these and the origin.
+                @memset(search.out[count..][0..near], .{ .s = .init(0, 0) });
+                count += near;
+                break;
+            };
+            if (found.count > near) return error.NoConvergence;
+            count += found.count;
+            near -= found.count;
+        }
+        edge = start * reach;
+        while (far > 0) : (edge *= reach * reach) {
+            if (!std.math.isFinite(edge * reach * reach)) return error.NoConvergence;
+            const found = try search.from(whole, count).within(edge * reach, edge, edge * reach * reach) orelse return error.NoConvergence;
+            if (found.count > far) return error.NoConvergence;
+            count += found.count;
+            far -= found.count;
+        }
+        return count;
+    }
+
+    /// The same on `pencil`, behind the first `count` roots.
+    fn from(search: Search, pencil: *const Shrinking, count: usize) Search {
+        return .{ .pencil = pencil, .scratch = search.scratch, .pivots = search.pivots, .out = search.out[count..] };
     }
 };
 
@@ -216,17 +262,16 @@ fn dense(gpa: Allocator, part: Part, pivots: []usize, out: []Root) Error!usize {
     const n = part.rows.len;
     assert(pivots.len == n and out.len >= n);
     if (n == 0) return 0;
-    const scratch = try gpa.alloc(f64, 7 * n * n + 2 * n);
+    const scratch = try gpa.alloc(f64, 11 * n * n + 3 * n);
     defer gpa.free(scratch);
-    var pencil: Shrinking = .{ .stride = n, .size = n, .largest = .{ scratch[7 * n * n ..][0..n], scratch[7 * n * n + n ..] }, .a = undefined, .b = undefined };
-    for ([_]*Entries{ &pencil.a, &pencil.b }, [_][]const f64{ part.a, part.b }, 0..) |own, given, which| {
-        own.* = .{ .values = scratch[2 * which * n * n ..][0 .. n * n], .off = scratch[(2 * which + 1) * n * n ..][0 .. n * n] };
-        for (part.rows, 0..) |row, i| for (part.columns, 0..) |column, j| {
-            const value = given[row * part.stride + column];
-            own.values[i * n + j] = value;
-            own.off[i * n + j] = deflation.unit * @abs(value);
-        };
-    }
+    var planes: [4]Entries = undefined;
+    for (&planes, 0..) |*own, which| own.* = .{ .values = scratch[2 * which * n * n ..][0 .. n * n], .off = scratch[(2 * which + 1) * n * n ..][0 .. n * n] };
+    var pencil: Shrinking = .{ .stride = n, .size = n, .largest = .{ scratch[11 * n * n ..][0..n], scratch[11 * n * n + n ..][0..n] }, .a = planes[0], .b = planes[1] };
+    for (planes[0..2], [_][]const f64{ part.a, part.b }) |own, given| for (part.rows, 0..) |row, i| for (part.columns, 0..) |column, j| {
+        const value = given[row * part.stride + column];
+        own.values[i * n + j] = value;
+        own.off[i * n + j] = deflation.unit * @abs(value);
+    };
     try pencil.regular();
     const size = pencil.size;
     if (size == 0) return 0;
@@ -235,36 +280,37 @@ fn dense(gpa: Allocator, part: Part, pivots: []usize, out: []Root) Error!usize {
         sum.* += @abs(value);
     };
     const start = if (sums[0] == 0) 1 else sums[0] / sums[1];
-    const search: Search = .{ .pencil = &pencil, .scratch = scratch[4 * n * n ..], .pivots = pivots, .out = out };
-    var found = try search.within(start, start / reach, start * reach);
-    var near = found.nearer;
-    var far = size - @min(size, near + found.count);
-    var count = found.count;
-    var edge = start / reach;
-    while (near > 0) : (edge /= reach * reach) {
-        if (edge < start * 1e-40) {
-            // Nothing discharges these: the pencil is singular at the origin.
-            @memset(out[count..][0..near], .{ .s = .init(0, 0) });
-            count += near;
-            break;
-        }
-        found = try (Search{ .pencil = &pencil, .scratch = search.scratch, .pivots = pivots, .out = out[count..] }).within(edge / reach, edge / reach / reach, edge);
-        if (found.count > near) return error.NoConvergence;
-        count += found.count;
-        near -= found.count;
-    }
-    edge = start * reach;
-    while (far > 0) : (edge *= reach * reach) {
-        if (!std.math.isFinite(edge * reach * reach)) return error.NoConvergence;
-        found = try (Search{ .pencil = &pencil, .scratch = search.scratch, .pivots = pivots, .out = out[count..] }).within(edge * reach, edge, edge * reach * reach);
-        if (found.count > far) return error.NoConvergence;
-        count += found.count;
-        far -= found.count;
-    }
+    const search: Search = .{ .pencil = &pencil, .scratch = scratch[8 * n * n ..], .pivots = pivots, .out = out };
+    const seen = try search.within(start, start / reach, start * reach) orelse return error.NoConvergence;
+    // Without those at the origin, for a search that comes near one finds rounding in its place; with them where that does not settle.
+    const count = if (withoutOrigin(&pencil, planes[2..4], scratch[11 * n * n + 2 * n ..], start)) |rest| count: {
+        const still = size - rest.size;
+        const own: Search = .{ .pencil = &rest, .scratch = search.scratch, .pivots = pivots, .out = out[still..] };
+        const others = own.every(&pencil, start) catch break :count try search.every(&pencil, start);
+        @memset(out[0..still], .{ .s = .init(0, 0) });
+        break :count still + others;
+    } else try search.onwards(&pencil, seen, start);
     assert(count == size);
     std.mem.sort(Root, out[0..count], {}, farther);
     for (out[0..@min(pencil.doubtful, count)]) |*root| root.doubtful = true;
     return count;
+}
+
+/// `pencil` without its roots at the origin, in `planes`; null where it has none. They are infinity's of the pencil the other way round, and go as
+/// those do. `sizes`, the scratch of the elimination, is as long as a row. Asked only where the search about `start`, whose sizes `pencil.largest[0]` still
+/// holds, has seen a root as near as rounding may leave one that is there four times over.
+fn withoutOrigin(pencil: *const Shrinking, planes: *const [2]Entries, sizes: []f64, start: f64) ?Shrinking {
+    if (!(std.mem.min(f64, pencil.largest[0][0..pencil.size]) <= 1e-2 * start)) return null;
+    var turned = pencil.*;
+    turned.a, turned.b, turned.largest[0], turned.is_long = .{ planes[1], planes[0], sizes, true };
+    for (planes, [_]Entries{ pencil.a, pencil.b }) |copy, whole| {
+        @memcpy(copy.values, whole.values);
+        @memcpy(copy.off, whole.off);
+    }
+    turned.regular() catch return null;
+    if (turned.size == pencil.size) return null;
+    std.mem.swap(Entries, &turned.a, &turned.b);
+    return turned;
 }
 
 /// Farther from the origin first.
@@ -298,11 +344,14 @@ fn factor(k: []f64, terms: []f64, pivots: []usize, n: usize) bool {
         for (step + 1..n) |row| {
             const l = k[row * n + step] / k[step * n + step];
             k[row * n + step] = l;
-            for (step + 1..n) |j| {
-                const update = l * k[step * n + j];
-                k[row * n + j] -= update;
-                terms[row * n + j] += @abs(update);
-            }
+            var j = step + 1;
+            inline for (deflation.widths) |width| while (j + width <= n) : (j += width) {
+                const Lanes = @Vector(width, f64);
+                const value, const term = .{ k[row * n + j ..][0..width], terms[row * n + j ..][0..width] };
+                const update = @as(Lanes, @splat(l)) * @as(Lanes, k[step * n + j ..][0..width].*);
+                value.* = @as(Lanes, value.*) - update;
+                term.* = @as(Lanes, term.*) + @abs(update);
+            };
         }
     }
     return true;
@@ -727,6 +776,90 @@ test "a root that rounding may have made is given and called doubtful, one at th
     try testing.expectEqual(@as(usize, 2), try finite(gpa, &.{ 1, 1, 0, 0 }, &.{ 1, 0, 0, 1 }, 2, &found));
     try testing.expectApproxEqRel(@as(f64, -1), found[0].s.re, 1e-12);
     try testing.expectEqual(@as(f64, 0), found[1].s.re);
+}
+
+/// The pencil of the zeros from a source at node 1 to the last node: conductances, then capacitances, of elements `{ from, to, siemens or farads }`, node 0
+/// ground. Unknown 0 is the source's current, unknown `k` node `k`, the last the free input.
+fn zerosTo(comptime last: usize, conductors: []const [3]f64, capacitors: []const [3]f64) [2 * (last + 2) * (last + 2)]f64 {
+    const n = last + 2;
+    var planes: [2 * n * n]f64 = @splat(0);
+    for ([_][]const [3]f64{ conductors, capacitors }, 0..) |elements, which| for (elements) |element| {
+        const ends = [2]usize{ @intFromFloat(element[0]), @intFromFloat(element[1]) };
+        for (ends, 0..) |row, i| for (ends, 0..) |column, j| {
+            if (row > 0 and column > 0) planes[(which * n + row) * n + column] += if (i == j) element[2] else -element[2];
+        };
+    };
+    for ([_][2]usize{ .{ 0, 1 }, .{ 1, 0 }, .{ n - 1, last } }) |at| planes[at[0] * n + at[1]] = 1;
+    planes[n - 1] = -1;
+    return planes;
+}
+
+test "a root at the origin is zero to the last bit beside others, and so are three of one chain" {
+    // Oracle: by hand. Two ways from the source to a node held at zero, each a capacitor behind 1k, 10n and 1n: their currents `s c / (1 + s r c)`
+    // sum to nothing at 0 and at `-(c1 + c2) / (2 r c1 c2)`. Then two chains of three capacitors, a resistor to ground behind each: either's current
+    // has the factor `s^3`, the second's impedances are twice the first's, and the three rates at which the two run against each other are roots too.
+    const gpa = testing.allocator;
+    const two = zerosTo(4, &.{ .{ 1, 2, 1e-3 }, .{ 1, 3, 1e-3 }, .{ 4, 0, 1e-4 } }, &.{ .{ 2, 4, 1e-8 }, .{ 3, 4, 1e-9 } });
+    var found: [10]Root = undefined;
+    try testing.expectEqual(2, try finite(gpa, two[0..36], two[36..], 6, &found));
+    try testing.expectApproxEqRel(-5.5e5, found[0].s.re, 1e-12);
+    try testing.expectEqual(Complex.init(0, 0), found[1].s);
+    const chains = zerosTo(8, &.{ .{ 2, 0, 1e-3 }, .{ 3, 0, 1e-3 }, .{ 4, 0, 1e-3 }, .{ 4, 8, 1e-3 }, .{ 5, 0, 5e-4 }, .{ 6, 0, 5e-4 }, .{ 7, 0, 5e-4 }, .{ 7, 8, 5e-4 } }, &.{ .{ 1, 2, 1e-9 }, .{ 2, 3, 1e-9 }, .{ 3, 4, 1e-9 }, .{ 1, 5, 5e-10 }, .{ 5, 6, 5e-10 }, .{ 6, 7, 5e-10 } });
+    try testing.expectEqual(6, try finite(gpa, chains[0..100], chains[100..], 10, &found));
+    for (found[0..3]) |root| try testing.expect(root.s.re < -1e5 and @abs(root.s.im) < 1e-6 * @abs(root.s.re));
+    for (found[3..6]) |root| try testing.expectEqual(Complex.init(0, 0), root.s);
+}
+
+test "a line that a leak alone discharges has a slow root, and none at the origin" {
+    // Oracle: by hand. A hundred nodes in a row that move as one lose their charge through 1e-12 S: `-g / C`, `C` the sum of what is to ground, but for
+    // the row's own resistance, 1e-7 of the leak's. Its digits are those the leak keeps beside its node's conductances, 1e-5 of it. A guard: a bound that
+    // carries the errors of the multipliers called it rounding, and the root nought.
+    const gpa = testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(0x1ea6);
+    const random = prng.random();
+    const n = 110;
+    const memory = try gpa.alloc(f64, 2 * n * n);
+    defer gpa.free(memory);
+    const a, const b = .{ memory[0 .. n * n], memory[n * n ..] };
+    const leak = 1e-12;
+    for (0..12) |_| {
+        @memset(memory, 0);
+        var whole: f64 = 0;
+        for (0..n) |k| {
+            const farads = std.math.pow(f64, 10, -15 + 3 * random.float(f64));
+            whole += farads;
+            b[k * n + k] += farads;
+            for ([_][]f64{ a, b }, [_]f64{ -4, -16 }, [_]usize{ 1, 2 }) |plane, least, back| if (k >= back) {
+                const value = std.math.pow(f64, 10, least + 3 * random.float(f64));
+                for ([_]usize{ k, k - back }, [_]usize{ k - back, k }) |own, other| {
+                    plane[own * n + own] += value;
+                    plane[own * n + other] -= value;
+                }
+            };
+        }
+        const at = random.uintLessThan(usize, n);
+        a[at * n + at] += leak;
+        var found: [n]Root = undefined;
+        try testing.expectEqual(n, try finite(gpa, a, b, n, &found));
+        try testing.expectApproxEqRel(-leak / whole, found[n - 1].s.re, 1e-3);
+    }
+}
+
+test "a row less a multiple of another has the same bits four elements at a time as one" {
+    // Oracle: the loop of one element, which a call for one column is.
+    var prng: std.Random.DefaultPrng = .init(0x1a9e);
+    const random = prng.random();
+    for (1..12) |count| {
+        var planes: [4][24]f64 = undefined;
+        for (&planes) |*plane| for (plane) |*value| {
+            value.* = (random.float(f64) - 0.5) * std.math.pow(f64, 10, 12 * random.float(f64));
+        };
+        var alone = planes;
+        const other: Entries = .{ .values = &planes[2], .off = &planes[3] };
+        (Entries{ .values = &planes[0], .off = &planes[1] }).subtract(12, other, 1, 0.3, 1e-15, count);
+        for (0..count) |k| (Entries{ .values = &alone[0], .off = &alone[1] }).subtract(12 + k, other, 1 + k, 0.3, 1e-15, 1);
+        for (planes, alone) |wide, one| try testing.expectEqualSlices(u64, @ptrCast(&one), @ptrCast(&wide));
+    }
 }
 
 test "a singular pencil is an error, whether a row is empty or the terms cancel" {

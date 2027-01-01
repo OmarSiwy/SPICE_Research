@@ -7,6 +7,10 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault, mended (reader-mends): `.pz` lost every zero of a circuit that has one at no frequency, or told that one as rounding of either sign | the roots at the origin go by elimination as those at infinity do: 102 lost of 600 drawn networks, now none; of 6,000 judged by rational arithmetic 4,084 and 5,915 right; a block of 100 unknowns in 0.92 of its instructions, one of ten 1.14 | DECISIONS SS17 |
+| out: near a root at the origin the shift that has no factor for the origin itself, 8 lines | mends the 102, and leaves one zero in twelve as rounding, 1e-8 rad/s or up to 0.4 where two stand there, which may be a zero in the right half plane | DECISIONS SS17 |
+| out: the bounds on rounding of the elimination at infinity for that at the origin | along a hundred conductances they grow by a third a step, and 43 of 300 drawn lines with a leak of 1e-12 S lost their slow root to 0 | DECISIONS SS17 |
+| found beside it: a `.pz` of a hundred unknowns in a row in one block still tells a zero at no frequency as 1e-8 rad/s | PZ1's warning tells it; the bound does not hold that far | open; DECISIONS SS17 |
 | card-texts: a card's images from another compiler's texts (ML17) | in: the bits of their kernel, asked at the build on the host; the same steps on seven circuits, 0.98 to 0.99 of the time of a run with BSIM4, 0.88 and 0.95 with FinFETs; a bare diode's and two bare bipolars' besides, 0.87 and 0.50 of a run of `digital_pll_use` with them at every drain; AMD's have the bits on a processor and have run on no card | DECISIONS ML17, research/card-texts |
 | fault, mended: the program could pick an AMD card by itself, on which no image of ours has ever run | calibrated, told of and taken by name alone, as R3-HIP asks; whose cards are left out is one line, `advise.untried` | DECISIONS CH1, `tests/advise.zig` |
 | a chain of 5,000 bipolars alone, pinned to a card | 41 s for the processor's 1.9; the program, asked, takes the processor. The guide says so | DECISIONS ML17, docs/frontend/7-analyses.md |

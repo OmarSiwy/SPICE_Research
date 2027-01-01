@@ -13,6 +13,7 @@
 //!
 //! Contents:
 //! - `pub const unit`: the most that one rounding takes, as a share.
+//! - `pub const widths`: how many elements a loop over a row takes at once.
 //! - `pub const Entries = struct`: a matrix and the bounds beside it.
 //!     - `pub fn subtract(entries: Entries, to: usize, other: Entries, from: usize, times: f64, share: f64, count: usize) void`
 //!     - `pub fn shareOf(entries: Entries, at: usize) f64`
@@ -24,19 +25,26 @@ const std = @import("std");
 /// The most that one rounding takes, as a share.
 pub const unit = std.math.floatEps(f64) / 2;
 
+/// How many elements of a row go side by side, the most first; the bits are those of one at a time.
+pub const widths = [_]usize{ 4, 1 };
+
 /// One matrix of a pencil under elimination, and beside each entry a bound on what rounding has put into it.
 pub const Entries = struct {
     values: []f64,
     off: []f64,
 
     /// Row `to` less `times` the row `from` of `other`, in the first `count` columns; `times` is itself off by the share `share`.
-    /// Scalar: a few milliseconds at the most unknowns taken.
     pub fn subtract(entries: Entries, to: usize, other: Entries, from: usize, times: f64, share: f64, count: usize) void {
-        for (entries.values[to..][0..count], entries.off[to..][0..count], other.values[from..][0..count], other.off[from..][0..count]) |*value, *off, by, by_off| {
-            const less = times * by;
-            value.* -= less;
-            off.* += @abs(times) * by_off + @abs(less) * (share + unit) + unit * @abs(value.*);
-        }
+        var at: usize = 0;
+        inline for (widths) |width| while (at + width <= count) : (at += width) {
+            const Lanes = @Vector(width, f64);
+            const value, const off = .{ entries.values[to + at ..][0..width], entries.off[to + at ..][0..width] };
+            const less = @as(Lanes, @splat(times)) * @as(Lanes, other.values[from + at ..][0..width].*);
+            const left = @as(Lanes, value.*) - less;
+            const by_off = @as(Lanes, @splat(@abs(times))) * @as(Lanes, other.off[from + at ..][0..width].*);
+            off.* = @as(Lanes, off.*) + (by_off + @abs(less) * @as(Lanes, @splat(share + unit)) + @as(Lanes, @splat(unit)) * @abs(left));
+            value.* = left;
+        };
     }
 
     /// The share of entry `at` that rounding may be.
@@ -55,10 +63,15 @@ pub const Shrinking = struct {
     doubtful: usize = 0,
     /// Scratch: the largest entry of each row, and of each column.
     largest: [2][]f64,
+    /// Whether `b` holds conductances, which stand a hundred in a row. There the error of a multiplier and that of what it multiplies are one and
+    /// cancel; bounds on each grow by a third a step, until they take a leak of 1e-12 S for rounding. So none is carried by a multiplier, and
+    /// eight times the rest is what may be rounding.
+    is_long: bool = false,
 
     /// Eliminates until `B` is regular; every step is one the determinant's roots do not see.
     pub fn regular(pencil: *Shrinking) error{SingularPencil}!void {
         const stride = pencil.stride;
+        const carried: f64 = if (pencil.is_long) 0 else 1;
         while (pencil.size > 0) {
             const n = pencil.size;
             pencil.doubtful = 0;
@@ -71,7 +84,7 @@ pub const Shrinking = struct {
                     const at = row * stride;
                     if (pencil.b.values[at + rank] == 0) continue;
                     const times = pencil.b.values[at + rank] / pencil.b.values[by + rank];
-                    const share = own + pencil.b.shareOf(at + rank);
+                    const share = carried * (own + pencil.b.shareOf(at + rank));
                     pencil.b.subtract(at, pencil.b, by, times, share, n);
                     pencil.a.subtract(at, pencil.a, by, times, share, n);
                     pencil.b.values[at + rank] = 0;
@@ -89,7 +102,7 @@ pub const Shrinking = struct {
                 for (0..last) |row| for ([_]Entries{ pencil.a, pencil.b }) |of| {
                     const at = row * stride;
                     if (of.values[at + last] == 0) continue;
-                    of.subtract(at, pencil.a, by, of.values[at + last] / pencil.a.values[by + last], own + of.shareOf(at + last), last);
+                    of.subtract(at, pencil.a, by, of.values[at + last] / pencil.a.values[by + last], carried * (own + of.shareOf(at + last)), last);
                 };
             }
             pencil.size = rank;
@@ -101,25 +114,37 @@ pub const Shrinking = struct {
     fn pivot(pencil: *Shrinking, of: Entries, rows: [2]usize, columns: [2]usize, to: usize) bool {
         const stride = pencil.stride;
         const by_row, const by_column = pencil.largest;
+        const times: f64 = if (pencil.is_long) 8 else 1;
         @memset(by_row, 0);
         @memset(by_column, 0);
-        for (rows[0]..rows[1]) |row| for (columns[0]..columns[1]) |column| {
-            const value = &of.values[row * stride + column];
-            if (@abs(value.*) <= of.off[row * stride + column]) value.* = 0;
-            by_row[row] = @max(by_row[row], @abs(value.*));
-            by_column[column] = @max(by_column[column], @abs(value.*));
-        };
+        for (rows[0]..rows[1]) |row| {
+            var column = columns[0];
+            inline for (widths) |width| while (column + width <= columns[1]) : (column += width) {
+                const Lanes = @Vector(width, f64);
+                const value, const none = .{ of.values[row * stride + column ..][0..width], @as(Lanes, @splat(0)) };
+                const is_rounding = @abs(@as(Lanes, value.*)) <= @as(Lanes, @splat(times)) * @as(Lanes, of.off[row * stride + column ..][0..width].*);
+                const left = @select(f64, is_rounding, none, @as(Lanes, value.*));
+                value.* = left;
+                by_row[row] = @max(by_row[row], @reduce(.Max, @abs(left)));
+                by_column[column..][0..width].* = @max(@as(Lanes, by_column[column..][0..width].*), @abs(left));
+            };
+        }
         var best: f64 = 0;
         var at: [2]usize = undefined;
-        for (rows[0]..rows[1]) |row| for (columns[0]..columns[1]) |column| {
-            const value = @abs(of.values[row * stride + column]);
-            if (value == 0) continue;
-            const share = value / by_row[row] * (value / by_column[column]);
-            if (share > best) {
-                best = share;
-                at = .{ row, column };
-            }
-        };
+        for (rows[0]..rows[1]) |row| {
+            var column = columns[0];
+            inline for (widths) |width| while (column + width <= columns[1]) : (column += width) {
+                const Lanes = @Vector(width, f64);
+                const size = @abs(@as(Lanes, of.values[row * stride + column ..][0..width].*));
+                // Nothing in a row or a column of nothing is no number, and so no more than the best.
+                const share = size / @as(Lanes, @splat(by_row[row])) * (size / @as(Lanes, by_column[column..][0..width].*));
+                if (!@reduce(.Or, share > @as(Lanes, @splat(best)))) continue;
+                for (@as([width]f64, share), 0..) |one, k| if (one > best) {
+                    best = one;
+                    at = .{ row, column + k };
+                };
+            };
+        }
         if (best == 0) return false;
         for ([_][]f64{ pencil.a.values, pencil.a.off, pencil.b.values, pencil.b.off }) |plane| {
             for (0..pencil.size) |k| std.mem.swap(f64, &plane[at[0] * stride + k], &plane[to * stride + k]);
