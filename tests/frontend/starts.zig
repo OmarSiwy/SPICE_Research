@@ -1,7 +1,7 @@
 //! Suite: where a capacitor and a coil start by their own `ic` when a transient has `uic`: alone, in chains, coupled, in a
 //! call, beside an `.ic`; and what cannot start so. An `.ic` beside nodes that capacitors alone hold. And oscillators that nobody pushes, formulas that rest at
 //! the edge of where they have a value, and circuits that never rest.
-//! Cites: ngspice 47 `spicelib/devices/cap/capload.c`, `ind/indload.c`; docs/DECISIONS.md NL32, T19, T24, T25, C24.
+//! Cites: ngspice 47 `spicelib/devices/cap/capload.c`, `ind/indload.c`; docs/DECISIONS.md NL32, T19, T24, T25, C24 to C26.
 //!
 //! Contents: tests, and `prepare`, by which a session says how many steps a transient takes at a time.
 
@@ -113,6 +113,43 @@ test "a thyristor of two transistors is off until something triggers it, and a m
     const wave = try answer(arena.allocator(), &notes, "fired\n" ++ scr ++ "vg gs 0 pulse(0 5 1m 1u 1u 10u 100m)\nrg gs g 10k\n" ++ models ++ ".tran 10u 3m\n");
     try testing.expectApproxEqAbs(12, try at(wave, "v(a)", 0.9e-3), 1e-3);
     try testing.expectApproxEqAbs(0.86751, try at(wave, "v(a)", 2e-3), 1e-4);
+}
+
+test "an amplifier without limits around a bipolar holds it, a trigger and a latch of bipolars stand where a slow supply leaves them, and two equal halves between" {
+    // Oracle: by hand, a transistor of 1e-16 A that carries 1 mA has kT/q ln(1e13) = 0.77424 V from base to emitter, and a band gap 0.69818 V and ten times the 53.65 mV across its
+    // 1 kohm; the VBIC by ngspice 47. Beside it the other way round for its inputs, where no amplifier of a real kind would rest, is told as the equations have it. The trigger and the latch
+    // by ngspice 47 in a transient whose sources rise from 0 in 10 ms and hold: 3.622397 and 3.070281 V; between its states the trigger has 11.07 V and the latch 0.8466. Halves that
+    // are equal have nothing that chooses, in time either. A `.nodeset` chooses the other state.
+    if (!@hasField(@import("device").Kind, "gummel_poon") or !@hasField(@import("device").Kind, "vbic13_4t")) return error.SkipZigTest;
+    const servo = "vdd v 0 5\nib v c 1m\ne1 b 0 c ref 1000\nvref ref 0 1.5\nq1 c b 0 qs\n.model qs npn(";
+    const gap = "r1 o a 10k\nr2 o b 10k\nq1 a a 0 qs\nr3 b c 1k\nq2 c c 0 qs 8\n.model qs npn(is=1e-16 bf=100)\n";
+    const card = ".model qn npn bf=200 is=2e-16 vaf=80 ise=1e-14 ne=1.8 ikf=20m cje=1p cjc=1p\n";
+    const trigger = "vcc vcc 0 12\nvin in 0 2.8\nrb in b1 1k\nq1 c1 b1 e qn\nq2 o b2 e qn\nr1 vcc c1 840\nr2 vcc o 420\nra c1 b2 4.2k\nrc b2 0 8.4k\nre e 0 168\n" ++ card;
+    const latch = "vcc vcc 0 3.3\nr1 vcc a 1.5k\nr3 a bb 15k\nr4 b ba 15k\nq1 a ba 0 qn\nq2 b bb 0 qn\n" ++ card;
+    for ([_]struct { []const u8, []const u8, f64, f64, bool }{
+        .{ servo ++ "is=1e-16 bf=100)\n", "v(b)", 0.77424, 1e-4, false },
+        .{ "v1 v 0 5\nib c 0 1m\nvr r 0 1.5\ne1 x 0 c r 1000\nrb x b 1k\nq1 c b v qs\n.model qs pnp(is=1e-16 bf=100)\n", "v(b)", 5 - 0.77424, 2e-4, false },
+        .{ servo ++ "level=4 is=1e-16 ikf=5m)\n", "v(b)", 0.7789486, 1e-5, false },
+        .{ "e1 o 0 a b 10000\n" ++ gap, "v(o)", 1.23474, 1e-4, false },
+        .{ "e1 o 0 b a 10000\n" ++ gap, "v(o)", 1.23771, 1e-4, true },
+        .{ trigger, "v(o)", 3.622397, 1e-4, false },
+        .{ trigger ++ ".nodeset v(o)=12 v(b2)=0\n", "v(o)", 12, 1e-3, false },
+        .{ latch ++ "r2 vcc b 2.2k\n", "v(a)", 3.070281, 1e-4, false },
+        .{ latch ++ "r2 vcc b 2.2k\n.nodeset v(b)=3.3 v(a)=0\n", "v(a)", 0.06, 0.02, false },
+        .{ latch ++ "r2 vcc b 1.5k\n", "v(a)", 0.88, 0.05, true },
+    }) |case| for ([_][]const u8{ ".op\n", ".tran 1n 2n\n" }) |asked| {
+        errdefer std.debug.print("{s}{s}", .{ case[0], asked });
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const wave = try answer(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ "bipolars\n", case[0], asked }));
+        try testing.expectApproxEqAbs(case[2], (try asks.at(wave, case[1], 0)).re, case[3]);
+        const told = for (notes.rows.items) |note| {
+            if (note.code == .unsettled) break true;
+        } else false;
+        try testing.expectEqual(case[4], told);
+    };
 }
 
 test "a capacitor starts at its volts and a coil at its current" {
@@ -484,6 +521,37 @@ test "a circuit that never rests begins as with uic and is told, by a switch, a 
         try testing.expect(std.mem.find(u8, notes[0].rows.items[0].text, "never rests") != null);
         if (case[3] > 0) try testing.expectApproxEqRel(case[3], (try swingOf(told[0].results[0], case[2])).period, 2e-3);
     }
+}
+
+test "a circuit that comes to rest in time begins there where no operating point was found, and is told" {
+    // Oracle: by hand. A latch written as a formula keeps a switch off until a pulse sets it, and a capacitor then charges through 10 kohm from 4.995 mV to where the switch stops it: the pulse is 10k 100n ln(4.995 / 1.667). Newton does not find the latch from zero;
+    // begun as with `uic`, which is what the refusal said, the first pulse is missing, for the latch is not set at 0 V.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const latch = "monostable\nvcc vcc 0 5\nvt set 0 pulse(0 1 100u 10n 10n 1u 5m)\nr1 vcc c 10k\nc1 c 0 100n\nb1 s 0 v=v(set)>0.5 ? 0 : (v(c)>3.333 ? 1 : v(q))\nrq s q 100\ncq q 0 100p\ns1 c 0 q 0 dis\n.model dis sw(vt=0.5 vh=0.1 ron=10 roff=100meg)\n.tran 10u 4m\n";
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const told = try asks.answerWith(arena.allocator(), &notes, latch);
+    try testing.expectEqual(.complete, told.statuses[0]);
+    try testing.expectEqual(1, notes.rows.items.len);
+    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "comes to rest") != null);
+    const wave = told.results[0];
+    const column, const width = .{ try asks.columnOf(wave, "v(q)"), wave.varnames.len };
+    var turned: [2]f64 = undefined;
+    var turns: u32 = 0;
+    for (1..wave.npoints) |point| {
+        const before, const here = .{ wave.data[(point - 1) * width ..][0..width], wave.data[point * width ..][0..width] };
+        if ((before[column] > 0.5) == (here[column] > 0.5)) continue;
+        if (turns < 2) turned[turns] = before[0] + (here[0] - before[0]) * (0.5 - before[column]) / (here[column] - before[column]);
+        turns += 1;
+    }
+    try testing.expectEqual(2, turns);
+    try testing.expectApproxEqRel(1e-3 * @log(4.995 / 1.667), turned[1] - turned[0], 1e-3);
+    // An .ic holds its node until the run begins, and where this one came to rest it does not stand there.
+    var held: frontend.Notes = .init(testing.allocator);
+    defer held.deinit();
+    const refused = try asks.answerWith(arena.allocator(), &held, latch ++ ".ic v(c)=2\n");
+    try testing.expectEqual(.cancelled, refused.statuses[0]);
 }
 
 test "what has no operating point for another reason is told so as before, beside an oscillator too" {

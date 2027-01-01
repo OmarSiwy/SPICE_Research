@@ -336,10 +336,7 @@ fn inTurn(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: 
 /// Runs the session of `job`; what it took of a card's memory, zeros where none did any of it.
 fn solve(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, job: *Job, answers: *Answers) Error!exec.Room {
     const gpa = setting.memory.allocator();
-    // How a card's periods are found is the card's to say.
-    const steady = job.session.overrides.steady;
     setup.prepare(&job.session);
-    job.session.overrides.steady = steady;
     // What is inside a device is worked out from all points at once.
     for (answers.saved) |one| if (one.column[0] == '@') {
         job.session.spool = null;
@@ -359,9 +356,9 @@ fn solve(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, job: *Job
     if (begun.isAsked(job.asks) and session.keep == null and session.beside == null) session.keep = &left;
     const report = try run.run(gpa, passing.allocator(), setting.io, setting.pool, null, session);
     if (try restless.startOf(deck, setting, job, &report)) |found| {
-        var again = found;
+        var again = found.job;
         defer again.deinit();
-        try restless.say(deck, notes, job, &report);
+        try restless.say(deck, notes, job, &report, found.rests);
         answers.release(&report);
         var alone = setting;
         alone.nominal, alone.leads = .{ null, false };
@@ -379,6 +376,7 @@ fn solve(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, job: *Job
     try settle.tell(deck, notes, job, tried, &report);
     try sayUnsolved(deck, notes, job, &report);
     try sayRootless(deck, notes, job, &report);
+    try refused.sayForward(deck, notes, job, &report);
     try sayStopped(deck, notes, job, &report);
     try sayShort(deck, notes, job, &report);
     if (report.adrift.len != 0) try sayAdrift(deck, notes, job, report.adrift, report.adrift_by_path);
@@ -432,7 +430,7 @@ fn sayRough(deck: *const Deck, notes: *Notes, job: *const Job, report: *const ru
         if (needed.query.analysis == comptime run.tagOf("op")) {
             if (!looped) try notes.warn(files, .unsettled, control.card, "it starts from the circuit at rest, and no operating point was found{s}{s}", .{ try refused.missedAt(notes.arena.allocator(), job, needed), if (control.kind == .tran) ". With 'uic' on this card it starts without one, from the volts of the .ic cards and 0 V elsewhere" else "" });
         } else if (needed.query.analysis == comptime run.tagOf("pss")) switch (control.kind) {
-            .pac, .pnoise => try notes.warn(files, .unsettled, control.card, "the period this is about was not found, with up to {d} harmonics, the most there are", .{periodic.harmonics_max}),
+            .pac, .pxf, .pnoise, .ptdnoise => try notes.warn(files, .unsettled, control.card, "the period this is about was not found, with up to {d} harmonics, the most there are", .{periodic.harmonics_max}),
             else => try notes.warn(files, .unsettled, control.card, "the period of the '.hb' this stands on was not found", .{}),
         };
     }
@@ -444,8 +442,8 @@ fn sayUnsolved(deck: *const Deck, notes: *Notes, job: *const Job, report: *const
         if (status != .failed or refusal != null) continue;
         const control = deck.outline.controls.items[asked.control];
         const sweep, const rows = switch (control.kind) {
-            .pac, .hbac => .{ job.session.parameters.pac[query.params].sweep, 2 * @as(usize, asked.shape.sidebands.count) + 1 },
-            .pnoise, .hbnoise => .{ job.session.parameters.pnoise[query.params].sweep, 1 },
+            .pac, .hbac, .pxf, .hbxf => .{ job.session.parameters.pac[query.params].sweep, 2 * @as(usize, asked.shape.sidebands.count) + 1 },
+            .pnoise, .hbnoise, .ptdnoise => .{ job.session.parameters.pnoise[query.params].sweep, 1 },
             .trannoise => {
                 const moment = job.session.parameters.tnoise[query.params].instants[result.npoints];
                 try notes.warn(&deck.outline.files, .unsettled, control.card, "at {e} s this noise has no number: a node that no capacitance holds hears every frequency, and then there is no bound (its capacitance to ground helps)", .{moment});
@@ -475,7 +473,9 @@ fn sayStrayed(deck: *const Deck, notes: *Notes, job: *const Job, report: *const 
         if (strayed.share < @TypeOf(strayed).told) continue;
         const place, const percent = .{ try placeOf(arena, job, strayed.unknown), 100 * strayed.share };
         // Not more harmonics: a period told at 32 was further off at 64, and silent.
-        const text = if (asked.shape == .harmonics)
+        const text = if (control.kind == .pss)
+            try arena.print("run once more with finer steps from its own start, this period is not kept: {s} is off by {d:.1}% of its swing, and a slow node may be by more. Its edges fall between the steps: ask for four times as many", .{ place, percent })
+        else if (asked.shape == .harmonics)
             try arena.print("run once more in time from its own start, this period is not kept: {s} is off by {d:.1}% of its swing, and a slow node may be by more. {d} harmonics are too few here: ask for a '.pss' of 1024 steps", .{ place, percent, asked.shape.harmonics })
         else
             try arena.print("this is about a period that is not kept when it is run once more in time: {s} is off by {d:.1}% of its swing", .{ place, percent });
@@ -504,7 +504,7 @@ fn pushOf(arena: Allocator, job: *const Job, push: anytype, asked: bool) Allocat
 
 /// Says of a pole-zero what its search says against its own answer, and of one that has none of what it was asked that this is its answer.
 fn sayRootless(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
-    for (report.statuses, report.results, job.asks) |status, result, asked| {
+    for (report.statuses, report.results, job.asks, job.session.queries) |status, result, asked, query| {
         const control = deck.outline.controls.items[asked.control];
         if (control.kind != .pz) continue;
         // It stands in the plot's name, a bracket each, behind how many were asked for.
@@ -512,15 +512,14 @@ fn sayRootless(deck: *const Deck, notes: *Notes, job: *const Job, report: *const
         var said = std.mem.splitSequence(u8, if (std.mem.startsWith(u8, result.plotname, plain)) result.plotname[plain.len .. result.plotname.len - 1] else "", ") (");
         while (said.next()) |part| {
             if (part.len == 0 or std.mem.find(u8, part, " nearest ") != null) continue;
-            if (asked.without.len > 0 and std.mem.find(u8, part, if (asked.without[0] == 'z') " zeros " else " poles ") != null) continue;
             try notes.warn(&deck.outline.files, .unsettled, control.card, "{s}", .{part});
         }
-        if (status != .complete) continue;
-        const has_any = result.npoints > 0 and for (result.varnames) |name| {
-            if (asked.without.len == 0 or !std.mem.startsWith(u8, name, asked.without)) break true;
-        } else false;
-        if (has_any) continue;
-        const none = if (asked.without.len == 0) "no poles and no zeros" else if (std.mem.eql(u8, asked.without, "pole(")) "no zeros" else "no poles";
+        if (status != .complete or result.npoints > 0) continue;
+        const none = switch (job.session.parameters.pz[query.params].wants) {
+            .both => "no poles and no zeros",
+            .poles => "no poles",
+            .zeros => "no zeros",
+        };
         try notes.warn(&deck.outline.files, .unsettled, control.card, "there are {s}: the answer has no point", .{none});
     }
 }

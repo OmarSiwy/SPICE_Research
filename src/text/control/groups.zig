@@ -16,6 +16,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const measure = @import("measure.zig");
+const moments = @import("moments.zig");
 const spectra = @import("spectra.zig");
 const Answers = @import("answers.zig").Answers;
 const Deck = @import("root.zig").Deck;
@@ -27,13 +28,14 @@ pub const Asked = struct {
     way: std.heap.ArenaAllocator,
     measured: []const core.Measure = &.{},
     spectrums: []const spectra.Card = &.{},
+    instants: []const moments.Card = &.{},
 
     /// Reads them for the step of `pass`; what the answers keep of them is in `arena`. The caller must `deinit`.
     pub fn read(deck: *Deck, gpa: Allocator, arena: Allocator, notes: *Notes, pass: Pass) Notes.Error!Asked {
         var asked: Asked = .{ .way = .init(gpa) };
         errdefer asked.deinit();
         for (deck.outline.controls.items) |control| switch (control.kind) {
-            .measure, .four, .fft => break,
+            .measure, .four, .fft, .moments => break,
             else => {},
         } else return asked;
         const own = asked.way.allocator();
@@ -41,10 +43,13 @@ pub const Asked = struct {
         asked.measured = try measure.list(&within.evaluator, arena);
         try notes.settled();
         var spectrums: std.ArrayList(spectra.Card) = .empty;
-        for (within.evaluator.outline.controls.items, 0..) |control, row| if ((control.kind == .four or control.kind == .fft) and pass.asks(control.kind)) {
-            try spectrums.append(own, try spectra.read(&within.evaluator, arena, @intCast(row)));
+        var instants: std.ArrayList(moments.Card) = .empty;
+        for (within.evaluator.outline.controls.items, 0..) |control, row| if (pass.asks(control.kind)) switch (control.kind) {
+            .four, .fft => try spectrums.append(own, try spectra.read(&within.evaluator, arena, @intCast(row))),
+            .moments => try instants.append(own, try moments.read(&within.evaluator, arena, @intCast(row))),
+            else => {},
         };
-        asked.spectrums = spectrums.items;
+        asked.spectrums, asked.instants = .{ spectrums.items, instants.items };
         return asked;
     }
 
@@ -53,9 +58,10 @@ pub const Asked = struct {
         asked.way.deinit();
     }
 
-    /// Adds the spectra to `answers`, which hold this step and no other, and gives its rows what is measured of them.
+    /// Adds the spectra and the moments to `answers`, which hold this step and no other, and gives its rows what is measured of them.
     pub fn tell(asked: *const Asked, deck: *const Deck, notes: *Notes, answers: *Answers) Allocator.Error!void {
         for (asked.spectrums) |*card| try answers.addSpectra(&deck.outline.files, notes, card);
+        for (asked.instants) |*card| try answers.addMoments(card);
         for (answers.rows.items) |*row| row.measures = asked.measured;
     }
 };

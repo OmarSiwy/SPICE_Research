@@ -23,8 +23,9 @@
 //! Contents:
 //! - `pub const Missing = struct`: a row that does not balance.
 //! - `pub fn roomOf(context: anytype) usize`: the scratch `missing` works in.
-//! - `pub fn looseOver(accuracy: core.Accuracy) f64`: the volts beside which Newton's test lets a junction pass on its way.
+//! - `pub fn looseOver(accuracy: core.Accuracy, emission: f64) f64`: the volts beside which Newton's test lets a junction pass on its way.
 //! - `pub fn isLoose(context: anytype, x: []const f64, lane: usize, lanes: u32) bool`: whether some node of a lane stands over them.
+//! - `pub fn hasValue(residual: []const f64, lanes: usize, lane: usize) bool`
 //! - `pub fn holds(context: anytype, point: anytype, lane: usize) bool`
 //! - `pub fn stands(room: []f64, context: anytype, point: anytype, lane: usize) bool`: of a time step's point.
 //! - `pub fn missing(room: []f64, context: anytype, point: anytype, lane: usize) ?Missing`
@@ -51,22 +52,31 @@ pub fn roomOf(context: anytype) usize {
     return 3 * @as(usize, context.system.unknown_count) + instances;
 }
 
-/// The volts of a node over which Newton's test under `accuracy` allows a voltage kT/q and more. An exponential that is too far on comes back by that much an
-/// iteration, so beside such a node a junction passes on its way, with a current that is still e to the many of the right one (docs/DECISIONS.md T23). 26 V at the defaults.
-pub fn looseOver(accuracy: core.Accuracy) f64 {
-    return (0.026 - accuracy.vntol) / accuracy.reltol;
+/// The volts of a node over which Newton's test under `accuracy` allows a voltage kT/q and more, `emission` times. An exponential that is too far on comes back by that much an
+/// iteration, so beside such a node a junction passes on its way, with a current that is still e to the many of the right one (docs/DECISIONS.md T23, T27). 26 V at the defaults
+/// where the sharpest junction's emission coefficient is 1 (`device.leastEmission`), 2.6 V at 0.1.
+pub fn looseOver(accuracy: core.Accuracy, emission: f64) f64 {
+    return (0.026 * emission - accuracy.vntol) / accuracy.reltol;
 }
 
 /// Whether some node of `lane` stands over `looseOver`, in a circuit that is not linear: a time step's point is then accepted only where it `stands`, all of it,
 /// for a junction of a few volts beside the rest is as far on. A lane alone asks all its unknowns first, the currents too, whole vectors at a time: in nearly every
 /// circuit nothing there is so large. Lanes side by side do not, or each would ask the plane of all. Asserts the plane's size.
 pub fn isLoose(context: anytype, x: []const f64, lane: usize, lanes: u32) bool {
-    const over = looseOver(context.accuracy);
+    const over = looseOver(context.accuracy, context.layout.emission);
     const voltage = context.system.voltage;
     if (lanes == 1 and !passes(x[0..voltage.len], over)) return false;
     return for (voltage, 0..) |is_voltage, unknown| {
         if (is_voltage and @abs(x[laneIndex(unknown, lane, lanes)]) > over) break !context.circuit.isLinear();
     } else false;
+}
+
+/// Whether every row of `lane` has a number in `residual`, `lanes` side by side: a device that has no value at a point leaves none there.
+pub fn hasValue(residual: []const f64, lanes: usize, lane: usize) bool {
+    var at = lane;
+    return while (at < residual.len) : (at += lanes) {
+        if (!std.math.isFinite(residual[at])) break false;
+    } else true;
 }
 
 /// Whether `missing` finds nothing for certain, row by row: by the floor alone, or by most of the currents that meet

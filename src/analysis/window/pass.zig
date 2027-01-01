@@ -126,8 +126,9 @@ fn judge(window: anytype, context: anytype, lane: anytype, turn: *Turn, moved: s
     // A first step that passed and does not balance goes on: a shorter one would start from the same voltages.
     const limit = clock.iterations(turn.attempt.patient or (passed and begins), context.accuracy);
     if (!converged and !lane.singular and lane.led < limit) return false;
-    // It began on guesses, and Newton wandered from there: once from the published points, as a step solved alone, before its length is at fault.
-    turn.over = !converged and lane.iterates > lane.led;
+    // It began on guesses, and Newton wandered from there, or came to another solution than the published points lead to (TW15): once from those, as a step solved alone, before its
+    // length is at fault or it is believed.
+    turn.over = lane.iterates > lane.led and (!converged or sweep.leaps(context.width, turn.point.updated[0..window.floors.len], turn.past[0].updated[0..window.floors.len], turn.past[1].updated[0..window.floors.len]));
     if (turn.over) return false;
     const measured = probe.begin(site.io, site.ledger);
     var outcome: clock.Outcome = .{ .converged = converged, .bound = 0, .promoted = 0 };

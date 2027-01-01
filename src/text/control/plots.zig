@@ -3,6 +3,7 @@
 //! Cites: ngspice 47 `spicelib/analysis/noisean.c` (the integrated noise).
 //!
 //! Contents:
+//! - `pub const exponential_plot`: what ESpice calls the plot of a `.matex`.
 //! - `pub const totals_plot`, `pub const total_columns`: the integrated noise, and what of the curves it is the root of.
 //! - `pub fn width(result: Result) usize`
 //! - `pub fn columnOf(arena: Allocator, letter: u8, name: []const u8) Allocator.Error![]const u8`
@@ -24,6 +25,9 @@ const Cursor = @import("reader").cursor.Cursor;
 const Place = @import("reader").cursor.Place;
 const Error = @import("reader").notes.Notes.Error;
 const Evaluator = @import("reader").expression.Evaluator;
+
+/// What ESpice calls the plot of a `.matex`.
+pub const exponential_plot = "MATEX Transient Analysis";
 
 /// What ngspice calls the plot of a noise's totals.
 pub const totals_plot = "Integrated Noise";

@@ -98,8 +98,6 @@ pub const Problem = struct {
     start: []const f64,
     /// How far beside it the run begins (`assembly.loosen`).
     trace: f64 = assembly.loosen.trace,
-    /// Whether the caller gave the start, and no operating point stands behind it.
-    given: bool = false,
     /// As `tran.Params.charged`.
     charged: bool = false,
     /// Levels whose crossing by a node is an event of the run (`integrate.watch`).
@@ -137,6 +135,8 @@ pub const Totals = struct {
     events: u32,
     /// The last unknown some lane's factor took under `pivtol`, by its number, or null.
     small_pivot: ?u32 = null,
+    /// As in `registry.analysis.Steps`.
+    forward: u32,
 };
 
 /// What became of a window: what it did, or why it did not run (nothing is
@@ -216,7 +216,7 @@ pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem,
 
     if (!try window.start(&problem)) return .{ .refused = .device_state };
     const begun = window.origin_point.x[0..n];
-    _ = try waveform.append(gpa, 0, problem.start, 0, 1);
+    _ = try waveform.append(gpa, 0, window.lanes[0].dx[0..n], 0, 1);
     switch (context.backend) {
         .cpu => if (builtin.is_test and card_on_host != null) return onCard(.cpu, &window, context.pool, problem.lanes, context.worth, begun, last) else context.pool.run(window.owners, &window, Window(T).own),
         inline else => |backend| return onCard(backend, &window, context.pool, problem.lanes, context.worth, begun, last),
@@ -230,13 +230,14 @@ pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem,
 
 /// The rounds of `window`, started, on a card; no point if it stopped.
 fn onCard(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, lanes: u32, worth: ?exec.Worth, start: []const f64, last: []f64) Outcome {
-    const totals = card.loop.run(backend, window, team, lanes, worth, start, last) catch |fault| {
+    // The charges of a card's start are those its kernels find there, and nothing takes such a junction's away again.
+    const totals = (if (window.uncharged) error.Inseparable else card.loop.run(backend, window, team, lanes, worth, start, last)) catch |fault| {
         window.waveform.lacked.fault = fault;
         window.waveform.clear();
         return .{ .refused = .card };
     };
     const end = totals.end;
-    return .{ .ran = .{ .done = end.status == .done, .accepted = end.accepted, .rejected = end.rejected, .unresolved = end.unresolved, .rounds = totals.rounds, .iterations = totals.iterations, .moves = totals.moves, .events = end.events } };
+    return .{ .ran = .{ .done = end.status == .done, .accepted = end.accepted, .rejected = end.rejected, .unresolved = end.unresolved, .rounds = totals.rounds, .iterations = totals.iterations, .moves = totals.moves, .events = end.events, .forward = window.forward[0] } };
 }
 
 /// What every lane runs on: the transient's own context, but for a pool of
@@ -299,8 +300,10 @@ fn Window(comptime T: type) type {
         origin_point: Point,
         /// Each unknown's `vntol` or `abstol`.
         floors: []f64,
-        /// Whether the caller gave the start.
+        /// Whether the caller gave the start, the device that stands too far forward there (`Steps.forward`), and whether it begins without the charge of its current.
         given: bool,
+        forward: [1]u32,
+        uncharged: bool,
         /// A step's residual, then the scratch its balance works in; empty where no step is asked for it.
         room: []f64,
         /// The volts a guess is held to (`enter.zig`).
@@ -347,8 +350,8 @@ fn Window(comptime T: type) type {
             window.floors = try gpa.alloc(f64, n);
             errdefer gpa.free(window.floors);
             for (window.floors, context.system.voltage) |*floor, is_voltage| floor.* = if (is_voltage) context.accuracy.vntol else context.accuracy.abstol;
-            window.given = problem.given;
-            window.room = try gpa.alloc(f64, if (problem.given or !context.circuit.isLinear()) n + nonlinear.balance.roomOf(context) else 0);
+            window.given = problem.lane.given;
+            window.room = try gpa.alloc(f64, if (problem.lane.given or !context.circuit.isLinear()) n + nonlinear.balance.roomOf(context) else 0);
             errdefer gpa.free(window.room);
             window.band = bandOf(&context.circuit.voltage_sources, problem.held_volts);
             window.stride = strideOf(context.circuit, window.band);
@@ -390,18 +393,23 @@ fn Window(comptime T: type) type {
         }
 
         /// Evaluates the start point on lane 0, a trace beside the caller's, publishes it as step 0 and
-        /// gives every lane its first step. False when a device reads its
+        /// gives every lane its first step. Leaves the start itself in that lane's `dx`. False when a device reads its
         /// committed state back.
         fn start(window: *Self, problem: *const Problem) Allocator.Error!bool {
             const context = window.context;
             const n: usize = context.system.unknown_count;
             const lane = &window.lanes[0];
             const point = lane.kept[lane.kept.len - 1];
+            // A start given by its nodes does not say where a transistor's own are: the devices at zero volts do.
+            @memset(lane.dx, 0);
+            const given = problem.lane.given and assembly.seed_inner.ask(context.circuit, context.layout, &lane.stage, lane.dx, context.pool, context.width, context.site);
             @memcpy(lane.dx[0..n], problem.start);
+            if (given) assembly.seed_inner.seed(context.circuit, context.layout, &lane.stage, lane.dx);
             try assembly.loosen.loosen(window.gpa, context.circuit, context.layout, &lane.stage, lane.dx, &.{problem.trace}, point.x, context.pool, context.width, context.site);
             assembly.seedLimits(context.circuit, context.layout, &lane.stage, point.x, context.pool);
             if (try window.readsState(lane, point.x)) return false;
-            assembly.startCharges(context.circuit, context.layout, &lane.stage, &.{problem.charged}, context.pool, context.width);
+            assembly.startCharges(context.circuit, context.layout, &lane.stage, &.{problem.charged}, &window.forward, context.pool, context.width);
+            window.uncharged = problem.charged and window.forward[0] != std.math.maxInt(u32);
             T.charges(context.system, &lane.stage, &lane.planes, point.x[0..n], point.charge, context.pool, context.width);
             @memcpy(point.carried, point.charge);
             window.charges.start(context.circuit, &lane.stage, point.x, context.pool, context.width);
@@ -563,7 +571,7 @@ fn Window(comptime T: type) type {
 
         /// What the lanes did together.
         fn totals(window: *const Self) Totals {
-            var sum: Totals = .{ .done = window.end.status == .done, .accepted = window.end.accepted, .rejected = window.end.rejected, .unresolved = window.end.unresolved, .rounds = window.rounds, .iterations = 0, .moves = 0, .events = window.end.events };
+            var sum: Totals = .{ .done = window.end.status == .done, .accepted = window.end.accepted, .rejected = window.end.rejected, .unresolved = window.end.unresolved, .rounds = window.rounds, .iterations = 0, .moves = 0, .events = window.end.events, .forward = window.forward[0] };
             for (window.lanes) |lane| {
                 sum.iterations += lane.evaluations;
                 sum.moves += lane.moves;

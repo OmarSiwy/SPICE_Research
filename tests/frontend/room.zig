@@ -175,7 +175,7 @@ test "points that lie on a disk are those that memory has, and so is every file 
         .{ ".save v(b) i(v1)\n.tran 1n 3u", 1 },
         .{ inner ++ ".save i(v2) v(b) @m1[id] @d1[id]\n.tran 1n 3u", 0 }, // worked out in memory
         .{ ".ic v(b)=0.1\n.tran 1n 3u 0 1n uic\n.meas tran top max v(b)\n.meas tran when when v(b)=0.5 cross=1\n.meas tran all integ v(b) from=1u to=2u", 1 },
-        .{ ".tran 1n 3u 1u\n.four 1meg v(b)\n.fft v(b) np=256", 1 },
+        .{ ".tran 1n 3u 1u\n.four 1meg v(b)\n.fft v(b) np=256\n.op 1.5u 2.9u", 1 },
         .{ ".save v(b)\n.tran 1n 3u\n.step r1 1k 3k 1k", 3 },
         .{ ".tran 1n 3u\n.mc 3 0.1", 3 },
         .{ ".tran 1n 3u\n.meas tran top max v(b)\n.mc 3 0.1", 0 },

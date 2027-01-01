@@ -83,6 +83,8 @@ pub const Graph = struct {
     class_count: u32,
     /// Per unknown, whether the start holds it at its nodeset; empty where it holds none, as in every order that needed no name (`ties.zig`).
     named: []bool,
+    /// Per entry of the iterate, the one of the terminal that an inner node lies behind and starts at, or `none` (`assembly.seed_inner`).
+    behind: []u32,
 
     /// The graph of `pass`'s circuit as built: `pass` is one lane with no
     /// instance field of its own, and its source values are not read. Evaluates every
@@ -110,7 +112,9 @@ pub const Graph = struct {
         const live = flags[pattern.slotCount()..];
         var supplies: Supplies = try .init(gpa, pass.circuit);
         errdefer supplies.deinit(gpa);
-        try probed(T, gpa, pass, &supplies, dc, live);
+        const behind = try gpa.alloc(u32, n + 1);
+        errdefer gpa.free(behind);
+        try probed(T, gpa, pass, &supplies, dc, live, behind);
 
         const site = pass.site;
         const built = probe.begin(site.io, site.ledger);
@@ -132,6 +136,7 @@ pub const Graph = struct {
             error.OutOfMemory => return error.OutOfMemory,
             error.StructurallySingular => {
                 supplies.deinit(gpa);
+                gpa.free(behind);
                 return null;
             },
         };
@@ -155,10 +160,12 @@ pub const Graph = struct {
             waves.deinit(gpa);
             supplies.deinit(gpa);
             gpa.free(named);
+            gpa.free(behind);
             return null;
         }
         var graph: Graph = undefined;
         graph.named = named;
+        graph.behind = behind;
         graph.waves = waves;
         graph.supplies = supplies;
         graph.torn = 0;
@@ -189,6 +196,7 @@ pub const Graph = struct {
         gpa.free(graph.boundary);
         gpa.free(graph.classes);
         gpa.free(graph.named);
+        gpa.free(graph.behind);
         graph.* = undefined;
     }
 
@@ -372,14 +380,16 @@ pub fn Pass(comptime T: type) type {
 /// a MOS has no drain voltage and so no transconductance either, and a
 /// probe there would cut every gate's edge. Flags in `dc` and `live` what
 /// was nonzero, and frees from `supplies` the nodes their nets do not hold;
-/// one freed at the first probe is spread at the second.
-fn probed(comptime T: type, gpa: Allocator, pass: Pass(T), supplies: *Supplies, dc: []bool, live: []bool) Allocator.Error!void {
+/// one freed at the first probe is spread at the second. Before them, at zero volts, which terminal each inner node lies `behind`.
+fn probed(comptime T: type, gpa: Allocator, pass: Pass(T), supplies: *Supplies, dc: []bool, live: []bool, behind: []u32) Allocator.Error!void {
     const n: usize = pass.system.unknown_count;
     const volts = pass.circuit.voltage_sources.volts;
     @memset(dc, false);
     @memset(live, false);
     const point = try gpa.alloc(f64, n + 1);
     defer gpa.free(point);
+    @memset(point, 0);
+    assembly.seed_inner.behind(pass.circuit, pass.layout, pass.stage, point, pass.pool, pass.width, pass.site, behind);
     var span: f64 = 0;
     for (volts) |value| span = @max(span, @abs(value));
     if (span == 0) span = 1;

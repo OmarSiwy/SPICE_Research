@@ -73,11 +73,7 @@ const Complex = std.math.Complex(f64);
 pub fn read(evaluator: *Evaluator, arena: Allocator, row: u32) Error!Card {
     const controls = evaluator.outline.controls.items;
     const control = controls[row];
-    var over: ?u32 = null;
-    for (controls, 0..) |one, at| if (one.kind == .tran and (over == null or at < row)) {
-        over = @intCast(at);
-    };
-    var card: Card = .{ .control = row, .place = control.card, .outputs = &.{}, .is_fft = control.kind == .fft, .over = over orelse
+    var card: Card = .{ .control = row, .place = control.card, .outputs = &.{}, .is_fft = control.kind == .fft, .over = evaluator.outline.about(.tran, row) orelse
         return evaluator.refuse(.form, control.card, "a spectrum is of a transient, and the deck has no .tran", .{}) };
     var end: f64 = undefined;
     {
@@ -199,7 +195,7 @@ fn outputAt(evaluator: *Evaluator, arena: Allocator, cursor: *Cursor) Error!Outp
 
 /// Fills `values` with `output` at evenly spaced moments of `[from, from + span)`; false where the transient has no such column.
 fn sample(transient: Result, output: Output, from: f64, span: f64, values: []f64) bool {
-    const stride, const many = .{ transient.varnames.len, transient.stretch() };
+    const stride = transient.varnames.len;
     @memset(values, 0);
     for (output.columns, [_]f64{ 1, -1 }) |name, sign| {
         if (name.len == 0) continue;
@@ -211,7 +207,7 @@ fn sample(transient: Result, output: Output, from: f64, span: f64, values: []f64
             const time = from + span * @as(f64, @floatFromInt(row)) / @as(f64, @floatFromInt(values.len));
             while (after + 1 < transient.npoints and transient.data[after * stride] < time) {
                 after += 1;
-                if (transient.spool) |spool| if (after % many == 0) spool.letGo(transient.data[(after - many) * stride ..][0 .. many * stride]);
+                transient.passed(after);
             }
             const low = transient.data[(after - 1) * stride ..][0..stride];
             const high = transient.data[after * stride ..][0..stride];

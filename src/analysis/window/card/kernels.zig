@@ -9,7 +9,7 @@
 //! `research/campaign/card/kernel/loop.cu`; ngspice `cktterr.c`, `niconv.c`.
 //!
 //! Contents:
-//! - `pub const Rows`, `Entries`, `System`, `Weigh`, `Dots`, `Update`, `Right`, `Held`, `Correct`, `Apply`, `Solution`, `Close`, `Sites`, `Place`, `Show`, `Behind`, `Publish`: the kernels, in the order of a round.
+//! - `pub const Rows`, `Entries`, `System`, `Weigh`, `Dots`, `Update`, `Right`, `Held`, `Correct`, `Apply`, `Solution`, `Close`, `Leaps`, `Sites`, `Place`, `Show`, `Behind`, `Publish`: the kernels, in the order of a round.
 //! - `pub const all`: every one of them.
 //!
 //! `count` names the rows of a chain that is not over the unknowns (`Chain`).
@@ -249,6 +249,19 @@ pub const Close = Chain("window_close", f64, struct {
     }
 });
 
+/// Whether a step leaps (`sweep.leaps`): some unknown goes further from the step before it than anything foretold.
+pub const Leaps = group.Elements("window_leaps", Call, group.size, struct {
+    fn body(args: *const Call, element: usize) void {
+        const view = &args.view;
+        const at = Cell.of(view, element, view.unknowns) orelse return;
+        const round = &view.round[0];
+        const pool = at.row * view.slots;
+        const from = view.x[pool + round.before[0][at.lane]];
+        const way = @abs(view.x[pool + round.slot[at.lane]] - from);
+        if (way > @max(layout.leap, layout.sharper * @abs(from - view.x[pool + round.before[1][at.lane]]))) round.leaps[at.lane] = 1;
+    }
+}.body);
+
 /// The charges that bound the steps, after the update, their currents, and ngspice's bound at either order (`cktterr.c`).
 pub const Sites = Chain("window_sites", f64, struct {
     pub const count = "sites";
@@ -358,7 +371,7 @@ pub const Publish = group.Elements("window_publish", Call, group.size, struct {
 }.body);
 
 /// Every kernel of this file.
-pub const all = [_]type{ Rows, Entries, System, Weigh, Dots, Update, Right, Held, Correct, Apply, Solution, Close, Sites, Place, Show, Behind, Publish };
+pub const all = [_]type{ Rows, Entries, System, Weigh, Dots, Update, Right, Held, Correct, Apply, Solution, Close, Leaps, Sites, Place, Show, Behind, Publish };
 
 /// The largest residual, in tolerances, that is a number: far over any iterate's, and under what an f32 holds.
 const number_max = 1e30;

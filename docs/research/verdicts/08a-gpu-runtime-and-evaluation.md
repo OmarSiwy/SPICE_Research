@@ -347,6 +347,8 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 **Next.** Low value; keep the list for the parity inventory.
 
+**1 January 2027.** Orders 3 to 6 are closed: ngspice raises the order from 1 to 2 and never on, and ESpice runs `maxord` 3 to 6 at 2, so no deck has an answer of such an order (DECISIONS SC27). Snapshots and coils on lanes stay as they were.
+
 **Evidence.** [espice 16: State](../sources/espice/16-gpu-parity.md#state)
 
 ### ES-DLINE Delay-line history as a ring per instance on the card: OPEN

@@ -262,6 +262,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             loop.round.bound = @splat(@splat(std.math.inf(f64)));
             loop.round.limited = @splat(0);
             loop.round.loose = @splat(0);
+            loop.round.leaps = @splat(0);
             loop.round.size = @splat(1);
         }
 
@@ -324,12 +325,26 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
         /// Gives every step the inverse of its length, made where there is none; false where the shelf has no room for one.
         fn hold(loop: *Self) Error!bool {
             for (loop.steps[0..loop.count], loop.round.held[0..loop.count]) |*step, *index| {
-                index.* = loop.inverses.of(loop.window, loop.team, step.turn.weights.current) catch |err| switch (err) {
+                index.* = loop.inverseOf(step.turn.weights.current) catch |err| switch (err) {
                     error.Full => return false,
                     else => |stopped| return stopped,
                 };
             }
             return true;
+        }
+
+        /// The inverse of a step of weight `weight`. At voltages the caller gave a junction far forward may tie its nodes too tightly for one: it is then of the devices
+        /// as they come up from zero volts, where the first step finds them that stands (`judge.zig`, `enter`).
+        fn inverseOf(loop: *Self, weight: f64) !u32 {
+            const window = loop.window;
+            return loop.inverses.of(window, loop.team, weight) catch |err| {
+                if (err != error.Inseparable or !window.given or loop.past[0].time > 0) return err;
+                const context = &window.context;
+                const lane = &window.lanes[0];
+                assembly.zeroLimits(&lane.stage, 0);
+                assembly.linearize(.iteration, context.circuit, context.layout, &lane.stage, window.origin_point.x, context.pool, context.width, context.site);
+                return loop.inverses.of(window, loop.team, weight);
+            };
         }
 
         /// Every iterate placed, and what the host's devices read of them on its way up.
@@ -421,10 +436,11 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             try queue.upload(f64, &far.solution, loop.round.solution[0..directions]);
             try loop.launch(kernels.Solution, groupsOf(view.unknowns, lanes_max), .{ .view = view.*, .index = directions });
             try loop.launch(kernels.Close, groupsOf(view.matrix_rows, lanes_max), .{ .view = view.* });
+            try loop.launch(kernels.Leaps, groupsOf(view.unknowns, lanes_max), .{ .view = view.* });
             try loop.launch(kernels.Sites, groupsOf(view.sites, lanes_max), .{ .view = view.* });
             try queue.download(f64, &loop.round.worst, &far.worst);
             for (&loop.round.bound, &far.bound) |*bound, *there| try queue.download(f64, bound, there);
-            inline for (.{ "limited", "loose" }) |field| try queue.download(u32, &@field(loop.round, field), &@field(far, field));
+            inline for (.{ "limited", "loose", "leaps" }) |field| try queue.download(u32, &@field(loop.round, field), &@field(far, field));
             try queue.download(f64, loop.fed, view.fed);
             try loop.wait();
             @memset(loop.round.worst[loop.round.live..loop.count], std.math.inf(f64));

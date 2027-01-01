@@ -15,7 +15,7 @@ elements and cards, in any order
 
 | Card | |
 |---|---|
-| `Rname a b value\|model [w= l= tc1= tc2= m= scale= temp= dtemp= noisy=]` | also `r=value` |
+| `Rname a b value\|model [w= l= tc1= tc2= m= scale= temp= dtemp= noisy= ac=ohms]` | also `r=value`; `ac=`: to small signals |
 | `Cname a b value\|model [w= l= tc1= tc2= m= scale= temp= dtemp= ic=volts]` | `ic=` counts under `uic` |
 | `Lname a b value\|model [tc1= tc2= m= scale= temp= dtemp= ic=amperes]` | `ic=` counts under `uic` |
 | `Tname a+ a- b+ b- z0=ohms td=seconds` | or `f=hertz [nl=waves]` for `td`; `[ic=v1,i1,v2,i2]` |
@@ -64,15 +64,15 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 
 | Card | |
 |---|---|
-| `.op` | |
+| `.op [time ...]` | with times, the state of the `.tran` at them |
 | `.dc name start stop step [name start stop step]` | a source, R, C, L, a parameter or `temp` |
 | `.ac dec\|oct\|lin points from to` | |
-| `.tran step stop [start [longest]] [uic]` | |
-| `.noise v(out) source dec\|oct\|lin points from to [1]` | with the number behind it also the part of every element |
+| `.tran step stop [start [longest]] [uic]` | `.matex step stop` is read as one, and told |
+| `.noise v(out) source [dec\|oct\|lin points from to] [1]` | with the number behind it also the part of every element; without a sweep the `.ac`'s |
 | `.tf v(out)\|i(source) source` | |
 | `.sens v(out)\|v(a,b)\|i(source)` | an output between two nodes in `.tf`, `.noise`, `.pz`, `.pnoise`, `.hbnoise` and `.trannoise` too |
 | `.pz` | the circuit's poles |
-| `.pz in+ in- out 0 vol pol\|zer\|pz`, `.pz v(out) source` | of a transfer from a voltage source |
+| `.pz in+ in- out 0 vol\|cur pol\|zer\|pz`, `.pz v(out) source` | of a transfer from a voltage source, or from a current into `in+` and out of `in-` |
 | `nearest=<n>` at the end of any of them | the `n` poles and `n` zeros nearest to zero, all without it |
 | `.sp dec\|oct\|lin points from to` | sources with `portnum`, 1 and up |
 | `.four frequency v(a) v(a,b) i(v1) [harmonics]` | the last period of the `.tran` above it |
@@ -82,7 +82,10 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 | `.hbac dec\|oct\|lin points from to [frequency [harmonics [sidebands]]]` | of the `.hb` above, or its own tone |
 | `.hbnoise v(out) source dec\|oct\|lin points from to [frequency [harmonics]]` | the same |
 | `.pac frequency dec\|oct\|lin points from to [sidebands]` | |
+| `.hbxf v(out) dec\|oct\|lin points from to [frequency [harmonics]]` | the same |
+| `.pxf [v(out)] frequency dec\|oct\|lin points from to` | without an output the last node of the deck |
 | `.pnoise v(out) source dec\|oct\|lin points from to frequency` | |
+| `.ptdnoise v(out) time=<moment> dec\|oct\|lin points from to` | at the tone of the `.pss` or `.hb` above; `time=lin 3 250n 750n` for several moments |
 | `.trannoise v(out) [points=20] [time=]` | of the `.tran` above |
 | `.ic v(node)=value ...` | where a transient starts, held while its operating point is solved; with `uic` without one |
 | `.nodeset v(node)=value ...` | |
@@ -130,6 +133,8 @@ Read and ignored: `.end .title .print .plot .graph .width .protect .unprotect .c
 | `s_2_1`, `y_2_1`, `z_2_1`; `v(v1#res)` | `.sp`: into port 2 from port 1; the source behind a port's impedance |
 | `harmonic`, `frequency`, `magnitude`, `phase_deg`, `normalized_magnitude`, `normalized_phase_deg` | `.four` |
 | `v(out)_h0`, `v(out)_h1`, `v(out)_h-1` | `.pac`, `.hbac`: at the signal's frequency, one tone above, one below |
+| `pxf_h0(a)`, `pxf_h-1(v1#branch)` | `.pxf`, `.hbxf`: the output's volts for an ampere into node `a`, for a volt in `v1` one tone below |
 | `frequency`, `period` of `Oscillation Frequency` | an oscillator's `.pss` or `.hb` |
 | `onoise` | `.trannoise`, in volts |
+| `ptdnoise_density` | `.ptdnoise`, in V²/Hz |
 | `fundamental`, `thd_percent`, `snr_db`, `sndr_db`, `enob_bits`, `sfdr_db` | `.fft` |

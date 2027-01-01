@@ -119,7 +119,7 @@ pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, 
 /// point after Newton's last update, with no crossing watched (DECISIONS RB5).
 pub fn replayBarOf(row: anytype) plan.ReplayBar {
     if (row.published == .linearised) return .ngspice_point;
-    if (row.grid != .ngspice or row.method != .trapezoid) return .grid_or_method;
+    if (row.grid != .ngspice or row.method != .trapezoid or row.damping != 0.5) return .grid_or_method;
     return if (row.crossings.len != 0) .crossings else .none;
 }
 

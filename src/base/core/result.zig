@@ -4,7 +4,7 @@
 //!
 //! Contents:
 //! - `pub const Result = struct`
-//!     - `pub fn stride(result: *const Result) usize`, `pub fn stretch(result: *const Result) usize`, `pub fn stretches(result: Result) Stretches`
+//!     - `pub fn stride(result: *const Result) usize`, `pub fn stretch(result: *const Result) usize`, `pub fn stretches(result: Result) Stretches`, `pub fn passed(result: *const Result, point: usize) void`
 //! - `pub const Stretches = struct`: the points of a result in their order.
 //!     - `pub fn next(stretches: *Stretches) ?[2]usize`
 
@@ -36,6 +36,12 @@ pub const Result = struct {
     /// The points for whoever reads them once, from the first to the last.
     pub fn stretches(result: Result) Stretches {
         return .{ .result = result };
+    }
+
+    /// Says that the points before `point` are read, for whoever goes on from one to the next and may stop at any: the same is let go.
+    pub fn passed(result: *const Result, point: usize) void {
+        const spool, const many = .{ result.spool orelse return, result.stretch() };
+        if (point > 0 and point % many == 0) spool.letGo(result.data[(point - many) * result.stride() ..][0 .. many * result.stride()]);
     }
 };
 

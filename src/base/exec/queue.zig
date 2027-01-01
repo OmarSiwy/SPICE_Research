@@ -39,8 +39,8 @@ const Backend = @import("backend.zig").Backend;
 const hasImages = @import("backend.zig").hasImages;
 const Error = @import("backend.zig").Error;
 
-/// Why a run on a card stops: what its driver says, no memory on the host, an inverse larger than the room that the first of its run gave it, that it takes more than it was told and the processor less (`Worth`), or, in a test, a limit.
-pub const Fault = Error || Allocator.Error || error{ InverseTooLarge, Dearer, Stopped };
+/// Why a run on a card stops: what its driver says, no memory on the host, an inverse larger than the room that the first of its run gave it, a matrix that has none in single precision, that it takes more than it was told and the processor less (`Worth`), or, in a test, a limit.
+pub const Fault = Error || Allocator.Error || error{ InverseTooLarge, Inseparable, Dearer, Stopped };
 
 /// The bytes a run asked a card for, up to the column there was no room for, and those that were free for it; zeros where that is not why it stopped. Then why it did, and the last second of the
 /// simulated time that it had reached. Of a run that ended, what it took of what there was.
@@ -57,6 +57,7 @@ pub const Room = struct {
         if (room.asked > 0) try writer.print("{d} MB were asked of its memory and {d} were free, so end what else uses it", .{ room.asked / megabytes, room.free / megabytes }) else if (room.fault) |fault| switch (fault) {
             error.OutOfMemory => try writer.writeAll("the computer has no memory left for what the run keeps, so keep fewer nodes with .save"),
             error.InverseTooLarge => try writer.writeAll("the matrix of a longer step has far more in it than that of the first"),
+            error.Inseparable => try writer.writeAll("two nodes are tied too tightly for single precision to tell them apart, by a resistor of micro-ohms or by a junction far forward"),
             error.Dearer => try writer.writeAll("its steps are more work there than was told, and the processor will be done sooner"),
             error.Stopped => try writer.writeAll("it was told to"),
             else => try writer.print("its driver says {t}", .{fault}),
