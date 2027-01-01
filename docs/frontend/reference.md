@@ -106,10 +106,10 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 | `.meas ... name when q=x\|q [rise= fall= cross= td=]` | |
 | `.meas ... name avg\|rms\|min\|max\|min_at\|max_at\|pp\|integ q [from= to=]` | |
 | `.meas ... name deriv q at=x` | |
-| `.meas ... name param='expression'` | of earlier results and parameters |
+| `.meas ... name param='expression'` | of earlier results and parameters, with every function and operator of a `.param` |
 | any `x`, `[from= to= td=]` | a number, an expression, or one of earlier results |
 
-`q` is `v(a)`, `v(a,b)`, `i(source)`, `par('expression')`, for `ac` also `vm vdb vp vr vi`, and for `noise` `inoise_spectrum`, `onoise_spectrum` or another column's name. `find inoise_total` and `find onoise_total` need no `at=`; with one it is the total up to there.
+`q` is `v(a)`, `v(a,b)`, `i(source)`, `par('expression')` of these, and of `time` in a `.tran`, for `ac` also `vm vdb vp vr vi`, and for `noise` `inoise_spectrum`, `onoise_spectrum` or another column's name. `find inoise_total` and `find onoise_total` need no `at=`; with one it is the total up to there.
 
 Read and ignored: `.end .title .print .plot .graph .width .protect .unprotect .csparam`, and options about printing.
 

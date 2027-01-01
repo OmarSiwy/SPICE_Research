@@ -39,7 +39,7 @@ const Results = struct {
         return switch (op) {
             .num => |x| x,
             .measure => |k| if (k < s.values.len) s.values[k] else nan,
-            .vector, .neg, .add, .sub, .mul, .div, .pow => nan,
+            .vector, .call => nan,
         };
     }
 };
@@ -149,6 +149,13 @@ fn defined(x: f64) error{OutOfInterval}!f64 {
 
 // ---- tests ----
 
+/// The sum of two (test fixture).
+const add: core.MeasureOp = .{ .call = .{ .takes = 2, .of = struct {
+    fn of(given: []const f64) f64 {
+        return given[0] + given[1];
+    }
+}.of } };
+
 /// v(a) = t and v(b) = 4 - t on t = 0..4, sampled every 1 (test fixture).
 const ramp: core.Result = .{ .plotname = "t", .varnames = &.{ "time", "v(a)", "v(b)" }, .is_complex = false, .npoints = 5, .data = &.{ 0, 0, 4, 1, 1, 3, 2, 2, 2, 3, 3, 1, 4, 4, 0 } };
 
@@ -166,9 +173,9 @@ test "AT= naming an earlier result reads that result" {
 
 test "par() waveforms resolve their vectors, past the cached eight too" {
     const v: core.MeasureOp = .{ .vector = .{ .name = "v(a)" } };
-    const nine = [_]core.MeasureOp{ v, v, .add, v, .add, v, .add, v, .add, v, .add, v, .add, v, .add, v, .add };
+    const nine = [_]core.MeasureOp{ v, v, add, v, add, v, add, v, add, v, add, v, add, v, add, v, add };
     const cards = [_]core.Measure{
-        .{ .analysis = .tran, .name = "sum", .func = .max, .first = .{ .ops = &.{ .{ .vector = .{ .name = "a" } }, .{ .vector = .{ .name = "v(b)" } }, .add } } },
+        .{ .analysis = .tran, .name = "sum", .func = .max, .first = .{ .ops = &.{ .{ .vector = .{ .name = "a" } }, .{ .vector = .{ .name = "v(b)" } }, add } } },
         .{ .analysis = .tran, .name = "nine", .func = .max, .first = .{ .ops = &nine } },
         .{ .analysis = .tran, .name = "missing", .func = .max, .first = .{ .ops = &.{.{ .vector = .{ .name = "v(z)" } }} } },
     };
@@ -179,12 +186,19 @@ test "par() waveforms resolve their vectors, past the cached eight too" {
     try std.testing.expect(std.math.isNan(values[2]));
 }
 
-test "malformed PARAM postfix reads NaN" {
-    try std.testing.expect(std.math.isNan(paramValue(&.{.add}, &.{})));
-    try std.testing.expect(std.math.isNan(paramValue(&.{.neg}, &.{})));
+test "malformed PARAM postfix reads NaN, and so does one of a result that has no value" {
+    // Oracle: by hand. The greater of 1 and nothing is not 1.
+    const greatest: core.MeasureOp = .{ .call = .{ .takes = 2, .of = struct {
+        fn of(given: []const f64) f64 {
+            return @max(given[0], given[1]);
+        }
+    }.of } };
+    try std.testing.expect(std.math.isNan(paramValue(&.{add}, &.{})));
+    try std.testing.expect(std.math.isNan(paramValue(&.{ .{ .num = 1 }, add }, &.{})));
     try std.testing.expect(std.math.isNan(paramValue(&.{ .{ .num = 1 }, .{ .num = 2 } }, &.{})));
     try std.testing.expect(std.math.isNan(paramValue(&.{.{ .measure = 7 }}, &.{1})));
-    const deep: [33]core.MeasureOp = @splat(.{ .num = 1 });
+    try std.testing.expect(std.math.isNan(paramValue(&.{ .{ .num = 1 }, .{ .measure = 0 }, greatest }, &.{nan})));
+    const deep: [core.measure_stack + 1]core.MeasureOp = @splat(.{ .num = 1 });
     try std.testing.expect(std.math.isNan(paramValue(&deep, &.{})));
-    try std.testing.expectEqual(-6, paramValue(&.{ .{ .num = 2 }, .{ .measure = 0 }, .pow, .neg, .{ .num = 2 }, .sub }, &.{2}));
+    try std.testing.expectEqual(7, paramValue(&.{ .{ .num = 2 }, .{ .measure = 0 }, add, .{ .num = 3 }, greatest, .{ .num = 2 }, add }, &.{3}));
 }

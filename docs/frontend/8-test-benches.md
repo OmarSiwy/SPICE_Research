@@ -71,11 +71,12 @@ q                   =   -1.65943e-14 from=  0.00000e+00 to=  1.00000e-09
 | over a stretch | `avg`, `rms`, `min`, `max`, `pp`, `integ` with `v(out) [from=1n] [to=2n]` |
 | where the extreme is | `min_at`, `max_at` |
 | a slope | `deriv v(out) at=1n` |
-| arithmetic on earlier results | `param='(tphl+tplh)/2'` |
+| a formula of earlier results | `param='(tphl+tplh)/2'`, `param='max(tphl, tplh)'`, `param='(tpd < 50p) ? 1 : 0'` |
 | a noise, in `.meas noise` | `find inoise_spectrum at=1k` in V/√Hz; over the whole band `find onoise_total`, in V |
 
 - An event is `rise=`, `fall=` or `cross=` with a count, or `last`. `td=1n` ignores everything before 1 ns.
 - A level, a time or a window may be an expression, and may name earlier measurements: `when vdb(out)='gain-3.01'`.
+- Every formula here is one of [the language](2-language.md#expressions), with its functions, its comparisons, `a ? b : c` and your own `.func`, and is worth what it is in a `.param`. A `param=` and a value compute once, with earlier measurements; a `par()` at every point, with `v()` and `i()`, and with `time` in a transient. Its powers are those of a source: `par('v(a)^3')` is below zero where `v(a)` is. A formula of a measurement that found nothing finds nothing either.
 - The quantity is `v(node)`, `v(a,b)` for a difference, `i(source)`, or an expression: `par('v(a)*i(vsup)')`. In `ac` also `vm vdb vp vr vi`. In `noise` it is a column's name, as the table of results has it.
 - A measurement that finds nothing, and every one of a run that gave no point, has no value: `Error: measure  tphl : out of interval` on the error output, and the others go on. Where the analysis itself ran the program ends with 0 all the same, so a script looks for `Error: measure`.
 

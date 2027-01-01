@@ -125,6 +125,11 @@ fn writeHeading(out: *Writer, analysis: Analysis) Writer.Error!void {
 
 // ---- tests ----
 
+/// The product of two (test fixture).
+fn product(given: []const f64) f64 {
+    return given[0] * given[1];
+}
+
 /// v(a) = t and v(b) = 4 - t on t = 0..4, sampled every 1 (test fixture).
 const ramp: core.Result = .{ .plotname = "t", .varnames = &.{ "time", "v(a)", "v(b)" }, .is_complex = false, .npoints = 5, .data = &.{ 0, 0, 4, 1, 1, 3, 2, 2, 2, 3, 3, 1, 4, 4, 0 } };
 
@@ -141,7 +146,7 @@ test "measurements match ngspice on a sampled ramp" {
         .{ .analysis = .ac, .name = "skipped", .func = .max, .first = .{ .vec = "v(a)" } },
         // HSPICE forms: DERIVATIVE, PARAM.
         .{ .analysis = .tran, .name = "s", .func = .deriv, .first = .{ .vec = "v(b)", .at = 2.5 } },
-        .{ .analysis = .tran, .name = "p", .func = .param, .first = .{}, .expr = &.{ .{ .measure = 0 }, .{ .num = 2 }, .mul } },
+        .{ .analysis = .tran, .name = "p", .func = .param, .first = .{}, .expr = &.{ .{ .measure = 0 }, .{ .num = 2 }, .{ .call = .{ .takes = 2, .of = product } } } },
     };
     var out_buf: [1024]u8 = undefined;
     var err_buf: [256]u8 = undefined;
