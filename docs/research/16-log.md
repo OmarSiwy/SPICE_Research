@@ -7,7 +7,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
-| fault, mended (inner-gate): 378 uA into the gate of a BSIM4 with `rgatemod=2` and a thin oxide, for 2.35 nA, silently | the equations have a second rest where a card gives no `pigcd`, in ngspice's C too, and the start climbed into it from 0 V; an inner node starts at its terminal now: 2 of 1,960 drawn cards for 132, and such a card is told | DECISIONS ST17 |
+| fault, mended (inner-gate): 378 uA into the gate of a BSIM4 with `rgatemod=2` and a thin oxide, for 2.35 nA, silently | the equations have a second rest where a card gives no `pigcd`, in ngspice's C too, and the start climbed into it from 0 V; an inner node starts at its terminal now: 2 of 1,950 drawn cards for 144, and such a card is told | DECISIONS ST17 |
 | fault, mended (switch-land): a switch that empties its capacitor within a step let go under its level, silently (T25's "open") | a step sent to a level and past it by over a hundredth of itself goes half of the way and looks anew: 892 of 900 drawn oscillators within 1% for 756, none lost; 0 of 1,097 decks moved, `typed.switches` +0.24% | DECISIONS T26, research/events/landed.py |
 | the same, sent once more to the level where its dense output has it (SC18's second half) | out: 5 of 300 stay wrong for 1, one more is lost | DECISIONS T26 |
 | the same step at the order of the one it replaces | out: without the mend 61 of 300 wrong for 45; with it no better on them, edges 5 times nearer on a chain of 1 fF, one converter of 100 further | DECISIONS T26 |
