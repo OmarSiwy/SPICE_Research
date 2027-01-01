@@ -21,6 +21,9 @@ const Circuit = core.circuit.Circuit;
 const step_share = 1e-7;
 /// The last digit of a sum of a volt's currents.
 const last_digit = 0x1p-53;
+/// What a node has at the least, and one at a device's terminal: a gate of 10 nm by 10 nm, or a junction.
+const farads_least = 1e-18;
+const farads_at_device = 1e-17;
 
 /// Whether rows of analysis `A` are asked: its file says so (`sums_wires`), for its own rows and solves must agree with such a matrix.
 pub fn wanted(comptime A: type) bool {
@@ -58,10 +61,12 @@ fn mayLeave(arena: Allocator, circuit: *const Circuit, longest: f64) Allocator.E
     var strongest: f64 = 0;
     for (resistors.siemens) |siemens| strongest = @max(strongest, @abs(siemens));
     const per_siemens = last_digit / step_share * longest;
-    // No node has less than an attofarad.
-    if (strongest * per_siemens < 1e-18) return false;
+    if (strongest * per_siemens < farads_least) return false;
     const farads = try arena.alloc(f64, circuit.nodeCount());
-    @memset(farads, 0);
+    @memset(farads, farads_least);
+    for (circuit.batches) |batch| for (batch.terminals) |node| {
+        if (node != core.circuit.ground) farads[node.index()] = farads_at_device;
+    };
     for (circuit.grounded_capacitors.node, circuit.grounded_capacitors.farads) |node, own| {
         if (node != core.circuit.ground) farads[node.index()] += @abs(own);
     }
