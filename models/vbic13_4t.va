@@ -1813,7 +1813,8 @@ analog begin : analogBlock
             I(b_bei) <+ white_noise  (2*1.6021766208e-19*abs(Ibe),"Ibei shot noise");
             I(b_bei) <+ flicker_noise(m*kfn*pow(abs(Ibe/m),afn),bfn,"Ibei flicker noise");
             I(b_bex) <+ white_noise  (2*1.6021766208e-19*abs(Ibex),"Ibex shot noise");
-            I(b_bex) <+ flicker_noise(m*kfn*pow(abs(Ibex/m),afn),bfn,"Ibex flicker noise");
+            // At afn of 0 the power is 1 whatever flows, and nothing does here unless wbe is under 1.
+            I(b_bex) <+ flicker_noise((afn > 0.0 || wbe < 1.0) ? m*kfn*pow(abs(Ibex/m),afn) : 0.0,bfn,"Ibex flicker noise");
             I(b_cei) <+ white_noise  (2*1.6021766208e-19*abs(Itzf),"transport current shot noise");
             I(b_bep) <+ white_noise  (2*1.6021766208e-19*abs(Ibep),"Ibep shot noise");
             I(b_bep) <+ flicker_noise(m*kfn*pow(abs(Ibep/m),afn),bfn,"Ibep flicker noise");
