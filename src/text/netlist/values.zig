@@ -52,7 +52,6 @@ pub fn passives(elaborator: *Elaborator, template: *const Template, letter: u8, 
         defer elaborator.evaluator.giveBack(before);
         const from = elaborator.evaluator.notedCount();
         var moved_to: ?f64 = null;
-        var other: ?f64 = null;
         for (moved) |override| if (override.target == .element and override.name == name) {
             moved_to = override.value;
         };
@@ -65,12 +64,15 @@ pub fn passives(elaborator: *Elaborator, template: *const Template, letter: u8, 
                 value.* = 1;
                 continue;
             }
-            other = read.alternating;
-            // Open at rest, where its width comes to nothing, it still has a small signal to carry.
-            value.* = if (other != null) @min(read.amount, open_ohms) else read.amount;
+            value.* = read.amount;
+            if (read.alternating) |ohms| {
+                // Open at rest, where its width comes to nothing, or a short, it still has a small signal to carry.
+                if (read.amount >= 0) value.* = std.math.clamp(read.amount, passive.ohms_min, open_ohms);
+                try beside.alternating.append(elaborator.arena, .{ .row = @intCast(row), .share = ohms / value.* });
+            }
             if (of_cards.len > 0) of_cards[row] = read.share;
             const heat = (read.celsius - absolute_zero) / (elaborator.settings.temperature - absolute_zero);
-            if (other != null and elaborator.settings.noise and (read.quiet or heat != 1 or read.flicker != null)) try elaborator.evaluator.notes.fault(&elaborator.outline.files, .unsupported, place, "beside a '.noise' a resistor with another value for small signals has the circuit's temperature and the noise of that", .{});
+            if (read.alternating != null and elaborator.settings.noise and (read.quiet or heat != 1 or read.flicker != null)) try elaborator.evaluator.notes.fault(&elaborator.outline.files, .unsupported, place, "beside a '.noise' a resistor with another value for small signals has the circuit's temperature and the noise of that", .{});
             if (read.quiet or heat <= 0) try beside.quiet.append(elaborator.arena, @intCast(row)) else if (read.flicker) |flicker|
                 try beside.flickering.append(elaborator.arena, .{ .row = @intCast(row), .celsius = read.celsius, .parallel = flicker.parallel * parallel, .of = flicker })
             else if (letter == 'r' and heat != 1) try beside.warm.append(elaborator.arena, .{ .row = @intCast(row), .heat = heat });
@@ -81,10 +83,9 @@ pub fn passives(elaborator: *Elaborator, template: *const Template, letter: u8, 
         const alone = value.*;
         if (are_astray) value.* = try astray(elaborator, value.*, from);
         // One that a sweep moves has its value from there. A resistor with a second value is left to a reading of the whole deck: the list would move one alone.
-        if (Reached.behind(&elaborator.evaluator)) |reached| if (moved_to == null and other == null) try reached.toElement(from, @intFromPtr(value), if (letter == 'c') alone * parallel else alone / parallel);
+        if (Reached.behind(&elaborator.evaluator)) |reached| if (moved_to == null and !(letter == 'r' and hasOther(beside.alternating.items, row))) try reached.toElement(from, @intFromPtr(value), if (letter == 'c') alone * parallel else alone / parallel);
         value.* = if (letter == 'c') value.* * parallel else value.* / parallel;
         if (of_cards.len > 0 and alone != 0) of_cards[row] *= value.* / alone;
-        if (other) |ohms| try beside.alternating.append(elaborator.arena, .{ .row = @intCast(row), .ohms = if (alone != 0) ohms * (value.* / alone) else ohms / parallel });
     }
     return values;
 }
@@ -110,6 +111,11 @@ pub fn sourcesOf(elaborator: *Elaborator, rows: *const templates.Rows) Error![]c
 }
 
 // ---- private ----
+
+/// Whether the resistor of `row`, the last one read, has another value for small signals.
+fn hasOther(alternating: []const Alternating, row: usize) bool {
+    return alternating.len > 0 and alternating[alternating.len - 1].row == row;
+}
 
 /// Whether every element strays by a share of itself (`.mc runs sigma`).
 fn strays(elaborator: *const Elaborator) bool {

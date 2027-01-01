@@ -153,7 +153,7 @@ pub const Placer = struct {
         // Asked once a body: for each of a million elements it was 2% of reading them.
         const noted = Reached.behind(&placer.elaborator.evaluator);
         const resistors = template.of('r');
-        var alternating = variant.alternating;
+        const placed = placer.builder.resistors.len();
         for (resistors.node, variant.values[0], resistors.place, 0..) |at, ohms, place, which| {
             const a, const b = nodes.pair(at);
             if (variant.carried[0].len != 0 and try placer.carries(variant.carried[0], which, .{ a, b }, nodes, place)) continue;
@@ -164,9 +164,6 @@ pub const Placer = struct {
                 try placer.fault(.unsupported, place, "{e} ohms: the engine takes a positive resistance", .{ohms});
             } else {
                 placer.builder.resistor(a, b, least);
-                while (alternating.len > 0 and alternating[0].row <= which) : (alternating = alternating[1..]) {
-                    if (alternating[0].row == which) try placer.alternating.append(placer.elaborator.kept, .{ .resistor = placer.builder.resistors.len() - 1, .siemens = 1 / alternating[0].ohms });
-                }
                 // One of the least is not as large as its card says.
                 if (noted) |list| if (least == ohms) try list.toSpot(&variant.values[0][which], .resistors, placer.builder.resistors.len());
                 if (!placer.elaborator.settings.names) continue;
@@ -174,6 +171,7 @@ pub const Placer = struct {
                 try placer.shares.append(placer.elaborator.kept, if (variant.shares.len > 0) variant.shares[which] else 1);
             }
         }
+        if (variant.alternating.len > 0) try placer.putAlternating(variant, nodes, placed);
         const capacitors = template.of('c');
         for (capacitors.node, variant.values[1], capacitors.place, 0..) |at, farads, place, which| {
             const a, const b = nodes.pair(at);
@@ -362,6 +360,23 @@ pub const Placer = struct {
         try placer.turns.append(placer.elaborator.kept, .{ .node = control, .volts = middle + @abs(half), .band = @max(0, 2 * half), .start = start });
         // A band that turns the switch on entry does so from below as well.
         if (half < 0) try placer.turns.append(placer.elaborator.kept, .{ .node = control, .volts = middle + half, .start = start });
+    }
+
+    /// Says which resistors of the circuit are those of `variant` with another value for small signals. `put` placed the body's from `first` on, but for those
+    /// between a node and itself and those that a card stands for.
+    fn putAlternating(placer: *Placer, variant: *const Variant, nodes: Nodes, first: u32) Allocator.Error!void {
+        var left = variant.alternating;
+        var placed = first;
+        for (variant.template.of('r').node, variant.values[0], 0..) |at, ohms, which| {
+            if (left.len == 0) return;
+            const share = if (left[0].row == which) left[0].share else null;
+            if (share != null) left = left[1..];
+            const a, const b = nodes.pair(at);
+            const card: elaborate.Placed = if (variant.carried[0].len > 0) variant.carried[0][which] else .{ .card = outlines.none, .parallel = 1 };
+            if (a == b or (card.card != outlines.none and !card.is_beside)) continue;
+            if (share) |of_rest| try placer.alternating.append(placer.elaborator.kept, .{ .resistor = placed, .siemens = 1 / (of_rest * ohms) });
+            placed += 1;
+        }
     }
 
     /// Puts the card that stands for a resistor or a capacitor, or beside it, where `carried`, which is not empty, has one; whether it stands for it.

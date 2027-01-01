@@ -325,6 +325,8 @@ test "a resistor's own value for small signals counts there and nowhere else" {
         .{ "r2 b 0 4k ac=12k tc1=10m dtemp=25", .{ 5e3, 15e3 } },
         .{ "x2 b s m=2\n.subckt s p\nr1 p 0 20k\nr2 p 0 20k ac=-1\n.ends", .{ 0, 0 } },
         .{ "x2 b s m=2\n.subckt s p\nr0 p p 1 ac=2\nr2 p 0 10k ac=30k\n.ends", .{ 5e3, 15e3 } },
+        // Behind one that a formula's card stands for, which is no resistor of the circuit.
+        .{ "r7 a z 'abs(v(a))*1k'\nr8 z 0 1k\nr2 b 0 5k ac=15k", .{ 5e3, 15e3 } },
         // Open at rest, for its width comes to nothing: ngspice's own example.
         .{ "r2 b 0 thin l=11u w=2u ac=15k\n.model thin r rsh=1k narrow=1u", .{ 1e300, 15e3 } },
         // A short at rest that a small signal does not see, the way to open a loop: nothing of its siemens is left over.

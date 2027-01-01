@@ -121,8 +121,8 @@ pub const Inner = struct { letter: u8 = 0, row: u32 = 0, placed: Placed, place: 
 /// Row `row` of a body's capacitors (`c`) or coils (`l`) starts at `value`, volts or amperes: its `ic`.
 pub const Start = struct { letter: u8, row: u32, value: f64 };
 
-/// Row `row` of a body's resistors is `ohms` to small signals: its `ac`.
-pub const Alternating = struct { row: u32, ohms: f64 };
+/// Row `row` of a body's resistors has `share` of its ohms at rest to small signals, for its `ac`: what makes many of it, or has it stray, counts for both.
+pub const Alternating = struct { row: u32, share: f64 };
 
 /// A body called with one set of values. Rows are its template's.
 pub const Variant = struct {
