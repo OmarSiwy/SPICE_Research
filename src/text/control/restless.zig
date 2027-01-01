@@ -18,7 +18,6 @@ const exec = @import("exec");
 const run = @import("run");
 const periodic = @import("periodic.zig");
 const refused = @import("refused.zig");
-const starts = @import("netlist").starts;
 const Deck = @import("root.zig").Deck;
 const Job = @import("root.zig").Job;
 const Notes = @import("reader").notes.Notes;
@@ -70,7 +69,7 @@ const Part = struct {
 };
 
 /// `job` as it is where its transients start as with `uic`, for a `report` in which some waited for an operating point that was not found, and the circuit of
-/// each goes round. Null for any other report and circuit: one that was refused, one without a switch or a formula, and one with a loop of coils, which says why there is no point.
+/// each goes round. Null for any other report and circuit: one that was refused, one without a switch or a formula, and one with volts left across a coil, which says why there is no point.
 /// The caller must `deinit` it.
 pub fn startOf(deck: *Deck, setting: Setting, job: *const Job, report: *const run.Report) (Notes.Error || run.Error)!?Job {
     const gpa = setting.memory.allocator();
@@ -83,9 +82,7 @@ pub fn startOf(deck: *Deck, setting: Setting, job: *const Job, report: *const ru
         const record = device.layoutOf(device.kindOf(batch));
         if (batch.plane == .iteration and batch.instance_count > 0 and !record.limits and record.site_count == 0) break; // a switch or a formula
     } else return null;
-    var passing: std.heap.ArenaAllocator = .init(gpa);
-    defer passing.deinit();
-    if (job.pass.starts_given or try starts.loopOf(passing.allocator(), job.built) != null) return null;
+    if (job.pass.starts_given or refused.shortedOf(job, report) != null) return null;
     // What the cards have to say they have said.
     var unheard: Notes = .init(gpa);
     defer unheard.deinit();

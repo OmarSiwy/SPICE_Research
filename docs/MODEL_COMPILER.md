@@ -4,7 +4,7 @@ The core compiles nothing for a model. It links a library that exports, for each
 
 **A deck's own module** (`.hdl`, docs/DECISIONS.md NL45) goes the same way while the program runs: the same arguments without `--name`, with `--error-format=short`, whose lines go to the user, and once `--dump=amir`, for what the program leaves out without a word. `src/text/reader/brought.zig` is the one place that runs it, and `libraryOf` in it the one that needs Zig.
 
-**The build runs it itself** (docs/DECISIONS.md ML18, ML19): `core-models` beside `build.zig`, which git does not know, is its program or a link to it, and `-Dcore-models=<program>` names another. Today's is VerA, the branch `vera-cpp` of https://github.com/Scouren/VerA, an input of `flake.nix` by commit: `nix develop` links it there, `nix build .#core-models -o core-models` does without the shell, and GitHub's checks take it so. A new commit goes into the lock once its texts were compared with the last judged ones, or judged again.
+**The build runs it itself** (docs/DECISIONS.md ML18, ML19): `core-models` beside `build.zig`, which git does not know, is its program or a link to it, and `-Dcore-models=<program>` names another. Today's is VerA, release 0.30.1 of https://github.com/Scouren/VerA (ML23), an input of `flake.nix` by commit: `nix develop` links it there, `nix build .#core-models -o core-models` does without the shell, and GitHub's checks take it so. Without Nix a package of the release does: its `vera` writes the same bytes. A new commit goes into the lock once its texts were compared with the last judged ones, or judged again.
 
 ## 1. What is delivered
 

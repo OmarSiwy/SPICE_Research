@@ -1,6 +1,7 @@
 //! Suite: where a capacitor and a coil start by their own `ic` when a transient has `uic`: alone, in chains, coupled, in a
-//! call, beside an `.ic`; and what cannot start so. And oscillators that nobody pushes, formulas that rest at the edge of where they have a value, and circuits that never rest.
-//! Cites: ngspice 47 `spicelib/devices/cap/capload.c`, `ind/indload.c`; docs/DECISIONS.md NL32, T19, T24, T25.
+//! call, beside an `.ic`; and what cannot start so. An `.ic` beside nodes that capacitors alone hold. And oscillators that nobody pushes, formulas that rest at
+//! the edge of where they have a value, and circuits that never rest.
+//! Cites: ngspice 47 `spicelib/devices/cap/capload.c`, `ind/indload.c`; docs/DECISIONS.md NL32, T19, T24, T25, C24.
 //!
 //! Contents: tests, and `prepare`, by which a session says how many steps a transient takes at a time.
 
@@ -56,6 +57,63 @@ fn swingOf(wave: core.Result, name: []const u8) !struct { least: f64, most: f64,
 }
 
 // ---- tests ----
+
+test "an .ic holds its node beside nodes that capacitors alone hold, and they start without charge" {
+    // Oracle: by hand. Two capacitors of 10n and 1n in a row divide what is held, 3 V or 1.2 V, by 11, or by 2 two alike; through a resistor and a coil between them as well.
+    // Let go, v(a) goes from 3 V to its divider's 4.5 V by 500 ohm and 1n + 10n / 11. The transistor on such a gate takes kp w / 2 l (0.6 - 0.4)^2 = 8 uA. What is held on the
+    // way between two capacitors is no island. ngspice 47 runs the first and drops the .ic: 4.5 V from the start.
+    const Due = struct { []const u8, f64, f64 };
+    const divider = "vcc vcc 0 9\nr2 vcc a 1k\nr3 a 0 1k\nc9 a 0 1n\n";
+    const late = 4.5 - 1.5 * @exp(-1e-6 / (500 * (1e-9 + 1e-8 / 11.0)));
+    for ([_]struct { []const u8, []const Due }{
+        .{ divider ++ "c1 a t 10n\nc2 t 0 1n\n.ic v(a)=3\n", &.{ .{ "v(a)", 0, 3 }, .{ "v(t)", 0, 30.0 / 11.0 }, .{ "v(a)", 1e-6, late }, .{ "v(t)", 1e-6, late * 10 / 11.0 } } },
+        .{ divider ++ "c1 a t 10n\nl1 t u 1n\nr1 u w 1m\nc2 w 0 1n\n.ic v(a)=3\n", &.{ .{ "v(t)", 0, 30.0 / 11.0 }, .{ "v(w)", 0, 30.0 / 11.0 } } },
+        // A crystal, which rings on for thousands of turns from anywhere else.
+        .{ "v1 in 0 5\nr1 in a 1k\nr2 a 0 1k\nc1 a x 1p\nl1 x y 10m\nr3 y z 10\nc2 z 0 0.1p\nc3 x 0 1p\n.ic v(a)=1\nd1 a 0 dd\n.model dd d\n", &.{ .{ "v(a)", 0, 1 }, .{ "v(x)", 0, 1.0 / 2.1 }, .{ "v(z)", 0, 1.0 / 2.1 } } },
+        .{ divider ++ "c1 a t 10n\nc2 t 0 1n\n.ic v(t)=1\n", &.{ .{ "v(a)", 0, 4.5 }, .{ "v(t)", 0, 1 }, .{ "v(t)", 1e-6, 1 } } },
+        .{ "vdd d 0 1.8\nrd d o 10k\nm1 o g 0 0 n w=2u l=1u\n.model n nmos level=1 vto=0.4 kp=200u\nra d a 1k\nca a 0 1n\nc1 a g 10f\nc2 g 0 10f\n.ic v(a)=1.2\n", &.{ .{ "v(a)", 0, 1.2 }, .{ "v(g)", 0, 0.6 }, .{ "v(o)", 0, 1.72 } } },
+        .{ "vdd d 0 1.8\nr1 d q 20k\nr2 d p 20k\nm1 q p 0 0 n w=20u l=1u\nm2 p q 0 0 n w=20u l=1u\n.model n nmos level=1 vto=0.5 kp=100u\nc1 d g 10f\nc2 g 0 10f\n.ic v(q)=0 v(p)=1.8\n", &.{ .{ "v(q)", 0, 0 }, .{ "v(p)", 0, 1.8 }, .{ "v(g)", 0, 0.9 }, .{ "v(p)", 1e-6, 1.8 } } },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const wave = try answer(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ "held\n", case[0], ".tran 1n 2u 0 2n\n" }));
+        for (case[1]) |due| try testing.expectApproxEqAbs(due[2], if (due[1] == 0) (try asks.at(wave, due[0], 0)).re else try at(wave, due[0], due[1]), 1e-4);
+    }
+}
+
+test "a thyristor of two transistors is off until something triggers it, and a mirror's loop is on" {
+    // Oracle: ngspice 47 in a transient whose supply rises from 0 in 10 ms and holds: each of these at its end, and by hand what is off has no current in its load. Then a gate pulse,
+    // behind which the same program has 0.867514 V. The third is off by a resistor in the loop and a supply of 48 V, whose load would drive 3 V onto the gate; the fourth a gate that is fed at
+    // rest; the fifth a current reference, two mirrors on each other, which that supply starts by its junctions' charge, and is told on as before. A `.nodeset` still chooses the other state.
+    if (!@hasField(@import("device").Kind, "gummel_poon")) return error.SkipZigTest;
+    const models = ".model qn npn(is=14.34f bf=255.9 vaf=74.03 cjc=7p cje=22p tf=0.4n tr=47n)\n.model qp pnp(is=650.6e-18 bf=231.7 vaf=115.7 cjc=15p cje=20p tf=0.6n tr=111n)\n";
+    const scr = "vin in 0 12\nrl in a 100\nqp g x a qp\nqn x g 0 qn\nr1 a x 10k\nr2 g 0 10k\n";
+    for ([_]struct { []const u8, []const u8, f64, f64 }{
+        .{ scr, "v(a)", 12, 1e-3 },
+        .{ scr ++ ".nodeset v(g)=0.7\n", "v(a)", 0.86752, 1e-4 },
+        .{ "vin in 0 48\nrl in a 47\nqp g x a qp\nqn y g 0 qn\nr1 a x 470\nrx x y 100\n", "v(a)", 48, 1e-2 },
+        .{ scr ++ "vg t 0 5\nrt t g 10k\n", "v(a)", 0.86752, 1e-4 },
+        .{ "vcc vcc 0 5\nq1 a a vcc qp\nq2 b a vcc qp\nq3 b b 0 qn\nq4 a b e qn 8\nre e 0 1k\n", "v(b)", 0.57132, 1e-4 },
+    }) |case| for ([_][]const u8{ ".op\n", ".tran 1n 2n\n" }) |card| {
+        errdefer std.debug.print("{s}{s}", .{ case[0], card });
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const wave = try answer(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ "thyristor\n", case[0], models, card }));
+        try testing.expectApproxEqAbs(case[2], (try asks.at(wave, case[1], 0)).re, case[3]);
+    };
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const wave = try answer(arena.allocator(), &notes, "fired\n" ++ scr ++ "vg gs 0 pulse(0 5 1m 1u 1u 10u 100m)\nrg gs g 10k\n" ++ models ++ ".tran 10u 3m\n");
+    try testing.expectApproxEqAbs(12, try at(wave, "v(a)", 0.9e-3), 1e-3);
+    try testing.expectApproxEqAbs(0.86751, try at(wave, "v(a)", 2e-3), 1e-4);
+}
 
 test "a capacitor starts at its volts and a coil at its current" {
     // Oracle: the closed form exp(-t / tau) where there is one resistor and one that stores; else ngspice 47 with steps of
@@ -408,6 +466,8 @@ test "a circuit that never rests begins as with uic and is told, by a switch, a 
     const due = 1e-3 * @log(3.5 / 1.5) + 1e-5 / 1.01 * @log((3.5 - 5.0 / 101.0) / (1.5 - 5.0 / 101.0));
     for ([_]struct { []const u8, []const u8, []const u8, f64 }{
         .{ "v1 in 0 5\nr1 in c 1k\nc1 c 0 1u\ns1 c 0 c 0 trig\n.model trig sw(vt=2.5 vh=1 ron=10 roff=10meg)\n", "10u 40m", "v(c)", due },
+        // Beside a transformer on its source, which rests by its flux.
+        .{ "v1 in 0 5\nr1 in c 1k\nc1 c 0 1u\ns1 c 0 c 0 trig\n.model trig sw(vt=2.5 vh=1 ron=10 roff=10meg)\nv2 z 0 sin(0 1 1k)\nl1 z 0 1m\nl2 y 0 1m\nk1 l1 l2 0.9\nr2 y 0 1k\n", "10u 40m", "v(c)", due },
         // Its run is one turn long, and its sources move.
         .{ "v1 in 0 5\nv2 x 0 pulse(0 1 0.2m 1u 1u 0.1m 1)\nr1 in c 1k\nr2 x c 100k\nc1 c 0 1u\ns1 c 0 c 0 trig\n.model trig sw(vt=2.5 vh=1 ron=10 roff=10meg)\n", "1u 0.9m", "", 0 },
         .{ "v1 in 0 5\nr1 in a 80\nl1 a b 1m\nr2 b d 20\nvs d 0 0\nw1 a 0 vs wm\nc1 a 0 1p\n.model wm csw(it=25m ih=10m ron=1 roff=10meg)\n", "0.1u 300u", "", 0 },
@@ -437,8 +497,6 @@ test "what has no operating point for another reason is told so as before, besid
         swings ++ "i1 0 z 1u\nc2 z 0 1n\n",
         swings ++ "v2 z 0 1\nl1 z 0 1m\n",
         "v1 in 0 5\nr1 in c 1k\nc1 c 0 1u\ni1 0 z 1m\nc2 z 0 1n\n",
-        // A crystal, which rings on for thousands of turns, held by an .ic beside capacitors in a row.
-        "v1 in 0 5\nr1 in a 1k\nr2 a 0 1k\nc1 a x 1p\nl1 x y 10m\nr3 y z 10\nc2 z 0 0.1p\nc3 x 0 1p\n.ic v(a)=1\nd1 a 0 dd\n.model dd d\n",
     }) |cards| {
         errdefer std.debug.print("{s}\n", .{cards});
         var notes: frontend.Notes = .init(testing.allocator);

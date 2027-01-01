@@ -724,3 +724,19 @@ So a step begins at the point that the run's own last points foretell, as many o
 - **And the gain is narrow.** A small system of 13 to 118 unknowns costs a few to hundreds of microseconds, a frequency of ours 15 at 1,000 devices and 300 at 10,000; and a deck that keeps every node pays for all of them again when the answer is written out.
 - **On a card.** Frequencies are its lanes; the greedy choice of the next one is a chain.
 - **Evidence.** [small](../../../research/small/README.md), `logs/bands.txt`.
+
+### mismatch-by-slopes Spread of an operating point from its sensitivities: DISCARDED (ruled out by the owner)
+
+- **What it is.** `.dcmatch`: one solve of the transposed system gives the slope of an output by every parameter that is drawn; the variance is the sum of slope times sigma, squared, and the largest terms name who makes it.
+- **Reasoning.** Not built, by the owner's decision of 1 January 2027.
+- **Assumed; does it still hold?** Seventeen decks of the corpus ask for it. `.mc` gives the same spread by runs: 2.44 mV by 4,000 for ngspice's 2.38.
+- **Improve or reopen.** The owner's word.
+- **Evidence.** argued.
+
+### disto-two-tones Intermodulation from linear solves: DISCARDED (ruled out by the owner)
+
+- **What it is.** `.disto` with a second tone, by Volterra's series about the operating point.
+- **Reasoning.** `cA07-volterra` was dropped for want of second derivatives. None are needed: slopes of `G + jwC` along the first-order answer, at 1 and 2 mV, give 25 plots of ten decks within 1e-5 of ngspice's hand-written terms. One tone is planned; two are not built, by the owner's decision of 1 January 2027.
+- **Assumed; does it still hold?** Five of the corpus' sixteen `.disto` decks have two tones.
+- **Improve or reopen.** The owner's word.
+- **Evidence.** measured, prototype.
