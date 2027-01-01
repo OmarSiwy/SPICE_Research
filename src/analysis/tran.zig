@@ -655,7 +655,8 @@ fn Batch(comptime T: type) type {
         /// every such lane: the residual within SPICE's tolerances cuts the
         /// step at the crossing, which becomes the step's new point;
         /// otherwise the step is rejected and its retry aimed at the
-        /// crossing (decision 6.12, `events.locate.decide`).
+        /// crossing (decision 6.12, `events.locate.decide`), or at half the way
+        /// to it where the step had been sent there and ends past it (T26).
         fn locate(self: *Self, context: Context(T)) void {
             // A batch that watches nothing has no stage here.
             if (self.watch.sides.len == 0) return;
@@ -665,8 +666,8 @@ fn Batch(comptime T: type) type {
             for (self.outcomes, self.theta, 0..) |outcome, *theta, lane| {
                 theta.* = 0;
                 self.flags[2][lane] = false;
-                if (self.crossings[lane].len == 0 or !outcome.converged or self.clock.column(.target)[lane] == self.clock.column(.aimed)[lane]) continue;
-                theta.* = self.watch.earliest(self.interpolant(), lane, self.lanes[lane].grid.merge / self.clock.column(.step)[lane]) orelse continue;
+                if (self.crossings[lane].len == 0 or !outcome.converged) continue;
+                theta.* = self.watch.earliest(self.interpolant(), lane, self.lanes[lane].grid.merge / self.clock.column(.step)[lane], self.clock.column(.target)[lane] == self.clock.column(.aimed)[lane]) orelse continue;
                 self.flags[2][lane] = true;
                 found += 1;
             }

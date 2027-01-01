@@ -895,9 +895,9 @@ located on each accepted step's dense output (DECISIONS T1 to T16).
 | The companion | `src/solver/integrate/companion.zig` | `history(weights, planes)`, `rate` (`w` times charges plus history), `scatterScaled`; per lane | real |
 | The past | `src/solver/integrate/past.zig` | `Past`: the new point, the accepted one and two before, their rates; `accept`, `discard`, `replace` (a cut), `predict` (the first iterate) | real |
 | The time-grid policy | `src/solver/integrate/policy.zig` | `bounds` (`cktterr.c` per charge row), `judge`, `afterFailure`, `firstStep`, `afterLanding`, `floor`: ngspice's rules, reading only the integrator's order and error constant | real (DECISIONS T3) |
-| The lane clock | `src/solver/integrate/clock.zig` | `State`, one lane's clock as a value, with the pure `propose` (clip, weights, the first iterate's factor) and `verdict` (accept, reject, landing, events); `Clock`, a column of them for a lane batch | real |
+| The lane clock | `src/solver/integrate/clock.zig` | `State`, one lane's clock as a value, with the pure `propose` (clip, weights, the first iterate's factor) and `verdict` (accept, reject, landing, events, half of the way from one missed); `Clock`, a column of them for a lane batch | real |
 | A window of steps | `src/analysis/window/root.zig` | `run(T, gpa, context, problem, waveform, last)`: appends the accepted points and says what it did, or refuses a device that reads its committed state, having written nothing; bitwise in workers, tolerance-class in lanes | real (DECISIONS TW1 to TW10) |
-| Watched crossings | `src/solver/integrate/watch.zig` | `Watch`: each lane's crossings and sides; `earliest` on a step's dense output; `passes` (the one device evaluation's test) | real (DECISIONS T8) |
+| Watched crossings | `src/solver/integrate/watch.zig` | `Watch`: each lane's crossings and sides; `earliest` on a step's dense output; `passes` (the one device evaluation's test) | real (DECISIONS T8, T26) |
 | Dense output | `src/solver/integrate/dense_output.zig` | `Ends`, each step's end values and slopes; `interpolate` (values and rates), `cubicOf` (a cubic for `events.locate`) | real |
 
 A step as the transient runs it: the attempt and its first iterate, the
