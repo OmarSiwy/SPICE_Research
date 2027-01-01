@@ -79,7 +79,7 @@ fn Side(comptime backend: exec.Backend) type {
             var prng: std.Random.DefaultPrng = .init(0x3070);
             const random = prng.random();
             const view = &side.view;
-            const numbers = .{ .unknowns = unknowns, .held_rows = unknowns, .matrix_rows = matrix_rows, .rows = rows, .entries = entries, .transistor_sites = own_sites, .listed_sites = own_sites + 8, .sites = sites, .shown_rows = shown_rows, .lanes = lanes, .slots = slots, .reltol = 1e-3, .vntol = 1e-6, .abstol = 1e-12, .chgtol = 1e-14, .trtol = 7 };
+            const numbers = .{ .unknowns = unknowns, .held_rows = unknowns, .matrix_rows = matrix_rows, .rows = rows, .entries = entries, .transistor_sites = own_sites, .listed_sites = own_sites + 8, .sites = sites, .shown_rows = shown_rows, .lanes = lanes, .slots = slots, .reltol = 1e-3, .vntol = 1e-6, .loose_over = 0.5, .abstol = 1e-12, .chgtol = 1e-14, .trtol = 7 };
             inline for (@typeInfo(@TypeOf(numbers)).@"struct".field_names) |name| @field(view, name) = @field(numbers, name);
             inline for (lengths) |of| @field(view, of[0]) = try side.drawn(Child(of[0]), random, of[1]);
 
@@ -414,6 +414,9 @@ test "window_place" {
 }
 test "window_show" {
     try expectSame(kernels.Show, 1, .{});
+}
+test "window_behind" {
+    try expectSame(kernels.Behind, 1, .{ .index = 4 });
 }
 test "window_publish" {
     try expectSame(kernels.Publish, 1, .{ .index = 4 });

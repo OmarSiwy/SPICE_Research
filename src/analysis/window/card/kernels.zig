@@ -9,7 +9,7 @@
 //! `research/campaign/card/kernel/loop.cu`; ngspice `cktterr.c`, `niconv.c`.
 //!
 //! Contents:
-//! - `pub const Rows`, `Entries`, `System`, `Weigh`, `Dots`, `Update`, `Right`, `Held`, `Correct`, `Apply`, `Solution`, `Close`, `Sites`, `Place`, `Show`, `Publish`: the kernels, in the order of a round.
+//! - `pub const Rows`, `Entries`, `System`, `Weigh`, `Dots`, `Update`, `Right`, `Held`, `Correct`, `Apply`, `Solution`, `Close`, `Sites`, `Place`, `Show`, `Behind`, `Publish`: the kernels, in the order of a round.
 //! - `pub const all`: every one of them.
 //!
 //! `count` names the rows of a chain that is not over the unknowns (`Chain`).
@@ -223,6 +223,7 @@ pub const Solution = group.Elements("window_solution", Call, group.size, struct 
         // Held after the test, which a step so long has failed.
         const stride: f32 = @floatCast(view.round[0].stride);
         view.dx[at.into] = @min(@max(step, -stride), stride);
+        if (@abs(x) > view.loose_over) view.round[0].loose[at.lane] = 1;
         group.raise(&view.round[0].worst[at.lane], @abs(step) / (view.reltol * @max(@abs(x), @abs(x + step)) + view.vntol));
     }
 }.body);
@@ -335,6 +336,18 @@ pub const Show = group.Elements("window_show", Call, group.size, struct {
     }
 }.body);
 
+/// What the past gives of the rows' rates at step `index`, where the step before it is published, as `Chain` begins from it. In the static
+/// currents' place, which a round is done with here.
+pub const Behind = group.Elements("window_behind", Call, group.size, struct {
+    fn body(args: *const Call, element: usize) void {
+        const view = &args.view;
+        if (element >= view.matrix_rows) return;
+        const round = &view.round[0];
+        const pool = element * view.slots + round.before[0][args.index];
+        view.static[element] = @mulAdd(f64, round.previous[args.index], view.charge[pool], round.slope[args.index] * view.rate[pool]);
+    }
+}.body);
+
 /// The unknowns of the `index` steps just published, step after step.
 pub const Publish = group.Elements("window_publish", Call, group.size, struct {
     fn body(args: *const Call, element: usize) void {
@@ -345,7 +358,7 @@ pub const Publish = group.Elements("window_publish", Call, group.size, struct {
 }.body);
 
 /// Every kernel of this file.
-pub const all = [_]type{ Rows, Entries, System, Weigh, Dots, Update, Right, Held, Correct, Apply, Solution, Close, Sites, Place, Show, Publish };
+pub const all = [_]type{ Rows, Entries, System, Weigh, Dots, Update, Right, Held, Correct, Apply, Solution, Close, Sites, Place, Show, Behind, Publish };
 
 /// The largest residual, in tolerances, that is a number: far over any iterate's, and under what an f32 holds.
 const number_max = 1e30;

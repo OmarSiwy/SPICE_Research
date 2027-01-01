@@ -1,8 +1,9 @@
 //! Suite: a point is accepted only where its currents balance
-//! (docs/DECISIONS.md C12): operating points from starts that lose the
+//! (docs/DECISIONS.md C12, T23): operating points from starts that lose the
 //! nodes' common level, alone and in lanes; the row and the current it
 //! names; the ladder's end where no point balances; shooting and harmonic
-//! balance from the same starts; and the deck that came back at -330 kV.
+//! balance from the same starts; the deck that came back at -330 kV; and time
+//! steps whose diode stands beside a hundred volts, where Newton's own test lets it pass on its way.
 //! `slow/balance_starts.zig` starts from 20,000 points.
 //! Cites: ngspice 47's operating points of `spice-work/coverage/found/schmitt_op_330kV.txt`.
 //!
@@ -22,6 +23,7 @@ const sched = @import("sched");
 const periodic = @import("periodic");
 const op = @import("analyses").Module(.op);
 const dc = @import("analyses").Module(.dc);
+const tran = @import("analyses").Module(.tran);
 const technique = @import("technique");
 const Topology = @import("fixtures/topology.zig").Topology;
 const trigger = @import("fixtures/trigger.zig");
@@ -71,7 +73,40 @@ const Bench = struct {
     }
 };
 
+/// The saturation current of the tests' plain diode, in amperes.
+const saturation = 1e-14;
+
 // ---- private ----
+
+/// A diode of one ampere at `vt ln(1 A / is)` that clamps a pulse of 200 V, behind 1 kOhm and with 1 pF at its node, to `rail`, or that a coil of 5 uH drives in place of the
+/// resistor, from -100 V to 95.2 V. Nodes: the source's, the diode's, the rail.
+fn clamp(gpa: Allocator, coil: bool, rail: f64) !core.circuit.Circuit {
+    const diode = std.meta.stringToEnum(device.Kind, "diode") orelse return error.SkipZigTest;
+    const card = try device.prepare(gpa, diode, if (coil) &.{ .{ .name = "is", .value = 4e-12 }, .{ .name = "rs", .value = 7e-3 }, .{ .name = "cjo", .value = 112e-12 } } else &.{.{ .name = "is", .value = saturation }}, &.{});
+    defer gpa.free(card);
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 8, .voltage_sources = 2, .waveform_values = 7, .resistors = 1, .capacitors = 1, .batches = 2 });
+    errdefer b.deinit();
+    const source, const node, const top = .{ b.node("s"), b.node("y"), b.node("o") };
+    b.voltageWaveform(source, ground, .{ .pulse = if (coil) .{ .low = -100, .high = 95.2, .delay = 1e-6, .rise = 10e-9, .fall = 10e-9, .width = 1e-6, .period = 3e-6 } else .{ .low = 0, .high = 200, .delay = 0.1e-6, .rise = 10e-9, .fall = 10e-9, .width = 1e-6, .period = 2e-6 } });
+    b.voltageSource(top, ground, rail);
+    if (coil) (try device.card(&b, .lrs, .{}, 1)).instance(&b, .{ source, node }, .{ .l = 5e-6, .rs = 0 }) else {
+        b.resistor(source, node, 1e3);
+        b.capacitor(node, ground, 1e-12);
+    }
+    try (try device.productionCard(&b, diode, card, 1)).instance(&b, &.{ node, top }, &.{});
+    return b.finish();
+}
+
+/// The transients of `rows` on `circuit`, `steps` of each together, on `workers`; the report lives in `arena`.
+fn transients(arena: Allocator, circuit: *const core.circuit.Circuit, rows: []const tran.Params, points: []const op.Params, steps: u16, workers: u32) !run.Report {
+    var pool: exec.Pool = try .init(testing.allocator, testing.io, workers);
+    defer pool.deinit(testing.allocator);
+    const queries = try arena.alloc(core.Query, rows.len);
+    for (queries, 0..) |*query, row| query.* = .{ .analysis = run.tagOf("tran"), .params = @intCast(row) };
+    var ledger: probe.Ledger = try .init(testing.allocator, workers, @intCast(2 * rows.len));
+    defer ledger.deinit(testing.allocator);
+    return run.run(testing.allocator, arena, testing.io, &pool, &ledger, .{ .circuit = circuit, .queries = queries, .parameters = .{ .op = points, .tran = rows }, .machine = &machine, .overrides = .{ .window = steps, .bypass = .none } });
+}
 
 /// `trigger.build`'s circuit of Gummel-Poon transistors, `coverage/found/schmitt_op_330kV.txt`; the test skips without the model.
 fn gummelPoon(gpa: Allocator) !core.circuit.Circuit {
@@ -271,7 +306,6 @@ test "a transient from given voltages runs through points that balance, or says 
     // Oracle: the trigger has no charge and constant sources, so every time point is its
     // operating point. Without the check start 339 of this seed publishes points of 1e9 V one
     // step at a time, and start 237 of 1e14 V in a window of steps.
-    const tran = @import("analyses").Module(.tran);
     const gpa = testing.allocator;
     var bench: Bench = undefined;
     try bench.init();
@@ -303,6 +337,101 @@ test "a transient from given voltages runs through points that balance, or says 
         }
     }
     try testing.expect(reached > 10);
+}
+
+test "a diode beside a hundred volts stands where its own law puts it at every step, in the loop, in a window and in lanes" {
+    // Oracle: the diode's law with the resistor's: once the pulse is flat, i = (200 - v) / 1 kOhm = is (exp((v - rail) / vt) - 1), by bisection. `reltol` of 100 V is four times
+    // the 26 mV a junction comes down in an iteration, and the point after the edge was published with it 0.2 V too far on. A row may miss a thirtieth of the currents that meet there, 1.6 mV by that law. A lane has the bytes of its run alone, and several workers those of one.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const memory = arena.allocator();
+    const rails = [_]f64{ 100, 5, 150 };
+    var circuit = try clamp(gpa, false, rails[0]);
+    defer circuit.deinit();
+    var points: [rails.len]op.Params = undefined;
+    var rows: [rails.len]tran.Params = undefined;
+    for (rails, &points, &rows, 0..) |rail, *point, *row, k| {
+        point.* = .{ .source = .from(1), .volts = rail };
+        row.* = .{ .end = 1e-6, .print_step = 10e-9, .start = .{ .operating_point = @intCast(k) }, .source = .from(1), .volts = rail };
+    }
+    const together = try transients(memory, &circuit, &rows, &points, 1, 1);
+    for (rails, points, rows, together.results) |rail, point, row, lane| {
+        var first = row;
+        first.start = .{ .operating_point = 0 };
+        const vt = 1.380649e-23 * 300.15 / 1.602176634e-19;
+        var low: f64 = 0;
+        var high: f64 = 1;
+        for (0..60) |_| {
+            const middle = (low + high) / 2;
+            if (saturation * (@exp(middle / vt) - 1) > (200 - rail - middle) / 1e3) high = middle else low = middle;
+        }
+        for ([_]u16{ 1, 4 }) |steps| {
+            const alone = (try transients(memory, &circuit, &.{first}, &.{point}, steps, 1)).results[0];
+            const crew = (try transients(memory, &circuit, &.{first}, &.{point}, steps, 4)).results[0];
+            try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(alone.data), std.mem.sliceAsBytes(crew.data));
+            if (steps == 1) try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(alone.data), std.mem.sliceAsBytes(lane.data));
+            var flat: u32 = 0;
+            for (0..alone.npoints) |at| {
+                const values = alone.data[at * alone.varnames.len ..];
+                // 50 time constants of the node behind the diode, which are of picoseconds.
+                if (values[0] < 0.1102e-6) continue;
+                flat += 1;
+                errdefer std.debug.print("rail {d}, {d} steps together, {e} s: {d} for {d}\n", .{ rail, steps, values[0], values[2] - rail, low });
+                try testing.expectApproxEqAbs(rail + low, values[2], 2e-3);
+            }
+            try testing.expect(flat > 40);
+        }
+    }
+}
+
+test "a point at rest beside a hundred volts balances by the currents that flow, not by what the volts would drive to ground" {
+    // Oracle: a divider's, for the diode across its middle blocks: 50 of the 70 kOhm. Its point was 96.8 V for 71.4, complete: 8 mA were missing at a node of 200 Ohm, which at 97 V to ground would carry half an ampere on
+    // either side of it and carries 0.04 mA.
+    const gpa = testing.allocator;
+    const diode = std.meta.stringToEnum(device.Kind, "diode") orelse return error.SkipZigTest;
+    const card = try device.prepare(gpa, diode, &.{.{ .name = "is", .value = saturation }}, &.{});
+    defer gpa.free(card);
+    const ohms = [_]f64{ 2e3, 100, 17e3, 700, 200, 50e3 };
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = ohms.len, .name_bytes = 16, .voltage_sources = 1, .resistors = ohms.len, .batches = 1 });
+    errdefer b.deinit();
+    var node: [ohms.len]NodeId = undefined;
+    for (&node, [_][]const u8{ "a", "0", "1", "2", "3", "4" }) |*id, name| id.* = b.node(name);
+    b.voltageSource(node[0], ground, 0);
+    for (node, ohms, 1..) |from, ohm, next| b.resistor(from, if (next < node.len) node[next] else ground, ohm);
+    try (try device.productionCard(&b, diode, card, 1)).instance(&b, &.{ node[5], node[1] }, &.{});
+    var circuit = try b.finish();
+    defer circuit.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, 1, 5);
+    defer ledger.deinit(gpa);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var points: [5]op.Params = undefined;
+    var queries: [5]core.Query = undefined;
+    for (&points, &queries, [_]f64{ 5, 50, 100, 400, 1000 }, 0..) |*point, *query, volts, row| point.*, query.* = .{ .{ .source = .from(0), .volts = volts }, .{ .analysis = run.tagOf("op"), .params = @intCast(row) } };
+    const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{ .circuit = &circuit, .queries = &queries, .parameters = .{ .op = &points }, .machine = &machine });
+    for (points, report.results, report.statuses) |point, result, status| {
+        try testing.expectEqual(.complete, status);
+        try testing.expectApproxEqRel(point.volts * 50.0 / 70.0, result.data[5], 1e-5);
+    }
+}
+
+test "a coil that rings with a diode's junction is never handed a current that the diode does not carry" {
+    // Oracle: this simulator and ngspice 47 at reltol 1e-6 and a tenth of a nanosecond a step, which agree to seven digits: -422.45 V at the least and -0.34780 A in the coil. At the usual tolerances the ringing is a tenth off
+    // in either (-337 V in ngspice). A diode 1 V forward at the end of a step handed the coil -4.9 A, and the node went to -8,043 V, in a run called complete.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var circuit = try clamp(gpa, true, 68);
+    defer circuit.deinit();
+    const report = try transients(arena.allocator(), &circuit, &.{.{ .end = 20e-6, .print_step = 20e-9 }}, &.{.{}}, 1, 1);
+    try testing.expectEqual(.complete, report.statuses[0]);
+    const result = report.results[0];
+    var volts: f64 = 0;
+    for (0..result.npoints) |at| volts = @min(volts, result.data[at * result.varnames.len + 2]);
+    try testing.expectApproxEqRel(-422.45, volts, 0.15);
 }
 
 test "harmonic balance from any guess ends at the operating point, or says that it failed" {
