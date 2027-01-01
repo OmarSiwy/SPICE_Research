@@ -6623,7 +6623,7 @@ A caller's own allocator works as before. `vs-driver` and `circuit-core` are cal
 reads (`tnoise` linearises about every unknown) must keep all, and `tnoise` asserts it. The points are the largest thing a long run of a large circuit holds, and
 a list that grows holds them up to 1.5 times over, the report's copy once more.
 *Measured*, busy machine, four workers: IBM's transient power grid, 238,573 unknowns at 1,425 points with one node watched: peak memory 10.38 to 1.45 GB, the writing of the points 4.2 s to 0.01.
-Not on: keeping the points in single precision or on the disk (all of it is still written at memory's speed; what nobody asked for is better not written).
+Not on: keeping the points in single precision or on the disk (all of it is still written at memory's speed; what nobody asked for is better not written). On the disk since KM12, those alone that are too many for memory.
 `vs-driver` names what its deck watches, and since KM10 the netlist reader what its cards name.
 
 **KM10. The netlist reader hands a transient the columns that its deck's cards name.** (29 December 2026, `kept-cards`; request 77.) Nodes and sources that `.save`, a `.probe` beside it, `.four`, `.fft` and `.meas tran` name become `tran.Params.kept`. Every unknown is held, as before, where
@@ -6654,6 +6654,39 @@ With every transistor its own `four_amplifier_unlike_10000` takes 34 MB for 197.
 *Measured:* `memory-creeping-converter.cir`, a flyback that never gets through its first twentieth, under a limit of 2 GB: ended at 4.64e-7 s with 2,362,200 points, peak 1.48 GB, where main passes 4 GB after 43 s and is killed.
 *Left:* a run that fits only by swapping is refused. Analyses whose points are counted (`.ac`, `.dc`, `.noise`) have the look before alone. *In parallel:* nothing to hand out. *On a card* the points come home as before, so the same holds.
 *Held by* `tests/frontend/room.zig`, seen red with the check left out; a run whose memory is refused once, step by step and in a window of steps, has the first points of the whole run, bit for bit.
+
+**KM12. The points of a long transient lie on the disk, and are read as if they lay in memory.** (1 January 2027, `memory-bound`.) A run's points lay in memory three to five times over: the list while it grew, the report's copy, the reader's under its own names.
+*Who reads them after the run, and what each needs:*
+
+| Reader | Needs |
+|---|---|
+| the file, raw, csv and every other form | every point once, first to last; the raw header has their number before them, so they cannot go straight into it |
+| `.meas tran` | one to three columns, first to last, some to the first hit |
+| `.four`, `.fft` | one column over the last stretch, by way of the points before it |
+| what a run that gives up is told of | the last 10,001 times |
+| `begun.settle` (`uic`) | the first two rows, and writes the first |
+| values inside a device, `@m1[id]` | every unknown at every point |
+| a folded circuit's spreading, `.trannoise` | every unknown at every point |
+| `advise`, a card's window | nothing; a window publishes through the same list |
+
+All but two of them go through the points once and forward. So the smallest design is none that changes them: **the points stay a slice, and the slice is a mapped file** (`core.Spool`). `Waveform` keeps its list up to 16 MB, which nearly every run stays under and where nothing changes. From there on it writes the list out in blocks of 256 KB, and when the run has ended the file is mapped and lent to the result. A reader that goes forward takes them a megabyte at a time (`Result.stretches`), and the one behind is let go (`MADV_DONTNEED`; the kernel has it in the file); of points in memory there is one stretch, so nothing is asked at a sample. (A question at each, tried first, cost measurements of long waves 10 to 16% more instructions.) Names are changed without a copy; where the reader's own nodes have to go out of a row, the new table is written the same way.
+*The file* lies beside the answers', whose disk has to have room for as much anyway, or in the folder the command is in; it has no name (`O_TMPFILE`), so it is gone with the program however that ends. A run stops, as in KM11, where the disk would have under a gigabyte left beside what the answers still need; where a folder takes no file the points stay in memory and KM11 holds. Points before the third number of `.tran` are never written. Results of other runs of a deck, which wait for the last one, go there too from 16 MB on together, if they have a megabyte each.
+*Measured* (Ryzen 9 3950X, `ru_maxrss`, raw, one thread; five nodes, a source; the same bytes in each):
+
+| 1e7 points | File | Before | Now |
+|---|---|---|---|
+| every column | 560 MB | 2,522 MB | @ALL@ |
+| `.meas` of one column beside it | 560 MB | 2,525 MB | @MEAS@ |
+| `.save` of one node | 160 MB | 853 MB | @SAVE@ |
+| `.save` of one and `.meas` of another | 160 MB | 1,265 MB | @SAVEMEAS@ |
+| from a fifth of the run on | 448 MB | 2,527 MB | @FROM@ |
+| `uic` | 560 MB | 2,528 MB | @UIC@ |
+
+*Time:* @TIME@
+*Not taken:* a writer that is fed point by point. The header's number of points, the reader's names, the spectra, the measurements and the notes would each need a second way for points that come one at a time, beside the one for sweeps that are there at once; and a `.csv` of several runs its order. *Nor* blocks in memory that are never copied: the peak is then the file's size, and grows with it.
+*Who still holds every point in memory:* `.ac`, `.dc`, `.noise`, `.sp` and the periodic analyses, whose number the card says, so KM11 looks at it before; a transient that a `.trannoise` stands on; one of a folded circuit; one with a value inside a device among what is saved. The last three end by themselves where it runs out.
+*In parallel:* each run of a deck has a file of its own; one lock guards the list of them, taken once a megabyte read. *On a card* the points come home as before and go the same way.
+*Held by* `tests/frontend/room.zig`: nine decks, every number and every form of file as from memory, on two workers; and the test of `core.Spool`. By hand, on a disk of 1.9 GB: the run stops at 8.39 of its 10 million points, its file whole.
 
 **KM8. Huge pages for as long as the kernel has them at hand.** (28 December 2026, found by the lead on unlike transistors, UC1.) KM5 asked for them under a whole block at once. Where the machine's memory is in small pieces the kernel then halts the program at the first touch of every 2 MB and moves other
 programs' memory together, some 5 ms each (one run with 215 refusals on the machine and not one page given: 1.39 s of the kernel's for 0.35 without asking), and has none in the end. It hangs on what else ran, so the same program took 0.05 s of the kernel's in one minute and 0.24 in the next, alike circuits as well as unlike ones: 40,000 alike transistors on main 230f9ee8,

@@ -334,7 +334,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What it is.** A row names the unknowns it keeps, and each accepted point is written with those alone. Naming none keeps all, which another analysis that reads the transient needs.
 - **Reasoning.** An account of the largest run's memory, not of its time: 9 of its 10 GB were points, read by nobody but for one node.
 - **What it assumed.** That callers know beforehand what they want. A deck's `.save` says so, and since 29 December the reader passes it on ([kept-cards](#kept-cards-the-reader-hands-a-transient-the-columns-its-cards-name-taken)).
-- **What would improve or reopen it.** A user who does want every node: blocks written to the disk as they fill.
+- **What would improve or reopen it.** A user who does want every node: blocks written to the disk as they fill ([disk-points](#disk-points-the-points-of-a-long-transient-on-the-disk-read-as-if-in-memory-taken), 1 January 2027).
 - **Evidence.** [DECISIONS KM6](../../DECISIONS.md). Code: `src/analysis/registry/analysis.zig` (`Waveform.append`); `tests/window.zig`.
 
 ### kept-cards The reader hands a transient the columns its cards name: TAKEN
@@ -348,6 +348,17 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **To build.** Some 45 lines in `src/text/control/session.zig` and one flag from `tools/spice.zig`. Risk: a column that a reader wants later and no card names, so an unknown name falls back to all.
 - **Built, 29 December 2026** ([KM10](../../DECISIONS.md)). Folded, which the trial was too early for, 124 to 19 MB at 10,000 devices and 1,087 to 57 at 100,000, in 0.07 of the time; with `fold=0` 188 to 29 and 1,611 to 137. *What the trial had not seen:* the fold refused a transient that names its unknowns; the note on a run that gives up looks at every node, and the core tells it now; under `uic` the `.ic` cards were written into columns by the node's number; and `par()` in a `.meas` had kept every column.
 - **Evidence.** measured, a machine at work. `research/four-output/KILL.md`, line A: holds. `tests/frontend/kept.zig`.
+
+### disk-points The points of a long transient on the disk, read as if in memory: TAKEN
+
+- **What it is.** From 16 MB on a run writes its points in blocks of 256 KB to a file without a name beside its answers. When it has ended the file is mapped and is the result's data. Whoever reads the points in their order takes them a megabyte at a time, and the one behind is let go.
+- **Reasoning.** All who read a waveform but two go through it once and forward: the file, `.meas`, `.four`, `.fft`. So they need no form of their own for points that come one at a time, only that what they have read does not stay. And the names of a row change without a copy of it.
+- **What it assumed.** That a disk has room for the points twice while the answers are written: the raw file's header has their number before them. ngspice goes back and fills the number in; here the file also gets names and columns that the run does not know, so that was not taken.
+- **Result, 1 January 2027** ([KM12](../../DECISIONS.md)). Ten million points of seven columns, a file of 560 MB: 2,522 to @ALL@ of peak memory, the same bytes. Nothing changes under 16 MB.
+- **What it taught.** A question asked at every sample, whether memory can be let go, cost `.meas` 10 to 16% more instructions though its answer was always no: a loop outside the loop costs nothing.
+- **What is left.** Values inside a device, folded circuits and a `.trannoise` read every unknown at every point and keep them in memory; sweeps too, whose number of points is known before. **What would reopen it:** a user with one of these too long for memory: the spreading and the values inside a device worked out a block at a time, some 25 lines each (built for the second and taken out again, for few long runs ask).
+- **In parallel:** a file a run. **On a card:** the points come home and go the same way.
+- **Evidence.** measured, a machine at work. `tests/frontend/room.zig`; the test of `core.Spool`.
 
 ### four-online Harmonics summed as the steps go: DISCARDED
 

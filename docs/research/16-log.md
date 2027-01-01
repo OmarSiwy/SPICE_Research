@@ -7,6 +7,9 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in (memory-bound): the points of a long transient lie on the disk and are read as if in memory | ten million points of seven columns: peak 2,522 to @ALL@ for a file of 560 MB, the same bytes in every format | DECISIONS KM12, [disk-points](verdicts/11b-cpu-memory.md#disk-points-the-points-of-a-long-transient-on-the-disk-read-as-if-in-memory-taken) |
+| out: to ask at every sample whether what is read can be let go | 10 to 16% more instructions for `.meas` over long waves, on runs that never touch the disk; a loop around the loop costs nothing | DECISIONS KM12 |
+| out: a blockwise `@m1[id]` over points on the disk | it worked, for 24 lines that few long runs would use; such a run keeps its points in memory | DECISIONS KM12 |
 | the same: a transient that creeps filled the memory until the kernel killed something | it asks what is free each time its points have to grow from 256 MB on, and ends by itself with its points, exit 1 | DECISIONS KM11 |
 | fault, mended (memory-bound): `.tran 1n 1` on ten elements took all the memory of the machine, without a word | what surely has no room is refused before it runs, with points, columns, GB and what is free, under the limit of a container too; what may not is a warning; 0.03 s | DECISIONS KM11, `tests/frontend/room.zig` |
 | fault, mended (switch-land): a switch that empties its capacitor within a step let go under its level, silently (T25's "open") | a step sent to a level and past it by over a hundredth of itself goes half of the way and looks anew: 892 of 900 drawn oscillators within 1% for 756, none lost; 0 of 1,097 decks moved, `typed.switches` +0.24% | DECISIONS T26, research/events/landed.py |
