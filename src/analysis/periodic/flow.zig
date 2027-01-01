@@ -43,7 +43,7 @@
 //!     - `pub fn init(gpa: Allocator, context: anytype, lane_count: u32, steps: u32, mapped: bool, grid: Grid) Allocator.Error!Self`
 //!     - `pub fn deinit(flow: *Self, gpa: Allocator) void`
 //!     - `pub fn hold(flow: *Self, lane: usize, source: u32, volts: f64) void`
-//!     - `pub fn begin(flow: *Self, context: anytype, starts: []const f64) void`, `pub fn arrive(flow: *Self, gpa: Allocator, context: anytype, is_foretold: bool) Allocator.Error!probe.Scope`
+//!     - `pub fn begin(flow: *Self, context: anytype, starts: []const f64) void`, `pub inline fn arrive(flow: *Self, gpa: Allocator, context: anytype, is_foretold: bool) Allocator.Error!probe.Scope`
 //!     - `pub fn weighAs(flow: *Self, context: anytype, own: []const f64) void`, `pub fn stampSources(flow: *Self, context: anytype, site: assembly.Site) void`, `pub fn commit(flow: *Self, context: anytype) void`: a step's parts, for a caller who chooses its length.
 //!     - `pub fn period(flow: *Self, gpa: Allocator, context: anytype, starts: []const f64, periods: []const f64) Allocator.Error!void`
 //!     - `pub fn carry(flow: *Self, context: anytype, by: []const f64, stretch: []const f64, moves: bool) []const f64`
@@ -359,7 +359,7 @@ pub fn Flow(comptime T: type) type {
         /// Solves for the next point by the weights, the history and the sources' volts as they are, from the last point, `x`, or, where `is_foretold`, from
         /// the one in `rhs`. `x` is then the point after Newton's last step and `charges[1]` its charges (DECISIONS SC10). Returns the region that the caller ends with
         /// what it makes of them (`step_control`).
-        pub fn arrive(flow: *Self, gpa: Allocator, context: anytype, is_foretold: bool) Allocator.Error!probe.Scope {
+        pub inline fn arrive(flow: *Self, gpa: Allocator, context: anytype, is_foretold: bool) Allocator.Error!probe.Scope {
             const plane = flow.x.len - flow.lane_count;
             const site = context.site;
             const failed = flow.failed[0];
