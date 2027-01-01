@@ -2,12 +2,12 @@
 """Oscillators of formulas that nobody pushes, and formulas that rest at the edge of where they have a value (docs/DECISIONS.md T24).
 
     python3 -I formulas.py rings <circuit-spice> [<ngspice 47>]     64 rings and tanks by B, E and G that rest elsewhere than at 0 V, and 26 that rest there
-    python3 -I formulas.py edges <circuit-spice> <the program before>     100 roots, logarithms, powers, arcs and differences drawn by seed: the same bytes
+    python3 -I formulas.py edges <circuit-spice> <the program before>     100 roots, logarithms, powers, arcs and differences drawn by seed: what each did before
 
 *rings:* 3, 5 and 7 stages by five ways to write one, and a tank beside a negative conductance. Each gain is over what a ring needs by hand (1 / cos(pi / n) a
 stage), so each must swing. Its period is held against a careful run, steps of a tenth and reltol=1e-6, of ngspice where there is one, pushed there by an `.ic` on
 one node. *edges:* every node stands where the formula just has a value, at 0 V or at some volts, alone, behind a resistor or beside another node. Nothing moves, so
-each answer is the program's before, to the byte; where that one gave none, every point is the first one."""
+each answer is that of a program without a trace (70c7a3e0, the last one before T19), but for the trace of the nodes that no formula reads."""
 import concurrent.futures
 import math
 import os
@@ -104,8 +104,12 @@ def edge(case, program, before):
     with tempfile.TemporaryDirectory() as folder:
         text += f".tran {constant / 20:g} {10 * constant:g}\n"
         ours, old = run(program, text, folder, "ours"), run(before, text, folder, "old")
-    stands = ours is not None and all(row[1:] == ours[0][1][1:] for row in ours[0][1:])
-    return text, "the same bytes" if ours and old and ours[1] == old[1] else "no answer before and now each point the first" if stands and not old else "no answer" if not ours else "no answer before" if not old else "other bytes"
+    if not ours or not old:
+        return text, "no answer from either" if not ours and not old else "no answer" if not ours else "no answer before"
+    if ours[1] == old[1]:
+        return text, "the same bytes"
+    far = max((abs(one - two) for now, then in zip(ours[0][1:], old[0][1:]) for one, two in zip(now[1:], then[1:])), default=0)
+    return text, "the same within 1e-12 V" if far < 1e-12 and len(ours[0]) == len(old[0]) else f"other, by {far:.1e} V"
 
 
 def main():
@@ -115,7 +119,7 @@ def main():
             draw = random.Random(7)
             told = list(pool.map(lambda case: edge(case, program, other), [drawn(draw) for _ in range(100)]))
             for text, said in told:
-                if said not in ("the same bytes", "no answer before and now each point the first"):
+                if said.startswith("other") or said == "no answer":
                     print(said, "\n" + text)
             for said in sorted({said for _, said in told}):
                 print(sum(one == said for _, one in told), said)

@@ -337,12 +337,12 @@ test "a formula at exactly no volts, where its root ends, is asked nowhere else"
     defer notes.deinit();
     const told = try asks.answerWith(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{
         "roots\n",                                                                                                                                                                  square_law, try ringOf(arena.allocator(), 3),
-        "ra a 0 50\nca a 0 1p\nba a 0 i=sqrt(v(a))*1m\nrb b 0 50\ncb b 0 1p\nrc c 0 50\ncc c 0 1p\nbb b 0 i=sqrt(v(b)-v(c))*1m\n.tran 2p 10n\n.print tran v(a) v(b) v(n0)\n.end\n",
+        "ra a 0 50\nca a 0 1p\nba a 0 i=sqrt(v(a))*1m\nrb b 0 50\ncb b 0 1p\nrc c 0 50\ncc c 0 1p\nbb b 0 i=sqrt(v(b)-v(c))*1m\nrd d 0 50\ncd d 0 1p\nre d e 1k\nbe f 0 v=sqrt(v(e))\n.tran 2p 10n\n.print tran v(a) v(b) v(e) v(n0)\n.end\n",
     }));
     try testing.expectEqual(.complete, told.statuses[0]);
     const wave = told.results[0];
     const width = wave.varnames.len;
-    for ([_][]const u8{ "v(a)", "v(b)" }) |name| for (0..wave.npoints) |point| try testing.expectEqual(0, wave.data[point * width + try asks.columnOf(wave, name)]);
+    for ([_][]const u8{ "v(a)", "v(b)", "v(e)" }) |name| for (0..wave.npoints) |point| try testing.expectEqual(0, wave.data[point * width + try asks.columnOf(wave, name)]);
     const swings = try asks.columnOf(wave, "v(n0)");
     try testing.expect(@abs(wave.data[(wave.npoints - 1) * width + swings] - wave.data[swings]) > 0.1);
 }
@@ -368,9 +368,9 @@ test "an oscillator of formulas leaves its balance point, one step at a time, in
     }
 }
 
-test "what stands at the edge of a formula stands there: alone, beside another or behind a resistor" {
-    // Oracle: by hand. Nothing moves in any of them, so every point is the first. A trace beside it each formula has no value, or another one: 5 V for 0 where two volts are compared. The last three read a
-    // node behind a resistor, which goes where that leads: they had no first step, or none once the trace had crossed the edge. At 0 V, for anywhere else a step's own rounding crosses it.
+test "what stands at the edge of a formula stands there: alone, beside another, behind a resistor or behind a source" {
+    // Oracle: by hand. Nothing moves in any of them, so every point is the first, within `vntol`: the root of a trace is 0.3 uV. A trace beside it each formula has no value, or another one: 5 V for 0 where two volts are compared. The last seven read a
+    // node behind a resistor or a controlled source, which goes where that leads: they had no first step, none once the trace had crossed the edge, or 5 V. At 0 V, for anywhere else a step's own rounding crosses it.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     for ([_][]const u8{
@@ -381,6 +381,10 @@ test "what stands at the edge of a formula stands there: alone, beside another o
         "r3 a c 1k\nb1 q 0 v=sqrt(v(c))\n",
         "r3 b c 1k\nb1 q 0 v=sqrt(-v(c))\n",
         "r3 a b 100\nr4 a c 1k\nr5 b d 1k\nb1 q 0 v=sqrt(v(c))+sqrt(v(d))\n",
+        "r3 a c 1k\nr4 b d 1k\nb1 q 0 v={v(c) > v(d) ? 5 : 0}\n",
+        "r3 a c 1k\nr4 b d 1k\nb1 q 0 v={v(c) < v(d) ? 5 : 0}\n",
+        "e1 c 0 a 0 1\nb1 q 0 v=sqrt(v(c))\n",
+        "e1 c 0 a 0 -1\nb1 q 0 v=sqrt(v(c))\n",
     }) |cards| for ([_]Together{ .{ .steps = 1 }, .{ .steps = 4 } }) |together| {
         errdefer std.debug.print("{s}{}\n", .{ cards, together });
         var notes: frontend.Notes = .init(testing.allocator);
@@ -392,6 +396,6 @@ test "what stands at the edge of a formula stands there: alone, beside another o
         const wave = told.results[0];
         const width = wave.varnames.len;
         try testing.expect(wave.npoints > 50);
-        for (1..wave.npoints) |point| for (wave.data[1..width], wave.data[point * width + 1 ..][0 .. width - 1]) |first, later| try testing.expectApproxEqAbs(first, later, 1e-9);
+        for (1..wave.npoints) |point| for (wave.data[1..width], wave.data[point * width + 1 ..][0 .. width - 1]) |first, later| try testing.expectApproxEqAbs(first, later, 1e-6);
     };
 }

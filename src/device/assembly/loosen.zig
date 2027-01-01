@@ -67,7 +67,8 @@ const Formulas = struct {
 /// Writes `x` into `begun`, each node moved by up to its lane's `most` of its volts and one more, no two alike. Three kinds stay. Those an ideal source holds,
 /// a voltage source or a device whose own current a node takes and that stores nothing: the charge behind them would come back
 /// through the source at once. Those of a switch. And those of a formula, a device that neither limits nor stores, that does not go there by its slope: at the edge of a
-/// root, or where two volts that are compared are equal, it has no value or another a trace beside, on one side or the other (`strays`).
+/// root, or where two volts that are compared are equal, it has no value or another a trace beside, on one side or the other (`strays`);
+/// with what only resistors tie to them, which would take them along.
 /// A linear circuit has one answer, and is left as it is. Evaluates the formulas three times, more often where one strays; scratch from `gpa`.
 /// Asserts planes as `linearize`'s and one `most` a lane.
 pub fn loosen(gpa: Allocator, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, most: []const f64, begun: []f64, pool: *exec.Pool, width: exec.Width, site: Site) Allocator.Error!void {
@@ -93,17 +94,22 @@ pub fn loosen(gpa: Allocator, circuit: *const Circuit, layout: Layout, stage: *S
             if (output.plane == .g and output.row < batch.terminal_count and record.flows >> @intCast(output.column) & 1 != 0) hold(batch.terminal(output.row), x, begun, lanes);
         }
     }
+    for (circuit.batches) |batch| {
+        if (isFormula(batch)) break;
+    } else return;
     // As far on the other side: a node comes there on its way back.
     const mirrored = try gpa.dupe(f64, x);
     defer gpa.free(mirrored);
     for (mirrored, begun) |*value, one| value.* += value.* - one;
+    // The nodes that stay for a formula's sake, by their place in `x`.
+    const stays = try gpa.alloc(bool, x.len);
+    defer gpa.free(stays);
+    @memset(stays, false);
     // A node that one formula keeps may have been what another compared with: each round keeps one more at least.
     var strayed = true;
     while (strayed) {
         strayed = false;
-        for (circuit.batches, 0..) |batch, index| {
-            const record = device.layoutOf(device.kindOf(batch));
-            if (batch.plane != .iteration or batch.instance_count == 0 or record.limits or record.site_count != 0 or record.state_count != 0) continue;
+        for (circuit.batches, 0..) |batch, index| if (isFormula(batch)) {
             const offsets = layout.offsets[index];
             const cells = stage.cells[offsets.first_cell * lanes ..][0 .. layout.staged[index].outputs.len * batch.instance_count * lanes];
             root.linearizeInstances(circuit, layout, stage, x, index, 0, batch.instance_count, pool, width, site);
@@ -114,15 +120,33 @@ pub fn loosen(gpa: Allocator, circuit: *const Circuit, layout: Layout, stage: *S
                 const of: Formulas = .{ .outputs = layout.staged[index].outputs, .entries = layout.entries[offsets.first_unknown..], .count = batch.instance_count, .lanes = lanes, .x = x, .side = side, .before = before, .after = cells };
                 for (0..batch.instance_count) |instance| for (0..lanes) |lane| if (of.strays(instance, lane)) for (0..batch.terminal_count) |terminal| {
                     const at = of.at(terminal, instance, lane);
-                    strayed = strayed or begun[at] != x[at];
-                    begun[at], mirrored[at] = .{ x[at], x[at] };
+                    if (begun[at] == x[at]) continue; // it stays as it is: a source holds it, or it is ground
+                    begun[at], mirrored[at], stays[at], strayed = .{ x[at], x[at], true, true };
                 };
             }
+        };
+        // What only resistors tie to such a node would take it along.
+        var spreads = strayed;
+        while (spreads) {
+            spreads = false;
+            for (circuit.resistors.a, circuit.resistors.b) |one, other| if (one != core.circuit.ground and other != core.circuit.ground) for (0..lanes) |lane| {
+                const ends = .{ laneIndex(one.index(), lane, lanes), laneIndex(other.index(), lane, lanes) };
+                if (stays[ends[0]] == stays[ends[1]]) continue;
+                const at = if (stays[ends[0]]) ends[1] else ends[0];
+                if (begun[at] == x[at]) continue;
+                begun[at], mirrored[at], stays[at], spreads = .{ x[at], x[at], true, true };
+            };
         }
     }
 }
 
 // ---- private ----
+
+/// Whether `batch` is of formulas: it follows the iterate, and neither limits nor stores nor remembers.
+fn isFormula(batch: core.circuit.Batch) bool {
+    const record = device.layoutOf(device.kindOf(batch));
+    return batch.plane == .iteration and batch.instance_count > 0 and !record.limits and record.site_count == 0 and record.state_count == 0;
+}
 
 /// Puts every lane of `begun` back at `x` on `nodes`.
 fn hold(nodes: []const core.circuit.NodeId, x: []const f64, begun: []f64, lanes: usize) void {
