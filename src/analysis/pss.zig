@@ -156,9 +156,10 @@ const trtol_chosen = 1;
 const behind = [_]u16{ 0, 10, 30 };
 const trtol_way = 8;
 
-/// How often coarse steps are chosen for a start that is looked for, and the rounds on each.
+/// How often coarse steps are chosen for a start that is looked for, and the rounds on each; and the rounds on the last steps, of which one to four serve.
 const grids_coarse = 4;
 const rounds_coarse = 4;
+const rounds_last = 16;
 
 /// How near a period's end comes to its start, in SPICE's tolerances, for the next move to be the last; and how near for none to be left to make: rounding.
 const closing = 10;
@@ -495,7 +496,7 @@ fn onSteps(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
             flow.limit = kept.patience(context.accuracy);
             // From where the walk began each step, which solved it: a step may have no end from elsewhere.
             flow.foretells = true;
-            try search(T, gpa, context, lanes, table, outcome, &flow, starts, (&length)[0..1], true, if (is_last) context.accuracy.itl1 else rounds_coarse);
+            try search(T, gpa, context, lanes, table, outcome, &flow, starts, (&length)[0..1], true, if (is_last) rounds_last else rounds_coarse);
             inline for (.{ "accepted", "iterations", "factors", "restamps" }) |field| @field(totals, field) += @field(outcome.steps[id], field);
             if (!is_last) {
                 // A start that has come far has its edges elsewhere, and wants steps of its own.
