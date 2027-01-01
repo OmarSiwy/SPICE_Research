@@ -148,7 +148,7 @@ pub fn main(init: std.process.Init) !void {
     @memset(adjoint.re[output * lanes ..][0..lanes], 1);
     sparse_lu.solveTransposed(&numeric, .{ .re = adjoint.re[0 .. n * lanes], .im = adjoint.im[0 .. n * lanes] }, &pool, width);
     const of_kept = counter.read() - before;
-    sources.evaluate(circuit, layout, at.x, at.stage.state.committed, &pool);
+    sources.evaluate(circuit, layout, at.x, at.stage, &pool);
     const own = measuredAt(hertz, phasors, output, &sources, adjoint, input, x0[supply]);
 
     try out.print("a whole run {d}, kept of it {d}\n", .{ of_run, of_kept });
@@ -208,7 +208,7 @@ pub fn main(init: std.process.Init) !void {
         parts[3] = counter.read() - before;
 
         before = counter.read();
-        sources.evaluate(other, layout, at.x, at.stage.state.committed, &pool);
+        sources.evaluate(other, layout, at.x, at.stage, &pool);
         const found = measuredAt(hertz, moved, output, &sources, turned, input, x[supply]);
         parts[4] = counter.read() - before;
 

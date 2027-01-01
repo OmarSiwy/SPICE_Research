@@ -155,18 +155,18 @@ pub const Sources = struct {
 
     /// Writes every source's density at each operating point: `x` holds
     /// the points, `x[unknown * point_count + point]`, then ground at zero
-    /// (`Linearized.x`), `remembered` what the devices remember there (the committed
-    /// state of `Linearized.stage`). Each device generator is the model's `noise` at
+    /// (`Linearized.x`), `stage` what the devices remember and are told there, a lane a point
+    /// (`Linearized.stage`). Each device generator is the model's `noise` at
     /// its instance's unknowns, evaluated one point at a time (a production
     /// model's through its library); a linear resistor's is `4 k T G`. The devices
     /// are shared out over `pool`; the bytes do not depend on it. Allocates nothing.
     /// Asserts the sizes of both.
-    pub fn evaluate(sources: *Sources, circuit: *const Circuit, layout: assembly.Layout, x: []const f64, remembered: []const f64, pool: *exec.Pool) void {
+    pub fn evaluate(sources: *Sources, circuit: *const Circuit, layout: assembly.Layout, x: []const f64, stage: *const assembly.Stage, pool: *exec.Pool) void {
         const points = sources.point_count;
-        assert(x.len == @as(usize, layout.entry_count) * points and remembered.len == @as(usize, layout.state_count) * points);
+        assert(x.len == @as(usize, layout.entry_count) * points and stage.lane_count == points);
         assert(sources.begins.len == circuit.parts.len + 1);
         const devices = sources.begins[circuit.parts.len];
-        pool.run(@divCeil(devices.devices, Pass.stretch), &Pass{ .sources = sources, .circuit = circuit, .layout = layout, .x = x, .remembered = remembered }, Pass.share);
+        pool.run(@divCeil(devices.devices, Pass.stretch), &Pass{ .sources = sources, .circuit = circuit, .layout = layout, .x = x, .stage = stage }, Pass.share);
         var next: usize = devices.sources;
         const boltzmann = device.physics.boltzmann;
         for (circuit.resistors.siemens) |siemens| {
@@ -256,7 +256,7 @@ const Pass = struct {
     circuit: *const Circuit,
     layout: assembly.Layout,
     x: []const f64,
-    remembered: []const f64,
+    stage: *const assembly.Stage,
 
     /// Devices a share: some 10 us of a compact model at one point.
     const stretch = 16;
@@ -334,10 +334,10 @@ const Of = struct {
         var out: [columns_max][*]f64 = undefined;
         for (0..inputs) |column| in[column] = values[column..].ptr;
         for (0..2 * generators) |column| out[column] = densities[column..].ptr;
-        for (values[n..][0..record.field_count], 0..) |*value, field| value.* = of.batch.field(@intCast(field))[instance];
         for (0..of.pass.sources.point_count) |point| {
+            for (values[n..][0..record.field_count], 0..) |*value, field| value.* = of.pass.stage.field(of.offsets, @intCast(field))[laneIndex(instance, point, of.pass.sources.point_count)];
             for (values[n + record.field_count ..][0..record.state_count], 0..) |*value, state| {
-                value.* = of.pass.remembered[laneIndex(of.offsets.first_state + state * of.offsets.instance_count + instance, point, of.pass.sources.point_count)];
+                value.* = of.pass.stage.state.committed[laneIndex(of.offsets.first_state + state * of.offsets.instance_count + instance, point, of.pass.sources.point_count)];
             }
             of.gather(instance, point, values[0..n]);
             _ = device.entriesOf(of.kind).noise(&.{ .inputs = &in, .outputs = &out, .card = of.card.ptr, .first = 0, .end = 1 });

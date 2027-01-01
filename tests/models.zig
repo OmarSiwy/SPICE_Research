@@ -222,7 +222,7 @@ test "a model without a line promises nothing, and those that replay are the two
     // Oracle: docs/DECISIONS.md RB5, RB11 and RB12, which name them; what is new in a build has been judged for nothing (M21).
     const nothing = @import("model_properties").of("nobody_registered_this");
     try testing.expect(!nothing.replays and !nothing.spares_ground and !nothing.gate and !nothing.copies);
-    try testing.expect(nothing.remembers == .charge and nothing.remembers_by.len == 0 and nothing.bounded_by == .nodes);
+    try testing.expect(!nothing.aside and nothing.remembers_by.len == 0 and nothing.bounded_by == .nodes);
     for (std.enums.values(device.Kind)) |kind| {
         errdefer std.debug.print("{t}\n", .{kind});
         const model = @tagName(device.modelOfKernel(kind));

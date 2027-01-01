@@ -90,6 +90,10 @@ pub const Layout = struct {
     blocked_of: []u32,
     /// The committed state that is a position (`device.holdsPosition`), first entry and count of each batch that has one; in `arena`.
     positions: []const [2]u32,
+    /// Whether the model of some batch may say that an iterate is no solution (`abi.Layout.rejects`).
+    rejects: bool,
+    /// The analysis that a stage of this layout tells the models which ask (a field `$analysis`).
+    within: device.abi.Analysis = .dc,
     /// Whether some batch is closed over its inner nodes.
     closed: bool = false,
     /// The entries of all blocks together.
@@ -146,6 +150,9 @@ pub const Layout = struct {
             assert(cells <= staging.cell_max);
         }
         var positions: std.ArrayList([2]u32) = .empty;
+        const rejects = for (circuit.batches) |batch| {
+            if (device.layoutOf(device.kindOf(batch)).rejects) break true;
+        } else false;
         for (circuit.batches, offsets) |batch, row| if (device.holdsPosition(batch)) try positions.append(arena.allocator(), .{ row.first_state, stateCount(batch) * batch.instance_count });
         const blocked_of = try arena.allocator().alloc(u32, circuit.batches.len);
         @memset(blocked_of, unblocked);
@@ -190,6 +197,7 @@ pub const Layout = struct {
             .blocked = blocked.items,
             .blocked_of = blocked_of,
             .positions = positions.items,
+            .rejects = rejects,
             .block_cell_count = @intCast(block_cells - cells - 1),
             .arena = arena,
             .field_count = @intCast(fields),
@@ -420,6 +428,7 @@ pub const Stage = struct {
                 @memset(stage.stateColumn(state.pending, row, @intCast(index)), default);
             }
         }
+        if (layout.within != .dc) stage.tell(circuit, layout, "$analysis", @floatFromInt(@backingInt(layout.within)));
         return stage;
     }
 
@@ -504,12 +513,12 @@ pub const Stage = struct {
     /// From the next evaluation on time moves for the models that ask whether it does (a field `$static`, 1 from the start): an `idt(x, ic)`
     /// of theirs is `ic` at rest, and integrates `x` in a transient, a small signal and a period. The other models have no such field.
     pub fn leaveRest(stage: *Stage, circuit: *const Circuit, layout: Layout) void {
-        for (circuit.batches, layout.offsets) |batch, offsets| {
-            const record = device.layoutOf(device.kindOf(batch));
-            for (record.field_names[0..record.field_count], 0..) |name, index| {
-                if (std.mem.eql(u8, std.mem.span(name), "$static")) @memset(stage.field(offsets, @intCast(index)), 0);
-            }
-        }
+        stage.tell(circuit, layout, "$static", 0);
+    }
+
+    /// Writes `value` into the field `name`, one of the simulator's own, of every model that has it.
+    fn tell(stage: *Stage, circuit: *const Circuit, layout: Layout, name: []const u8, value: f64) void {
+        for (circuit.batches, layout.offsets) |batch, offsets| if (device.fieldOf(device.kindOf(batch), name)) |index| @memset(stage.field(offsets, index), value);
     }
 
     /// State field `index` of the batch at `offsets` in `plane`, the

@@ -268,12 +268,13 @@ pub fn linearizeMoved(circuit: *const Circuit, layout: Layout, stage: *Stage, x:
 
 /// Writes into `limited` whether each lane had some instance's branch
 /// voltage moved by its limit hook in the last `linearize`, or has a NaN
-/// iterate or point. A Newton step on such a lane is not accepted.
+/// iterate or point, or whose model says that this iterate is no solution (`run.rejected`). A Newton step on such a lane is not accepted.
 /// `linearize` has seen it as it evaluated; the walk over every instance is
 /// for a stage that was evaluated in part. Allocates nothing.
 /// Asserts that `limited` holds one flag per lane.
 pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: *const Stage, limited: []bool) void {
     assert(limited.len == stage.lane_count);
+    defer if (layout.rejects) run.rejected(circuit, layout, stage, limited);
     if (!stage.moved_known) return walkedLanes(circuit, layout, stage, limited);
     @memcpy(limited, stage.moved_lanes);
     // The walk agrees, in every checked build; those that replay keep no columns to walk.

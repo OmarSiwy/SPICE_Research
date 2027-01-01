@@ -26,6 +26,8 @@
 const std = @import("std");
 const shapes = @import("shapes.zig");
 const properties = @import("properties.zig");
+/// The version of the interface that the core reads.
+const version = @import("../src/device/model/abi.zig").version;
 const Build = std.Build;
 
 /// What an instance of the graph is given: `names`, the root of its
@@ -62,7 +64,7 @@ const renamed = [_]struct { name: []const u8, file: []const u8 }{
 /// The models `all` leaves out: they compile, and naming one builds it, but
 /// nobody has judged what they answer (docs/DECISIONS.md M2). No deck
 /// reaches `bsimbulk`, `bsimimg`, `bsimsoi_va` and `hisimhv_va`, whose five or
-/// six terminals are more than an `M` line gives. `stops` is for one test.
+/// six terminals are more than an `M` line gives. The last ones are the tests' own, of `tests/models/`.
 const unjudged = [_][]const u8{
     "bsimbulk",
     "bsimimg",
@@ -70,7 +72,10 @@ const unjudged = [_][]const u8{
     "hisimhv_va",
     "hisimsoi",
     "hisimsotb",
+    "rejects",
+    "samples",
     "stops",
+    "tells",
 };
 
 /// What the compiler is asked for: a model, the values it names of itself, a shape's kernel, or that one's image for a card.
@@ -121,9 +126,11 @@ pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8, compiler
     var images: std.ArrayList(Image) = .empty;
     const models = choose(b, catalog, choice);
     names.appendSlice(b.allocator, "pub const names = [_][:0]const u8{") catch @panic("OOM");
-    for (models) |model| {
+    for (models, 0..) |model, index| {
         names.print(b.allocator, " \"{s}\",", .{model.name}) catch @panic("OOM");
-        archive(library, written(b, compiler, model, .device));
+        const text = written(b, compiler, model, .device);
+        if (index == 0) library.step.dependOn(&versionCheck(b, text).step);
+        archive(library, text);
         archive(library, written(b, compiler, model, .values));
     }
     for (shapes.all) |shape| for (models) |model| {
@@ -177,6 +184,17 @@ fn archive(library: *Build.Step.Compile, text: Build.LazyPath) void {
     library.root_module.addCSourceFile(.{ .file = text, .flags = &.{ "-O3", "-Wno-override-module" } });
 }
 
+/// Ends the build with a sentence where the compiler's `text` is of another version of the interface than the core reads: a linker would name each symbol it misses.
+fn versionCheck(b: *Build, text: Build.LazyPath) *Build.Step.Run {
+    const check = b.addSystemCommand(&.{ "sh", "-c", b.fmt(
+        \\version=$(sed -n 's/^@vera_v\([0-9]*\)_.*__layout = .*/\1/p' "$1")
+        \\[ "$version" = {d} ] || {{ echo "the model compiler, core-models, writes version $version of the interface to models and this core reads {d}: take the one that flake.nix names, nix build .#core-models -o core-models" >&2; exit 1; }}
+    , .{ version, version }), "sh" });
+    check.addFileArg(text);
+    check.expectExitCode(0);
+    return check;
+}
+
 /// The program that holds each of `images` against its kernel in `library`. It has the texts as this machine's functions, a thread's
 /// place asked of the program and AMD's under a name of its own, and runs where the build does.
 // ponytail: a build for another machine fails at this run; judge there with this machine's library if anybody needs it.
@@ -218,8 +236,7 @@ fn discover(b: *Build) []const Model {
         found.append(b.allocator, .{ .name = name, .source = b.path(b.fmt("models/{s}", .{entry.name})) }) catch @panic("OOM");
     }
     for (variants) |variant| found.append(b.allocator, .{ .name = variant.name, .source = b.path(b.fmt("models/{s}", .{variant.base})), .define = variant.define }) catch @panic("OOM");
-    // The tests' own.
-    found.append(b.allocator, .{ .name = "stops", .source = b.path("tests/models/stops.va") }) catch @panic("OOM");
+    for (unjudged[unjudged.len - 4 ..]) |name| found.append(b.allocator, .{ .name = name, .source = b.path(b.fmt("tests/models/{s}.va", .{name})) }) catch @panic("OOM");
     std.mem.sort(Model, found.items, {}, struct {
         fn lessThan(_: void, a: Model, c: Model) bool {
             return std.mem.lessThan(u8, a.name, c.name);

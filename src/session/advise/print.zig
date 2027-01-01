@@ -142,6 +142,8 @@ pub fn printRefusal(why: @FieldType(Answer, "refusal"), writer: *std.Io.Writer) 
         .delay => |batch| try writer.print("batch {d} is of transmission lines, and this analysis has no way to say a delay", .{batch.index()}),
         .hysteresis => |kind| try writer.print("{t} has hysteresis: it stands where the points before left it, and the points of this sweep do not know one another", .{kind}),
         .position => |kind| try writer.print("{t} keeps a position from one point of time to the next, which this analysis does not carry; a transient does", .{kind}),
+        .samples => |kind| try writer.print("{t} takes its input at moments of its own, a filter in z, and what it does by frequency nobody here can say", .{kind}),
+        .events => |kind| try writer.print("{t} waits for something in time, an event or a delay, which this program does not watch for yet", .{kind}),
         .steps => |steps| try writer.print("steps of {e} s at the longest{s} cannot be taken to {e} s: they are no numbers beside it", .{ steps.longest, if (steps.line != null) ", half the shortest delay of a line," else "", steps.end }),
         .structurally_singular => try writer.writeAll("its matrix is singular whatever its values"),
         .off_card => |bar| switch (bar) {

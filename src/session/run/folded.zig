@@ -343,13 +343,10 @@ pub fn rowsAsTold(folded: ?Folded, arena: Allocator, comptime analysis: []const 
 
 // ---- private ----
 
-/// The instance field of `kind` by which one instance is as many devices side by side, or null where its model does not promise it (`Properties.copies`).
+/// The instance field of `kind` by which one instance is as many devices side by side, or null where its model is none of those (`device.isCopies`).
 fn multiplierOf(kind: device.Kind) ?u8 {
-    if (!device.propertiesOf(kind).copies) return null;
-    const record = device.layoutOf(kind);
-    return for (record.field_names[0..record.field_count], 0..) |name, index| {
-        if (std.mem.eql(u8, std.mem.span(name), "mfactor")) break @intCast(index);
-    } else null;
+    if (!device.isCopies(kind)) return null;
+    return device.fieldOf(kind, "mfactor");
 }
 
 /// A colour that no other row has.
@@ -502,10 +499,7 @@ test "every model that promises copies is as many devices as its multiplier says
         // And its noise, whose powers add.
         var sources: noise_sources.Sources = try .init(gpa, &circuit, layout, 2, .white_and_flicker);
         defer sources.deinit(gpa);
-        const remembered = try gpa.alloc(f64, 2 * @as(usize, layout.state_count));
-        defer gpa.free(remembered);
-        @memset(remembered, 0);
-        sources.evaluate(&circuit, layout, x, remembered, &pool);
+        sources.evaluate(&circuit, layout, x, &stage, &pool);
         for (0..sources.count / 2) |source| for (0..2) |point| {
             const one, const three = .{ sources.density[4 * source + point], sources.density[4 * source + 2 + point] };
             if (@abs(three - 3 * one) > 1e-12 * @abs(3 * one)) holds = false;

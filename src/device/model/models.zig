@@ -23,6 +23,9 @@
 //! - `pub fn kindOfProduction(index: u16) Kind`: the kind of a production model or kernel.
 //! - `pub fn layoutOf(kind: Kind) *const abi.Layout`: what a model declares, as data.
 //! - `pub fn propertiesOf(kind: Kind) *const Properties`: what it promises beside that.
+//! - `pub fn memoryOf(kind: Kind) abi.Memory`: who reads what it keeps from point to point.
+//! - `pub fn isCopies(kind: Kind) bool`: whether one of multiplier m is m side by side.
+//! - `pub fn fieldOf(kind: Kind, name: []const u8) ?u8`: where it has an instance field.
 //! - `pub fn entriesOf(kind: Kind) *const abi.Evaluations`: a production model's evaluation entries.
 
 const std = @import("std");
@@ -124,6 +127,27 @@ pub fn propertiesOf(kind: Kind) *const Properties {
     return library.propertiesOf(productionOf(kind) orelse return &.{});
 }
 
+/// Who reads what the model of `kind`, or the one that kernel serves, keeps from one accepted point to the next: its record's word, but where somebody has shown
+/// more of it than a compiler can (`Properties.aside`).
+pub fn memoryOf(kind: Kind) abi.Memory {
+    const said = layoutOf(modelOfKernel(kind)).remembers;
+    return if (said != .none and propertiesOf(kind).aside) .aside else said;
+}
+
+/// Whether one instance of `kind` with a multiplier of m is m devices side by side: its record's word, or that of `Properties.copies`.
+/// The diode is none, which leaks its `gmin` once and heats one resistance whatever its multiplier, nor are two resistors, which draw their mismatch by it.
+pub fn isCopies(kind: Kind) bool {
+    return layoutOf(modelOfKernel(kind)).copies or propertiesOf(kind).copies;
+}
+
+/// The instance field of `kind` that is called `name`; null where it has none.
+pub fn fieldOf(kind: Kind, name: []const u8) ?u8 {
+    const record = layoutOf(kind);
+    return for (record.field_names[0..record.field_count], 0..) |own, index| {
+        if (std.mem.eql(u8, std.mem.span(own), name)) break @intCast(index);
+    } else null;
+}
+
 /// The evaluation entries of production model `kind`.
 /// Asserts that `kind` is a production model.
 pub fn entriesOf(kind: Kind) *const abi.Evaluations {
@@ -192,6 +216,8 @@ fn layoutFrom(comptime D: type) abi.Layout {
         .seeds = contract.seeds(D),
         .word_count = @typeInfo(D.Model).@"struct".field_names.len,
         .state_count = state_fields.len,
+        // Those with a state are digital.
+        .remembers = if (state_fields.len > 0) .position else .none,
         .linearize_count = outputs.len,
         .q_stamp_count = stamps.len,
         .outputs = &staged,

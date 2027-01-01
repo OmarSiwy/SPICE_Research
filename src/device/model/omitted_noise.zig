@@ -26,9 +26,9 @@ pub const Carried = enum {
     white,
     white_and_flicker,
 
-    /// Whether a generator of `kind` is carried.
+    /// Whether a generator of `kind` is carried: a table over frequency by none.
     pub fn holds(carried: Carried, kind: abi.NoiseKind) bool {
-        return kind == .white or carried == .white_and_flicker;
+        return kind == .white or kind == .flicker and carried == .white_and_flicker;
     }
 };
 

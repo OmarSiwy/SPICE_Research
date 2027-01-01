@@ -25,8 +25,8 @@ const window = @import("window");
 
 /// What an analysis does that no transient would: `strays` from the path a charge is summed along (`.charge`),
 /// `sweeps` over points that do not know one another (`.hysteresis`), `drops_positions` between its points (`.position`),
-/// has no way to say the `delays` of a line (`.delay`).
-pub const Path = struct { strays: bool, sweeps: bool, drops_positions: bool, delays: bool };
+/// has no way to say the `delays` of a line (`.delay`), asks what a device does `by_frequency`, about a point or a period (`.samples`), or has time in it that `moves` (`.events`).
+pub const Path = struct { strays: bool, sweeps: bool, drops_positions: bool, delays: bool, by_frequency: bool, moves: bool };
 
 /// Why a lane batch did not run. Its lanes are `failed`.
 pub const Refusal = union(enum) {
@@ -54,6 +54,10 @@ pub const Refusal = union(enum) {
     /// The analysis carries no device's position from one point of time to the next (a period, a
     /// transient's noise), and this model of the circuit, a switch or a digital one, has one.
     position: device.Kind,
+    /// This model takes its input at moments of its own (`abi.Layout.no_small_signal`, a filter in z): what it does by frequency nobody here can say.
+    samples: device.Kind,
+    /// This model waits for something in time, an event, a moment or what went into a delay (`abi.Layout.watches`), and nobody here asks it yet what.
+    events: device.Kind,
     /// A row's point holds this node at other volts than a source gives it, whose current would carry the difference.
     held: operating_point.held.Clash,
     /// A row asks for more of this than the core has room for.
@@ -91,6 +95,9 @@ pub const Refusal = union(enum) {
     /// get wrong; null for none. `gpa` holds a card meanwhile.
     pub fn ofPath(gpa: Allocator, circuit: *const Circuit, path: Path) Allocator.Error!?Refusal {
         for (circuit.batches, 0..) |batch, index| {
+            const record = device.layoutOf(device.kindOf(batch));
+            if (path.by_frequency and record.no_small_signal) return .{ .samples = device.kindOf(batch) };
+            if (path.moves and (record.watch_count > 0 or record.jumped != device.abi.no_state)) return .{ .events = device.kindOf(batch) };
             if (path.delays and device.kindOf(batch) == .line) return .{ .delay = .from(index) };
             if (path.drops_positions and device.holdsPosition(batch)) return .{ .position = device.kindOf(batch) };
             if (path.sweeps and try device.hasHysteresis(gpa, batch)) return .{ .hysteresis = device.kindOf(batch) };
