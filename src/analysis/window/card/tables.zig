@@ -185,6 +185,7 @@ pub const Tables = struct {
         view.lanes = asked.lanes;
         view.slots = asked.lanes + 3;
         inline for (.{ "reltol", "vntol", "abstol", "chgtol", "trtol" }) |name| @field(view, name) = @field(asked.accuracy, name);
+        view.loose_over = @import("nonlinear").balance.looseOver(asked.accuracy);
         view.site_cells = try put(queue, [4]u32, sites.cells.items);
         view.site_rows = try put(queue, [4]u32, sites.rows.items);
         view.site_scale = try put(queue, f64, sites.scale.items);

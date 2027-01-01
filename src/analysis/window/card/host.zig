@@ -76,7 +76,8 @@ pub const Host = struct {
         };
         // ponytail: the slots at rest are evaluated too, a fifth more; lanes picked out if these devices ever lead.
         assembly.linearize(.iteration, &host.circuit, host.layout, stage, host.x, pool, width, site);
-        assembly.carryCharges(&host.circuit, host.layout, stage);
+        @memset(host.limited, true);
+        assembly.carryCharges(&host.circuit, host.layout, stage, .all, host.limited);
         assembly.limitedLanes(&host.circuit, host.layout, stage, host.limited);
         for (host.made.beside, host.layout.offsets, host.layout.staged) |beside, offsets, staged| for (staged.outputs, beside.first_of, 0..) |output, first, index| {
             const from = stage.cells[device.staging.cellOf(offsets.first_cell, offsets.instance_count, @intCast(index), 0) * slots ..];

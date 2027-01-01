@@ -100,6 +100,8 @@ pub const Problem = struct {
     trace: f64 = assembly.loosen.trace,
     /// Whether the caller gave the start, and no operating point stands behind it.
     given: bool = false,
+    /// As `tran.Params.charged`.
+    charged: bool = false,
     /// Levels whose crossing by a node is an event of the run (`integrate.watch`).
     crossings: []const integrate.watch.Crossing,
     /// Consecutive steps iterated together.
@@ -215,7 +217,7 @@ pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem,
     const begun = try gpa.dupe(f64, problem.start);
     defer gpa.free(begun);
     assembly.loosen.loosen(context.circuit, problem.start, begun, 0, 1, problem.trace);
-    if (!try window.start(begun)) return .{ .refused = .device_state };
+    if (!try window.start(begun, problem.charged)) return .{ .refused = .device_state };
     try waveform.append(gpa, 0, problem.start, 0, 1);
     switch (context.backend) {
         .cpu => if (builtin.is_test and card_on_host != null) return onCard(.cpu, &window, context.pool, problem.lanes, context.worth, begun, last) else context.pool.run(window.owners, &window, Window(T).own),
@@ -299,8 +301,9 @@ fn Window(comptime T: type) type {
         origin_point: Point,
         /// Each unknown's `vntol` or `abstol`.
         floors: []f64,
-        /// Where the start is given: the first step's residual, then the
-        /// scratch its balance works in; else empty.
+        /// Whether the caller gave the start.
+        given: bool,
+        /// A step's residual, then the scratch its balance works in; empty where no step is asked for it.
         room: []f64,
         /// The volts a guess is held to (`enter.zig`).
         band: [2]f64,
@@ -346,7 +349,8 @@ fn Window(comptime T: type) type {
             window.floors = try gpa.alloc(f64, n);
             errdefer gpa.free(window.floors);
             for (window.floors, context.system.voltage) |*floor, is_voltage| floor.* = if (is_voltage) context.accuracy.vntol else context.accuracy.abstol;
-            window.room = try gpa.alloc(f64, if (problem.given) n + nonlinear.balance.roomOf(context) else 0);
+            window.given = problem.given;
+            window.room = try gpa.alloc(f64, if (problem.given or !context.circuit.isLinear()) n + nonlinear.balance.roomOf(context) else 0);
             errdefer gpa.free(window.room);
             window.band = bandOf(&context.circuit.voltage_sources, problem.held_volts);
             window.stride = strideOf(context.circuit, window.band);
@@ -390,7 +394,7 @@ fn Window(comptime T: type) type {
         /// Evaluates the start point on lane 0, publishes it as step 0 and
         /// gives every lane its first step. False when a device reads its
         /// committed state back.
-        fn start(window: *Self, values: []const f64) Allocator.Error!bool {
+        fn start(window: *Self, values: []const f64, charged: bool) Allocator.Error!bool {
             const context = window.context;
             const n: usize = context.system.unknown_count;
             const lane = &window.lanes[0];
@@ -398,6 +402,7 @@ fn Window(comptime T: type) type {
             @memcpy(point.x[0..n], values);
             assembly.seedLimits(context.circuit, context.layout, &lane.stage, point.x, context.pool);
             if (try window.readsState(lane, point.x)) return false;
+            assembly.startCharges(context.circuit, context.layout, &lane.stage, &.{charged}, context.pool, context.width);
             T.charges(context.system, &lane.stage, &lane.planes, point.x[0..n], point.charge, context.pool, context.width);
             @memcpy(point.carried, point.charge);
             window.charges.start(context.circuit, &lane.stage, point.x, context.pool, context.width);

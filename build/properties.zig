@@ -64,6 +64,9 @@ pub const Properties = struct {
     remembers_by: []const []const u8 = &.{},
     /// The charges its step is tested by (SC1; the tests in `src/device/assembly/step_charges.zig`).
     bounded_by: Bound = .nodes,
+    /// The charge sites, all of its kernels', that hold a current by its transit time: where a limiter moved the device, they go back to the iterate
+    /// with the current they follow (T20). Not a gate's, whose slope is no guide over volts (`mos1.va`, Meyer).
+    stores: Sites = .{ .first = 0, .count = 0 },
 };
 
 /// The models that promise something. The diode leaks its `gmin` once and heats one resistance whatever its multiplier, and two resistors
@@ -84,9 +87,9 @@ pub const rows = [_]Properties{
     .{ .name = "capacitor", .copies = true },
     .{ .name = "cccs", .copies = true },
     .{ .name = "ccvs", .copies = true },
-    .{ .name = "diode", .bounded_by = .{ .sites = .{ .first = 0, .count = 1 } } },
+    .{ .name = "diode", .bounded_by = .{ .sites = .{ .first = 0, .count = 1 } }, .stores = .{ .first = 0, .count = 1 } },
     .{ .name = "diode_cmc", .copies = true },
-    .{ .name = "gummel_poon", .copies = true },
+    .{ .name = "gummel_poon", .copies = true, .stores = .{ .first = 0, .count = 8 } },
     .{ .name = "hfet1", .copies = true },
     .{ .name = "hfet2", .copies = true },
     .{ .name = "hicumL0", .copies = true },
@@ -115,10 +118,10 @@ pub const rows = [_]Properties{
     .{ .name = "psp104", .copies = true, .remembers = .aside },
     .{ .name = "psp104t", .copies = true, .remembers = .aside },
     .{ .name = "resistor", .copies = true },
-    .{ .name = "vbic13_4t", .copies = true, .remembers = .aside },
+    .{ .name = "vbic13_4t", .copies = true, .remembers = .aside, .stores = .{ .first = 0, .count = 13 } },
     .{ .name = "vccs", .copies = true },
     .{ .name = "vcvs", .copies = true },
-    .{ .name = "vdmos", .copies = true },
+    .{ .name = "vdmos", .copies = true, .stores = .{ .first = 0, .count = 1 } },
     .{ .name = "vsource", .copies = true, .remembers = .aside },
 };
 

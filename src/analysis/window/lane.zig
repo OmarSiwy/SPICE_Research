@@ -342,7 +342,7 @@ pub fn Lane(comptime T: type) type {
 
             assembly.linearize(.iteration, context.circuit, context.layout, &lane.stage, point.x, context.pool, context.width, site);
             // The steps after a guess read its charges: at its iterate, not where a limited device was evaluated.
-            if (lane.limited[0] and !turn.front) assembly.carryCharges(context.circuit, context.layout, &lane.stage);
+            if (!turn.front) assembly.carryCharges(context.circuit, context.layout, &lane.stage, .all, &lane.limited) else assembly.carryCharges(context.circuit, context.layout, &lane.stage, .stored, &.{turn.attempt.step <= turn.attempt.unsolved});
             T.assembleAhead(context.system, &lane.stage, &lane.planes, point.x[0..n], &weight, lane.jacobian_step, context.pool, context.width, site);
 
             const charged = probe.begin(site.io, site.ledger);
