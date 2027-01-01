@@ -163,6 +163,7 @@ pub const Deck = struct {
         };
         within.asked = try options.read(&within.evaluator);
         const settings = &within.asked.settings;
+        settings.starts = settings.starts or pass.starts_given;
         for (pass.overrides) |override| if (override.target == .temperature) {
             settings.temperature = override.value;
         };
@@ -491,5 +492,6 @@ fn begun(gpa: Allocator, io: std.Io) Allocator.Error!Deck {
 
 test {
     _ = @import("groups.zig");
+    _ = @import("restless.zig");
     _ = @import("runs.zig");
 }

@@ -1,6 +1,6 @@
 //! Suite: where a capacitor and a coil start by their own `ic` when a transient has `uic`: alone, in chains, coupled, in a
-//! call, beside an `.ic`; and what cannot start so. And oscillators that nobody pushes, and formulas that rest at the edge of where they have a value.
-//! Cites: ngspice 47 `spicelib/devices/cap/capload.c`, `ind/indload.c`; docs/DECISIONS.md NL32, T19, T24.
+//! call, beside an `.ic`; and what cannot start so. And oscillators that nobody pushes, formulas that rest at the edge of where they have a value, and circuits that never rest.
+//! Cites: ngspice 47 `spicelib/devices/cap/capload.c`, `ind/indload.c`; docs/DECISIONS.md NL32, T19, T24, T25.
 //!
 //! Contents: tests, and `prepare`, by which a session says how many steps a transient takes at a time.
 
@@ -398,4 +398,57 @@ test "what stands at the edge of a formula stands there: alone, beside another, 
         try testing.expect(wave.npoints > 50);
         for (1..wave.npoints) |point| for (wave.data[1..width], wave.data[point * width + 1 ..][0 .. width - 1]) |first, later| try testing.expectApproxEqAbs(first, later, 1e-6);
     };
+}
+
+test "a circuit that never rests begins as with uic and is told, by a switch, a current's switch or a comparator" {
+    // Oracle: the same deck with `uic` written on its card, to the byte; and the closed form of the first: 5 V through 1 kohm onto 1 uF between 1.5 and 3.5 V, through 10 ohms back, and the last turn of the run.
+    // None had an operating point, nor a run.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const due = 1e-3 * @log(3.5 / 1.5) + 1e-5 / 1.01 * @log((3.5 - 5.0 / 101.0) / (1.5 - 5.0 / 101.0));
+    for ([_]struct { []const u8, []const u8, []const u8, f64 }{
+        .{ "v1 in 0 5\nr1 in c 1k\nc1 c 0 1u\ns1 c 0 c 0 trig\n.model trig sw(vt=2.5 vh=1 ron=10 roff=10meg)\n", "10u 40m", "v(c)", due },
+        // Its run is one turn long, and its sources move.
+        .{ "v1 in 0 5\nv2 x 0 pulse(0 1 0.2m 1u 1u 0.1m 1)\nr1 in c 1k\nr2 x c 100k\nc1 c 0 1u\ns1 c 0 c 0 trig\n.model trig sw(vt=2.5 vh=1 ron=10 roff=10meg)\n", "1u 0.9m", "", 0 },
+        .{ "v1 in 0 5\nr1 in a 80\nl1 a b 1m\nr2 b d 20\nvs d 0 0\nw1 a 0 vs wm\nc1 a 0 1p\n.model wm csw(it=25m ih=10m ron=1 roff=10meg)\n", "0.1u 300u", "", 0 },
+        .{ "v1 v 0 5\nb1 q 0 v=v(p)>v(n) ? 5 : 0\nrq q o 1k\nc1 o 0 100p\nr1 v p 10k\nr2 p 0 10k\nr3 o p 10k\nr4 o n 10k\nc2 n 0 10n\n", "1u 2m", "", 0 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var notes: [2]frontend.Notes = .{ .init(testing.allocator), .init(testing.allocator) };
+        defer for (&notes) |*own| own.deinit();
+        var told: [2]frontend.Simulated = undefined;
+        for (&told, &notes, [_][]const u8{ "", " uic" }) |*one, *own, word| one.* = try asks.answerWith(arena.allocator(), own, try std.mem.concat(arena.allocator(), u8, &.{ "restless\n", case[0], ".tran ", case[1], word, "\n.end\n" }));
+        try testing.expectEqual(.complete, told[0].statuses[0]);
+        try testing.expectEqualSlices(f64, told[1].results[0].data, told[0].results[0].data);
+        try testing.expectEqual(1, notes[0].rows.items.len);
+        try testing.expect(std.mem.find(u8, notes[0].rows.items[0].text, "never rests") != null);
+        if (case[3] > 0) try testing.expectApproxEqRel(case[3], (try swingOf(told[0].results[0], case[2])).period, 2e-3);
+    }
+}
+
+test "what has no operating point for another reason is told so as before, beside an oscillator too" {
+    // Oracle: by hand. A current into a node that only a capacitor holds raises it for ever, by a microvolt a turn or by a volt; a coil across a source takes ever more current. A run as with `uic` would
+    // hide each of them.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const swings = "v1 in 0 5\nr1 in c 1k\nc1 c 0 1u\ns1 c 0 c 0 trig\n.model trig sw(vt=2.5 vh=1 ron=10 roff=10meg)\n";
+    for ([_][]const u8{
+        swings ++ "i1 0 z 1n\nc2 z 0 1n\n",
+        swings ++ "i1 0 z 1u\nc2 z 0 1n\n",
+        swings ++ "v2 z 0 1\nl1 z 0 1m\n",
+        "v1 in 0 5\nr1 in c 1k\nc1 c 0 1u\ni1 0 z 1m\nc2 z 0 1n\n",
+        // A crystal, which rings on for thousands of turns, held by an .ic beside capacitors in a row.
+        "v1 in 0 5\nr1 in a 1k\nr2 a 0 1k\nc1 a x 1p\nl1 x y 10m\nr3 y z 10\nc2 z 0 0.1p\nc3 x 0 1p\n.ic v(a)=1\nd1 a 0 dd\n.model dd d\n",
+    }) |cards| {
+        errdefer std.debug.print("{s}\n", .{cards});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = try asks.answerWith(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ "fault\n", cards, ".tran 10u 20m\n.end\n" }));
+        try testing.expectEqual(.cancelled, told.statuses[0]);
+        for (notes.rows.items) |note| try testing.expect(std.mem.find(u8, note.text, "never rests") == null);
+    }
+    // The supply stands at 5 V, and the card asks for 3: that is refused, and not run from 3 V on.
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    try testing.expectError(error.Refused, asks.answerWith(arena.allocator(), &notes, "fault\n" ++ swings ++ ".ic v(in)=3\n.tran 10u 20m\n.end\n"));
 }
