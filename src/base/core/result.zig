@@ -4,7 +4,7 @@
 //!
 //! Contents:
 //! - `pub const Result = struct`
-//!     - `pub fn stride(result: *const Result) usize`, `pub fn stretch(result: *const Result) usize`, `pub fn stretches(result: *const Result) Stretches`
+//!     - `pub fn stride(result: *const Result) usize`, `pub fn stretch(result: *const Result) usize`, `pub fn stretches(result: Result) Stretches`
 //! - `pub const Stretches = struct`: the points of a result in their order.
 //!     - `pub fn next(stretches: *Stretches) ?[2]usize`
 
@@ -34,20 +34,20 @@ pub const Result = struct {
     }
 
     /// The points for whoever reads them once, from the first to the last.
-    pub fn stretches(result: *const Result) Stretches {
+    pub fn stretches(result: Result) Stretches {
         return .{ .result = result };
     }
 };
 
 /// The points of a result, a stretch of them at a time.
 pub const Stretches = struct {
-    result: *const Result,
+    result: Result,
     first: usize = 0,
     end: usize = 0,
 
     /// The first point of the next stretch and the one behind its last, or null: the stretch before it is read, and its memory let go where it lies on a disk.
     pub fn next(stretches: *Stretches) ?[2]usize {
-        const result = stretches.result;
+        const result = &stretches.result;
         if (result.spool) |spool| spool.letGo(result.data[stretches.first * result.stride() .. stretches.end * result.stride()]);
         if (stretches.end == result.npoints) return null;
         stretches.first = stretches.end;
