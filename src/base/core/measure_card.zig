@@ -27,8 +27,8 @@ pub const MeasureFunc = enum(u8) { trig_targ, find, when, avg, min, max, min_at,
 
 /// One postfix op of a `PARAM=` measure or a `par('expr')` waveform: a
 /// constant, the result of the `measure`-th card, a result vector by label
-/// (`v(out)`, `i(v1)`; waveforms only), or a call on what stands before it.
-pub const MeasureOp = union(enum) { num: f64, measure: u32, vector: MeasureVector, call: MeasureCall };
+/// (`v(out)`, `i(v1)`; waveforms only), one of four operations on the two values before it, or a call on what stands there.
+pub const MeasureOp = union(enum) { num: f64, measure: u32, vector: MeasureVector, add, sub, mul, div, call: MeasureCall };
 
 /// What a formula computes with the last `takes` values, one or more: whoever read it knows the function, and the output layer no name.
 pub const MeasureCall = struct { of: *const fn (given: []const f64) f64, takes: u8 };

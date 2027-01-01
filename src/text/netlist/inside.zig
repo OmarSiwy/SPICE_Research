@@ -9,7 +9,7 @@
 //! - `pub fn isAsked(variant: *const Variant) bool`
 //! - `pub fn watch(placer: *Placer, variant: *const Variant) Allocator.Error!void`
 //! - `pub fn metered(placer: *Placer, place: Place, minus: NodeId) Notes.Error!NodeId`
-//! - `pub fn holds(elaborator: *Elaborator, variant: *const Variant, name: []const u8) Allocator.Error!bool`
+//! - `pub fn tellShared(elaborator: *Elaborator, variant: *const Variant, name: []const u8, place: Place) Allocator.Error!void`
 //! - `pub fn nodeOf(placer: *Placer, one: Inner, first: u32, watched: []const Watched) Allocator.Error!NodeId`
 
 const std = @import("std");
@@ -87,8 +87,16 @@ pub fn nodeOf(placer: *Placer, one: Inner, first: u32, watched: []const Watched)
     return core.circuit.ground;
 }
 
+/// Refuses a node `name` of the body of `variant`, at `place`, that is one inside a call: ngspice and ESpice have one node for the two.
+pub fn tellShared(elaborator: *Elaborator, variant: *const Variant, name: []const u8, place: Place) Allocator.Error!void {
+    if (!try holds(elaborator, variant, name)) return;
+    try elaborator.evaluator.notes.fault(&elaborator.outline.files, .unsupported, place, "'{s}' is a node inside a call, and an element outside of it at one is not built: list it on the .subckt, or follow it by a formula", .{name});
+}
+
+// ---- private ----
+
 /// Whether `name`, a path from the body of `variant`, is a node of a body it calls.
-pub fn holds(elaborator: *Elaborator, variant: *const Variant, name: []const u8) Allocator.Error!bool {
+fn holds(elaborator: *Elaborator, variant: *const Variant, name: []const u8) Allocator.Error!bool {
     var body = variant;
     var left = name;
     while (std.mem.findScalar(u8, left, '.')) |point| {
@@ -100,8 +108,6 @@ pub fn holds(elaborator: *Elaborator, variant: *const Variant, name: []const u8)
     }
     return false;
 }
-
-// ---- private ----
 
 /// What `one` follows, as its card writes it: the key of a long name does not say.
 fn spelledAt(placer: *const Placer, one: Inner) []const u8 {

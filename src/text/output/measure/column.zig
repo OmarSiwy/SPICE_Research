@@ -124,7 +124,7 @@ const Sample = struct {
                 break :blk part.of(re, s.value(one, 1) - s.value(other, 1));
             },
             .measure => nan,
-            .call => unreachable,
+            .add, .sub, .mul, .div, .call => unreachable,
         };
     }
 
@@ -160,8 +160,8 @@ pub fn columnIndex(names: []const []const u8, name: []const u8) ?usize {
 
 /// Folds measure postfix; `leaves.leaf(op, v)` values each `num`, `measure`
 /// and `vector` op, `v` counting the vector ops before it. Returns NaN on a
-/// stack overflow or underflow, a malformed tail, or where a leaf has no value:
-/// no call is asked then, for a comparison or a `max` would make a number of it.
+/// stack overflow or underflow, or a malformed tail. The four operations stand
+/// here and are no calls for the clock: a wave has a million samples.
 // comptime interface: the leaves vary (a PARAM card's earlier results, a
 // `par()` sample's columns); two cases, and a runtime pointer per leaf would
 // cost a call per sample.
@@ -173,9 +173,21 @@ pub fn fold(ops: []const core.MeasureOp, leaves: anytype) f64 {
         .num, .measure, .vector => {
             if (n == stack.len) return nan;
             stack[n] = leaves.leaf(op, vectors);
-            if (std.math.isNan(stack[n])) return nan;
             vectors += @intFromBool(op == .vector);
             n += 1;
+        },
+        .add, .sub, .mul, .div => {
+            if (n < 2) return nan;
+            n -= 1;
+            const b = stack[n];
+            const x = &stack[n - 1];
+            x.* = switch (op) {
+                .add => x.* + b,
+                .sub => x.* - b,
+                .mul => x.* * b,
+                .div => x.* / b,
+                else => unreachable, // the four of this prong
+            };
         },
         .call => |call| {
             assert(call.takes > 0);

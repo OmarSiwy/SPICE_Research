@@ -8253,7 +8253,7 @@ where a result stands in one it writes down what it would have computed (`measur
 *Two things differ on purpose:* a `par()` is a B source in ngspice, so its powers keep the sign of their base; and a formula of a measurement that found nothing finds nothing, where `max(3, never)` and `never < 3` would make a number of it.
 *Not taken:* the operations of a source's formula (`formula.zig`) for it, as the plan had it: they stand for `bsource.va`, which has `asin` by `atan` and a root, no remainder and no power of two measurements, so the last bits would differ and two forms that were read would be lost.
 *Not taken:* ngspice's `max(x)`, which is `max(x, 1)`, and `min(x)` so: a typing mistake would give a number.
-*Cost:* a call through a pointer for each operation at each sample of a `par()`: 21 instructions a sample more, 1.08 of what the formula cost, 0.7% of a run of four elements over a million points.
+*Cost:* none that shows on a wave: the four operations stand in the fold as before (1.005 of its instructions); every other function is a call through a pointer at each sample. As calls these four took 21 instructions a sample more, 2.2% of a run with forty averages over formulas.
 
 **NL46. Of ngspice's spellings this language has those that ESpice's reader takes.** (The owner's word, 1 January 2027: the language is ESpice's.)
 Fourteen were asked of ngspice 47, of ESpice and of its source. *In, where both have the word, with ngspice's meaning:*

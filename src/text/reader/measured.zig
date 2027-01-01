@@ -44,8 +44,16 @@ pub const Measured = struct {
 
     /// Writes down `x operator y`. Asserts an operator on two values.
     pub fn operation(measured: *Measured, arena: Allocator, operator: Operator, x: f64, y: f64) Allocator.Error!f64 {
+        const plain: ?core.MeasureOp = switch (operator) {
+            .plus => .add,
+            .minus => .sub,
+            .times => .mul,
+            .over => .div,
+            else => null,
+        };
+        if (plain) |op| return measured.append(arena, .{ .op = op, .given = try arena.dupe(f64, &.{ x, y }) });
         return measured.calling(arena, switch (operator) {
-            .question, .none => unreachable,
+            .question, .none, .plus, .minus, .times, .over => unreachable,
             inline else => |same| if (same == .power and measured.by_source) powerOf(.operator) else struct {
                 fn called(given: []const f64) f64 {
                     return apply(same, given[0], given[1]);
@@ -93,8 +101,11 @@ pub const Measured = struct {
         std.mem.reverse(core.MeasureOp, ops.items);
         var waiting: usize = 0;
         for (ops.items) |op| {
-            waiting += 1;
-            if (op == .call) waiting -= op.call.takes;
+            waiting = waiting + 1 - @as(usize, switch (op) {
+                .num, .measure, .vector => 0,
+                .add, .sub, .mul, .div => 2,
+                .call => |one| one.takes,
+            });
             if (waiting > core.measure_stack) return error.TooLong;
         }
         assert(waiting == 1);

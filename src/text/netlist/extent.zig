@@ -109,8 +109,7 @@ pub fn measure(arena: Allocator, elaborator: *Elaborator, variant: *const Varian
     for (0..named) |node| if (own.len == 0 or own[node] != outlines.none) {
         const word = template.spelling(files, @intCast(node));
         extent.bytes += word.len;
-        if (own.len > 0 and std.mem.findScalar(u8, word, '.') != null and try inside_of.holds(elaborator, variant, word))
-            try elaborator.evaluator.notes.fault(files, .unsupported, template.named[node], "'{s}' is a node inside a call, and an element outside of it at one is not built: list it on the .subckt, or follow it by a formula", .{word});
+        if (own.len > 0 and std.mem.findScalar(u8, word, '.') != null) try @call(.never_inline, inside_of.tellShared, .{ elaborator, variant, word, template.named[node] });
     };
     // A node of the reader's own for each current source, each current followed, each switch's control and each temperature.
     var inner: usize = 0;
