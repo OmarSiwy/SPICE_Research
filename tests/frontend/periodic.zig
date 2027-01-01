@@ -439,12 +439,34 @@ test "a ring finds its own period, in time and by harmonics" {
     const guess = try arena.allocator().print("{e}", .{1.33 / period});
     const in_time = (try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ ring, ".pss v(a) ", guess, " 1000\n" }))).results[0];
     try testing.expectApproxEqRel(period, (try at(in_time, "time", 1000)).re, 5e-5);
+    // An `.ic` on one node, a supply that is not named with it, and one that leaves its node where it rests, half the supply here.
+    for ([_][]const u8{ "0", "0.9" }) |volts| {
+        errdefer std.debug.print("v(a) at {s} V\n", .{volts});
+        const held = (try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ ring, ".ic v(a)=", volts, "\n.pss v(a) ", guess, " 1000\n" }))).results[0];
+        try testing.expectApproxEqRel(period, (try at(held, "time", 1000)).re, 5e-5);
+    }
     const by_harmonics = (try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ ring, ".hb v(a) ", guess, " 24\n" }))).results[0];
     try testing.expectApproxEqRel(1 / period, (try at(by_harmonics, "frequency", 1)).re, 5e-5);
     const said = (try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ ring, ".hb v(a) ", guess, " 24\n.save v(a)\n" }))).results[1];
     try testing.expectEqualStrings("Oscillation Frequency", said.plotname);
     try testing.expectApproxEqRel(period, (try at(said, "period", 0)).re, 5e-5);
     try testing.expectApproxEqRel(1 / period, (try at(said, "frequency", 0)).re, 5e-5);
+}
+
+test "a ring has the same period from a guess of a quarter of its frequency as from a near one" {
+    // Oracle: the near guess. Eleven stages whose edges take a twentieth of a period: by steps made for the far guess, 16 in a period of the ring, it seemed some per
+    // cent longer than it is, and the search that began there ended nowhere.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var text: std.ArrayList(u8) = .empty;
+    try text.appendSlice(arena.allocator(), "ring\n.model n nmos level=54 version=4.8 toxe=1.8e-9 vth0=0.35 u0=0.03 k1=0.5\n.model p pmos level=54 version=4.8 toxe=1.8e-9 vth0=-0.35 u0=0.01 k1=0.5\nvdd v 0 1\n.ic v(x0)=1\n");
+    for (0..11) |stage| try text.print(arena.allocator(), "mp{0d} x{1d} x{0d} v v p w=2u l=0.1u\nmn{0d} x{1d} x{0d} 0 0 n w=1u l=0.1u\nc{0d} x{0d} 0 20f\n", .{ stage, (stage + 1) % 11 });
+    var periods: [2]f64 = undefined;
+    for (&periods, [_][]const u8{ "130meg", "32.675meg" }) |*period, guess| {
+        errdefer std.debug.print("a guess of {s}\n", .{guess});
+        period.* = (try at((try answer(arena.allocator(), try arena.allocator().print("{s}.pss v(x0) {s} 256\n", .{ text.items, guess }))).results[0], "time", 256)).re;
+    }
+    try testing.expectApproxEqRel(periods[0], periods[1], 1e-6);
 }
 
 test "about a circuit that does not bend, small signals and noise are those of rest" {
