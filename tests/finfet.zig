@@ -508,4 +508,7 @@ test "a channel whose charge lags keeps its gate's, whichever way a model writes
         const result = try only(arena.allocator(), "lag\n" ++ wire ++ std.fmt.comptimePrint(stage, .{ farads, lags }));
         try testing.expectApproxEqAbs(want, (try at(result, 0, "v(g)"))[0], 1e-4);
     };
+    // No wire at all: the gate alone.
+    const bare = try only(arena.allocator(), "lag\nvdd vdd 0 1.2\nm0 d g 0 0 x l=20n nfin=3\nrd d vdd 10k\nca g vdd 0.2f\n.model x nmos(level=72 nqsmod=2)\n.op\n");
+    try testing.expectApproxEqAbs(0.8374, (try at(bare, 0, "v(g)"))[0], 1e-4);
 }

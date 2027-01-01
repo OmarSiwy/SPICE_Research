@@ -28,7 +28,7 @@ pub const Link = struct { strength: f64, a: u32, b: u32, is_ideal: bool = false 
 /// What the circuit shows at the points it was looked at.
 pub const Looked = struct {
     links: []const Link,
-    /// Per unknown, then ground, the siemens and the farads of its own.
+    /// Per unknown, then ground, by how many siemens its elements hold it, and the farads of its own.
     own: []f64,
     farads: []f64,
     /// Per instance, counted through the batches, whether its currents add up to nothing by every unknown.
@@ -183,13 +183,6 @@ const Device = struct {
         return found;
     }
 
-    /// Its own slope at line `line`, the larger of the probes'.
-    fn slopeOf(own: *const Device, line: usize) f64 {
-        var largest: f64 = 0;
-        for (own.partials[line][line]) |slope| largest = @max(largest, @abs(slope));
-        return largest;
-    }
-
     /// Fills the cuts between its nodes. A set's sums are those of the set without its lowest node, and that node's: what rounding leaves does not add up.
     fn cut(own: *Device, probes: usize) void {
         const nodes = own.node_count - 1;
@@ -251,6 +244,17 @@ const Device = struct {
         for (sum[at..end], size[at..end]) |value, of| if (@abs(value) > nothing * of) {
             largest = @max(largest, @abs(value));
         };
+        return largest;
+    }
+
+    /// How strongly it holds line `line`: a node by its widest cut, for a slope of its own may be gone in the sum with an inner one; any other by that slope.
+    fn holdOf(own: *const Device, line: usize) f64 {
+        var largest: f64 = 0;
+        if (line >= own.node_count or own.is_beside[line]) {
+            for (own.partials[line][line]) |slope| largest = @max(largest, @abs(slope));
+        } else for (own.cuts[0][line][0..own.node_count], own.is_beside[0..own.node_count], 0..) |siemens, is_beside, other| {
+            if (other != line and !is_beside) largest = @max(largest, siemens);
+        }
         return largest;
     }
 
@@ -326,11 +330,11 @@ pub fn look(arena: Allocator, circuit: *const Circuit, layout: assembly.Layout, 
             looked.closed[offsets.first_instance + instance] = own.addsUp(record, probes);
             own.dissolve();
             looked.beside[offsets.first_instance + instance] = own.setApart(record, probes);
+            own.cut(probes);
             for (1..own.count) |line| {
-                looked.own[own.unknowns[line]] += own.slopeOf(line);
+                looked.own[own.unknowns[line]] += own.holdOf(line);
                 looked.farads[own.unknowns[line]] += own.farads[line];
             }
-            own.cut(probes);
             try own.link(arena, &links, batch.plane == .iteration and asked.at == null);
         }
     }
