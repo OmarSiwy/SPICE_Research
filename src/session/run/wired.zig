@@ -45,6 +45,8 @@ pub fn topologyOf(comptime A: type, gpa: Allocator, arena: Allocator, circuit: *
         asked.per_second = 1 / longest;
     } else {
         if (!started.?.record.summed) return null;
+        // ponytail: a sensitivity at a frequency stands on the circuit's own rows still; it weighs differences of whole matrices by them.
+        if (@hasField(A.Params, "alternating") and row.alternating != null) return null;
         const at = try arena.alloc(f64, started.?.point.len + 1);
         @memcpy(at[0..started.?.point.len], started.?.point);
         at[started.?.point.len] = 0;

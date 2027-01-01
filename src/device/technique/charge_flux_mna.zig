@@ -433,7 +433,10 @@ pub fn withValues(system: *const System, memory: Allocator, circuit: *const Circ
     assert(system.unknown_count == circuit.unknown_count);
     const siemens = try memory.alloc(f64, system.conductance.linear_values.len);
     const farads = try memory.alloc(f64, system.capacitance.linear_values.len);
-    try contributed.linearValues(memory, circuit, siemens, farads);
+    if (system.summed) |rested| {
+        const wires = try rested.wires.withValues(memory, circuit);
+        try contributed.summedValues(memory, circuit, layout, &wires, siemens, farads);
+    } else try contributed.linearValues(memory, circuit, siemens, farads);
     var other = system.*;
     other.conductance.linear_values, other.capacitance.linear_values = .{ siemens, farads };
     other.delays = try assembly.delaysOf(memory, circuit, layout, system.conductance.pattern);

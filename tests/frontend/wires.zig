@@ -101,6 +101,12 @@ test "small signals at a wire that a leak holds are those of the leak and its ca
     const slopes = (try last(&.{ "v1", "rl" }, cards ++ ".sens v(w2)\n", 1)).?;
     try testing.expectApproxEqRel(1, slopes[0], 1e-9);
     try testing.expectApproxEqAbs(0, slopes[1], 1e-15);
+    // A leak that is half as large for small signals alone turns at twice the frequency.
+    const own = (try last(&.{"v(w2)"}, "v1 in 0 dc 2 ac 1\nrl in w0 1g ac=500meg\nr1 w0 w1 1m\nr2 w1 w2 1u\nc1 w2 0 1p\n.ac lin 1 318.30989 318.30989\n", 1)).?;
+    try testing.expectApproxEqRel(@sqrt(0.5), own[0], 1e-6);
+    // A current from `k` into the wire, 1 pF between the two: `k` stays at rest where the leak takes what the wire's own capacitor gives, 1 / RC.
+    const zero = (try last(&.{"zero(1)"}, cards ++ "c2 w2 k 1p\nrk k 0 1k\n.pz w0 k k 0 cur zer\n", 1)).?;
+    try testing.expectApproxEqRel(1e3, zero[0], 1e-6);
 }
 
 test "two ports see a wire between them as the node it is" {

@@ -8,6 +8,7 @@ const std = @import("std");
 const testing = std.testing;
 const frontend = @import("frontend");
 const answerWith = @import("asked.zig").answerWith;
+const longRing = @import("asked.zig").longRing;
 
 // ---- private ----
 
@@ -54,10 +55,11 @@ test "a period that no circuit keeps is told with what a push of it grows by, an
         .{ "lasts\n" ++ push ++ "g1 x 0 x 0 1m\nc1 x 0 1n\n.hb 1meg 8\n", 0, &.{} },
         .{ "lasts in steps\n" ++ push ++ "g1 x 0 x 0 1m\nc1 x 0 1n\n.pss 1meg 256\n", 0, &.{} },
         .{ "brought back\n" ++ pumped ++ "b1 x 0 i='v(x)*1m*(1+2*tanh(20*v(lo)))'\n.hb 1meg 8\n", 0, &.{} },
-        .{ "brought back in steps\n" ++ pumped ++ "b1 x 0 i='v(x)*1m*(1+2*tanh(20*v(lo)))'\n.pss 1meg 256\n", 0, &.{} },
+        // Not on 1 pF: 256 steps of a push that grows by exp(500) end 1e42 V from where they begin, and that is no period (P33).
+        .{ "brought back in steps\n" ++ pumped ++ "c2 x 0 499p\nb1 x 0 i='v(x)*1m*(1+2*tanh(20*v(lo)))'\n.pss 1meg 256\n", 0, &.{} },
         .{ "let go\n" ++ pumped ++ "c2 x 0 499p\nb1 x 0 i='v(x)*1m*(-1+2*tanh(20*v(lo)))'\n.hb 1meg 8\n", 1, &.{"v(x) grows 7."} },
-        .{ "pumped\nvp p 0 sin(0 1 1meg)\n" ++ push ++ "c1 x 0 1n\nc2 j 0 1n\ng2 0 j x 0 3.14159m\nb1 x 0 i='3.14159m*v(j)*(1+0.2*v(p))'\n.hb 1meg 8\n", 1, &.{"grows 1.16"} },
-        .{ "pumped in steps\nvp p 0 sin(0 1 1meg)\n" ++ push ++ "c1 x 0 1n\nc2 j 0 1n\ng2 0 j x 0 3.14159m\nb1 x 0 i='3.14159m*v(j)*(1+0.2*v(p))'\n.pss 1meg 256\n", 1, &.{ "grows 1.16", "turned over each time. What lasts may be two periods long: ask for half the tone" } },
+        .{ "pumped\nvp p 0 sin(0 1 1meg)\n" ++ push ++ "c1 x 0 1n\nc2 j 0 1n\ng2 0 j x 0 3.14159m\nb1 x 0 i='3.14159m*v(j)*(1+0.2*v(p))'\n.hb 1meg 8\n", 1, &.{"grows 1.170"} },
+        .{ "pumped in steps\nvp p 0 sin(0 1 1meg)\n" ++ push ++ "c1 x 0 1n\nc2 j 0 1n\ng2 0 j x 0 3.14159m\nb1 x 0 i='3.14159m*v(j)*(1+0.2*v(p))'\n.pss 1meg 256\n", 1, &.{ "grows 1.17", "turned over each time. What lasts may be two periods long: ask for half the tone" } },
         .{ "in a row\n" ++ row ++ ".hb 1meg 8\n", 0, &.{} },
         .{ swing ++ ".pss v(x) 1meg 1024\n", 0, &.{} },
         .{ swing ++ ".hb v(x) 1meg 8\n", 0, &.{} },
@@ -79,6 +81,18 @@ test "a period that no circuit keeps is told with what a push of it grows by, an
             if (std.mem.find(u8, note.text, due) != null) break;
         } else return error.NotTold;
     }
+}
+
+test "a long ring is not told that no circuit keeps its period" {
+    // Oracle: what a ring is: it turns for ever. A push goes through 50 points of this period at first, which fall beside its 38 edges: it grew there, and
+    // through all 150 it does not.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const told = try answerWith(arena.allocator(), &notes, try arena.allocator().print("{s}.pss v(x0) 50.125313meg 150\n", .{try longRing(arena.allocator(), 19)}));
+    try testing.expectEqual(.complete, told.statuses[0]);
+    for (notes.rows.items) |note| if (std.mem.find(u8, note.text, "no circuit keeps it") != null) return error.Accused;
 }
 
 test "equal parts that a circuit is folded into are told to part from each other, and where that was not looked at the word says so" {

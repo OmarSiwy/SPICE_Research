@@ -17,10 +17,12 @@
 //! - `pub const Share = struct`: a device's sum that is taken over its rows inside a wire or from those outside.
 //! - `pub const Wires = struct`
 //!     - `pub fn of(arena: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, pool: *exec.Pool, width: exec.Width, site: assembly.Site, asked: Asked) Allocator.Error!Wires`
+//!     - `pub fn withValues(wires: *const Wires, arena: Allocator, circuit: *const Circuit) Allocator.Error!Wires`
 //!     - `pub fn holds(wires: *const Wires, other: *const Wires) bool`
 //!     - `pub fn isOn(wires: *const Wires, wire: Wire, unknown: u32) bool`
 //!     - `pub fn fill(wires: *const Wires, cells: []f64, lanes: u32) void`
 //!     - `pub fn spread(wires: *const Wires, adjoint: []f64, lanes: usize) void`
+//!     - `pub fn gather(wires: *const Wires, currents: []f64) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -72,8 +74,9 @@ pub const Wires = struct {
     /// The unknowns wire by wire, and the place of each.
     order: []const u32,
     position: []const u32,
-    /// Per unknown the wire whose sum stands in its row, or `none`.
+    /// Per unknown the wire whose sum stands in its row, or `none`, and the smallest that it is on.
     wire_of: []const u32,
+    smallest: []const u32 = &.{},
     /// Per unknown, then ground, whether ideal sources give its volts.
     known: []const bool,
     /// Of `G` and of `C`.
@@ -108,12 +111,22 @@ pub const Wires = struct {
         const wire_of = try arena.alloc(u32, n);
         @memset(wire_of, none);
         for (list, 0..) |wire, index| wire_of[wire.row] = @intCast(index);
-        wires.wire_of = wire_of;
+        wires.wire_of, wires.smallest = .{ wire_of, place.smallest };
         if (list.len == 0) return wires;
         const inside: Inside = .{ .wires = &wires, .list = list, .smallest = place.smallest };
         try wires.addLinear(arena, circuit, inside);
         try wires.addDevices(arena, circuit, layout, inside, looked);
         return wires;
+    }
+
+    /// The same wires with what the resistors and capacitors of `circuit` give them, one of the shape they were found in. The stamps live in `arena`, all else is
+    /// `wires`'. Errors: `OutOfMemory`.
+    pub fn withValues(wires: *const Wires, arena: Allocator, circuit: *const Circuit) Allocator.Error!Wires {
+        var other = wires.*;
+        other.stamps = @splat(.{});
+        try other.addLinear(arena, circuit, .{ .wires = &other, .list = wires.list, .smallest = wires.smallest });
+        for (&other.stamps, &wires.stamps) |own, given| assert(own.values.items.len == given.values.items.len);
+        return other;
     }
 
     /// Whether every wire of `other` is one of these.
@@ -153,6 +166,18 @@ pub const Wires = struct {
         for (wires.list) |wire| for (wires.order[wire.first..][0..wire.count]) |node| if (node != wire.row) {
             for (adjoint[node * lanes ..][0..lanes], adjoint[wire.row * lanes ..][0..lanes]) |*own, sum| own.* += sum;
         };
+    }
+
+    /// Makes `currents`, an ampere an unknown that enters it from outside of the circuit, a right-hand side of these rows: what enters a node enters its wires.
+    pub fn gather(wires: *const Wires, currents: []f64) void {
+        // The larger first: the row of a wire is on none that lies in it.
+        var index = wires.list.len;
+        while (index > 0) {
+            index -= 1;
+            var sum: f64 = 0;
+            for (wires.order[wires.list[index].first..][0..wires.list[index].count]) |node| sum += currents[node];
+            currents[wires.list[index].row] = sum;
+        }
     }
 
     // ---- private ----

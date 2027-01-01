@@ -10,8 +10,8 @@
 //! a rectifier asked for four was 6% off in its first when solved with
 //! eight. Each period names its solver, so a deck may ask for both.
 //! An oscillator has no source that says when a period is over: its card
-//! names a node, and the frequency is a guess. It is let go from rest with
-//! that node pushed aside, and the last period of a transient of forty is
+//! names a node, and the frequency is a guess. It is let go as the deck's `.ic`
+//! has it, or from rest with that node pushed aside, and the last period of a transient of forty is
 //! where the search for the orbit starts (`findStarts`).
 //! Cites: docs/DECISIONS.md P1 to P8; HSPICE's `.hb`, `.hbac`, `.hbnoise`
 //! as ESpice reads them.
@@ -37,6 +37,7 @@ const core = @import("core");
 const device = @import("device");
 const exec = @import("exec");
 const run = @import("run");
+const starts = @import("netlist").starts;
 const spectral = @import("steady").spectral;
 const hidden = @import("netlist").place.hidden;
 const names = @import("reader").names;
@@ -84,6 +85,11 @@ const harmonics_under = 32;
 /// The guessed periods an oscillator runs before its period is measured, and the points of each.
 const run_up = 40;
 const run_up_points = 64;
+
+/// The runs that an oscillator gets while it still grows, or whose guess was of a far too long period, each by the period the last one saw; and by how much its
+/// swing may be larger ten periods later for it to have grown up.
+const runs_up = 10;
+const growing_most = 1.05;
 
 /// How far a node at rest is pushed: a tenth of its level, and no less volts than this.
 const push_min = 0.1;
@@ -150,6 +156,7 @@ pub fn toneOf(evaluator: *Evaluator, control: Control) Error!?f64 {
 pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
     const evaluator = asker.evaluator;
     const tone = try toneOf(evaluator, control);
+    if (control.kind != .pss and control.kind != .hb) try sayAlternating(asker, control);
     switch (control.kind) {
         .pss, .hb => {
             var row: Row("pss") = .{ .period = 1 / tone.?, .solver = if (control.kind == .pss) .shooting else .harmonic_balance, .steps = steps_default, .harmonics = harmonics_default };
@@ -179,7 +186,7 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
             var sidebands = if (control.kind == .pac) @min(orbit.given, sidebands_default) else orbit.given;
             if (cursor.peek() != 0) sidebands = try count(u16, evaluator, cursor, "sidebands", 0, orbit.given);
             const before = asker.pac.items.len;
-            // As in `.ac`, each source is asked alone, and `Answers` turns and sums them.
+            // Each source is asked alone, and `Answers` turns and sums them.
             for (asker.built.signals, 0..) |signal, source| if (signal.magnitude != 0) {
                 try asker.pac.append(asker.arena, .{ .periodic = orbit.row, .source = .from(source), .magnitude = signal.magnitude, .sweep = sweep, .sidebands = sidebands });
                 try asker.query("pac", asker.pac.items.len - 1);
@@ -233,7 +240,8 @@ pub fn oscillation(arena: Allocator, orbit: Result) Allocator.Error!Result {
 }
 
 /// Finds where the oscillators among the periods of `asked` start: each is
-/// let go from rest, its node pushed aside, or from what `initial` holds,
+/// let go from what `initial` holds while the rest settles, as a transient is, or,
+/// where that is nothing or starts nothing, from rest with its node pushed aside,
 /// and runs for `run_up` of its guessed periods. The last rising pass through
 /// the middle of its swing is time zero, and what lies between the last two
 /// is the period to begin with. The row of `asked`'s queries whose node does
@@ -246,54 +254,9 @@ pub fn findStarts(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool
     for (asked.queries, 0..) |query, at| {
         if (query.analysis != comptime run.tagOf("pss")) continue;
         const row = &rows[query.params];
-        const phase = if (row.oscillator) |*phase| phase else continue;
-        var passing: std.heap.ArenaAllocator = .init(gpa);
-        defer passing.deinit();
-        const scratch = passing.allocator();
-        const count_of = asked.circuit.unknown_count;
-        const values = try arena.alloc(f64, count_of);
-        var alone = asked.*;
-        alone.overrides = .{};
-        if (initial.len > 0) {
-            @memset(values, 0);
-            for (initial) |one| values[one.node.index()] = one.volts;
-        } else {
-            const rest = try runAlone(gpa, scratch, io, pool, &alone, "op", folded) orelse return @intCast(at);
-            @memcpy(values, rest.data[rest.varnames.len - count_of ..][0..count_of]);
-            values[phase.entry.index()] += @max(push_min, @abs(values[phase.entry.index()]) / 10);
-        }
-        const step = row.period / run_up_points;
-        alone.parameters.tran = &.{.{ .end = run_up * row.period, .print_step = step, .step_max = step, .start = .{ .initial = values }, .trace = 0 }};
-        const wave = try runAlone(gpa, scratch, io, pool, &alone, "tran", folded) orelse return @intCast(at);
-        const column = 1 + phase.entry.index();
-        const stride = wave.varnames.len;
-        // The second half has done with the start.
-        const half = wave.npoints / 2;
-        var low = std.math.inf(f64);
-        var high = -std.math.inf(f64);
-        for (half..wave.npoints) |point| {
-            low = @min(low, wave.data[point * stride + column]);
-            high = @max(high, wave.data[point * stride + column]);
-        }
-        const level = (low + high) / 2;
-        var passes: [2]f64 = undefined;
-        var found: usize = 0;
-        var point = wave.npoints - 1;
-        while (point > half and found < 2) : (point -= 1) {
-            const before = wave.data[(point - 1) * stride ..][0..stride];
-            const after = wave.data[point * stride ..][0..stride];
-            if (!(before[column] < level and after[column] >= level)) continue;
-            const share = (level - before[column]) / (after[column] - before[column]);
-            passes[found] = before[0] + share * (after[0] - before[0]);
-            if (found == 0) for (values, before[1..], after[1..]) |*value, one, two| {
-                value.* = one + share * (two - one);
-            };
-            found += 1;
-        }
-        if (found < 2 or !(high - low > swing_min)) return @intCast(at);
-        phase.level = level;
-        row.period = passes[0] - passes[1];
-        row.start = .{ .initial = values };
+        if (row.oscillator == null) continue;
+        if (initial.len > 0 and try swings(gpa, arena, io, pool, asked, initial, row, folded)) continue;
+        if (!try swings(gpa, arena, io, pool, asked, &.{}, row, folded)) return @intCast(at);
     }
     return null;
 }
@@ -360,6 +323,70 @@ pub fn solvedWith(given: u16) u16 {
 }
 
 // ---- private ----
+
+/// Lets the oscillator of `row` go from what `initial` holds, or from rest with its node pushed aside where that is nothing. Whether it swings: its start,
+/// its level and its period stand in `row` then.
+fn swings(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, asked: *const run.Session, initial: []const Nodeset, row: *Row("pss"), folded: *?run.Sizes) (Allocator.Error || run.Error)!bool {
+    const entry = row.oscillator.?.entry.index();
+    var passing: std.heap.ArenaAllocator = .init(gpa);
+    defer passing.deinit();
+    const scratch = passing.allocator();
+    const count_of = asked.circuit.unknown_count;
+    const values = try arena.alloc(f64, count_of);
+    var alone = asked.*;
+    alone.overrides = .{};
+    const held = try starts.last(scratch, initial);
+    if (held.len > 0) alone.parameters.op = &.{.{ .nodesets = try starts.others(scratch, asked.parameters.op[0].nodesets, held), .held = held }};
+    if (try runAlone(gpa, scratch, io, pool, &alone, "op", folded)) |rest| {
+        @memcpy(values, rest.data[rest.varnames.len - count_of ..][0..count_of]);
+        if (held.len == 0) values[entry] += @max(push_min, @abs(values[entry]) / 10);
+    } else {
+        if (held.len == 0) return false;
+        // No point holds these volts: it begins at them, and at 0 V elsewhere.
+        @memset(values, 0);
+        for (held) |one| values[one.node.index()] = one.volts;
+    }
+    for (0..runs_up) |_| {
+        const step = row.period / run_up_points;
+        alone.parameters.tran = &.{.{ .end = run_up * row.period, .print_step = step, .step_max = step, .start = .{ .initial = values }, .trace = 0 }};
+        const wave = try runAlone(gpa, scratch, io, pool, &alone, "tran", folded) orelse return false;
+        const column = 1 + entry;
+        const stride = wave.varnames.len;
+        // The second half has done with the start. Whether it swings as far in its first half as in its last says whether it still grows.
+        const half = wave.npoints / 2;
+        var ends: [2][2]f64 = @splat(.{ std.math.inf(f64), -std.math.inf(f64) });
+        for (half..wave.npoints) |point| {
+            const value = wave.data[point * stride + column];
+            const own = &ends[@intFromBool(point >= half + (wave.npoints - half) / 2)];
+            own.* = .{ @min(own[0], value), @max(own[1], value) };
+        }
+        const low, const high = .{ @min(ends[0][0], ends[1][0]), @max(ends[0][1], ends[1][1]) };
+        const grows = ends[1][1] - ends[1][0] > growing_most * (ends[0][1] - ends[0][0]);
+        const level = (low + high) / 2;
+        var passes: [2]f64 = undefined;
+        var found: usize = 0;
+        var point = wave.npoints - 1;
+        while (point > half and found < 2) : (point -= 1) {
+            const before = wave.data[(point - 1) * stride ..][0..stride];
+            const after = wave.data[point * stride ..][0..stride];
+            if (!(before[column] < level and after[column] >= level)) continue;
+            const share = (level - before[column]) / (after[column] - before[column]);
+            passes[found] = before[0] + share * (after[0] - before[0]);
+            if (found == 0) for (values, before[1..], after[1..]) |*value, one, two| {
+                value.* = one + share * (two - one);
+            };
+            found += 1;
+        }
+        if (found < 2 or !(high - low > swing_min)) return false;
+        const guessed = row.period;
+        row.oscillator.?.level = level;
+        row.period = passes[0] - passes[1];
+        row.start = .{ .initial = values };
+        // Steps made for a guess that is far too long are too long for what swings: it runs on by the period that was seen, and so does what still grows.
+        if (row.period > guessed / 3 and !grows) break;
+    }
+    return true;
+}
 
 /// A whole number of `what` from `least` to `most`.
 fn count(comptime Int: type, evaluator: *Evaluator, cursor: *Cursor, comptime what: []const u8, least: u32, most: u32) Error!Int {
@@ -461,6 +488,13 @@ fn orbitOf(asker: *Asker, control: Control, tone: ?f64, cursor: *Cursor) Error!O
     try mustRepeat(asker, control, own, if (is_balanced) 2 * @as(u32, solvedWith(harmonics)) + 1 else null);
     try asker.pss.append(asker.arena, .{ .period = 1 / own, .solver = .harmonic_balance, .harmonics = solvedWith(harmonics) });
     return .{ .row = @intCast(asker.pss.items.len - 1), .given = harmonics };
+}
+
+/// Says at a small signal about a period that resistors have there what they have at rest, where a card has another value for small signals.
+fn sayAlternating(asker: *Asker, control: Control) Error!void {
+    if (asker.built.circuit.alternating.len == 0) return;
+    const evaluator = asker.evaluator;
+    try evaluator.notes.once(&evaluator.outline.files, .ignored, control.card, "the 'ac' of a resistor counts in '.ac', '.noise', '.pz' and '.sp'; about a period it has the resistance it has at rest");
 }
 
 /// Refuses the card, by the name of the source, where one moves and does not repeat with `tone`: with none an oscillator's own period is asked for.

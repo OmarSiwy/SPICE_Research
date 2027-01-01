@@ -7,6 +7,7 @@ What is found from 27 December 2026 on comes here and starts no work before the 
 
 A plain BSIM4 stage told at 0 V is mended since 27 December, and a wire that a leak, a shut device or a capacitor holds since 1 January 2027 (C27).
 - **A floating node that Newton brings to the threshold of a transistor and not past it,** one node as well as a wire (1 January 2027): steps there halve, the last is under `reltol`, and what the transistor still gives is under `abstol`. `.nodeset v(w)=2.14` on the source of a shut pass gate: 1.771 V for 0.755; in a `.dc` downwards -0.105 V for 0.052 at the point where the transistor shuts. 5 of 600 drawn circuits with such a node, one more where it is a wire of 16 micro-ohm (`held_wires.py`, seeds 410, 481, 522, 540, 561 and 421).
+- **A BSIM4 gate that leaks (`igcmod`) under a card without `pigcd`** has more than one rest, by BSIM4's own formula and in ngspice too. The card is told since 1 January 2027, and a transistor whose terminals are held starts at the right one (ST17); a sweep upwards, a run in time and a gate that another transistor drives may still stand at the other.
 - **A floating gate of level 1, 2, 3, 6 or 9 with an oxide, where the slow rise of the sources comes nowhere:** its charge is then summed in one leap, 4.24 V for 4.38 beside a stage without any time (`b9 o 0 v=1.65-1.65*tanh(100*(v(x)-1.2))`). The general "no DC current reaches" is said (C14).
 - **A `.hb` or `.pss` on a period that does not last, where what grows is much faster than a step and decays longer than it grows** (P25): 3 mS below zero for half a period and 1 mS above for the other, on 1 pF at 1 MHz: `vl lo 0 sin(0 1 1meg)`, `ik 0 x sin(0 1n 1meg)`, `c1 x 0 1p`, `b1 x 0 i='v(x)*1m*(-1+2*tanh(20*v(lo)))'`. A push grows by exp(1000) a period and nothing is said; on 500 pF it is told. None met among the 463 drawn answers that the check of P15 passes.
 - **A `.hb` or `.pss` on a period that does not last, where many parts leave it and no two are alike** (P25): four rings at rest with sizes of their own, twelve tanks, 120 cells. Their factors lie so close that no one of them is settled, and nothing is said; three rings are told, and any number that are alike. `python3 research/hb-lasting/price.py <program> <program> unlike=0.01 name=rings` makes 120 such rings, each of which grows 1.24 times a period.
@@ -17,12 +18,12 @@ A plain BSIM4 stage told at 0 V is mended since 27 December, and a wire that a l
 
 ## Ours: no answer, and said so
 
-- **`.hb` with a delayed PSP channel (`pspnqs103va`, `pspnqs104va`) of fewer than nine points inside** (31 December): no period, and a warning. The points that are not used integrate zero, which has any mean, so the matrix at zero frequency is singular. With nine and a gate swing of 0.2 V it has the period, at 0.6 V it does not end either; `.pss` has them all.
+- **`.hb` of many unlike dividers on one clock** (1 January 2027): no period, and a warning that names `.pss`, which has it. Let in by parts (P34) the clock meets a fold at 0.7 of itself. Sixteen of 258 transistors fail, one alone does not.
 - **A formula cannot read `time`, nor `hertz`** (31 December): "no parameter is called 'time'". ngspice 44.2 reads both in a `B` and an `E`: `b1 a 0 v=time*1e9` is a ramp of 1 V a ns. A source `pwl(0 0 1 1)` beside it, read as `v(t)`, does what `time` would.
 - **`.pss` on eight equal stages in a row, each of which hears the one before alone,** 1 kohm and 100 nF with a gain of 100, at 1 MHz: "failed", aloud; `.hb` has it. The updates' GMRES meets a map far from normal (P17).
+- **An `.sens` at a frequency and a sweep by `.dc` beside a node that only capacitors hold** may end without an answer. `.tf`, `.sens` at rest and `.hb` have theirs since 27 December (C20), `.pss` since 1 January 2027 (P33).
+- **A `.pss` of a converter is off by a part of its ripple where its even steps fall beside an edge,** 1 to 50% of it at 256 steps, and not always told (P33): steps of their own lengths would mend it, and wait for the owner. `.pss 1meg 1024` and more.
 - **Coupled coils whose whole resistance is nano-ohms** (1 January 2027): no operating point, where the same coils with none have one (C23), and those with 1 micro-ohm mostly: such a coil's pivot is its ohms times the 1e-6 S by which its current is sensed, under `pivtol`. Four windings with 1n each, one on `sin(0 3.9 7k)`. Two coupled windings with `k=1`, both on sources, have none either.
-- **A buck converter has no periodic state here:** `BUCK` of `research/balance/decks.py`, a BSIM4 switch, a diode, a coil at 1 MHz. `.hb 1meg 32` gives up after 100 rounds, `.pss 1meg 256` in its second period, both aloud; `.tran` runs it.
-- **`.pss`, an `.sens` at a frequency and a sweep by `.dc` beside a node that only capacitors hold** may end without an answer. `.tf`, `.sens` at rest and `.hb` have theirs since 27 December (C20).
 
 - **A VBIC on a card** (`evaluate=cuda`) with a capacitance at its substrate resistance, from any start (1 January 2027): refused, by a sentence that speaks of nodes tied too tightly. The true cause: with `td=0` a node of its excess phase has nothing on the matrix's diagonal, a card scales each row by its diagonal, and no first step ends, however short. In the simulator, for the loop and a window run it. A program that chose the card goes back to the processor. Tried: such a row weighed by its largest entry and left out of the correction begins, and stops at the first edge.
 - **PSP103 on a card, two terminals at the same volts to the last digit** (draw 11 of `research/stranger/transient/given.py`): "time step too small" at 8.03 us of 10; the loop and a window are right. In the simulator; not looked into further.
@@ -39,6 +40,8 @@ A plain BSIM4 stage told at 0 V is mended since 27 December, and a wire that a l
   Of the 174 rows of the final measurement only tiny ones are (`hussamp`, 14 sizes on 16 transistors); from 100 transistors up none has over 0.4 sizes a transistor, and the paper says so (held-out decks were not opened for this). Decks: `spice-work/unlike`. Branch `unlike-transistors`.
 
 - **An `.ac` of a small amplifier takes a fresh pivoted factor at its frequencies** (28 December): the op-amp of `research/sizing`, whose loop a coil of 1 GH opens, 31 thousand instructions a frequency, 19 thousand with a resistor in its place, for 17 unknowns. It is over half of a run of a search or a Monte Carlo there.
+
+- **The clock of a transient costs some hundred instructions a step more since 31 December 2026** (T20, T22, T26: `clock.State` has `unsolved`, `patient` and `missed`, and is handed on by value). 0.6 to 0.9% in circuits of a dozen unknowns (`typed.found`, `rc.tran`, `one_transistor.tran`), nothing in others. To be looked at with the assembly of `propose` and `verdict` in hand; no answer depends on it.
 
 ## Ours: open questions
 
@@ -81,11 +84,6 @@ In every release: its small signal is not the slope of its own `.dc` curve for a
   construct stands in three of the 47 files that it takes, HiSIM2, HiSIM_HV and HiSIM_SOI, and no fixture is judged by one of those.
 - **What to do:** where openvaf-r and VerA agree, all is well. Where they part, work out the line by hand first. Written the other way round, `(2.0 * a + b) / 2.0`, both read it right.
 
-## `.hb`'s Newton has no rule on a node that is sampled fast and held
-
-The BSIM4 switch on 20 fF at 10 MHz (`research/balance/decks.py`) ends in 11 rounds or goes round for 100, by the number of harmonics, the tolerance of its linear solves or how they are helped: no answer at 30 and 31 harmonics before P18, and with the march alone
-none at ten other counts. Since P18 a balance that did not end is begun again on the mean alone, so nothing is lost, at up to 2.4 times the instructions. Not looked into: which quantity goes round, and whether a step that is damped or judged by the residual ends it.
-
 ## Leads of speed from leaving one piece out, 29 December 2026
 
 Measured on 7040abab (`research/leave-one-out/README.md`), so first again on the `main` of the day. None is begun.
@@ -97,8 +95,8 @@ Measured on 7040abab (`research/leave-one-out/README.md`), so first again on the
 
 30 December 2026, on d73698ca: `research/audit/trial.py` 12 (huge pages), 26 (tied nodes) and 33 (tables only listed) stop with "is not there", so nothing shows whether the ledger still sees these three go. `check.py` holds a trial by its row's name alone and does not look for its text.
 
-## The channel's noise of BSIM3SOI by its charge is not quite ngspice's
+## Small things, measured and left
 
-31 December 2026, found beside M22: levels 55 and 56 with `noimod=2` or 4 have 2.7% more power in the channel's thermal noise than ngspice 47 (`.model x nmos level=55 vth0=0.4 noimod=2`, w=4u l=0.4u, 0.8 V on the gate, 1.5 V over 300 ohm: 3.536e-10 for 3.490e-10 V at 1 GHz), with the same current and the same flicker noise. `noimod` 1 and 3 agree. Not looked into: `b3soifd.va` has the formula of `b3soifdld.c:2213` word for word, so one of what goes into it is another at the point the noise is asked.
 - **The clock of a transient costs some hundred instructions a step more since 31 December 2026** (T20, T22, T26: `clock.State` has `unsolved`, `patient` and `missed`, and is handed on by value). 0.6 to 0.9% in circuits of a dozen unknowns (`typed.found`, `rc.tran`, `one_transistor.tran`), nothing in others. To be looked at with the assembly of `propose` and `verdict` in hand; no answer depends on it.
 - **`zig build hotpath` fails now and then on a machine at work** (1 January 2027, found beside C26): `faults/mesh/pnoise`, `faults/chain/pnoise` or `faults/chain/tnoise`, one to three page faults in a run after the first. Counted in turns on two programs, 15 of 240 processes had one, 9 of 120 with that change and 6 of 120 without it; neither circuit has a bipolar. Run the gate again before you look for a cause.
+- **A `.pz` of a VBIC without `td` has a pole and a zero too many, at -5e62 and -4e63 rad/s,** where ngspice 47 has none and both agree on every other root to 1e-5 (a stage of 1k with the card of `multi_analysis/device_vbic_ce_amp.sp` of the corpus, its `td` left out; found 1 January 2027 beside PZ2, and so since before). A capacitance of some 1e-70 F inside the transistor is taken for one. It changes no other root.

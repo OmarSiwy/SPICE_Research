@@ -6,6 +6,7 @@
 //! - `pub const Refusal = union(enum)`: why a lane batch did not run.
 //!     - `pub fn ofCard(refusals: []const ?Refusal) ?Refusal`
 //!     - `pub fn ofRow(comptime A: type, gpa: Allocator, circuit: *const Circuit, system: *const technique.System, row: A.Params) Allocator.Error!?Refusal`
+//!     - `pub fn strays(comptime A: type, row: A.Params, steady: plan.Steady) bool`
 //!     - `pub fn ofPath(gpa: Allocator, circuit: *const Circuit, path: Path) Allocator.Error!?Refusal`
 //! - `pub const Path = struct`: what an analysis does not have of a transient's.
 //! - `pub const Unmet = struct`: what a cancelled query waited for.
@@ -95,6 +96,14 @@ pub const Refusal = union(enum) {
             .free => |free| gpa.free(free),
         };
         return null;
+    }
+
+    /// Whether the row `row` of analysis `A` walks no path: a periodic one but for a period by shooting, which a row names or the plan's `steady` is, and
+    /// an alternating sensitivity, which moves a device from a point it remembers.
+    pub fn strays(comptime A: type, row: A.Params, steady: plan.Steady) bool {
+        if (@hasField(A.Params, "alternating")) return row.alternating != null;
+        if (@hasField(A.Params, "solver")) return if (row.solver) |own| own != .shooting else steady != .shooting;
+        return A.family == .periodic;
     }
 
     /// The first model of `circuit` that an analysis without a path would

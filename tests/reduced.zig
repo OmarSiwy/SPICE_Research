@@ -397,7 +397,7 @@ test "a session that reads the whole matrix keeps it, by name and bit for bit, a
     const small: Asked = .{ .queries = &both, .parameters = .{
         .op = &.{.{}},
         .tran = &.{.{ .end = 4e-9, .print_step = 1e-10 }},
-        .ac = &.{.{ .source = .from(input), .sweep = .{ .points = 5, .start = 1e6, .stop = 1e10 } }},
+        .ac = &.{.{ .drives = &.{.{ .source = .from(input) }}, .sweep = .{ .points = 5, .start = 1e6, .stop = 1e10 } }},
     } };
     try expectWhole(arena.allocator(), &circuit, small, .matrix_read_whole);
     const refused = try solve(arena.allocator(), &circuit, pinned(small, .reduced));

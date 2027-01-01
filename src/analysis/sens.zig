@@ -314,7 +314,6 @@ fn respond(comptime T: type, gpa: Allocator, context: Context(T), row: Params, a
     const solved = probe.begin(site.io, site.ledger);
     sparse_lu.solve(&factors.numeric, forward, context.pool, context.width);
     sparse_lu.solveTransposed(&factors.numeric, adjoint, context.pool, context.width);
-    if (system.summed) |*rows| for ([_][]f64{ adjoint.re, adjoint.im }) |plane| rows.wires.spread(plane, frequencies);
     probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, 2 * @as(u64, frequencies));
 
     // Per frequency and parameter: -y . (dY/dp X), dY/dp the parameter's own

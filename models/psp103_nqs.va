@@ -24,6 +24,9 @@
 // Further information can be found in the file releasenotesPSP103.txt
 //
 
+// Changed here, 1 January 2027: a point of the channel that SWNQS does not use (all of them at 0) stands at its value
+// at rest. It was an integral of zero with that start, whose row is empty at frequency 0, and no balance by harmonics has an answer then.
+
 `include "constants.vams"
 `include "disciplines.vams"
 
@@ -2088,23 +2091,23 @@
     \
     /* Update internal nodes */ \
     V(RES1)     <+  vnorm_inv * I(RES1) * r_nqs; \
-    V(SPLINE1)  <+  vnorm_inv * idt(-Tnorm * fk1, Qp1_0); \
+    if (SWNQS_i >= 1) V(SPLINE1)  <+  vnorm_inv * idt(-Tnorm * fk1, Qp1_0); else V(SPLINE1)  <+  vnorm_inv * Qp1_0; \
     V(RES2)     <+  vnorm_inv * I(RES2) * r_nqs; \
-    V(SPLINE2)  <+  vnorm_inv * idt(-Tnorm * fk2, Qp2_0); \
+    if (SWNQS_i >= 2) V(SPLINE2)  <+  vnorm_inv * idt(-Tnorm * fk2, Qp2_0); else V(SPLINE2)  <+  vnorm_inv * Qp2_0; \
     V(RES3)     <+  vnorm_inv * I(RES3) * r_nqs; \
-    V(SPLINE3)  <+  vnorm_inv * idt(-Tnorm * fk3, Qp3_0); \
+    if (SWNQS_i >= 3) V(SPLINE3)  <+  vnorm_inv * idt(-Tnorm * fk3, Qp3_0); else V(SPLINE3)  <+  vnorm_inv * Qp3_0; \
     V(RES4)     <+  vnorm_inv * I(RES4) * r_nqs; \
-    V(SPLINE4)  <+  vnorm_inv * idt(-Tnorm * fk4, Qp4_0); \
+    if (SWNQS_i >= 4) V(SPLINE4)  <+  vnorm_inv * idt(-Tnorm * fk4, Qp4_0); else V(SPLINE4)  <+  vnorm_inv * Qp4_0; \
     V(RES5)     <+  vnorm_inv * I(RES5) * r_nqs; \
-    V(SPLINE5)  <+  vnorm_inv * idt(-Tnorm * fk5, Qp5_0); \
+    if (SWNQS_i >= 5) V(SPLINE5)  <+  vnorm_inv * idt(-Tnorm * fk5, Qp5_0); else V(SPLINE5)  <+  vnorm_inv * Qp5_0; \
     V(RES6)     <+  vnorm_inv * I(RES6) * r_nqs; \
-    V(SPLINE6)  <+  vnorm_inv * idt(-Tnorm * fk6, Qp6_0); \
+    if (SWNQS_i >= 6) V(SPLINE6)  <+  vnorm_inv * idt(-Tnorm * fk6, Qp6_0); else V(SPLINE6)  <+  vnorm_inv * Qp6_0; \
     V(RES7)     <+  vnorm_inv * I(RES7) * r_nqs; \
-    V(SPLINE7)  <+  vnorm_inv * idt(-Tnorm * fk7, Qp7_0); \
+    if (SWNQS_i >= 7) V(SPLINE7)  <+  vnorm_inv * idt(-Tnorm * fk7, Qp7_0); else V(SPLINE7)  <+  vnorm_inv * Qp7_0; \
     V(RES8)     <+  vnorm_inv * I(RES8) * r_nqs; \
-    V(SPLINE8)  <+  vnorm_inv * idt(-Tnorm * fk8, Qp8_0); \
+    if (SWNQS_i >= 8) V(SPLINE8)  <+  vnorm_inv * idt(-Tnorm * fk8, Qp8_0); else V(SPLINE8)  <+  vnorm_inv * Qp8_0; \
     V(RES9)     <+  vnorm_inv * I(RES9) * r_nqs; \
-    V(SPLINE9)  <+  vnorm_inv * idt(-Tnorm * fk9, Qp9_0);
+    if (SWNQS_i >= 9) V(SPLINE9)  <+  vnorm_inv * idt(-Tnorm * fk9, Qp9_0); else V(SPLINE9)  <+  vnorm_inv * Qp9_0;
 
 // ---- end `include "PSP103_nqs_macrodefs.include" ----
 

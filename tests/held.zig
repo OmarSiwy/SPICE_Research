@@ -360,7 +360,7 @@ test "a pinned held factor reaches a transient alone, beside an analysis that re
     defer arena.deinit();
     var chain = try circuits.cmosChain(testing.allocator, .bsim4va, .{ .stages = 4, .pulse = true, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
     defer chain.deinit();
-    const parameters: run.Parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = 0.3e-9, .print_step = 10e-12 }}, .ac = &.{.{ .source = .from(1), .sweep = .{ .points = 2, .start = 1e6, .stop = 1e8 } }} };
+    const parameters: run.Parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = 0.3e-9, .print_step = 10e-12 }}, .ac = &.{.{ .drives = &.{.{ .source = .from(1) }}, .sweep = .{ .points = 2, .start = 1e6, .stop = 1e8 } }} };
     const both = [_]core.Query{ .{ .analysis = run.tagOf("op"), .params = 0 }, .{ .analysis = run.tagOf("tran"), .params = 0 } };
     const pins: plan.Overrides = .{ .linear = .held_factor };
     const taken = try solve(arena.allocator(), &chain, &both, parameters, pins, 1);

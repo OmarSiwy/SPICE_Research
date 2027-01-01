@@ -70,7 +70,7 @@ pass	ac/rc_highpass.sp
 pass	ac/rc_lin_1_100_100.sp	
 pass	ac/rc_lin_9_0_1000.sp	
 pass	ac/rc_oct_2_10_1280.sp	
-refused	ac/resistance_ac_override.sp	a value of its own for small signals is not built
+pass	ac/resistance_ac_override.sp	
 pass	ac/rl_highpass.sp	
 pass	ac/rl_lowpass.sp	
 pass	ac/rlc_bandpass.sp	
@@ -376,7 +376,7 @@ refused	hspice/fft_meas_ngspice.sp	a measurement is over 'tran', 'ac', 'dc' or '
 pass	hspice/fft_rect.sp	
 pass	hspice/fft_rect_ngspice.sp	
 pass	hspice/gmindc.sp	
-refused	hspice/gshunt.sp	no method is called 'bdf'
+pass	hspice/gshunt.sp	
 pass	hspice/gshunt_ngspice.sp	
 refused	hspice/hblin_mixer.sp	'.hblin' is no card this reader knows
 refused	hspice/hblin_mixer_ngspice.sp	'.hblin' is no card this reader knows
@@ -412,9 +412,9 @@ refused	hspice/net_tpad_y.sp	'.net' is no card this reader knows
 refused	hspice/net_tpad_y_ngspice.sp	'.net' is no card this reader knows
 refused	hspice/net_tpad_z.sp	'.net' is no card this reader knows
 refused	hspice/net_tpad_z_ngspice.sp	'.net' is no card this reader knows
-refused	hspice/noise_ac_sweep.sp	a value is missing
-refused	hspice/op_times.sp	what stands from here on this card is not read
-refused	hspice/op_times_ngspice.sp	what stands from here on this card is not read
+wrong	hspice/noise_ac_sweep.sp	Integrated Noise: v(onoise_total_d1_rs)[0] = 1.06435582e-07, not 1.0641544002413643e-07, 189.281 tolerances off; kept: ngspice's totals at 2 points a decade, 2e-4 from ours; every spectrum is within its tolerance, and at 1,000 points both programs give 3.5534e-7 V, from which ours is 1.7e-4 and ngspice's 3.6e-4 (docs/DECISIONS.md NL44)
+pass	hspice/op_times.sp	
+pass	hspice/op_times_ngspice.sp	
 pass	hspice/param_distributions.sp	
 pass	hspice/param_distributions_ngspice.sp	
 refused	hspice/pattern_source.sp	'.pat' is no card this reader knows
@@ -507,11 +507,11 @@ pass	layout/coupled_ac.sp
 pass	layout/fanout_tran.sp	
 pass	layout/mesh_op.sp	
 pass	layout/metal_island_tran.sp	
-refused	matex/dc.sp	'.matex' is no card this reader knows
-refused	matex/linear_ramp.sp	'.matex' is no card this reader knows
-refused	matex/purely_algebraic.sp	'.matex' is no card this reader knows
-refused	matex/rc_ladder_stiff.sp	'.matex' is no card this reader knows
-refused	matex/sine.sp	'.matex' is no card this reader knows
+pass	matex/dc.sp	
+pass	matex/linear_ramp.sp	
+pass	matex/purely_algebraic.sp	
+pass	matex/rc_ladder_stiff.sp	
+pass	matex/sine.sp	
 pass	mc/gaussian_source.sp	
 refused	mc/sky130_mismatch_monte.sp	'monte' is no source, no parameter and no 'temp'
 pass	mc/zero_variation_1.sp	
@@ -532,14 +532,14 @@ refused	mosra/nmos_dtemp_arrhenius_ngspice.sp	'.appendmodel' is no card this rea
 refused	multi_analysis/bench_hb_tline_guard.sp	batch 0 is of transmission lines, and this analysis has no way to say a delay
 pass	multi_analysis/bench_ngspice_lowpass_filter.sp	
 pass	multi_analysis/bench_ngspice_rca3040.sp	
-refused	multi_analysis/bench_ngspice_res_array.sp	a value of its own for small signals is not built
-refused	multi_analysis/bench_ngspice_res_partition.sp	a value of its own for small signals is not built
+pass	multi_analysis/bench_ngspice_res_array.sp	
+pass	multi_analysis/bench_ngspice_res_partition.sp	
 pass	multi_analysis/bench_ngspice_rtlinv.sp	
 pass	multi_analysis/bench_pz_filt_bridge_t.sp	
 refused	multi_analysis/bench_sens_diffpair.sp	Sensitivity Analysis: no column v(q1:ise)
 refused	multi_analysis/bsource_power_ngspice.sp	a power to what follows the circuit, of a base that may be negative, is not built
 pass	multi_analysis/device_jfet_vds_vgs.sp	
-refused	multi_analysis/device_vbic_ce_amp.sp	the input is a voltage: '.pz in 0 out 0 vol pz'
+wrong	multi_analysis/device_vbic_ce_amp.sp	AC Analysis: no column i(q1); kept: the one column that is missing is a node inside the transistor by ngspice's name for it; the others are within a hundredth of their tolerance
 refused	multi_analysis/ltra_rc_ac.sp	a line of 'r' and 'c' alone has no delay: a U with a .model of type urc is one
 pass	noise/balanced_temp_0.sp	
 pass	noise/balanced_temp_125.sp	
@@ -569,7 +569,7 @@ wrong	noise/device_bsim4_noise_ad_velocity_lc_zero.sp	Noise Spectral Density Cur
 wrong	noise/device_bsim4_noise_rsh_nrd.sp	Noise Spectral Density Curves: onoise_spectrum[0] = 2.02090098e-09, not 2.0209009628190556e-09, 7.05602 tolerances off; kept: Boltzmann's constant of 2014 in ngspice's load resistor: with the resistor quiet, or warmer by the ratio of the two, the spectra are alike to 4e-15; and ngspice's total at 3 points a decade; at 1,000 it is ours
 wrong	noise/device_bsim4_noise_tnoimod1.sp	Integrated Noise: v(onoise_total)[0] = 0.000169482565, not 0.0001689558344698984, 31.1757 tolerances off; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
 wrong	noise/device_bsim4_noise_triode.sp	Integrated Noise: v(onoise_total)[0] = 0.00012640469, not 0.00012623758615883267, 13.2373 tolerances off; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
-wrong	noise/device_vbic_noise_scale.sp	Integrated Noise: v(inoise_total)[0] = 0.000125236814, not 0.00012926517230443, 31.1635 tolerances off; kept: ngspice's total at 25 points a decade; at 1,000 it is ours
+wrong	noise/device_vbic_noise_scale.sp	Integrated Noise: v(onoise_total)[0] = 0.000248870634, not 0.00024860050694829, 1.08659 tolerances off; kept: ngspice's total at 25 points a decade; at 1,000 it is ours
 pass	noise/differential_balanced.sp	
 pass	noise/differential_unbalanced.sp	
 refused	noise/diode_self_heating_noise.sp	'dmod' after a model's name: more nodes than this element has here, or a value without its name
@@ -743,9 +743,9 @@ pass	pxf/divider.sp
 pass	pxf/rc.sp	
 pass	pxf/two_poles.sp	
 pass	pz/bench_pz_filt_multistage.sp	
-refused	pz/bench_pz_pz2.sp	the input is a voltage: '.pz in 0 out 0 vol pz'
-refused	pz/bench_pz_pzt.sp	the input is a voltage: '.pz in 0 out 0 vol pz'
-refused	pz/bench_pz_simplepz.sp	the input is a voltage: '.pz in 0 out 0 vol pz'
+pass	pz/bench_pz_pz2.sp	
+pass	pz/bench_pz_pzt.sp	
+pass	pz/bench_pz_simplepz.sp	
 pass	pz/bench_pz_two_pole.sp	
 pass	pz/purely_resistive.sp	
 pass	pz/rc_highpass_zero.sp	
@@ -763,7 +763,7 @@ pass	pz/rlc_r_1000.sp
 pass	pz/rlc_r_63p2456.sp	
 pass	pz/two_equal_uncoupled.sp	
 pass	pz/unbuffered_ladder.sp	
-refused	pz/unstable_negative_conductance.sp	the poles of a circuit without a source are not built
+pass	pz/unstable_negative_conductance.sp	
 pass	pz/widely_separated_modes.sp	
 refused	qpss/idt_lowpass_two_tone.sp	'.hdl' is no card this reader knows
 refused	qpss/linear_two_tone_1_1.sp	'.qpss' is no card this reader knows
@@ -985,7 +985,7 @@ refused	tran/diode_self_heating_tran.sp	'dmod' after a model's name: more nodes 
 pass	tran/equal_current_sources.sp	
 pass	tran/finite_rise_negative.sp	
 pass	tran/finite_rise_positive.sp	
-refused	tran/gear_maxord6_ngspice.sp	an order of 6 is not built: a transient runs at order two
+wrong	tran/gear_maxord6_ngspice.sp	vmax = 3.685597e-01, not 0.3406919, 81.7977 tolerances off; kept: by hand the tank swings with 1 V for ever: ours has 0.3685597 V left at the greatest and ngspice 47 0.3406919, so ours is nearer by 0.028 V; over the whole wave the two are alike, 0.80441 V from the cosine in the mean square for 0.80424. Under uic our first step is shorter (docs/DECISIONS.md SC27, C12); behind a source in place of uic both take the same steps
 pass	tran/ic_large.sp	
 pass	tran/ic_negative.sp	
 pass	tran/ic_no_uic_op.sp	
@@ -1002,15 +1002,15 @@ pass	tran/ltra_tran_shorted_far_end.sp
 refused	tran/ltra_tran_uic_initial_conditions.sp	a line of 'r' and 'c' alone has no delay: a U with a .model of type urc is one
 refused	tran/meas_param_expr.sp	'max' takes 2 arguments, not 1
 pass	tran/mfactor_scale_rlc.sp	
-refused	tran/mos2_mos3_meyer_weak_inversion.sp	an order of 1 is not built: a transient runs at order two
+pass	tran/mos2_mos3_meyer_weak_inversion.sp	
 pass	tran/output_start_time.sp	
 pass	tran/pwl_isource_breakpoints.sp	
 pass	tran/pwl_long.sp	
 pass	tran/pwl_nonzero_start.sp	
 pass	tran/pwl_triangle.sp	
-refused	tran/rc_discharge_euler_0p001.sp	an order of 1 is not built: a transient runs at order two
-refused	tran/rc_discharge_euler_1.sp	an order of 1 is not built: a transient runs at order two
-refused	tran/rc_discharge_euler_1e-06.sp	an order of 1 is not built: a transient runs at order two
+pass	tran/rc_discharge_euler_0p001.sp	
+pass	tran/rc_discharge_euler_1.sp	
+pass	tran/rc_discharge_euler_1e-06.sp	
 pass	tran/rc_discharge_gear_0p001.sp	
 pass	tran/rc_discharge_gear_1.sp	
 pass	tran/rc_discharge_gear_1e-06.sp	
@@ -1038,8 +1038,8 @@ refused	tran/source_t0_trnoise.sp	the engine has no 'trnoise' source
 refused	tran/source_t0_trrandom.sp	the engine has no 'trrandom' source
 refused	tran/spectre_skipdc_euler.sp	the deck asks for no analysis (.op, .dc, .ac, .tran, ...; a control block is not run)
 pass	tran/switch_w_on_uic.sp	
-refused	tran/trap_maxord1_ngspice.sp	an order of 1 is not built: a transient runs at order two
-refused	tran/trap_xmu_damping.sp	a damped trapezoid is not built
+wrong	tran/trap_maxord1_ngspice.sp	vmax = 7.577069e-02, not 0.07584708, 1.00716 tolerances off; kept: by hand the tank swings with 1 V for ever, and backward Euler damps both programs: ours has 0.0757707 V left, ngspice 47 0.0758471, so at the greatest ours is 7.6e-5 V further off; over the whole wave it is nearer, 0.53267 V from the cosine in the mean square for 0.53301. Under uic our first step is shorter (docs/DECISIONS.md SC27, C12); behind a source in place of uic both take the same steps
+wrong	tran/trap_xmu_damping.sp	Transient Analysis: row 106 is not at time=9.928000000000005e-07; kept: the kept answer is ngspice 44's, whose last step but one ends at 9.928e-7 s; 47's ends at 9.914e-7 as ours, the times of all 108 points alike and the currents within 2.3e-9 A
 pass	tran/tstart_tmax_ngspice.sp	
 wrong	tran/txl_tran_card_length_ignored.sp	o_8 = 4.999500e-01, not 0.5, 99.8004 tolerances off; kept: 0.5 exp(-0.01/100), by hand: the line has 0.01 ohm, which ngspice's TXL throws away
 pass	tran/txl_tran_long_run_past_2048.sp	
@@ -1081,8 +1081,8 @@ refused	variants/monte_dev_lot.sp	'monte' is no source, no parameter and no 'tem
 refused	variants/monte_dev_lot_ngspice.sp	'monte' is no source, no parameter and no 'temp'
 refused	variants/monte_divider.sp	'monte' is no source, no parameter and no 'temp'
 refused	variants/monte_divider_ngspice.sp	'monte' is no source, no parameter and no 'temp'
-refused	variants/monte_list.sp	what stands from here on this card is not read
-refused	variants/monte_list_ngspice.sp	what stands from here on this card is not read
+refused	variants/monte_list.sp	behind an '.op' stand moments of the transient and nothing else: '.op 1n 5n'
+refused	variants/monte_list_ngspice.sp	behind an '.op' stand moments of the transient and nothing else: '.op 1n 5n'
 refused	variants/monte_tran_meas.sp	'.variation' is no card this reader knows
 refused	variants/monte_tran_meas_ngspice.sp	'.variation' is no card this reader knows
 refused	variants/step_alter_keeps_steps.sp	'.alter' is no card this reader knows

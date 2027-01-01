@@ -143,7 +143,7 @@ fn askNoise(arena: Allocator, session: *run.Session, names: []const []const u8, 
             return true;
         }
         const row = session.parameters.ac[0];
-        session.parameters.noise = try arena.dupe(@typeInfo(@TypeOf(session.parameters.noise)).pointer.child, &.{.{ .output = Circuit.unknownOf(.from(@intCast(index))), .source = row.source, .sweep = row.sweep }});
+        session.parameters.noise = try arena.dupe(@typeInfo(@TypeOf(session.parameters.noise)).pointer.child, &.{.{ .output = Circuit.unknownOf(.from(@intCast(index))), .source = row.drives[0].source, .sweep = row.sweep }});
         session.queries = try arena.dupe(core.Query, &.{.{ .analysis = run.tagOf("noise"), .params = 0 }});
         return true;
     };

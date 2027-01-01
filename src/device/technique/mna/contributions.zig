@@ -22,6 +22,7 @@
 //!     - `pub fn closedColumn(entries: *const Entries, batch: usize, row: usize, line: usize, slots: []const u32) []const u32`
 //!     - `pub fn column(entries: *const Entries, batch: usize, source: assembly.Source, slots: []const u32) []const u32`
 //! - `pub fn linearValues(gpa: Allocator, circuit: *const Circuit, conductance: []f64, capacitance: []f64) Allocator.Error!void`
+//! - `pub fn summedValues(memory: Allocator, circuit: *const Circuit, layout: assembly.Layout, wires: *const Wires, conductance: []f64, capacitance: []f64) Allocator.Error!void`
 //! - `pub fn rowPull(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, plane: Plane, kind: ValuePlane, wires: ?*const Wires) Allocator.Error!PullMap`
 //! - `pub const Making = struct`: a pull map in the making, counted first and then filled.
 //!     - `pub fn init(memory: Allocator, gpa: Allocator, slot_count: u32) Allocator.Error!Making`
@@ -417,6 +418,18 @@ pub fn linearValues(gpa: Allocator, circuit: *const Circuit, conductance: []f64,
         };
         assert(next == out.len);
     };
+}
+
+/// `linearValues` of a system with the sums of `wires`, which have the values of `circuit` (`Wires.withValues`). `layout` is its own. Scratch from `memory`, an arena.
+pub fn summedValues(memory: Allocator, circuit: *const Circuit, layout: assembly.Layout, wires: *const Wires, conductance: []f64, capacitance: []f64) Allocator.Error!void {
+    const entries: Entries = try .init(memory, circuit, layout, true, wires);
+    var next = [2]usize{ 0, 0 };
+    for (entries.values, entries.device_count..) |value, entry| if (entries.rows[entry] != .none and entries.columns[entry] != .none) {
+        const which = @intFromBool(entry >= entries.device_count + entries.conductance_count);
+        (if (which == 0) conductance else capacitance)[next[which]] = value;
+        next[which] += 1;
+    };
+    assert(next[0] == conductance.len and next[1] == capacitance.len);
 }
 
 // ---- private ----

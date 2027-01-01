@@ -29,6 +29,9 @@ pub const Asked = struct {
     settings: Settings = .{},
     accuracy: core.Accuracy = .{},
     method: @FieldType(Row("tran"), "method") = .trapezoid,
+    damping: f64 = 0.5,
+    /// Whether no method is to go over order one.
+    first_order: bool = false,
     /// The longest step of a transient that names none; 0 for ngspice's own bound.
     longest: f64 = 0,
     /// Of `gshunt`, which stands beside an `rshunt`.
@@ -59,6 +62,7 @@ pub fn read(evaluator: *Evaluator) Error!Asked {
         asked.settings.temperature = try unlessRefused(evaluator.value(&cursor), asked.settings.temperature);
     };
     asked.settings.rests = rests;
+    if (asked.first_order) asked.method = .backward_euler;
     asked.settings.gmin = asked.accuracy.gmin;
     asked.settings.reltol = asked.accuracy.reltol;
     if (core.accuracy.invalidOption(asked.accuracy)) |name| {
@@ -117,7 +121,7 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
             const name = names.spelled(&key);
             if (item.key != 0 and std.mem.eql(u8, name, "method")) {
                 const word = cursor.word();
-                if (std.ascii.startsWithIgnoreCase(word, "gear")) asked.method = .gear2 else if (!std.ascii.startsWithIgnoreCase(word, "trap")) return evaluator.refuse(.unsupported, item.place, "no method is called '{s}'", .{word});
+                asked.method = if (std.ascii.startsWithIgnoreCase(word, "trap")) .trapezoid else if (std.ascii.startsWithIgnoreCase(word, "gear") or std.ascii.eqlIgnoreCase(word, "bdf")) .gear2 else return evaluator.refuse(.unsupported, item.place, "no method is called '{s}'", .{word});
                 continue;
             }
             if (item.key != 0 and std.mem.eql(u8, name, "evaluate")) {
@@ -139,8 +143,15 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
                         .cshunt => settings.shunt_farads = value,
                         .delmax => asked.longest = value,
                         .fold => asked.folds = value != 0,
-                        .maxord => if (value != 2) return evaluator.refuse(.unsupported, item.place, "an order of {d} is not built: a transient runs at order two", .{value}),
-                        .xmu => if (value != 0.5) return evaluator.refuse(.unsupported, item.place, "a damped trapezoid is not built", .{}),
+                        .maxord => {
+                            if (!(value >= 1 and value <= 6 and value == @trunc(value))) return evaluator.refuse(.value, item.place, "'maxord' is a whole number from 1 to 6", .{});
+                            if (value > 2) try evaluator.notes.warn(&evaluator.outline.files, .ignored, item.place, "no method goes over order 2, in ngspice neither: 'maxord={d}' is 2", .{value});
+                            asked.first_order = value == 1;
+                        },
+                        .xmu => {
+                            if (!(value >= 0 and value <= 0.5)) return evaluator.refuse(.value, item.place, "'xmu' is 0 to 0.5: above that a ringing grows from step to step", .{});
+                            asked.damping = value;
+                        },
                     }
                     continue;
                 }
@@ -166,7 +177,7 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
                 }
             }
         },
-        .initial, .nodeset, .step, .optimize => {},
+        .initial, .nodeset, .step, .moments, .optimize => {},
         .scatter => rests.* = true,
     }
 }

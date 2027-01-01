@@ -109,7 +109,7 @@ fn sweepError(gpa: Allocator, accuracy: core.Accuracy) !Distance {
 /// `inputs`, at the operating points `accuracy` gives: one result per query, in `arena`.
 fn linearised(gpa: Allocator, arena: Allocator, circuit: *const Circuit, accuracy: core.Accuracy) ![]const core.Result {
     const sweep: @FieldType(ac.Params, "sweep") = .{ .scale = .decade, .points = 2, .start = 1e6, .stop = 1e10 };
-    const source: ac.SourceId = .from(input);
+    const source: core.Handle("voltage_source") = .from(input);
     const output: core.UnknownId = .from(first_output);
     var points: [inputs.len]analyses.Module(.op).Params = undefined;
     var responses: [inputs.len]ac.Params = undefined;
@@ -122,7 +122,7 @@ fn linearised(gpa: Allocator, arena: Allocator, circuit: *const Circuit, accurac
     for (inputs, 0..) |volts, index| {
         const row: u32 = @intCast(index);
         points[index] = .{ .source = .from(input), .volts = volts };
-        responses[index] = .{ .operating_point = row, .source = source, .sweep = sweep };
+        responses[index] = .{ .operating_point = row, .drives = &.{.{ .source = source }}, .sweep = sweep };
         noises[index] = .{ .operating_point = row, .output = output, .source = source, .sweep = sweep };
         slopes[index] = .{ .operating_point = row, .output = output };
         gains[index] = .{ .operating_point = row, .output = output, .source = source };

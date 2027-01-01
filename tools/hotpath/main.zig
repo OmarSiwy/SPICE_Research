@@ -142,8 +142,6 @@ fn sessionOf(arena: Allocator, circuit: *const Circuit, structure: Structure, as
         .ring => 4.4e-9,
         .ripple => circuits.digital.clock_period,
     };
-    const Source = @FieldType(Row("ac"), "source");
-    const input: Source = .from(sources - 1);
     const sweep: @FieldType(Row("ac"), "sweep") = .{ .scale = .linear, .points = 40 * scale, .start = 1e6, .stop = 1e9 };
 
     parameters.op = try arena.dupe(Row("op"), &.{.{}});
@@ -165,7 +163,7 @@ fn sessionOf(arena: Allocator, circuit: *const Circuit, structure: Structure, as
         .op, .pss, .balance => {},
         .tran => parameters.tran = try arena.dupe(Row("tran"), &.{.{ .end = period * @as(f64, @floatFromInt(scale)), .print_step = period / 100 }}),
         .dc => parameters.dc = try arena.dupe(Row("dc"), &.{.{ .swept = .{ .source = .from(sources - 1) }, .start = 0, .stop = 1, .step = 1 / @as(f64, @floatFromInt(64 * scale)) }}),
-        .ac => parameters.ac = try arena.dupe(Row("ac"), &.{.{ .source = input, .sweep = sweep }}),
+        .ac => parameters.ac = try arena.dupe(Row("ac"), &.{.{ .drives = try arena.dupe(std.meta.Child(@FieldType(Row("ac"), "drives")), &.{.{ .source = .from(sources - 1) }}), .sweep = sweep }}),
         .tf => parameters.tf = try arena.dupe(Row("tf"), &.{.{ .output = output, .source = .from(sources - 1) }}),
         .pz => parameters.pz = try arena.dupe(Row("pz"), &.{.{ .output = output, .source = .from(sources - 1) }}),
         .sp => parameters.sp = try arena.dupe(Row("sp"), &.{.{ .ports = .{ .from(0), .from(sources - 1) }, .sweep = sweep }}),
