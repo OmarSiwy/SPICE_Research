@@ -17,7 +17,8 @@
 //! limited sample or the first iteration is not accepted, and an accepted
 //! solve takes its last step too, DECISIONS SC10); GMRES stops at `reltol`
 //! times the Newton residual (decision 6.1: derived from the user's
-//! tolerance, DECISIONS P3). Where that ends nowhere, nodes that only capacitors hold are looked for, and solved with their charges (`islands.zig`).
+//! tolerance, DECISIONS P3). Where that ends nowhere, nodes that only capacitors hold are looked for, and solved with their charges (`islands.zig`);
+//! and where it still ends nowhere, a driven circuit's sources are let in by parts, each begun where the last one ended (DECISIONS P34).
 //! Cites: circuit-sim-by-hand `analyses/07-harmonic-balance.md` sections 1
 //! (the collocation view: `diag(g_n) + D diag(c_n)`) and 7 (matrix-free
 //! GMRES, the block-diagonal preconditioner `G_avg + jkwC_avg`) and
@@ -60,9 +61,9 @@ const Phase = steady.shooting.Phase;
 const waveform = core.circuit.waveform;
 
 /// What one harmonic-balance solve reached: whether Newton accepted, its
-/// iterations, the GMRES iterations under them, and the period (the
-/// guess's for a driven circuit). The samples are `Balance.solution()`.
-pub const Result = struct { converged: bool, iterations: u16, krylov: u32, period: f64 };
+/// iterations, the GMRES iterations under them, the period (the
+/// guess's for a driven circuit) and whether its sources came in by parts. The samples are `Balance.solution()`.
+pub const Result = struct { converged: bool, iterations: u16, krylov: u32, period: f64, parted: bool = false };
 
 /// A source held at a value through the period (a sweep's point): a row
 /// of the source table, or none (`maxInt`).
@@ -75,6 +76,14 @@ const depth = 128;
 /// The steps after which a round's solve takes the march in: smooth circuits
 /// end in 2 to 12 with the mean alone, and pay for no march.
 const smooth_steps = 12;
+
+/// Of the sources' motion let in by parts: the first part and the least that is tried, how many in a row that were solved double the next,
+/// the rounds one may take, whose successes took 25 at the most, and the rounds of all, of which the longest way that was met took 1,950.
+const part_first = 0.25;
+const part_least = 1e-4;
+const parts_solved = 3;
+const part_rounds = 25;
+const parts_rounds = 2500;
 
 /// One query's harmonic balance on technique `T`: its `S = 2K + 1` samples
 /// are the lanes of its device stage. `context` names the circuit, its
@@ -114,6 +123,8 @@ pub fn Balance(comptime T: type) type {
         /// The nodes that only capacitors hold, once they were `asked` for and there are some.
         islands: ?Islands = null,
         asked: bool = false,
+        /// The share of what each source moves from its volts at rest that is let in.
+        share: f64 = 1,
         stage: assembly.Stage,
         /// A stage of one lane, for a round whose samples all stand at one point, and that point with ground.
         one: assembly.Stage,
@@ -184,6 +195,7 @@ pub fn Balance(comptime T: type) type {
             balance.stepped = &.{};
             balance.islands = null;
             balance.asked = false;
+            balance.share = 1;
             // The step-size planes at zero with every source at zero (DECISIONS T4).
             @memset(balance.point, 0);
             @memset(balance.volts, 0);
@@ -218,19 +230,21 @@ pub fn Balance(comptime T: type) type {
         /// `solution()` holds the point after Newton's last step. Errors:
         /// `OutOfMemory`. Asserts the guess's size and a positive period.
         pub fn solve(balance: *Self, gpa: Allocator, context: anytype, guess: []const f64, period: f64, phase: ?Phase, hold: Hold) Allocator.Error!Result {
-            var result = try balance.newton(gpa, context, guess, period, phase, hold);
+            const most = context.accuracy.itl1;
+            var result = try balance.newton(gpa, context, guess, period, phase, hold, most);
             if (!result.converged and !balance.asked) {
                 balance.asked = true;
                 const found = try balance.lookForIslands(gpa, context, guess, period, phase);
                 // One that had stopped short for the asking goes on as it is.
-                if (found or result.iterations < context.accuracy.itl1) result = try balance.newton(gpa, context, guess, period, phase, hold);
+                if (found or result.iterations < most) result = try balance.newton(gpa, context, guess, period, phase, hold, most);
             }
             if (!result.converged and balance.march != null) {
                 // Whole steps can go round for ever where those that the mean alone breaks off at `depth` arrive (P18).
                 balance.marches = false;
-                result = try balance.newton(gpa, context, guess, period, phase, hold);
+                result = try balance.newton(gpa, context, guess, period, phase, hold, most);
             }
-            return result;
+            // An oscillator has no source that moves it.
+            return if (result.converged or phase != null) result else balance.byParts(gpa, context, guess, period, hold);
         }
 
         /// The samples after Newton's last step.
@@ -255,6 +269,37 @@ pub fn Balance(comptime T: type) type {
 
         // ---- private ----
 
+        /// `solve` of a driven circuit with the sources' motion let in by parts from `guess` on, which at none of it is the answer: each part
+        /// begins at the samples of the last, the next is as large behind one that was solved, twice behind three, and a quarter of it behind one that was not.
+        fn byParts(balance: *Self, gpa: Allocator, context: anytype, guess: []const f64, period: f64, hold: Hold) Allocator.Error!Result {
+            const from = try gpa.dupe(f64, guess);
+            defer gpa.free(from);
+            defer balance.share = 1;
+            balance.marches = true;
+            var reached: f64 = 0;
+            var part: f64 = part_first;
+            var solved: u32 = 0;
+            var all: Result = .{ .converged = false, .iterations = 0, .krylov = 0, .period = period, .parted = true };
+            while (part >= part_least and all.iterations < parts_rounds) {
+                balance.share = @min(1, reached + part);
+                const result = try balance.newton(gpa, context, from, period, null, hold, part_rounds);
+                all.iterations += result.iterations;
+                all.krylov += result.krylov;
+                all.converged = result.converged and balance.share == 1;
+                if (all.converged) break;
+                if (!result.converged) {
+                    solved = 0;
+                    part /= 4;
+                    continue;
+                }
+                solved += 1;
+                if (solved % parts_solved == 0) part *= 2;
+                reached = balance.share;
+                @memcpy(from, balance.solution());
+            }
+            return all;
+        }
+
         /// Finds the nodes that only capacitors hold, with the charge they have in `guess`. Whether there are any.
         fn lookForIslands(balance: *Self, gpa: Allocator, context: anytype, guess: []const f64, period: f64, phase: ?Phase) Allocator.Error!bool {
             const plane = balance.derived.len;
@@ -267,8 +312,8 @@ pub fn Balance(comptime T: type) type {
             return true;
         }
 
-        /// `solve` with what is known of the islands. Where they were not asked for, it stops at a mean that has no factor.
-        fn newton(balance: *Self, gpa: Allocator, context: anytype, guess: []const f64, period: f64, phase: ?Phase, hold: Hold) Allocator.Error!Result {
+        /// `solve` with what is known of the islands, in `most` rounds. Where they were not asked for, it stops at a mean that has no factor.
+        fn newton(balance: *Self, gpa: Allocator, context: anytype, guess: []const f64, period: f64, phase: ?Phase, hold: Hold, most: u16) Allocator.Error!Result {
             const samples = balance.sample_count;
             const plane = balance.derived.len;
             assert(guess.len == plane);
@@ -282,11 +327,11 @@ pub fn Balance(comptime T: type) type {
             var omega = 2 * std.math.pi / period;
             var krylov_iterations: u32 = 0;
             const site = context.site;
-            for (0..context.accuracy.itl1) |iteration| {
+            for (0..most) |iteration| {
                 balance.residualAt(context, omega, phase, iteration == 0);
                 try balance.precondition(gpa, context, omega);
                 if (balance.islands) |*islands| islands.close(balance.product, balance.rhs[0..plane]);
-                if (balance.eights.factors[0].singular[0] and !balance.asked and iteration + 1 < context.accuracy.itl1)
+                if (balance.eights.factors[0].singular[0] and !balance.asked and iteration + 1 < most)
                     return .{ .converged = false, .iterations = @intCast(iteration + 1), .krylov = krylov_iterations, .period = period };
                 const solved = probe.begin(site.io, site.ledger);
                 // GMRES on the system scaled by its tolerance, `reltol` of the
@@ -325,7 +370,7 @@ pub fn Balance(comptime T: type) type {
                 if (settled) return .{ .converged = true, .iterations = @intCast(iteration + 1), .krylov = krylov_iterations, .period = 2 * std.math.pi / omega };
                 if (!std.math.isFinite(omega) or omega <= 0) break;
             }
-            return .{ .converged = false, .iterations = context.accuracy.itl1, .krylov = krylov_iterations, .period = 2 * std.math.pi / omega };
+            return .{ .converged = false, .iterations = most, .krylov = krylov_iterations, .period = 2 * std.math.pi / omega };
         }
 
         /// The sources at the sample times, the devices at every sample
@@ -342,6 +387,10 @@ pub fn Balance(comptime T: type) type {
             for (balance.times, 0..) |*time, sample| time.* = 2 * std.math.pi / omega * @as(f64, @floatFromInt(sample)) / @as(f64, @floatFromInt(samples_count));
             const sources = context.circuit.voltage_sources;
             waveform.steadyValuesAt(sources.shapes, sources.parameter_starts, sources.parameters, balance.times, balance.held, balance.held_volts, balance.volts);
+            if (balance.share != 1) for (sources.volts, 0..) |volts, source| {
+                const rest = if (source == balance.held[0]) balance.held_volts[0] else volts;
+                for (balance.volts[source * samples_count ..][0..samples_count]) |*value| value.* = rest + balance.share * (value.* - rest);
+            };
             T.stampSources(system, &balance.planes, balance.base, balance.volts);
             if (begins and balance.standsStill()) {
                 for (balance.point, 0..) |*value, unknown| value.* = balance.x[unknown * samples_count];

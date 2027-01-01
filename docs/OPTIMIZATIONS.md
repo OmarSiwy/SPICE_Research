@@ -894,3 +894,4 @@ No optimization, or one that nobody can reach. The cleanup starts best here. Eac
 - `core-partials`: complete slopes, there for the right slope; they save iterations besides (M19).
 - `shared-noise`: a sum that has to be so (LRM 4.6.4.6); no optimization.
 - `shoot-again`: an answer where there was none, no time gained; held by `tests/frontend/periodic.zig`, "a converter has its period in time".
+- `hb-parts`: an answer where there was none, no time gained; held by `tests/frontend/periodic.zig`, "a balance that goes round has its period by letting the sources in by parts".

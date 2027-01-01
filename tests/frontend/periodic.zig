@@ -714,27 +714,39 @@ test "each of four oscillator cards of one deck is the one it is alone" {
     try testing.expectEqual(cards.len, seen);
 }
 
-test "too few harmonics for sharp edges are told, with how many to ask for, and what stands on the period says so" {
-    // Oracle: the program itself, asked as it says: this inverter fails with 1 and with 16 harmonics and is solved with 64. Between 24 and 32 the
-    // last bits of its models decide.
-    // The lines are counted by hand.
+test "a balance without an end is told, with how many harmonics to ask for, and what stands on the period says so" {
+    // Oracle: by hand: a load that takes 1 mA at the most is driven with 2, and what is left over goes into a femtofarad: 1e5 V and more, where the
+    // load has no slope. The lines are counted by hand.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
-    const inverter = "inverter\n.model n nmos level=1 vto=0.4 kp=300u\n.model p pmos level=1 vto=-0.4 kp=120u\nvdd vdd 0 1.8\n" ++
-        "v1 a 0 pulse(0 1.8 0 20p 20p 480p 1n) ac 1\nmn b a 0 0 n w=2u l=0.2u\nmp b a vdd vdd p w=5u l=0.2u\nc1 b 0 1f\n";
-    for ([_]struct { []const u8, []const []const u8 }{
-        .{ ".hb 1g 16\n.hbac lin 1 1meg 1meg\n.hbnoise v(b) v1 lin 1 1meg 1meg\n", &.{ "ask for 32", "'.hb' this stands on", "'.hb' this stands on" } },
-    }) |case| {
-        var notes: frontend.Notes = .init(testing.allocator);
-        defer notes.deinit();
-        const told = try answerWith(arena.allocator(), &notes, try arena.allocator().print("{s}{s}", .{ inverter, case[0] }));
-        for (told.statuses) |status| try testing.expect(status != .complete);
-        for (case[1], 9..) |words, line| {
-            errdefer std.debug.print("line {d}: {s}\n", .{ line, words });
-            for (notes.rows.items) |note| {
-                if (note.line == line and std.mem.find(u8, note.text, words) != null) break;
-            } else return error.NotTold;
-        }
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const told = try answerWith(arena.allocator(), &notes, "full\ni1 0 x sin(0 2m 1meg) ac 1\nb1 x 0 i='1m*tanh(v(x))'\nr1 x 0 1g\nc1 x 0 1f\n.hb 1meg 16\n.hbac lin 1 1k 1k\n.hbnoise v(x) i1 lin 1 1k 1k\n");
+    for (told.statuses) |status| try testing.expect(status != .complete);
+    for ([_][]const u8{ "ask for 32", "'.hb' this stands on", "'.hb' this stands on" }, 6..) |words, line| {
+        errdefer std.debug.print("line {d}: {s}\n", .{ line, words });
+        for (notes.rows.items) |note| {
+            if (note.line == line and std.mem.find(u8, note.text, words) != null) break;
+        } else return error.NotTold;
+    }
+}
+
+test "a balance that goes round has its period by letting the sources in by parts" {
+    // Oracle: the period in time, another solver. Four diodes in a ring switch at 10 MHz; the inverter's edges take 2% of its period.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const decks = [_]struct { []const u8, []const u8, []const u8, f64 }{
+        .{ "ring\n.model d d is=1e-12 n=1.05 rs=0.2 cjo=20p tt=5n\nvlo l 0 sin(0 1 10meg)\nrs l l1 50\nvrf r 0 sin(0 0.1 20meg)\nrr r r1 50\nd1 l1 a d\nd2 a r1 d\nd3 b l1 d\nd4 r1 b d\nra a 0 200\nrb b 0 200\nca a 0 10p\n", "10meg", "v(a)", 2e-3 },
+        .{ "inverter\n.model n nmos level=1 vto=0.4 kp=300u\n.model p pmos level=1 vto=-0.4 kp=120u\nvdd vdd 0 1.8\nv1 a 0 pulse(0 1.8 0 20p 20p 480p 1n)\nmn b a 0 0 n w=2u l=0.2u\nmp b a vdd vdd p w=5u l=0.2u\nc1 b 0 1f\n", "1g", "v(b)", 2e-2 },
+    };
+    for (decks) |row| {
+        const deck, const tone, const node, const tolerance = row;
+        errdefer std.debug.print("{s}", .{deck});
+        const length = (try answer(arena.allocator(), try arena.allocator().print("{s}.pss {s} 1024\n", .{ deck, tone }))).results[0];
+        const balance = (try answer(arena.allocator(), try arena.allocator().print("{s}.hb {s} 16\n", .{ deck, tone }))).results[0];
+        const want = try meanAndFirst(length, node, 0, (try at(length, "time", 1024)).re);
+        try expectNear(.init(want[0], 0), try at(balance, node, 0), tolerance);
+        try expectNear(.init(want[1], -want[2]), try at(balance, node, 1), tolerance);
     }
 }
 

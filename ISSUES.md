@@ -25,7 +25,7 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 
 - **Hard circuits beside two bare capacitors** find no operating point: 74 of 192 drawn.
 - **A battery or an E source floating inside such a wire, and leaking BSIM4 gates on it:** 34 of 2,700 are refused.
-- **`.hb` of a delayed PSP channel (`pspnqs103va`, `pspnqs104va`) whose gate swings by 0.6 V** (31 December): no period, and a warning; at 0.2 V it has it, with any number of points inside (M25). `.pss` has them all.
+- **`.hb` of many unlike dividers on one clock** (1 January 2027): no period, and a warning that names `.pss`, which has it. Let in by parts (P34) the clock meets a fold at 0.7 of itself. Sixteen of 258 transistors fail, one alone does not.
 - **A formula cannot read `time`, nor `hertz`** (31 December): "no parameter is called 'time'". ngspice 44.2 reads both in a `B` and an `E`: `b1 a 0 v=time*1e9` is a ramp of 1 V a ns. A source `pwl(0 0 1 1)` beside it, read as `v(t)`, does what `time` would.
 - **`.pss` on eight equal stages in a row, each of which hears the one before alone,** 1 kohm and 100 nF with a gain of 100, at 1 MHz: "failed", aloud; `.hb` has it. The updates' GMRES meets a map far from normal (P17).
 - **An `.sens` at a frequency and a sweep by `.dc` beside a node that only capacitors hold** may end without an answer. `.tf`, `.sens` at rest and `.hb` have theirs since 27 December (C20), `.pss` since 1 January 2027 (P33).
@@ -87,11 +87,6 @@ In every release: its small signal is not the slope of its own `.dc` curve for a
 - **Whom it touches:** nobody who runs `circuit-spice`, for VerA translates our models and reads the line right. It touches our judges: ngspice loads our `.va` files through openvaf-r. The
   construct stands in three of the 47 files that it takes, HiSIM2, HiSIM_HV and HiSIM_SOI, and no fixture is judged by one of those.
 - **What to do:** where openvaf-r and VerA agree, all is well. Where they part, work out the line by hand first. Written the other way round, `(2.0 * a + b) / 2.0`, both read it right.
-
-## `.hb`'s Newton has no rule on a node that is sampled fast and held
-
-The BSIM4 switch on 20 fF at 10 MHz (`research/balance/decks.py`) ends in 11 rounds or goes round for 100, by the number of harmonics, the tolerance of its linear solves or how they are helped: no answer at 30 and 31 harmonics before P18, and with the march alone
-none at ten other counts. Since P18 a balance that did not end is begun again on the mean alone, so nothing is lost, at up to 2.4 times the instructions. Not looked into: which quantity goes round, and whether a step that is damped or judged by the residual ends it.
 
 ## Leads of speed from leaving one piece out, 29 December 2026
 

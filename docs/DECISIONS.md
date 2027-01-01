@@ -4450,6 +4450,24 @@ balance is (P15), and told where it is not kept: 19 of the 27 and 2 of the 26. T
 *Not taken.* A line search on the mismatch: a stiff coil's row reads kilovolts for milliamperes, so its size says little. Multiple shooting (`cA08-ms`): more code, and the warm-up stays. A period on the steps that a transient took is held.
 *In parallel:* lanes that find their period go through it together as before; one that searches again does so alone, for it is rare.
 
+**P34. Where harmonic balance ends nowhere, a driven circuit's sources are let in by parts.** (1 January 2027; period-faults.)
+*The fault.* `.hb` had no period of a diode ring mixer at 1 V, of converters, dividers, a PSP with a late channel: 52 of 72 runs of nine circuits that switch, at eight counts of harmonics each. Every one of them has a solution; Newton's whole steps go round it. Here stood the open section of ISSUES.md on a node that is sampled fast and held.
+*What was built.* `Balance.byParts`, behind the two tries of P18 and the islands of C20. Each source gives its volts at rest and a share of what it moves from them, `v0 + a (v - v0)`. At `a = 0` the operating point is the answer, so there is always a start; each part begins at the samples of the last one. A part has 25 rounds, which no part that ended has passed; one that fails is tried again a quarter as long, and behind three that ended the next
+is twice as long, down to 1e-4 of the way. All have 2,500 rounds. Nobody pays who has an answer today; who has none pays the two tries first, 200 rounds, as he did.
+| rounds of all parts at 16 or 31 harmonics | flyback | class E | late PSP, 0.6 V | ring mixer, 2 V | flip-flop | buck, 31 and 43 |
+|---|---|---|---|---|---|---|
+| twice as long behind each that ended | 691 | 462 | 82 | 123 | 286 | 2,629, 2,797 |
+| **behind three** | 538 | 322 | 70 | 74 | 41 | 1,929, 1,945 |
+| half as long behind a failure for a quarter, behind three | 612 | 345 | 60 | 98 | 41 | |
+| begun on the line through the last two answers | 1,036 | 1,293 | 90 | 71 | 36 | |
+
+The plan had 1,000 rounds in all, in which the buck has no period; it crosses a hundred small corners of its switch on the way, two rounds a thousandth.
+*Its answers are judged as every other,* by a run in time (P15), whose steps have here as many iterations as they need, for such circuits switch.
+*The line* (the plan: 70 of 72, and 42 of 42). *Held:* 72 of the 72 runs for 20, and all 42 of 21 circuits at 8 and 32 harmonics for 30; what main finds keeps its bytes, but for the PSP whose text changed with M25. Beside a `.pss` of 2,048 steps the mixers, the PSP and the divider are within 1e-3 of a swing, most within 4e-7. The converters, whose edges no such number of harmonics holds, are 0.5 to 25% off at their fast nodes and more at the slow ones,
+and each is told so, with `.pss` named as the way.
+*What it does not reach.* An oscillator has no source to let in. Sixteen unlike dividers on one clock (258 transistors) have a fold at 0.703 of the clock: behind it that answer is no more, and the others are no continuation of it; `.pss` has their period in four rounds. And a circuit of hundreds pays the two failing tries in full: 64 unlike ring mixers, 256 diodes, take 75 s to fail as before and then 16 by parts.
+*Not taken.* Halving a step while the mean's answer to the residual grows: it lost 8 of 30 cases that main has and found 3 (the plan's trial). A settled period in time as the start, which research had found no gain (`hb-start`). *In parallel:* the parts are a chain; a round is as before.
+
 **P35. Shooting walks the path that a gate's charge is summed along, so levels 1, 2, 3, 6 and 9, the MESFETs, the HEMTs and the JFET of level 2 have their `.pss`.** (1 January 2027; period-faults.)
 M6 and M20 refuse them in every periodic analysis: Meyer's capacitances, and those of the MESFETs, are no slope of a charge, the model adds up what each step brings, and a period held at the operating point's path had its second harmonic half off. But shooting is a path. `Flow` commits what such devices remember at each point, as a transient does, and at the period's start; the sum drifts from period to period, and only its differences are read.
 Nothing of a model changes, and a circuit without one asks once whether there is one.

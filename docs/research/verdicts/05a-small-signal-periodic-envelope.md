@@ -317,6 +317,14 @@ node's sigma is a tenth of the true one. So a sigma from one backward sweep a me
 - **Improve or reopen.** What it finds is off by what even steps miss of an edge. Two boosts and a pump still have none at one count of steps each.
 - **Evidence.** DECISIONS P33.
 
+### hb-parts Harmonic balance with the sources let in by parts: TAKEN
+
+- **What it is.** `v0 + a (v - v0)` for every source, `a` from nothing to one, each part begun at the samples of the last. At nothing the operating point is the answer.
+- **Reasoning.** The equations of every circuit that failed had a solution; whole steps went round it. A part small enough is always solved, up to a fold.
+- **Measured,** 1 January 2027: 72 of 72 runs for 20 and 42 of 42 for 30. Rounds of all parts: 41 for a flip-flop, 74 for a ring mixer at 2 V, 322 to 538 for class E and a flyback, 1,950 for a buck.
+- **Improve or reopen.** The two tries before it cost 200 rounds where they fail. A fold ends it: sixteen unlike dividers. An oscillator has no source.
+- **Evidence.** DECISIONS P34. Published as source stepping; Keysight's guide to ADS describes it.
+
 ### hb-start Harmonic balance started from a period in time: DISCARDED
 
 - **What it is.** Oscillators start so; driven circuits start at rest in every sample.
