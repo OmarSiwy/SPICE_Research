@@ -54,7 +54,8 @@ test "a period that no circuit keeps is told with what a push of it grows by, an
         .{ "lasts\n" ++ push ++ "g1 x 0 x 0 1m\nc1 x 0 1n\n.hb 1meg 8\n", 0, &.{} },
         .{ "lasts in steps\n" ++ push ++ "g1 x 0 x 0 1m\nc1 x 0 1n\n.pss 1meg 256\n", 0, &.{} },
         .{ "brought back\n" ++ pumped ++ "b1 x 0 i='v(x)*1m*(1+2*tanh(20*v(lo)))'\n.hb 1meg 8\n", 0, &.{} },
-        .{ "brought back in steps\n" ++ pumped ++ "b1 x 0 i='v(x)*1m*(1+2*tanh(20*v(lo)))'\n.pss 1meg 256\n", 0, &.{} },
+        // Not on 1 pF: 256 steps of a push that grows by exp(500) end 1e42 V from where they begin, and that is no period (P33).
+        .{ "brought back in steps\n" ++ pumped ++ "c2 x 0 499p\nb1 x 0 i='v(x)*1m*(1+2*tanh(20*v(lo)))'\n.pss 1meg 256\n", 0, &.{} },
         .{ "let go\n" ++ pumped ++ "c2 x 0 499p\nb1 x 0 i='v(x)*1m*(-1+2*tanh(20*v(lo)))'\n.hb 1meg 8\n", 1, &.{"v(x) grows 7."} },
         .{ "pumped\nvp p 0 sin(0 1 1meg)\n" ++ push ++ "c1 x 0 1n\nc2 j 0 1n\ng2 0 j x 0 3.14159m\nb1 x 0 i='3.14159m*v(j)*(1+0.2*v(p))'\n.hb 1meg 8\n", 1, &.{"grows 1.16"} },
         .{ "pumped in steps\nvp p 0 sin(0 1 1meg)\n" ++ push ++ "c1 x 0 1n\nc2 j 0 1n\ng2 0 j x 0 3.14159m\nb1 x 0 i='3.14159m*v(j)*(1+0.2*v(p))'\n.pss 1meg 256\n", 1, &.{ "grows 1.16", "turned over each time. What lasts may be two periods long: ask for half the tone" } },

@@ -893,3 +893,4 @@ No optimization, or one that nobody can reach. The cleanup starts best here. Eac
 - `V1`: A rule of the contract (an evaluation sees no time, step or iteration); it saves nothing by itself and is what replay and bypass stand on.
 - `core-partials`: complete slopes, there for the right slope; they save iterations besides (M19).
 - `shared-noise`: a sum that has to be so (LRM 4.6.4.6); no optimization.
+- `shoot-again`: an answer where there was none, no time gained; held by `tests/frontend/periodic.zig`, "a converter has its period in time".

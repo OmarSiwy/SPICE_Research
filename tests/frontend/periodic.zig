@@ -78,6 +78,17 @@ fn mixerVolts(g: f64, m: f64, hertz: f64) [2 * mixer_reach + 1]Complex {
     return volts;
 }
 
+/// The mean of `name` over the period of `length` that begins at `from` in `wave`, and its first harmonic's two parts, by 400 points.
+fn meanAndFirst(wave: core.Result, name: []const u8, from: f64, length: f64) ![3]f64 {
+    var sums: [3]f64 = @splat(0);
+    for (0..400) |point| {
+        const share = @as(f64, @floatFromInt(point)) / 400;
+        const value = try asks.valueAt(wave, name, from + share * length);
+        for (&sums, [_]f64{ 1, 2 * @cos(2 * std.math.pi * share), 2 * @sin(2 * std.math.pi * share) }) |*sum, weight| sum.* += weight * value / 400;
+    }
+    return sums;
+}
+
 // ---- tests ----
 
 test "the steady state in time and by harmonics" {
@@ -692,6 +703,30 @@ test "too few harmonics for sharp edges are told, with how many to ask for, and 
             } else return error.NotTold;
         }
     }
+}
+
+test "a converter has its period in time, from a cold start and with edges that Newton takes long over" {
+    // Oracle: the settled transients of the same decks (reltol 1e-4 and 1,000 steps a period after 400 periods, 200 after 6,000), and by hand what every period
+    // has: no mean volt on a coil. A step of each wants more iterations than a transient's would be given. The buck is sent to 3.6 V behind a supply of 1.8
+    // by its first move, and has no step with an end from there; the charge pump finds none before it has run by itself.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const buck = "buck\n.model n nmos level=54 version=4.8 toxe=1.8e-9 vth0=0.35 u0=0.03 k1=0.5\nvin in 0 1.8\nvg g 0 pulse(0 3 0 5n 5n 400n 1u)\nm1 in g sw 0 n w=2000u l=0.2u\nd1 0 sw d\n.model d d is=1e-9 rs=0.05 cjo=10p\nl1 sw out 2u\nc1 out 0 1u\nr1 out 0 5\n.pss 1meg 1024\n";
+    const pump = "pump\n.model d d is=1e-12 n=1.05 rs=0.2 cjo=0.1p\nvd v 0 3\nva a 0 pulse(0 3 0 5n 5n 490n 1u)\nvb b 0 pulse(3 0 0 5n 5n 490n 1u)\nd0 v x1 d\nd1 x1 x2 d\nd2 x2 out d\nc1 x1 a 1n\nc2 x2 b 1n\nco out 0 10n\nro out 0 100k\n.pss 1meg 256\n";
+    for ([_][]const u8{ buck, pump }, [_]f64{ 0.5235, 7.4207 }, [_]f64{ 1e-3, 1e-3 }) |deck, want, tolerance| {
+        errdefer std.debug.print("{s}", .{deck});
+        const orbit = (try answer(arena.allocator(), deck)).results[0];
+        try testing.expectApproxEqAbs(want, (try meanAndFirst(orbit, "v(out)", 0, 1e-6))[0], tolerance);
+        if (deck.ptr == buck.ptr) try testing.expectApproxEqAbs(want, (try meanAndFirst(orbit, "v(sw)", 0, 1e-6))[0], 5e-3);
+    }
+}
+
+test "a node between two capacitors has a period in time, where they divide the source" {
+    // Oracle: by hand: half of the source, and no more at any time, for nothing else ever gave it a charge.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const orbit = (try answer(arena.allocator(), "divider\nv1 a 0 sin(0 1 1meg)\nc1 a x 1p\nc2 x 0 1p\n.pss 1meg 256\n")).results[0];
+    for (0..257) |step| try testing.expectApproxEqAbs((try at(orbit, "v(a)", step)).re / 2, (try at(orbit, "v(x)", step)).re, 1e-9);
 }
 
 test "a hundred harmonics are solved for, and one more is refused in the card's own number" {

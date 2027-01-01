@@ -4426,6 +4426,30 @@ The first push found ends the search: a folded circuit that grows whole is not a
 *A period ends as lasting* once no value over one is found and one of which the start held a ten-thousandth of its share would have been seen: the start, sent through the polynomial of the values found, has the length of all remainders multiplied, and such a value would have been stretched by the product of its distances from them. The first program ended when the largest value it had was settled to a tenth; that hid a growing state behind those that settle in 217 of 6,000 maps and 30 of 600 circuits, and the lists above had too few slow states to show it. Now 2 of 6,000 (`early.py`), and of 600 circuits of 3 to 12 nodes, half with one that grows, none is told wrongly (seed 2914).
 *In parallel:* nothing yet; a round is a chain of points. The points' factors and the two starts do not need each other, if ever a clock asks for it. *On a card* it would be as many launches as points. *Memory in a step:* none.
 
+**P33. Shooting that found no period searches again, with patience: more iterations a step, moves taken back by halves, periods run first.** (1 January 2027; period-faults.)
+*The fault.* Of five converters with a transistor main had a `.pss` of one, and `runs/wired/pss` of the gate stood as "cause not found". Two causes. A step of the fixed grid had `itl4`, 10, iterations, as a transient's has; but a transient that needs more cuts its step, and here the analysis ended. And Newton over the period was not damped: from rest the first move sends a buck's output to 3.6 V behind a supply
+of 1.8, where no step has an end.
+*What was built,* `pss.zig` alone but for a field of `Flow`. The first search is main's to the bit, its instructions too. Where it comes to no end the lane begins again behind ten periods that it runs by itself, then behind 30, then from the cold start, and now a step takes as many iterations as an operating point (`itl1`), and a move that led to a period with a step unsolved is taken back by half, twelve times at the most.
+*A period closes.* The last move alone was asked, and a small one may belong to a period that ends megavolts from its start: in a trial a flyback was complete at -634 kV, 1.8 MV from where it began. A period is found now only where its end meets its start within ten of SPICE's tolerances at the largest value each unknown has on the way. Main's answers keep their bytes under it but one of our own tests, a push that grows by exp(500) in
+half a period: it was complete at -3.9e13 V with its end at -9.8e41, and is refused. *One that closes to rounding stands,* whatever move the products ask for: a node between two capacitors has a map of exactly 1, which says nothing, and Newton moved it by 2 mV or ended nowhere.
+*An oscillator's* move that asks for a period under nothing goes half of the way to that.
+*The order,* by 160 searches: ten circuits with edges at 16 counts of steps, 100 to 2,048. Iterations are Newton's over all 160, and what fails at the end costs the most.
+
+| searches | found | iterations |
+|---|---|---|
+| main's alone | 89 | |
+| patient from the cold start, then behind 10 and 30 periods | 157 | 7.1 M |
+| main's, 10, 30 | 151 | 4.2 M |
+| **main's, 10, 30, cold** | 157 | 5.3 M |
+| main's, 3, 10, 30, cold | 157 | 10.2 M |
+| main's, cold for ten rounds without halves, 10, 30 | 156 | 4.1 M |
+
+*Held.* The 89 that main finds keep their bytes. Of the 68 new ones 15 are within 1% of a settled transient over the swing, a converter's ripple for the most part, 26 within 10%, and 27 further off: too few even steps for an edge of 2 to 20 ns in a microsecond or ten, as with the 89, of which 33 are over 1% off. That is another work (steps of their own lengths); so what the second search finds is held against a run of finer steps from its own start, as a
+balance is (P15), and told where it is not kept: 19 of the 27 and 2 of the 26. The slow mean of an output is what such a look does not see.
+*Circuits of some hundreds,* no two parts alike, 256 steps: a synchronous buck with its drivers and 200 transistors of logic on its output, sixteen dividers of 258 transistors, sixty boost converters, a hundred charge pumps of 300 diodes: main had none of them, all have their period now. The pumps take 18 s in a program with its safety on, where the others take one or two: 300 slow charges of their own are as many products a round.
+*Not taken.* A line search on the mismatch: a stiff coil's row reads kilovolts for milliamperes, so its size says little. Multiple shooting (`cA08-ms`): more code, and the warm-up stays. A period on the steps that a transient took is held.
+*In parallel:* lanes that find their period go through it together as before; one that searches again does so alone, for it is rare.
+
 ## The bottleneck research's remaining fixes (items 3, 4, 5 and 11)
 
 **K22. When no lane holds the planes, the next fallback re-keys them; the planes replay and solve only groups that hold one of their lanes.**

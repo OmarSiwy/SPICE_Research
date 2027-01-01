@@ -309,6 +309,14 @@ node's sigma is a tenth of the true one. So a sigma from one backward sweep a me
 - **Improve or reopen.** The tail at 8 harmonics falls by a known rate: where it cannot be under 1e-5 at half the harmonics, go to the top at once. That costs a circuit that switches one cheap level. Not run: its one correction was spent.
 - **Evidence.** measured, `research/balance/logs/c-*.txt`.
 
+### shoot-again Shooting searched again with patience: TAKEN
+
+- **What it is.** Main's search, and where it ends nowhere three more, behind 10 and 30 periods that the circuit runs by itself and from the cold start: a step takes as many iterations as an operating point, and a move that leads to a period with a step unsolved is halved.
+- **Reasoning.** An even step cannot be cut, so it needs the iterations; and from rest a converter's first move is the slope of a map that has not yet switched. Ten periods cost some four rounds with a map and save tens.
+- **Measured,** 1 January 2027: 157 of 160 searches for 89 on ten circuits with edges, the 89 to the bit; four circuits of 120 to 300 parts that had no period.
+- **Improve or reopen.** What it finds is off by what even steps miss of an edge. Two boosts and a pump still have none at one count of steps each.
+- **Evidence.** DECISIONS P33.
+
 ### hb-start Harmonic balance started from a period in time: DISCARDED
 
 - **What it is.** Oscillators start so; driven circuits start at rest in every sample.

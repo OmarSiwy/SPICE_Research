@@ -115,6 +115,9 @@ pub fn Flow(comptime T: type) type {
         /// Whether a step's Newton begins at the point its run foretells (`ahead.zig`), where its first iteration may be the last, and not
         /// at the last point. For a flow of one lane, to be set before a period.
         foretells: bool = false,
+        /// The Newton iterations a step may take from the last point: `itl4`, or, to be set before a period, as many as an operating point,
+        /// for this grid has no shorter step to give way to.
+        limit: u16,
 
         const Self = @This();
 
@@ -157,6 +160,7 @@ pub fn Flow(comptime T: type) type {
             flow.lane_count = lane_count;
             flow.steps = steps;
             flow.foretells = false;
+            flow.limit = context.accuracy.itl4;
             const memory = try gpa.alloc(f64, 2 * (plane + lane_count) + (@as(usize, steps) + 1) * plane + 7 * plane + 3 * @as(usize, lane_count));
             errdefer gpa.free(memory);
             var rest = memory;
@@ -483,18 +487,18 @@ pub fn Flow(comptime T: type) type {
             probe.end(scope, site.io, site.ledger, site.worker, site.query, .stamp_linear, flow.volts.len);
         }
 
-        /// One step's Newton solve on every lane, each limited to `itl4`,
-        /// from the last point, or from the one that the `foretold` points of the run foretell;
-        /// a lane that does not converge is marked failed.
+        /// One step's Newton solve on every lane, each limited to `limit` iterations from the last point, or to `itl4` from the one
+        /// that the `foretold` points of the run foretell; a lane that does not converge is marked failed.
         fn solve(flow: *Self, gpa: Allocator, context: anytype, foretold: usize) Allocator.Error!void {
             const system = context.system;
             const site = context.site;
             const plane = flow.x.len - flow.lane_count;
             const unknowns = flow.x[0..plane];
+            const most = if (foretold > 0) context.accuracy.itl4 else flow.limit;
             const restarted = probe.begin(site.io, site.ledger);
             for (flow.state.verdicts, 0..) |*verdict, lane| {
                 verdict.* = .converged;
-                flow.state.restart(lane, context.accuracy.itl4);
+                flow.state.restart(lane, most);
             }
             // The last point is what devices are limited from: a guess past a junction's knee would come back a thermal voltage an iteration.
             assembly.seedLimits(context.circuit, context.layout, &flow.stage, flow.x, context.pool);
@@ -505,7 +509,7 @@ pub fn Flow(comptime T: type) type {
             }
             probe.end(restarted, site.io, site.ledger, site.worker, site.query, .step_control, flow.lane_count);
             const step: T.Companion = .{ .weights = flow.weights, .jacobian_step = flow.jacobian_step, .history = flow.history };
-            for (0..context.accuracy.itl4) |iteration| {
+            for (0..most) |iteration| {
                 if (!flow.state.running()) break;
                 assembly.linearize(.iteration, context.circuit, context.layout, &flow.stage, flow.x, context.pool, context.width, site);
                 T.assembleTransient(system, &flow.stage, &flow.planes, unknowns, step, context.pool, context.width, site);
