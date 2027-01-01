@@ -25,6 +25,8 @@
 //  ngspice's needs a fifth node for it, its temperature (inp2q.c ties one that is not named to ground): the reader gives this one no rth.
 //  Above fc*p a junction with aje or ajs over 0 has a constant capacitance, as vbicload.c:2347 has it and as ajc has it here; release 1.3 lets it
 //  grow with the voltage (qj_z), 2.43 pF for 1.56 at 0.6 V with cje=1p and aje=0.5. With aje and ajs at 0 or under, as by default, nothing is changed.
+//  1 January 2027, against ngspice 47 on purpose: the thermal noise of rbp stands across rbp. vbicnoise.c:122 puts it between the emitter's two nodes,
+//  where the 0.1 ohm of a card that gives no rbp is 100 times as loud as an re of 10 ohm, and this file had that line too.
 //
 //   1. Functions redefined to work properly in Verilog-A, previously
 //      they were substituted by special code to generate .va files
@@ -1817,9 +1819,7 @@ analog begin : analogBlock
             if (rbx > 0.0) I(b_rbx) <+ white_noise  (`MFACTOR_USE*4*1.38064852e-23*tdevK*Gbx,"rbx thermal noise");
             I(b_rbi) <+ white_noise  (`MFACTOR_USE*4*1.38064852e-23*tdevK*qb*Gbi,"rbi thermal noise");
             if (re > 0.0) I(b_re)  <+ white_noise  (`MFACTOR_USE*4*1.38064852e-23*tdevK*Ge,"re thermal noise");
-            // ngspice injects the rbp thermal noise across the emitter
-            // resistance, not across rbp (vbicnoise.c:122); matched here.
-            if (re > 0.0) I(b_re)  <+ white_noise  (`MFACTOR_USE*4*1.38064852e-23*tdevK*qbp*Gbp,"rbp thermal noise");
+            I(b_rbp) <+ white_noise  (`MFACTOR_USE*4*1.38064852e-23*tdevK*qbp*Gbp,"rbp thermal noise");
                 I(b_cep) <+ white_noise  (2*1.6021766208e-19*abs(Iccp),"parasitic transport current shot noise");
                 if (rs > 0.0) I(b_rs)  <+ white_noise  (`MFACTOR_USE*4*1.38064852e-23*tdevK*Gs,"rs thermal noise");
         end

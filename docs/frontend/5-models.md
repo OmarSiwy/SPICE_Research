@@ -57,6 +57,7 @@ ngspice 47 is what the models here are held against. These places are left on pu
 - **Diode:** recombination in reverse (`isr`) grows with the voltage; `ibv` counts for the area; `m` counts once beside `w` and `l`.
 - **Bipolar, level 1:** the area counts once in the base-collector current. Not told: `iss` over temperature goes by `ns`, and the epitaxial layer (`rco`) is that of ngspice's later source.
 - **VBIC:** `gmin` lies between the inner nodes of the collector alone, as in ngspice's later source. Not told.
+- **VBIC with `re`:** the noise of `rbp` stands across `rbp`. ngspice puts it across the emitter's resistance, where that of a card without `rbp`, 0.1 ohm, can be most of a stage's noise: 4.2 nV at the input for 1.0 with `re=10`. Not told.
 - **BSIM4:** `dtemp` warms the transistor. ngspice reads it and leaves the transistor cold.
 - **BSIM3, versions 3.2 and 3.2.2 with `tcj`, `tcjsw` or `tcjswg`:** a second analysis finds the junctions' capacitances as the first did. In ngspice they change a little with every analysis of a run, a `.op` too: by 0.24 to 0.37% each on SkyWater's memory transistors, 10 to 13% of the bulk's capacitance after 100. Not told.
 - **BSIM3, version 3.1 with `alpha0`:** the ionised current leaves the drain, into which the carriers run. ngspice's 3.1 takes it from the source, its later versions from the drain.

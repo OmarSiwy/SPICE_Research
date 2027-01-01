@@ -465,7 +465,8 @@ test "the parts of a noise are in its own unit, and each element has its whole" 
 }
 
 test "the noises inside a device have the names ngspice gives them, and no name holds what ends one in a file" {
-    // Oracle: ngspice 47 on these decks, by name; a kind without numbers here is asked for its names' letters alone.
+    // Oracle: ngspice 47 on these decks, by name; a kind without numbers here is asked for its names' letters alone. VBIC's `rbp` has
+    // another place there, and another noise (DECISIONS M24).
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const Case = struct { kind: []const u8, card: []const u8, model: []const u8, want: []const u8 = "" };
@@ -480,7 +481,7 @@ test "the noises inside a device have the names ngspice gives them, and no name 
             .kind = "vbic13_4t",
             .card = "q1 x b 0 0 n",
             .model = "npn(level=4 is=1e-16 ibei=1e-18 iben=1e-16 rcx=8 rci=20 rbx=10 rbi=30 re=1 rbp=12 rs=5 kfn=1e-14 isp=1e-18)",
-            .want = "onoise_q1_1overfbe=3.69109116e-09 onoise_q1_1overfbep=2.18280900e-12 onoise_q1_ib=6.60731428e-10 onoise_q1_ibep=3.90738251e-13 onoise_q1_ic=1.09278221e-08 onoise_q1_iccp=7.34162755e-20 onoise_q1_rb=5.91669834e-09 onoise_q1_rbi=1.02480221e-08 onoise_q1_rbp=5.40118191e-10 onoise_q1_rc=1.35706265e-18 onoise_q1_rci=9.10481643e-19 onoise_q1_re=1.87102430e-09 onoise_q1_rs=2.87889441e-19",
+            .want = "onoise_q1_1overfbe=3.69109116e-09 onoise_q1_1overfbep=2.18280900e-12 onoise_q1_ib=6.60731428e-10 onoise_q1_ibep=3.90738251e-13 onoise_q1_ic=1.09278221e-08 onoise_q1_iccp=7.34162755e-20 onoise_q1_rb=5.91669834e-09 onoise_q1_rbi=1.02480221e-08 onoise_q1_rc=1.35706265e-18 onoise_q1_rci=9.10481643e-19 onoise_q1_re=1.87102430e-09 onoise_q1_rs=2.87889441e-19",
         },
         .{
             .kind = "jfet",

@@ -36,9 +36,9 @@ Three whose channel noise is of the current's own slopes:
    ngspice's slope by the gate is 4% off its own current's (`mos3load.c` holds
    `vdsat` still in it), and Parker and Skellern's JFET in saturation.
 
-One whose card leaves out a resistance that ngspice fills in:
+One that ngspice has with one noise in the wrong place (docs/DECISIONS.md M24):
 
-10. `vbic`: a VBIC bipolar with an emitter resistance and no RBP, whose noise ngspice puts across the emitter's.
+10. `vbic`: a VBIC bipolar with an emitter resistance, across which ngspice puts the noise of RBP: here 1 Mohm, so that it is none.
 
 Two of a real process, whose flicker is of a channel longer than the current's (`lintnoi`):
 
@@ -104,7 +104,7 @@ CIRCUITS = {
     "jfet2": (["vdd vdd 0 5", "vg g 0 dc -0.5 ac 1", "rl vdd out 1k", "j1 out g 0 j2",
                ".model j2 njf level=2 vto=-2 beta=1m lambda=0.02 rd=20 rs=30 is=1e-14 kf=1e-17 af=1"], "vg", "onoise_j1_1overf"),
     "vbic": (["vdd vdd 0 2", "vg g 0 dc 0.82 ac 1", "rl vdd out 500", "q1 out g 0 0 qv",
-              ".model qv npn level=4 is=5e-18 ibei=2e-20 iben=1e-17 ibci=1e-20 cje=3e-13 cjc=8e-14 rcx=8 rbx=12 re=20 rs=20 tf=1.2p kfn=1e-9"], "vg", "onoise_q1_1overfbe"),
+              ".model qv npn level=4 is=5e-18 ibei=2e-20 iben=1e-17 ibci=1e-20 cje=3e-13 cjc=8e-14 rcx=8 rbx=12 re=20 rs=20 rbp=1meg tf=1.2p kfn=1e-9"], "vg", "onoise_q1_1overfbe"),
     **{name: (["vdd vdd 0 1.5", "vg g 0 dc 0.8 ac 1", "rl vdd out 1k", "q1 out g 0 0 qh",
                f".model qh npn level=8 flcomp=2.4 c10=2e-30 qp0=2e-14 t0=5e-12 rbx=20 rcx=5 re=200 rbi0=300 kf=1e-7 cfbe={place}"], "vg", "onoise_q1_1overfbe")
        for name, place in (("hicum_inner", -1), ("hicum_outer", -2))},

@@ -2736,6 +2736,11 @@ The root is closer to C than the bound on the exponent from a microvolt on, a hu
 *At SPICE's own tolerances* 18 of 100 drawn circuits still have none, and say so; with `reltol=1e-6` one. The point is there, and it is Newton that stops before it: on either side of that rise the slope says nothing of it. Levels 1, 3, 5 and 8 and level 4 without weak inversion have all 100.
 *At rest* `.ac` and `.noise` see 0.1 ohm where they saw 4e-27, and ngspice writes 1.6 kohm by hand; ten microvolts on the channel has 1.6 kohm in all three.
 
+**M24. VBIC's parasitic base resistance makes its noise across itself, where ngspice 47 has it across the emitter's.** (The lead, 1 January 2027: "it goes where the resistor is". M13's third kind, an answer that breaks what the device is.)
+`vbicnoise.c:122` gives the thermal noise of RBP, 4kT qbp/RBP, the two nodes of RE, and our text had copied that line on purpose. A resistance of 0.1 ohm, which is what a card without RBP gets, is then 100 times as loud across an emitter's 10 ohm as that one: 4.21 nV at the input of a stage where the same transistor with `rbp=1k` has 1.09 and a Gummel-Poon 0.97, 145 of the output's 150 nV from a resistor that nobody gave.
+Now it stands between the nodes of RBP. Every other noise of the model is ngspice's to four digits as before (`tests/frontend/periodic.zig`), so a card without RE or with a large RBP has ngspice's total. *Held by physics,* not by ngspice: a VBIC at rest, whose junctions are as good as open, has 4 k T Re Z at its collector and its emitter at 1 kHz and 1 GHz, with RBP given and not (`tests/at_rest.zig`):
+1.30 and 0.87 of it before. The deck of NO3 that held ngspice's place has an RBP of 1 Mohm now.
+
 **ML1. Two link paths, one core: a development build links the model library, a release build compiles the models inline.**
 `build/models.zig` compiles each chosen model as one object, rooted at a
 generated file whose only line calls `exportModel` of the library's
