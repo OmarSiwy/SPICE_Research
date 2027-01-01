@@ -8,6 +8,7 @@
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
 // Changed here, 31 December 2026: the flicker noise by KF of M devices is that of as many side by side, where b3soifdnoi.c:201 takes AF of their sum.
+//   1 January 2027: the channel's noise by its charge reads the overdrive of its current, as b3soifdld.c:2214 does, not the charge model's.
 //
 // Laid out like models/bsim3.va. Four terminals (D G S E): the card's
 // optional P/B/T nodes are absent, which is ngspice's bodyMod 0: the body
@@ -873,8 +874,7 @@ module b3soifd(d, g, s, e);
             sid = 2.0 / 3.0 * m * abs(ddx(ids, V(g))
                 + ((mode > 0.0) ? ddx(ids, V(di)) : ddx(ids, V(si))));
         else
-            sid = m * ueff * cox * weff / leff * vgsteff
-                * abs(1.0 - 0.5 * abeff * vdseff / vgst2vtm);
+            sid = m * ueff * cox * weff / leff * abs(fgche1);
         I(di, si) <+ white_noise(4.0 * 1.38064852e-23 * tk * sid, "id");
         cdn = m * abs(ids);
         if ((noimod == 1) || (noimod == 4))
