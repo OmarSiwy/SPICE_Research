@@ -35,7 +35,7 @@
 //!
 //! Contents:
 //! - `pub const Grid = struct`: where the points of a period stand.
-//!     - `pub fn isEven(grid: Grid) bool`, `pub fn shareOf(grid: Grid, at: usize) f64`
+//!     - `pub fn isEven(grid: Grid) bool`, `pub fn placeOf(grid: Grid, at: usize, steps: usize) f64`, `pub fn shareOf(grid: Grid, at: usize) f64`
 //! - `pub fn Flow(comptime T: type) type`: one lane batch's flow on technique `T`.
 //!     - `pub fn init(gpa: Allocator, context: anytype, lane_count: u32, steps: u32, mapped: bool, grid: Grid) Allocator.Error!Self`
 //!     - `pub fn deinit(flow: *Self, gpa: Allocator) void`
@@ -83,6 +83,11 @@ pub const Grid = struct {
     /// Whether all steps are equal.
     pub fn isEven(grid: Grid) bool {
         return grid.places.len == 0;
+    }
+
+    /// Where point `at` of `steps` steps stands, as a share of the period.
+    pub fn placeOf(grid: Grid, at: usize, steps: usize) f64 {
+        return if (grid.isEven()) @as(f64, @floatFromInt(at)) / @as(f64, @floatFromInt(steps)) else grid.places[at];
     }
 
     /// The step to point `at`, as a share of the period. Asserts steps that are not equal.

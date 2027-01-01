@@ -102,7 +102,7 @@ pub const Stepping = enum(u8) {
     /// As many equal ones as the row says.
     equal,
     /// As many where they serve: where no source has a corner in the period and a transient's own test of its steps passes every one. Else those that a transient
-    /// takes, its longest an equal one, with a point at the end of each equal one, which are published; and a period that twice as many move is told (DECISIONS P36).
+    /// takes, its longest an equal one, with a point at the end of each equal one too; and a period that twice as many move is told (DECISIONS P36).
     chosen,
 };
 
@@ -115,7 +115,7 @@ pub const Params = struct {
     /// Steps of the shooting flow's fixed grid per period.
     steps: u32 = 100,
     stepping: Stepping = .equal,
-    /// The equal parts of the period whose ends shooting publishes, a divisor of `steps`; 0 for as many.
+    /// The equal parts of the period whose ends alone shooting publishes, a divisor of `steps`; 0 for every step's.
     samples: u32 = 0,
     /// Harmonics `K` of harmonic balance; its period has `2K + 1` samples.
     harmonics: u16 = 8,
@@ -323,6 +323,7 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
         if (row.oscillator) |phase| starts[laneIndex(phase.entry.index(), lane, count)] = phase.level;
     }
     try search(T, gpa, context, lanes, table, outcome, &flow, starts, periods, patient);
+    try give(T, gpa, context, lanes, table, outcome, &flow, periods);
     if (serves.len > 0) try stepped.serve(gpa, context, &flow, serves);
     if (outcome.strayed.len == 0) return;
     for (lanes.rows, 0..) |session_row, lane| {
@@ -333,8 +334,7 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
 }
 
 /// Newton's rounds on the steps of `flow`: from `starts`, a plane of the batch's lanes, and `periods`, which become what was found, every active lane's
-/// update by products with the last period's map, until every lane is settled or failed or `itl1` periods have run. What was found is published, of unlike steps the
-/// points at the ends of the equal ones.
+/// update by products with the last period's map, until every lane is settled or failed or `itl1` periods have run.
 fn search(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome, flow: *periodic.Flow(T), starts: []f64, periods: []f64, patient: bool) Allocator.Error!void {
     const site = context.site;
     const count = lanes.count();
@@ -429,15 +429,27 @@ fn search(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry
         outcome.converged[row_index] = settled[lane] != 0 and settled[lane] != std.math.maxInt(u16);
         outcome.iterations[row_index] = @intCast(@min(runs, std.math.maxInt(u16)));
         outcome.steps[row_index] = .{ .accepted = runs * steps, .iterations = @intFromFloat(totals[lane]), .factors = @intFromFloat(totals[lane]), .restamps = runs };
-        for (0..n) |unknown| outcome.values[row_index * n + unknown] = starts[laneIndex(unknown, lane, count)];
-        const row = table[lanes.parameterRow(lane)];
-        const parts: f64 = @floatFromInt(if (row.samples == 0) row.steps else row.samples);
-        var part: f64 = 0;
+    }
+    probe.end(published, site.io, site.ledger, site.worker, site.query, .output, count);
+}
+
+/// Publishes every lane's orbit on `flow`, `periods[lane]` seconds long: its start as the row's values, and its points, of a row that names samples those.
+fn give(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome, flow: *const periodic.Flow(T), periods: []const f64) Allocator.Error!void {
+    const site = context.site;
+    const count = lanes.count();
+    const n: usize = context.system.unknown_count;
+    const steps = flow.steps;
+    const published = probe.begin(site.io, site.ledger);
+    for (lanes.rows, 0..) |session_row, lane| {
+        const row_index = session_row.index();
+        for (0..n) |unknown| outcome.values[row_index * n + unknown] = flow.point(0)[laneIndex(unknown, lane, count)];
+        const samples = table[lanes.parameterRow(lane)].samples;
+        var sample: usize = 0;
         for (0..steps + 1) |step| {
-            const place = if (flow.grid.isEven()) @as(f64, @floatFromInt(step)) / @as(f64, @floatFromInt(steps)) else flow.grid.places[step];
-            if (place != part / parts) continue;
-            try outcome.waveforms[row_index].append(gpa, periods[lane] * part / parts, flow.point(step), lane, count);
-            part += 1;
+            if (samples != 0 and flow.grid.placeOf(step, steps) != @as(f64, @floatFromInt(sample)) / @as(f64, @floatFromInt(samples))) continue;
+            sample += 1;
+            const time = if (flow.grid.isEven()) periods[lane] * @as(f64, @floatFromInt(step)) / @as(f64, @floatFromInt(steps)) else periods[lane] * flow.grid.places[step];
+            try outcome.waveforms[row_index].append(gpa, time, flow.point(step), lane, count);
         }
     }
     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, count) * (steps + 1) * (n + 1) * @sizeOf(f64));
@@ -480,16 +492,17 @@ fn onSteps(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
             var flow = try flowOf(T, gpa, context, lanes, table, @intCast(steps.places.items.len - 1), true, steps.grid());
             defer flow.deinit(gpa);
             flow.limit = kept.patience(context.accuracy);
-            points.clearRetainingCapacity();
             try search(T, gpa, context, lanes, table, outcome, &flow, starts, (&length)[0..1], true);
             inline for (.{ "accepted", "iterations", "factors", "restamps" }) |field| @field(totals, field) += @field(outcome.steps[id], field);
             if (stage == 0 or !outcome.converged[id]) continue;
             outcome.steps[id] = totals;
-            if (!row.checked or outcome.strayed.len == 0) return;
-            var strayed = try kept.finer(T, gpa, context, holdOf(row), &flow, &steps, starts, &length, pinOf(row));
-            strayed.push = try flow.growing(gpa, context, 0, outcome.iterations[id], row.oscillator != null);
-            outcome.strayed[id] = strayed;
-            return;
+            points.clearRetainingCapacity();
+            if (row.checked and outcome.strayed.len != 0) {
+                var strayed = try kept.finer(T, gpa, context, holdOf(row), &flow, &steps, starts, &length, pinOf(row));
+                strayed.push = try flow.growing(gpa, context, 0, outcome.iterations[id], row.oscillator != null);
+                outcome.strayed[id] = strayed;
+            }
+            return give(T, gpa, context, lanes, table, outcome, &flow, (&length)[0..1]);
         }
     }
     outcome.steps[id] = totals;

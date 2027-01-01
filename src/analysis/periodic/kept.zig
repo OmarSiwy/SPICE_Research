@@ -121,7 +121,8 @@ pub fn sourcesStray(circuit: *const Circuit, samples: usize, length: f64, share:
 
 /// How far the period that `flow` found on `steps` is from the one on steps half as long: the unknown that is furthest off, by its mean or its first harmonic over
 /// its swing, or that a step fails. From `start` one period runs on the halves; what its end leaves of a period is carried through the found one's map, as a round of
-/// shooting does, and the whole orbit with it. `start` and `length` move along, nearer by that round. `pinned` is the unknown of the phase condition, or `shooting.driven`.
+/// shooting does, and the whole orbit with it: the points of `flow`, `start` and `length` become those of the halves' own period by that round, of whose error
+/// what they moved by is the larger part or all. `pinned` is the unknown of the phase condition, or `shooting.driven`.
 /// Errors: `OutOfMemory`. Asserts a flow of one lane with the map of its last period, which is `length` long from `start`.
 pub fn finer(comptime T: type, gpa: Allocator, context: anytype, hold: Hold, flow: *Flow(T), steps: *const Steps, start: []f64, length: *f64, pinned: u32) Allocator.Error!Strayed {
     const n = start.len;
@@ -146,6 +147,10 @@ pub fn finer(comptime T: type, gpa: Allocator, context: anytype, hold: Hold, flo
     while (update.running()) update.take(flow.carry(context, update.by, update.stretch, false), context.pool, context.width);
     for (0..points) |at| @memcpy(found[at * n ..][0..n], flow.point(at));
     _ = flow.carry(context, update.by, update.stretch, true);
+    // From the found orbit to the halves' own, and to where both go by the map.
+    for (0..points) |at| for (flow.orbit[at * n ..][0..n], run.point(2 * at), found[at * n ..][0..n]) |*value, halves, had| {
+        value.* += halves - had;
+    };
     for (start, update.by) |*value, by| value.* += by;
     length.* += update.stretch[0] * length.*;
     var furthest: Strayed = .{};
@@ -156,8 +161,7 @@ pub fn finer(comptime T: type, gpa: Allocator, context: anytype, hold: Hold, flo
             const value = found[at * n + unknown];
             const part = ((if (at > 0) grid.shareOf(at) else 0) + (if (at + 1 < points) grid.shareOf(at + 1) else 0)) / 2;
             had.add(grid.places[at], part, value);
-            // From the found orbit to the halves' own, and to where both would go by the map.
-            moved.add(grid.places[at], part, run.point(2 * at)[unknown] + (flow.point(at)[unknown] - value));
+            moved.add(grid.places[at], part, flow.point(at)[unknown]);
         }
         // What is left of a level behind Newton's last round, whose error goes with the square.
         const floor = context.accuracy.reltol * context.accuracy.reltol * @max(@abs(had.low), @abs(had.high)) + floorOf(context, unknown);
