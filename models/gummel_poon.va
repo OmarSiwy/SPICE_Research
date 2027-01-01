@@ -17,6 +17,10 @@
 // as in diode.va; the junction exponent is also clamped so a wild iterate
 // cannot return inf. Excess phase is the xf1/xf2 filter network.
 //
+// A cold start has the base-emitter junction at its critical voltage and the
+// base-collector one at 0 V (bjtload.c:253), since 1 January 2027; both were at
+// it, a closed switch that an ideal amplifier drove the wrong way.
+//
 // The epitaxial layer of the collector (Kull; rco, vo, gamma, qco, and with
 // quasimod=1 their temperatures vg, cn, d) and ibe/ibc are those of ngspice's
 // head (5314f23, 23 December 2026), which mended them after release 47.
@@ -437,7 +441,7 @@ module gummel_poon(c, b, e, s);
         // carries no control flow) and `$limit(type*V(...))` has no node pair.
         vcrit = vt * ln(vt / (1.4142135623730951 * is_t * ai));
         vbe = type * $limit(V(bi, ei), "pnjlim", vt, vcrit, type);
-        vbc = type * $limit(V(bi, ci), "pnjlim", vt, vcrit, type);
+        vbc = type * $limit(V(bi, ci), "pnjlim", vt, vcrit, type, 0.0);
         // vbx/vsub stay raw, as in bjtload.c; both feed clamped laws only.
         vbx  = type * V(b, ci);
         vsub = stype * (vert * V(s, ci) + (1.0 - vert) * V(s, bi));

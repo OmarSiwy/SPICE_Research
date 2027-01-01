@@ -221,6 +221,8 @@ pub fn Batch(comptime T: type) type {
         stood: bool = false,
         /// The most that a voltage moves in one iteration, in volts: bounded only where nodesets are heeded (`heeded.zig`), for BSIM-CMG and PSP103 limit nothing.
         volts_most: f64 = std.math.inf(f64),
+        /// Whether a solve that ends between two states counts as failed: of sources that are stepped to follow the state a slow rise follows (`risen.zig`).
+        follows: bool = false,
         /// Where a rung's terms land on the pattern.
         targets: homotopy.Targets,
         /// Every lane's held nodesets.
@@ -416,7 +418,7 @@ pub fn Batch(comptime T: type) type {
                 kept.adrift = nodes.len > 0;
             };
             // Its last point is where a model stopped, before a rung moves it: a device that has no value there leaves none in a row.
-            for (batch.numeric.singular(), batch.ladder.records, 0..) |fails, *kept, lane| if (fails and !hasValue(batch.planes.residual, lanes, lane)) {
+            for (batch.numeric.singular(), batch.ladder.records, 0..) |fails, *kept, lane| if (fails and !nonlinear.balance.hasValue(batch.planes.residual, lanes, lane)) {
                 kept.stopped = assembly.stopped(context.circuit, context.layout, &batch.stage, lane);
             };
             probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
@@ -432,6 +434,10 @@ pub fn Batch(comptime T: type) type {
             if (batch.volts_most != std.math.inf(f64)) newton.bound(batch.step, context.system.voltage, batch.volts_most);
             newton.accept(&batch.state, unknowns, batch.step, context.system.voltage, optionsOf(context), context.pool, context.width);
             try batch.refuseUnbalanced(gpa, context);
+            if (batch.follows and batch.state.verdicts[0] == .converged) {
+                try batch.judge(gpa, context, 0);
+                if (batch.ladder.records[0].undecided.cells > 0) batch.state.verdicts[0] = .failed;
+            }
             if (batch.ladder.advance(&batch.state, unknowns)) batch.reseed(context);
             probe.end(converged, site.io, site.ledger, site.worker, site.query, .converge, iterating);
         }
@@ -461,8 +467,9 @@ pub fn Batch(comptime T: type) type {
                 if (verdict == .converged) try batch.judge(gpa, context, lane);
             };
             try late.climb(T, gpa, context, batch);
-            try heeded.turn(T, gpa, context, batch);
+            // First where the supplies lead, then the sides that the deck names there.
             try @import("risen.zig").settle(T, gpa, context, batch);
+            try heeded.turn(T, gpa, context, batch);
             batch.nameSmallPivots(context);
             assert(!batch.state.running());
         }
@@ -753,16 +760,6 @@ pub fn Batch(comptime T: type) type {
             }
         }
     };
-}
-
-// ---- private ----
-
-/// Whether every row of `lane` has a number in `residual`, `lanes` side by side.
-fn hasValue(residual: []const f64, lanes: usize, lane: usize) bool {
-    var at = lane;
-    return while (at < residual.len) : (at += lanes) {
-        if (!std.math.isFinite(residual[at])) break false;
-    } else true;
 }
 
 // ---- tests ----

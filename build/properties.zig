@@ -62,7 +62,7 @@ pub const Properties = struct {
     remembers: Memory = .charge,
     /// The parameters that give it what it remembers: a card on which each is zero or not given remembers nothing. None named: every card does.
     remembers_by: []const []const u8 = &.{},
-    /// Its first terminals are a collector, a base and an emitter: two of them can hold each other on (C25; `src/analysis/operating_point/risen.zig`).
+    /// Its first terminals are a collector, a base and an emitter: two of them can hold each other on, and a point between two states is left (C25, C26; `src/analysis/operating_point/risen.zig`).
     bipolar: bool = false,
     /// The charges its step is tested by (SC1; the tests in `src/device/assembly/step_charges.zig`).
     bounded_by: Bound = .nodes,
