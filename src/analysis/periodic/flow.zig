@@ -352,8 +352,9 @@ pub fn Flow(comptime T: type) type {
         }
 
         /// Solves for the next point by the weights, the history and the sources' volts as they are, from the last point, `x`, or, where `is_foretold`, from
-        /// the one in `rhs`. `x` is then the point after Newton's last step and `charges[1]` its charges (DECISIONS SC10).
-        pub fn arrive(flow: *Self, gpa: Allocator, context: anytype, is_foretold: bool) Allocator.Error!void {
+        /// the one in `rhs`. `x` is then the point after Newton's last step and `charges[1]` its charges (DECISIONS SC10). Returns the region that the caller ends with
+        /// what it makes of them (`step_control`).
+        pub fn arrive(flow: *Self, gpa: Allocator, context: anytype, is_foretold: bool) Allocator.Error!probe.Scope {
             const plane = flow.x.len - flow.lane_count;
             const site = context.site;
             const failed = flow.failed[0];
@@ -370,7 +371,7 @@ pub fn Flow(comptime T: type) type {
             for (flow.settled, flow.state.verdicts) |*moves, verdict| moves.* = verdict == .converged;
             _ = published.stepsOf(flow.rhs, flow.settled, flow.update);
             T.moveTo(context.system, context.circuit, context.layout, &flow.stage, &flow.planes, flow.update, flow.x[0..plane], flow.charges[1], flow.moved, context.pool, context.width);
-            probe.end(measured, site.io, site.ledger, site.worker, site.query, .step_control, 0);
+            return measured;
         }
 
         /// Where the last period's end goes when its start goes by `by`, one plane
@@ -546,8 +547,7 @@ pub fn Flow(comptime T: type) type {
             // Behind the opening stage `x` is past the last point of the run.
             const foretold = flow.foretells and at > 1;
             if (foretold) flow.foretell(context, at);
-            try flow.arrive(gpa, context, foretold);
-            const measured = probe.begin(site.io, site.ledger);
+            const measured = try flow.arrive(gpa, context, foretold);
             if (at == 0) {
                 for (flow.rate, flow.charges[1], flow.charges[0], 0..) |*rate, new, old, index| rate.* = opening_share * flow.weights[index % lanes] * (new - old);
             } else companion.rate(context.pool, context.width, flow.weights, flow.charges[1], flow.history, flow.rate);

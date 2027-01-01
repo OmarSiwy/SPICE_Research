@@ -135,8 +135,7 @@ pub fn walk(gpa: Allocator, context: anytype, flow: anytype, start: []f64, lengt
         // Foretold on the line through the last two points, as a transient's are; at first there is one.
         const by = weights.predict[0];
         for (flow.rhs, start, before) |*value, last, older| value.* = last + by * (last - older);
-        try flow.arrive(gpa, context, by != 0);
-        const judged = probe.begin(site.io, site.ledger);
+        const judged = try flow.arrive(gpa, context, by != 0);
         @memcpy(past.at[0], flow.charges[1]);
         past.rate(weights.current, flow.history, context.pool, context.width);
         timed.bounds(&past, accuracy, .{ &bounds[0], &bounds[1] }, context.pool, context.width);

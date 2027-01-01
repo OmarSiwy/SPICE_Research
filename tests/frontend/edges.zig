@@ -28,6 +28,9 @@ const sampled: struct { low: f64, high: f64, mean: f64 } = blk: {
     break :blk .{ .low = low, .high = high, .mean = 0.8 * 0.25 + (low - 0.8) * 0.8 * (1 - on) + high * 4.0 * (1 - off) };
 };
 
+/// Three volts pumped up by two clocks.
+const pump = "pump\n.model d d is=1e-12 n=1.05 rs=0.2 cjo=0.1p\nvd v 0 3 ac 1\nva a 0 pulse(0 3 0 5n 5n 490n 1u)\nvb b 0 pulse(3 0 0 5n 5n 490n 1u)\nd0 v x1 d\nd1 x1 x2 d\nd2 x2 out d\nc1 x1 a 1n\nc2 x2 b 1n\nco out 0 10n\nro out 0 100k\n";
+
 /// Everything the deck `text` asks for on `workers` workers; in `arena`. Fails where something has no answer.
 fn answer(arena: Allocator, notes: *frontend.Notes, workers: u32, text: []const u8) !frontend.Simulated {
     errdefer for (notes.rows.items) |note| std.debug.print("{d}: {t}: {s}\n", .{ note.line, note.code, note.text });
@@ -54,13 +57,6 @@ fn meanOf(wave: core.Result, name: []const u8) ![3]f64 {
         ends = .{ @min(ends[0], here[column]), @max(ends[1], here[column]) };
     }
     return .{ sum / (wave.data[(wave.npoints - 1) * width] - wave.data[0]), ends[0], ends[1] };
-}
-
-/// Whether some note holds `words`.
-fn isSaid(notes: *const frontend.Notes, words: []const u8) bool {
-    return for (notes.rows.items) |note| {
-        if (std.mem.find(u8, note.text, words) != null) break true;
-    } else false;
 }
 
 // ---- tests ----
@@ -133,42 +129,47 @@ test "small signals and noise about a period with edges" {
 }
 
 test "a period whose steps do not hold it says so, by no less than it is off" {
-    // Oracle: by hand, the step-down converter above: its mean is 2.01 V, its ripple 74 mV. At `reltol=0.05` a step may lose fifty times what is asked for else.
+    // Oracle: a transient ten times as careful as the defaults, 2,000 periods long: a mean of 7.420502 V and a ripple of 3.95 mV behind three diodes. A charge that a step loses
+    // at the clock's edges is lost in every one of the thousand periods that the output remembers.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     var notes: frontend.Notes = .init(testing.allocator);
     defer notes.deinit();
-    const deck = "sampler\n.model d d is=1e-14\nvg g 0 pulse(0 5 0 2n 2n 400n 1u)\nd1 g x d\nr1 x 0 10k\nc1 x 0 1n\n.pss 1meg 8\n";
-    const coarse = (try answer(arena.allocator(), &notes, 1, deck ++ ".options reltol=0.1 chgtol=1e-10\n")).results[0];
-    try testing.expect(isSaid(&notes, "steps half as long"));
-    const before = notes.rows.items.len;
-    const fine = (try answer(arena.allocator(), &notes, 1, deck ++ ".options reltol=1e-5\n")).results[0];
-    try testing.expectEqual(before, notes.rows.items.len);
-    std.debug.print("{any} {any}\n", .{ try meanOf(coarse, "v(x)"), try meanOf(fine, "v(x)") });
+    const wave = (try answer(arena.allocator(), &notes, 1, pump ++ ".pss 1meg 128\n")).results[0];
+    const off = @abs((try meanOf(wave, "v(out)"))[0] - 7.420502) / 3.95e-3;
+    try testing.expect(off > 3e-3);
+    const said = for (notes.rows.items) |note| {
+        if (std.mem.find(u8, note.text, "steps half as long")) |_| break note.text;
+    } else return error.NotTold;
+    errdefer std.debug.print("{e} off, and said: {s}\n", .{ off, said });
+    try testing.expect(std.mem.find(u8, said, "v(out)") != null);
+    const from = std.mem.find(u8, said, "moves by ").? + "moves by ".len;
+    const told = try std.fmt.parseFloat(f64, said[from..std.mem.findPos(u8, said, from, "%").?]);
+    try testing.expect(off <= told / 100);
 }
 
 test "a sine in steps that are too long for it gets its own, and one in as many as it needs keeps them equal" {
-    // Oracle: by hand, `v = A / sqrt(1 + x^2)`, `x = w R C = 1`. ngspice's test lets a step of a sine be 0.71 of a radian, 8.9 of them a turn, so 8 do not stand and 16 do.
+    // Oracle: by hand, `v = A / sqrt(1 + x^2)`, `x = w R C = 1`. ngspice's test lets a step of a sine be 0.71 of a radian and a tenth, 8 of them a turn. Of a sine of three
+    // turns in the card's period 16 steps are 5.3 a turn and do not stand, 32 do.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     var notes: frontend.Notes = .init(testing.allocator);
     defer notes.deinit();
-    const deck = "slow\nv1 a 0 sin(0 1 1k)\nr1 a b 1k\nc1 b 0 159.15494n\n.pss 1k ";
-    const short = (try answer(arena.allocator(), &notes, 1, deck ++ "8\n")).results[0];
-    try testing.expect(short.npoints > 9);
+    const deck = "slow\nv1 a 0 sin(0 1 3k)\nr1 a b 1k\nc1 b 0 53.051648n\n.pss 1k ";
+    const short = (try answer(arena.allocator(), &notes, 1, deck ++ "16\n")).results[0];
+    try testing.expect(short.npoints > 17);
     const volts = try meanOf(short, "v(b)");
     try testing.expectApproxEqAbs(@sqrt(0.5), volts[2], 1e-2);
-    try testing.expectEqual(17, (try answer(arena.allocator(), &notes, 1, deck ++ "16\n")).results[0].npoints);
+    try testing.expectEqual(33, (try answer(arena.allocator(), &notes, 1, deck ++ "32\n")).results[0].npoints);
 }
 
 test "a period with edges has the same bytes on one worker, four and sixteen" {
-    // Oracle: the run on one worker. Diodes pump three volts up through two clocks; what stands on the period reads it.
+    // Oracle: the run on one worker. What stands on the period reads it.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     var notes: frontend.Notes = .init(testing.allocator);
     defer notes.deinit();
-    const deck = "pump\n.model d d is=1e-12 n=1.05 rs=0.2 cjo=0.1p\nvd v 0 3 ac 1\nva a 0 pulse(0 3 0 5n 5n 490n 1u)\nvb b 0 pulse(3 0 0 5n 5n 490n 1u)\nd0 v x1 d\nd1 x1 x2 d\nd2 x2 out d\nc1 x1 a 1n\nc2 x2 b 1n\nco out 0 10n\nro out 0 100k\n" ++
-        ".pss 1meg 128\n.pac 1meg lin 1 1k 1k\n.pnoise v(out) vd lin 1 1k 1k 1meg\n";
+    const deck = pump ++ ".pss 1meg 128\n.pac 1meg lin 1 1k 1k\n.pnoise v(out) vd lin 1 1k 1k 1meg\n";
     const alone = try answer(arena.allocator(), &notes, 1, deck);
     for ([_]u32{ 4, 16 }) |workers| {
         const together = try answer(arena.allocator(), &notes, workers, deck);
