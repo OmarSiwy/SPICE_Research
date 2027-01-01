@@ -71,7 +71,7 @@ the noise of each element, `.ac dec`'s grid, `mos6`, `mos2`'s gate charge, `jfet
 
 | Missing | Decks refused for it, or why it matters |
 |---|---|
-| Analyses: `.hb`, `.disto`, `.four`, `.mc` and more; Verilog-A at run time (`.hdl`; there since 1 January 2027, NL45) | 243 |
+| Analyses: `.hb`, `.disto`, `.four`, `.mc` and more; Verilog-A at run time (`.hdl`; there since 1 January 2027, NL47) | 243 |
 | **Not the engine's lack but the reader's**: a card for `.sp`, `.pss`, `.pac`, `.pnoise` and `.trannoise` | 69: the next step |
 | Expressions in a source (`B`), delays and lines (`T`, `O`, `W`, `P`, `Y`), switches (`S`), `K` | 82 |
 | Noise at the circuit's temperature | 7 |

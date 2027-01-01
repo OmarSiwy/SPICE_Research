@@ -2,7 +2,7 @@
 //! circuit (`wave_graph.zig`) and the iterate in; out, the point ordinary
 //! Newton starts from. A node a supply net holds takes the voltage of its
 //! nearest source (`supplies.zig`). Then each wave's components are solved
-//! in order, every earlier wave final: Newton on a component's own unknowns,
+//! in order, every earlier wave final: Newton on a component's own unknowns, a device's inner nodes from the volts of their terminals,
 //! its rows' residual and Jacobian read from the instances on those rows
 //! alone (`assembly.linearizeInstances`) and the linear elements' step-size
 //! plane, a dense solve per lane, each node's step clamped as round 3's
@@ -225,6 +225,11 @@ pub fn start(comptime T: type, gpa: Allocator, graph: *const Graph, pass: Pass(T
         const blocks = waves.blocksOf(@intCast(wave));
         const recalled = probe.begin(site.io, site.ledger);
         const leaders = recall(T, graph, pass, &scratch, blocks);
+        // From 0 V by steps an inner gate would pass the threshold, where a formula of BSIM4's may hold it for good (DECISIONS ST17).
+        for (leaders) |block| for (waves.unknownsOf(block)) |unknown| {
+            const terminal = graph.behind[unknown];
+            if (terminal != none) @memcpy(pass.x[unknown * lanes ..][0..lanes], pass.x[terminal * lanes ..][0..lanes]);
+        };
         const ranges = scratch.instancesOf(graph, leaders, @intCast(wave));
         for (ranges) |range| assembly.seedInstances(pass.circuit, pass.layout, pass.stage, pass.x, range.batch, range.first, range.end, pass.pool);
         probe.end(recalled, site.io, site.ledger, site.worker, site.query, .solve, 0);

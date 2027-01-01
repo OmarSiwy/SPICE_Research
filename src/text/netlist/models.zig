@@ -28,8 +28,10 @@
 //! - `pub fn inUnits(name: []const u8, version: f64, parameters: []device.Parameter) void`
 //! - `pub fn isShaped(name: []const u8) bool`
 //! - `pub fn isWarm(model: []const u8) bool`
+//! - `pub fn culprit(arena: Allocator, gpa: Allocator, kind: device.Kind, parameters: []const device.Parameter, failure: device.CardError) Allocator.Error![]const u8`
 
 const std = @import("std");
+const Allocator = std.mem.Allocator;
 const device = @import("device");
 
 /// The least saturation current of a diode's card: ngspice raises any other to it.
@@ -286,6 +288,29 @@ pub fn inUnits(name: []const u8, version: f64, parameters: []device.Parameter) v
 /// ngspice reads of an element alone.
 pub fn isShaped(name: []const u8) bool {
     for ([_][]const u8{ "diode", "mesa", "hfet1", "hfet2", "juncap200", "diode_cmc", "vdmos" }) |model| if (std.mem.eql(u8, model, name)) return true;
+    return false;
+}
+
+/// What of a card of `parameters` draws `failure` from the model `kind`, as `name=value`, in `arena`: the first that does so alone, else
+/// every one without which the rest does not.
+pub fn culprit(arena: Allocator, gpa: Allocator, kind: device.Kind, parameters: []const device.Parameter, failure: device.CardError) Allocator.Error![]const u8 {
+    for (parameters) |parameter| {
+        if (try refuses(gpa, kind, &.{parameter}, failure)) return arena.print("{s}={e}", .{ parameter.name, parameter.value });
+    }
+    var said: std.ArrayList(u8) = .empty;
+    const others = try arena.dupe(device.Parameter, parameters[@min(1, parameters.len)..]);
+    for (parameters, 0..) |parameter, at| {
+        if (!try refuses(gpa, kind, others, failure)) try said.print(arena, "{s}{s}={e}", .{ if (said.items.len == 0) "" else " beside ", parameter.name, parameter.value });
+        if (at < others.len) others[at] = parameter;
+    }
+    return if (said.items.len > 0) said.items else "no parameter alone, but all together";
+}
+
+// ---- private ----
+
+/// Whether `kind` refuses a card of `parameters` by `failure`.
+fn refuses(gpa: Allocator, kind: device.Kind, parameters: []const device.Parameter, failure: device.CardError) Allocator.Error!bool {
+    gpa.free(device.prepare(gpa, kind, parameters, &.{}) catch |err| return if (err == error.OutOfMemory) error.OutOfMemory else err == failure);
     return false;
 }
 

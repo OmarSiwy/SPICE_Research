@@ -1,7 +1,7 @@
 //! Suite: a module of Verilog-A that the deck brings (`.hdl`), from its source to the answer: what it computes, by closed
 //! forms, in each analysis and on several workers; whose its names are; what is refused, and who is said to refuse; and
 //! what is kept between two uses. The two programs that a first use needs are the build's own (`build.zig`).
-//! Cites: Verilog-AMS LRM 2023, 4.5.4, 4.6.1, 9.10, 9.14, 9.15; docs/DECISIONS.md NL45.
+//! Cites: Verilog-AMS LRM 2023, 4.5.4, 4.6.1, 9.10, 9.14, 9.15; docs/DECISIONS.md NL47.
 //!
 //! Contents: tests only.
 

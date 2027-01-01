@@ -6,13 +6,16 @@
 //! no resistance ties, a floating body or a heat node, starts at zero there and here.
 //! An integral, `idt(x, ic)` of a module, starts at its `ic`: an unknown of its own, whose row says so at rest and nowhere in time.
 //! Which terminal is a node's own is read from the conductances with every volt at zero, where junctions are off, from the terminals inward.
-//! Cites: ngspice 47 `mos1ic.c`, `bjtgetic.c`, `diogetic.c`, `b3soiddgetic.c`; docs/DECISIONS.md DN5.
+//! An operating point's start by its order has the same rule, node by node as the terminals come to stand (`behind`).
+//! Cites: ngspice 47 `mos1ic.c`, `bjtgetic.c`, `diogetic.c`, `b3soiddgetic.c`; docs/DECISIONS.md DN5, ST17.
 //!
 //! Contents:
+//! - `pub const nowhere`: the terminal of an unknown that lies behind none.
 //! - `pub fn ask(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) bool`
 //! - `pub fn seed(circuit: *const Circuit, layout: Layout, stage: *const Stage, x: []f64, asked: bool, begins: []const Begin) void`
 //! - `pub const Begin = struct`: an integral and where it starts.
 //! - `pub fn integrals(arena: Allocator, circuit: *const Circuit, layout: Layout, stage: *Stage, start: []const f64, given: []const bool, pool: *exec.Pool, width: exec.Width, site: Site) Allocator.Error![]const Begin`
+//! - `pub fn behind(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site, terminals: []u32) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -25,18 +28,20 @@ const staged = @import("staged.zig");
 const Circuit = core.circuit.Circuit;
 const Layout = root.Layout;
 const Stage = root.Stage;
-
 const unknowns_max = device.contract.unknowns_max;
 
 /// Entry `at` of the unknowns of all lanes, an integral, starts at `value`.
 pub const Begin = struct { at: usize, value: f64 };
 
+/// The terminal of an unknown that lies behind none.
+pub const nowhere = std.math.maxInt(u32);
+
 const absent = std.math.maxInt(u8);
 /// Under this many siemens a node is tied to nothing: a junction at zero volts, a floating body's or a leak.
 const tie_least = 1e-9;
-/// The share of a node's largest conductance that ties it. A channel at zero volts may conduct more than the resistance
-/// beside it, a junction there conducts far less.
-const tie_share = 1e-3;
+/// The share of a node's widest way to a terminal that ties it. A channel at zero volts may conduct more than the resistance
+/// beside it; a junction there conducts far less, and the tunnelling of a gate to its body a thousandth.
+const tie_share = 1e-2;
 
 /// Evaluates every device for `seed`, with `x` zero throughout, where some have inner nodes; whether some have.
 pub fn ask(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: root.Site) bool {
@@ -120,6 +125,33 @@ pub fn integrals(arena: Allocator, circuit: *const Circuit, layout: Layout, stag
     return list.items;
 }
 
+/// Writes into `terminals`, one per entry of `x`, the unknown of the terminal that each inner node lies behind, `nowhere` for every other unknown.
+/// Evaluates the first device of a batch that has inner nodes, with `x` zero throughout and one lane, and takes for its like the rest of the batch and the
+/// batches after it whose cards are of the same model and merge the same nodes: a start is a guess, and a circuit may have a card a device.
+/// The cells and the previous point of a device evaluated stay as this leaves them.
+pub fn behind(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: root.Site, terminals: []u32) void {
+    assert(stage.lane_count == 1);
+    assert(terminals.len == x.len);
+    @memset(terminals, nowhere);
+    var own: [unknowns_max]u8 = undefined;
+    var asked: ?core.circuit.Batch = null;
+    for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| {
+        if (batch.plane != .iteration or batch.first_internal == .none or batch.instance_count == 0) continue;
+        const is_alike = if (asked) |last| last.kind == batch.kind and last.grounded == batch.grounded and std.mem.eql(u8, last.merges, batch.merges) else false;
+        if (!is_alike) {
+            root.seedInstances(circuit, layout, stage, x, index, 0, 1, pool);
+            root.linearizeInstances(circuit, layout, stage, x, index, 0, 1, pool, width, site);
+            own = terminalsOf(circuit, layout, stage, batch.partOf(0).*);
+            asked = batch;
+        }
+        for (own[batch.terminal_count..], batch.terminal_count..) |terminal, unknown| if (terminal != absent) {
+            const nodes = layout.entries[offsets.first_unknown + unknown * offsets.instance_count ..][0..offsets.instance_count];
+            const outer = layout.entries[offsets.first_unknown + @as(usize, terminal) * offsets.instance_count ..][0..offsets.instance_count];
+            for (nodes, outer) |node, at| terminals[node] = at;
+        };
+    }
+}
+
 // ---- private ----
 
 /// The entry of `node` in a plane of the unknowns, ground's the last.
@@ -147,24 +179,28 @@ fn terminalsOf(circuit: *const Circuit, layout: Layout, stage: *const Stage, par
         const value = stage.cells[(offsets.first_cell + number * offsets.instance_count + part.first) * stage.lane_count];
         for (staged.placesOf(record, output, &buffer)) |place| ties[place.row][place.column.?] += if (place.minus) -value else value;
     };
+    const count = batch.terminal_count + batch.internal_count;
     var own: [unknowns_max]u8 = @splat(absent);
     for (own[0..batch.terminal_count], 0..) |*terminal, unknown| terminal.* = @intCast(unknown);
+    // How wide the widest way from a terminal is: a way is as wide as its weakest tie. A node may have its largest tie to one that is reached through it alone.
+    var widest: [unknowns_max]f64 = @splat(0);
+    @memset(widest[0..batch.terminal_count], std.math.inf(f64));
     // A step a turn, so that a node with a way of its own to a terminal never takes one through a channel.
-    for (0..batch.internal_count) |_| {
+    for (0..2 * @as(usize, batch.internal_count)) |turn| {
         const known = own;
-        for (batch.terminal_count..batch.terminal_count + batch.internal_count) |unknown| {
+        for (batch.terminal_count..count) |unknown| {
             if (known[unknown] != absent or !batch.ownsInternal(@intCast(unknown - batch.terminal_count)) or record.flows >> @intCast(unknown) & 1 != 0) continue;
-            var largest: f64 = 0;
             var best: f64 = 0;
-            for (ties[unknown][0 .. batch.terminal_count + batch.internal_count], 0..) |to, other| {
+            for (ties[unknown][0..count], 0..) |to, other| {
                 if (other == unknown or record.flows >> @intCast(other) & 1 != 0) continue;
                 const tie = @min(@abs(to), @abs(ties[other][unknown]));
-                largest = @max(largest, tie);
+                widest[unknown] = @max(widest[unknown], @min(tie, widest[other]));
                 if (known[other] == absent or tie <= best) continue;
                 best = tie;
                 own[unknown] = known[other];
             }
-            if (best < @max(tie_least, tie_share * largest)) own[unknown] = absent;
+            // Every way has been walked after the first half.
+            if (turn < batch.internal_count or best < @max(tie_least, tie_share * widest[unknown])) own[unknown] = absent;
         }
     }
     return own;

@@ -321,7 +321,7 @@ pub fn sumsCharge(kind: Kind) bool {
 
 /// Whether `batch` stages a charge that only a path gives: Meyer's of the gate, and
 /// that of the MESFETs and HEMTs, capacitances that are no derivative of a charge, added up from accepted
-/// point to accepted point (DECISIONS M6, M20). A periodic analysis walks none, and
+/// point to accepted point (DECISIONS M6, M20). Shooting walks one; the samples of harmonic balance and what stands on them do not, and
 /// an alternating sensitivity leaves the point the device remembers. A card
 /// without what gives its model the charge (`Properties.remembers_by`: an oxide, two capacitances) has none. In doubt it has.
 pub fn chargeOfPath(gpa: Allocator, batch: Batch) Allocator.Error!bool {

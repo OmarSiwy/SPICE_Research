@@ -308,6 +308,8 @@ pub const Cards = struct {
             if (version < 4.6 and std.mem.eql(u8, name, "bsim4va")) try cards.asBefore46(made);
             models.inUnits(name, version, made.parameters);
             if (std.mem.eql(u8, name, "bsim4va")) if (made.unlikeVersion(version)) |what| try evaluator.notes.once(&outline.files, .ignored, card, what);
+            // Its share of the channel's tunnelling is then below zero and huge where the gate is near the threshold (docs/DECISIONS.md M13, ST17).
+            if (std.mem.eql(u8, name, "bsim4va") and (made.worth("igcmod") orelse 0) != 0 and made.worth("pigcd") == null) try evaluator.notes.once(&outline.files, .unsettled, card, "a BSIM4 card whose gate leaks (igcmod) and that gives no 'pigcd' has it from a formula of BSIM4's that fails near the threshold: microamperes to amperes then run from gate to drain, in ngspice too, and a gate may stand at more than one voltage; published cards give 'pigcd=1'");
             if (released and std.mem.eql(u8, name, "bsim3")) made.parameters = try ofRelease(cards, evaluator, &outline.files, card, made.parameters, version);
         } else made.parameters = try passive.heard(evaluator, kind.letter, made.parameters, card);
         if (Reached.behind(evaluator)) |reached| if (made.kind != null) try reached.toModel(from, made, version);
@@ -378,7 +380,7 @@ pub const Cards = struct {
                     }
                     card.model = try cards.trim(gpa, card.model, evaluator);
                     again = true;
-                } else try evaluator.notes.fault(files, .card, card.place, "{s} refuses this element's card: {t}, {s}", .{ device.nameOf(card.model.kind.?), failure, try cards.culprit(gpa, card, failure) });
+                } else try evaluator.notes.fault(files, .card, card.place, "{s} refuses this element's card: {t}, {s}", .{ device.nameOf(card.model.kind.?), failure, try models.culprit(cards.arena, gpa, card.model.kind.?, try std.mem.concat(cards.arena, device.Parameter, &.{ card.geometry, card.model.parameters }), failure) });
             }
             try evaluator.notes.settled();
             if (!again) return;
@@ -501,19 +503,6 @@ pub const Cards = struct {
     /// length, width or both, `lvth0` of `vth0`: a limit of a bin is none.
     fn isBinning(cards: *Cards, gpa: Allocator, kind: device.Kind, name: []const u8) Allocator.Error!bool {
         return name.len > 1 and std.mem.findScalar(u8, "lwp", std.ascii.toLower(name[0])) != null and try cards.has(gpa, kind, name[1..]);
-    }
-
-    /// The parameter that alone draws `failure` from the card's model, as `name=value`; else what is known.
-    fn culprit(cards: *Cards, gpa: Allocator, card: *const Card, failure: anyerror) Allocator.Error![]const u8 {
-        for ([_][]const device.Parameter{ card.geometry, card.model.parameters }) |list| for (list) |parameter| {
-            const words = device.prepare(gpa, card.model.kind.?, &.{parameter}, &.{}) catch |err| {
-                if (err == error.OutOfMemory) return error.OutOfMemory;
-                if (err == failure) return cards.arena.print("{s}={e}", .{ parameter.name, parameter.value });
-                continue;
-            };
-            gpa.free(words);
-        };
-        return "no parameter alone, but all together";
     }
 };
 

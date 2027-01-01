@@ -15,9 +15,6 @@
 //!     - `pub fn own(placer: *Placer, place: Place) Allocator.Error!NodeId`, `pub fn inPath(placer: *Placer, name: []const u8) Allocator.Error![]const u8`
 //!     - `pub fn nameAt(placer: *Placer, place: Place) Allocator.Error![]const u8`
 //!     - `pub fn fault(placer: *Placer, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Allocator.Error!void`
-//! - `pub const Nodes = struct`: the nodes of one call.
-//!     - `pub fn of(nodes: Nodes, at: u32) NodeId`, `pub fn numbered(nodes: Nodes, node: u32) NodeId`
-//!     - `pub fn pair(nodes: Nodes, at: u32) [2]NodeId`
 //! - `pub const Wire = struct`: what stands before a coupled coil.
 //! - `pub fn build(gpa: Allocator, elaborator: *Elaborator) Notes.Error!Built`
 
@@ -33,10 +30,10 @@ const extents_of = @import("extent.zig");
 const line_module = @import("line.zig");
 const models = @import("models.zig");
 const names = @import("reader").names;
+const Nodes = @import("nodes.zig").Nodes;
 const outlines = @import("reader").outline;
 const starts_module = @import("starts.zig");
 const ohms_min = @import("passive.zig").ohms_min;
-const templates = @import("reader").template;
 const Builder = core.circuit.Builder;
 const Circuit = core.circuit.Circuit;
 const Elaborator = elaborate.Elaborator;
@@ -115,6 +112,7 @@ pub const Placer = struct {
     /// The names of the passive elements, where the settings ask for them.
     resistors: std.ArrayList([]const u8) = .empty,
     shares: std.ArrayList(f64) = .empty,
+    alternating: std.ArrayList(core.circuit.Alternating) = .empty,
     grounded: std.ArrayList([]const u8) = .empty,
     coupling: std.ArrayList([]const u8) = .empty,
     /// Per card the names of its elements, and last the coils', the lines' and the shunts'.
@@ -156,6 +154,7 @@ pub const Placer = struct {
         // Asked once a body: for each of a million elements it was 2% of reading them.
         const noted = Reached.behind(&placer.elaborator.evaluator);
         const resistors = template.of('r');
+        const placed = placer.builder.resistors.len();
         for (resistors.node, variant.values[0], resistors.place, 0..) |at, ohms, place, which| {
             const a, const b = nodes.pair(at);
             if (variant.carried[0].len != 0 and try placer.carries(variant.carried[0], which, .{ a, b }, nodes, place)) continue;
@@ -173,6 +172,7 @@ pub const Placer = struct {
                 try placer.shares.append(placer.elaborator.kept, if (variant.shares.len > 0) variant.shares[which] else 1);
             }
         }
+        if (variant.alternating.len > 0) try placer.putAlternating(variant, nodes, placed);
         const capacitors = template.of('c');
         for (capacitors.node, variant.values[1], capacitors.place, 0..) |at, farads, place, which| {
             const a, const b = nodes.pair(at);
@@ -363,6 +363,23 @@ pub const Placer = struct {
         if (half < 0) try placer.turns.append(placer.elaborator.kept, .{ .node = control, .volts = middle + half, .start = start });
     }
 
+    /// Says which resistors of the circuit are those of `variant` with another value for small signals. `put` placed the body's from `first` on, but for those
+    /// between a node and itself and those that a card stands for.
+    fn putAlternating(placer: *Placer, variant: *const Variant, nodes: Nodes, first: u32) Allocator.Error!void {
+        var left = variant.alternating;
+        var placed = first;
+        for (variant.template.of('r').node, variant.values[0], 0..) |at, ohms, which| {
+            if (left.len == 0) return;
+            const share = if (left[0].row == which) left[0].share else null;
+            if (share != null) left = left[1..];
+            const a, const b = nodes.pair(at);
+            const card: elaborate.Placed = if (variant.carried[0].len > 0) variant.carried[0][which] else .{ .card = outlines.none, .parallel = 1 };
+            if (a == b or (card.card != outlines.none and !card.is_beside)) continue;
+            if (share) |of_rest| try placer.alternating.append(placer.elaborator.kept, .{ .resistor = placed, .siemens = 1 / (of_rest * ohms) });
+            placed += 1;
+        }
+    }
+
     /// Puts the card that stands for a resistor or a capacitor, or beside it, where `carried`, which is not empty, has one; whether it stands for it.
     fn carries(placer: *Placer, carried: []const elaborate.Placed, row: usize, ends: [2]NodeId, nodes: Nodes, place: Place) Error!bool {
         if (carried[row].card == outlines.none) return false;
@@ -433,39 +450,6 @@ pub const Placer = struct {
 
     pub fn fault(placer: *Placer, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Allocator.Error!void {
         return placer.elaborator.evaluator.notes.fault(&placer.elaborator.outline.files, code, place, format, arguments);
-    }
-};
-
-/// The nodes of one call as the circuit numbers them.
-pub const Nodes = struct {
-    placer: *const Placer,
-    template: *const templates.Template,
-    ranks: []const u32,
-    first: u32,
-    base: usize,
-
-    /// Node `at` of the template's list.
-    pub inline fn of(nodes: Nodes, at: u32) NodeId {
-        return nodes.numbered(nodes.template.nodes[at]);
-    }
-
-    /// The node that the template numbers `node`.
-    pub inline fn numbered(nodes: Nodes, node: u32) NodeId {
-        if (node < templates.inner_bit) {
-            const rank = if (nodes.ranks.len == 0) node else nodes.ranks[node];
-            // A call may name a node nothing touches; nothing inside asks for it either.
-            return if (rank == outlines.none) core.circuit.ground else .from(nodes.first + rank);
-        }
-        if (node == templates.ground) return core.circuit.ground;
-        if (node & ~(templates.inner_bit - 1) == templates.inner_bit) return nodes.placer.inner.items[node & ~templates.inner_bit];
-        if (node & templates.global_bit != 0) return nodes.placer.globals[node & ~templates.global_bit];
-        const port = nodes.base + (node & ~templates.port_bit);
-        assert(port < nodes.placer.ports.items.len);
-        return nodes.placer.ports.items[port];
-    }
-
-    pub inline fn pair(nodes: Nodes, at: u32) [2]NodeId {
-        return .{ nodes.of(at), nodes.of(at + 1) };
     }
 };
 
@@ -610,6 +594,7 @@ pub fn build(gpa: Allocator, elaborator: *Elaborator) Error!Built {
     var circuit = try builder.finish();
     errdefer circuit.deinit();
     circuit.kelvin = settings.temperature - elaborate.absolute_zero;
+    circuit.alternating = placer.alternating.items;
     const part_of = try arena.alloc(usize, placer.lists.len);
     const devices = try joins.named(kept, &circuit, counts, .{ sizes.coils > 0, sizes.lines > 0, shunt != null }, placer.lists, part_of);
     const card_parts = try kept.alloc(u32, counts.len);

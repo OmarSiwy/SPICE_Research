@@ -5,7 +5,7 @@
 //! What is opened there is run, so the folder and the library have to be the user's own, and nobody else's to write. Each first use works in a
 //! folder of its own and gives its library the last name at the end, so that two at once both end, and no half of one is ever seen.
 //! Nothing of this is asked for by a deck without an `.hdl`.
-//! Cites: docs/MODEL_COMPILER.md; docs/DECISIONS.md NL45; ESpice `docs/using/devices.md` ("Your own Verilog-A").
+//! Cites: docs/MODEL_COMPILER.md; docs/DECISIONS.md NL47; ESpice `docs/using/devices.md` ("Your own Verilog-A").
 //!
 //! Contents:
 //! - `pub const Module = struct`: what a source came to.

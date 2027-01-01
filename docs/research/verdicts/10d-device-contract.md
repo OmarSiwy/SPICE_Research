@@ -322,7 +322,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 | an interpreter in our program | 0.04, 2.0 | VerA | hundreds of times slower |
 
 - **What would improve it.** The second way: nothing changes here but one function, `libraryOf`.
-- **Lesson.** What a compiler leaves out without a word is the danger, not what it refuses: four such things were found by asking for every function of the language one by one, and two more by a stranger's decks (a wire between two terminals, a value inside a module that asks for the time). **Where:** [DECISIONS NL45](../../DECISIONS.md).
+- **Lesson.** What a compiler leaves out without a word is the danger, not what it refuses: four such things were found by asking for every function of the language one by one, and two more by a stranger's decks (a wire between two terminals, a value inside a module that asks for the time). **Where:** [DECISIONS NL47](../../DECISIONS.md).
 
 ### vdmos-ladder The power MOS transistor limited as MOS1 is: DISCARDED
 
