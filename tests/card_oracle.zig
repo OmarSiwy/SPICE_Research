@@ -406,6 +406,9 @@ test "window_solution" {
 test "window_close" {
     try expectSame(kernels.Close, 3, .{});
 }
+test "window_leaps" {
+    try expectSame(kernels.Leaps, 3, .{});
+}
 test "window_sites" {
     try expectSame(kernels.Sites, 4, .{});
 }

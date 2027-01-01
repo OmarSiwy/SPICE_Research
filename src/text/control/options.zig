@@ -88,9 +88,9 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
             asked.settings.names = true;
         },
         // The sources move as in a transient of one period.
-        .pss, .hb, .pac, .hbac, .pnoise, .hbnoise => {
+        .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .ptdnoise, .pxf, .hbxf => {
             asked.settings.moves = true;
-            asked.settings.noise = asked.settings.noise or control.kind == .pnoise or control.kind == .hbnoise;
+            asked.settings.noise = asked.settings.noise or control.kind == .pnoise or control.kind == .hbnoise or control.kind == .ptdnoise;
             asked.settings.names = asked.settings.names or asked.settings.noise;
             const tone = try periodic.toneOf(evaluator, control) orelse return;
             if (asked.settings.clock == null) asked.settings.clock = .{ .step = 1 / (100 * tone), .end = 1 / tone };

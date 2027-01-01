@@ -156,15 +156,15 @@
    "expected": "by the cleanup's first merge (c8a36f95); the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149; whole models by four elements of a card, and kernels of VerA dd5cf04f (ML21), by batch-152; a transient begins a trace of 1e-13 beside its start (T19): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, by batch-153; the clock keeps three things more of a step, what Newton left (T20, T22) and where a step sent to a level missed it (T26): some hundred instructions a step, seen where a step has few thousand, by batch-159"
   },
   "typed.lines": {
-   "instructions": 980890649,
-   "memory": 20.00390625,
-   "faults": 5381,
+   "instructions": 982006748,
+   "memory": 19.6328125,
+   "faults": 5398,
    "counts": {
     "prints": "321a7bce14ae",
     "exit": 0
    },
-   "answers": "e74457f0c40f",
-   "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "cdd431bf3bfd",
+   "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the answers move by at most 8e-13 V: a corner on a line is met to the last digit (SC26), by batch-161"
   },
   "typed.network": {
    "instructions": 1043552965,
@@ -1061,9 +1061,9 @@
    "expected": "by the cleanup's first merge (c8a36f95); the passes of a step in fewer instructions (SC25), the same answers, by batch-123; a library of four kernels more (ML22), some 5 us of a run of half a millisecond, by batch-154; the clock keeps three things more of a step, what Newton left (T20, T22) and where a step sent to a level missed it (T26): some hundred instructions a step, seen where a step has few thousand, by batch-159"
   },
   "lna_sige.op": {
-   "instructions": 1181465,
-   "memory": 16.84375,
-   "faults": 1911,
+   "instructions": 1188133,
+   "memory": 17.890625,
+   "faults": 1897,
    "counts": {
     "unknowns": "36,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1074,7 +1074,7 @@
     "exit": 0
    },
    "answers": "c588925754c3",
-   "expected": "by the cleanup's first merge (c8a36f95); a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149; whole models by four elements of a card, and kernels of VerA dd5cf04f (ML21), by batch-152"
+   "expected": "by the cleanup's first merge (c8a36f95); a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149; whole models by four elements of a card, and kernels of VerA dd5cf04f (ML21), by batch-152; 0.28% of it in merges before this one, the other half by the junctions' emission coefficients that the start reads (T27), by batch-161"
   },
   "ldo_load_step.ac": {
    "instructions": 2735263,

@@ -138,7 +138,7 @@ pub const Turn = struct {
     /// Whether the step was accepted, or taken again, by ngspice's test.
     published: bool,
     rejected: bool,
-    /// Whether it starts over, from the published points and at its own length: it began on guesses, and did not converge at the front.
+    /// Whether it starts over, from the published points and at its own length: it began on guesses, and did not converge at the front, or leapt there (TW15).
     over: bool,
     heard: Known,
     /// Where an accepted or rejected attempt leaves the clock.
