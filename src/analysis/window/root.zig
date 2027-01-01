@@ -98,8 +98,6 @@ pub const Problem = struct {
     start: []const f64,
     /// How far beside it the run begins (`assembly.loosen`).
     trace: f64 = assembly.loosen.trace,
-    /// Whether the caller gave the start, and no operating point stands behind it.
-    given: bool = false,
     /// As `tran.Params.charged`.
     charged: bool = false,
     /// Levels whose crossing by a node is an event of the run (`integrate.watch`).
@@ -352,8 +350,8 @@ fn Window(comptime T: type) type {
             window.floors = try gpa.alloc(f64, n);
             errdefer gpa.free(window.floors);
             for (window.floors, context.system.voltage) |*floor, is_voltage| floor.* = if (is_voltage) context.accuracy.vntol else context.accuracy.abstol;
-            window.given = problem.given;
-            window.room = try gpa.alloc(f64, if (problem.given or !context.circuit.isLinear()) n + nonlinear.balance.roomOf(context) else 0);
+            window.given = problem.lane.given;
+            window.room = try gpa.alloc(f64, if (problem.lane.given or !context.circuit.isLinear()) n + nonlinear.balance.roomOf(context) else 0);
             errdefer gpa.free(window.room);
             window.band = bandOf(&context.circuit.voltage_sources, problem.held_volts);
             window.stride = strideOf(context.circuit, window.band);
@@ -404,7 +402,7 @@ fn Window(comptime T: type) type {
             const point = lane.kept[lane.kept.len - 1];
             // A start given by its nodes does not say where a transistor's own are: the devices at zero volts do.
             @memset(lane.dx, 0);
-            const given = problem.given and assembly.seed_inner.ask(context.circuit, context.layout, &lane.stage, lane.dx, context.pool, context.width, context.site);
+            const given = problem.lane.given and assembly.seed_inner.ask(context.circuit, context.layout, &lane.stage, lane.dx, context.pool, context.width, context.site);
             @memcpy(lane.dx[0..n], problem.start);
             if (given) assembly.seed_inner.seed(context.circuit, context.layout, &lane.stage, lane.dx);
             try assembly.loosen.loosen(window.gpa, context.circuit, context.layout, &lane.stage, lane.dx, &.{problem.trace}, point.x, context.pool, context.width, context.site);

@@ -50,7 +50,7 @@ const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
 const tight: core.Accuracy = .{ .reltol = 1e-9, .vntol = 1e-12, .abstol = 1e-15 };
 
 /// The gate source of the shared example: the second voltage source.
-const gate_source: ac.SourceId = .from(1);
+const gate_source: core.Handle("voltage_source") = .from(1);
 
 /// The shared example's unknowns in the collection's reduced order `x = [v_d, v_e, v_o]`.
 const reduced = [_]usize{ Nodes.d.index(), Nodes.e.index(), Nodes.out.index() };
@@ -104,7 +104,7 @@ fn acQueries(arena: Allocator, sweeps: []const ac.Params) ![]core.Query {
 
 /// A one-point sweep at `hertz`.
 fn at(hertz: f64) ac.Params {
-    return .{ .source = gate_source, .sweep = .{ .scale = .linear, .points = 1, .start = hertz, .stop = hertz } };
+    return .{ .drives = &.{.{ .source = gate_source }}, .sweep = .{ .scale = .linear, .points = 1, .start = hertz, .stop = hertz } };
 }
 
 /// A source of `volts` over `ohms` in series, the last one to ground; node `k` lies between the resistors `k - 1` and `k`.
@@ -198,13 +198,13 @@ fn expectEachAlone(ladder: bool) !void {
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     const source: @TypeOf(gate_source) = if (ladder) .from(0) else gate_source;
-    const sweep: ac.Params = .{ .source = source, .sweep = .{ .scale = .linear, .points = 13, .start = 1e3, .stop = 25e3 } };
+    const sweep: ac.Params = .{ .drives = &.{.{ .source = source }}, .sweep = .{ .scale = .linear, .points = 13, .start = 1e3, .stop = 25e3 } };
     var single: exec.Pool = try .init(gpa, testing.io, 1);
     defer single.deinit(gpa);
     var alone: [13]core.Result = undefined;
     for (&alone, 0..) |*result, point| {
         var one = [_]ac.Params{at(sweep.sweep.frequency(@intCast(point)))};
-        one[0].source = source;
+        one[0].drives = sweep.drives;
         const report = try session(gpa, arena, &single, &circuit, try acQueries(arena, &one), .{ .op = &.{.{}}, .ac = &one }, .{ .lane_width = .w1 });
         result.* = report.results[0];
     }
@@ -281,7 +281,7 @@ test "an AC decade sweep follows the closed form's magnitude and phase across th
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const sweeps = [_]ac.Params{.{ .source = gate_source, .sweep = .{ .scale = .decade, .points = 20, .start = 10, .stop = 1e6 } }};
+    const sweeps = [_]ac.Params{.{ .drives = &.{.{ .source = gate_source }}, .sweep = .{ .scale = .decade, .points = 20, .start = 10, .stop = 1e6 } }};
     const report = try session(gpa, arena, &pool, &circuit, try acQueries(arena, &sweeps), .{ .op = &.{.{}}, .ac = &sweeps }, .{});
     try testing.expectEqual(sched.Status.complete, report.statuses[0]);
     const result = report.results[0];
@@ -310,7 +310,7 @@ test "the gain peaks at the collection's frequency and height" {
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const sweeps = [_]ac.Params{.{ .source = gate_source, .sweep = .{ .scale = .linear, .points = 20001, .start = 5e3, .stop = 25e3 } }};
+    const sweeps = [_]ac.Params{.{ .drives = &.{.{ .source = gate_source }}, .sweep = .{ .scale = .linear, .points = 20001, .start = 5e3, .stop = 25e3 } }};
     const report = try session(gpa, arena, &pool, &circuit, try acQueries(arena, &sweeps), .{ .op = &.{.{}}, .ac = &sweeps }, .{});
     const result = report.results[0];
     var best: usize = 0;
@@ -806,7 +806,7 @@ test "AC sensitivities of v_o follow the central difference of the operating poi
         for ([_]f64{ 1 + 1e-4, 1 - 1e-4 }, &sides) |factor, *side| {
             var moved = if (case.scaled == null) try linearShared(gpa, 5 * factor, null, 1) else try linearShared(gpa, 5, case.scaled, factor);
             defer moved.deinit();
-            const sweeps = [_]ac.Params{.{ .source = gate_source, .sweep = sweep }};
+            const sweeps = [_]ac.Params{.{ .drives = &.{.{ .source = gate_source }}, .sweep = sweep }};
             const response = try session(gpa, arena, &pool, &moved, try acQueries(arena, &sweeps), .{ .op = &.{.{}}, .ac = &sweeps }, .{});
             side.* = response.results[0];
         }
@@ -843,7 +843,7 @@ test "the poles and zeros of a five-stage amplifier rebuild its AC response, and
         var circuit = try stages_of.amplifier(gpa, bridged);
         defer circuit.deinit();
         const out: core.UnknownId = .from(1 + stages_of.count);
-        const sweeps = [_]ac.Params{.{ .source = .from(1), .sweep = .{ .points = 3, .start = 1e6, .stop = 1e12 } }};
+        const sweeps = [_]ac.Params{.{ .drives = &.{.{ .source = .from(1) }}, .sweep = .{ .points = 3, .start = 1e6, .stop = 1e12 } }};
         const queries = [_]core.Query{
             .{ .analysis = run.tagOf("ac"), .params = 0 },
             .{ .analysis = run.tagOf("pz"), .params = 0 },

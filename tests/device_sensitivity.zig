@@ -150,7 +150,7 @@ fn outputOf(gpa: Allocator, arena: Allocator, circuit: *const Circuit, output: u
         try testing.expectEqual(sched.Status.complete, report.statuses[0]);
         return arena.dupe(Complex, &.{.init(report.results[0].data[output], 0)});
     }
-    const report = try session(gpa, arena, circuit, "ac", @as(ac.Params, .{ .source = .from(1), .sweep = sweep.? }));
+    const report = try session(gpa, arena, circuit, "ac", @as(ac.Params, .{ .drives = &.{.{ .source = .from(1) }}, .sweep = sweep.? }));
     try testing.expectEqual(sched.Status.complete, report.statuses[0]);
     const result = report.results[0];
     const out = try arena.alloc(Complex, result.npoints);

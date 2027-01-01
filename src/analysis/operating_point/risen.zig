@@ -1,12 +1,13 @@
-//! The state that a thyristor of two transistors is in when its supply has come up and nobody has triggered it: a batch whose lanes have their points in; a lane
-//! on which such a pair conducts at the point that source stepping reaches from zero, where that is another, out. Two bipolars of which each
-//! collector feeds the other's base hold each other open once they conduct and stay shut until something makes them. Both are operating points, with one between them
-//! that holds for no time. Plain Newton begins with every junction at its edge and finds the pair on. A supply that rises from nothing leaves it off, and so
-//! do its sources stepped in Newton's place, for each solve begins at the one before.
+//! Where a supply that comes up from nothing leaves a circuit of bipolars: a batch whose lanes have their points in; a lane whose point lies between two states,
+//! or on which two transistors conduct that hold each other on, at the point that source stepping reaches from zero, where that is another and lies between none,
+//! out. Newton comes as readily to the point between the two states of a trigger or a latch, which holds for no time, as to one of them. And two bipolars of which
+//! each collector feeds the other's base hold each other open once they conduct and stay shut until something makes them: plain Newton may find them on. A supply
+//! that rises from nothing leaves a trigger in one state and such a pair off, and so do its sources stepped in Newton's place, for each solve begins at the one before.
 //! A pair is told by the point: one transistor with its base over its emitter as an npn's is, one with its base under it, each collector on the other's base or
 //! one resistor from it. Not where another transistor lies on such a base with its own base and collector joined: that is a mirror, and the pair the loop of a
-//! current reference, which its maker wants on. Nor where the deck names one of their nodes, by a `.nodeset` or an `.ic`.
-//! Cites: ngspice 47 `cktop.c` (`gillespie_src`, through `continuation.zig`); docs/DECISIONS.md C25.
+//! current reference, which its maker wants on. Nor where the deck names one of their nodes, by a `.nodeset` or an `.ic`. A point between two states stays, and is
+//! told, where the stepped sources leave every bipolar shut: a reference that has not started.
+//! Cites: ngspice 47 `cktop.c` (`gillespie_src`, through `continuation.zig`); docs/DECISIONS.md C15, C25 and C26.
 //!
 //! Contents:
 //! - `pub fn settle(comptime T: type, gpa: Allocator, context: anytype, batch: anytype) Allocator.Error!void`
@@ -33,9 +34,9 @@ const Transistor = struct { collector: u32, base: u32 };
 /// No node, edge or transistor.
 const none = std.math.maxInt(u32);
 
-/// Solves every lane of `batch` (`operating_point.Batch`) on whose point such a pair conducts once more, from zero by source stepping alone, and gives it that
-/// point where it is another state and no cell of it stands between two. Nothing is allocated for a circuit without bipolars. Errors: `OutOfMemory`. Asserts
-/// that no lane runs.
+/// Solves every lane of `batch` (`operating_point.Batch`) whose point lies between two states, or has such a pair on, once more, from zero by source stepping
+/// alone through points that lie between no two states, and gives it the last of them where it is another. Nothing is allocated for a circuit without bipolars.
+/// Errors: `OutOfMemory`. Asserts that no lane runs.
 pub fn settle(comptime T: type, gpa: Allocator, context: anytype, batch: anytype) Allocator.Error!void {
     assert(!batch.state.running());
     const circuit = context.circuit;
@@ -44,9 +45,14 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, batch: anytype
     } else return;
     const lanes = batch.lane_count;
     for (0..lanes) |lane| {
-        if (batch.state.verdicts[lane] != .converged or !try isLatched(gpa, circuit, batch, lane)) continue;
+        const record = &batch.ladder.records[lane];
+        if (batch.state.verdicts[lane] != .converged) continue;
+        const latched = try isLatched(gpa, circuit, batch, lane);
+        if (!latched and record.undecided.cells == 0) continue;
         var alone = try heeded.loneOf(gpa, context, batch, lane);
         defer alone.deinit(gpa);
+        // A raise that is so large that Newton comes to a point between two states is taken again, smaller.
+        alone.follows = true;
         @memset(alone.x, 0);
         alone.stampStepSize(context);
         alone.ladder.copyLane(0, &batch.ladder, lane);
@@ -55,15 +61,14 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, batch: anytype
         assembly.seedLimits(circuit, context.layout, &alone.stage, alone.x, context.pool);
         while (alone.state.running()) try alone.iterate(gpa, context);
         if (alone.state.verdicts[0] == .converged and alone.loops.len > 0) try late.goRound(T, gpa, context, &alone, 0);
-        const record = &batch.ladder.records[lane];
-        if (alone.state.verdicts[0] == .converged) try alone.judge(gpa, context, 0);
-        const tried = alone.ladder.records[0];
-        // A pair that is off now has a base that went from where it conducted.
-        const is_other = tried.undecided.cells == 0 and alone.state.verdicts[0] == .converged and for (0..circuit.nodeCount()) |node| {
+        // A node that no direct current reaches has its volts from a rounding there. A pair that is off now has a base that went from where it conducted.
+        // And what was no pair has not started where none of its transistors conducts: a reference, which its maker wants on.
+        const holds = alone.state.verdicts[0] == .converged and !alone.numeric.isRounded(0);
+        const is_other = holds and if (latched) for (0..circuit.nodeCount()) |node| {
             if (@abs(batch.x[laneIndex(node, lane, lanes)] - alone.x[node]) > conducts) break true;
-        } else false;
+        } else false else isOn(circuit, &alone);
         if (!is_other) {
-            record.iterations.getPtr(.source).* += @intCast(tried.total());
+            record.iterations.getPtr(.source).* += @intCast(alone.ladder.records[0].total());
             continue;
         }
         alone.ladder.records[0].iterations.getPtr(.plain).* += @intCast(record.total());
@@ -74,6 +79,16 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, batch: anytype
 }
 
 // ---- private ----
+
+/// Whether a transistor conducts at the point of the one lane of `alone`.
+fn isOn(circuit: *const Circuit, alone: anytype) bool {
+    return for (circuit.batches) |given| {
+        if (!device.propertiesOf(device.kindOf(given)).bipolar) continue;
+        for (given.terminal(1), given.terminal(2)) |base, emitter| {
+            if (@abs(voltsOf(alone, base, 0) - voltsOf(alone, emitter, 0)) > conducts) return true;
+        }
+    } else false;
+}
 
 /// Whether a pair of transistors conducts at the point of `lane` that holds itself on, by the head of this file.
 fn isLatched(gpa: Allocator, circuit: *const Circuit, batch: anytype, lane: usize) Allocator.Error!bool {

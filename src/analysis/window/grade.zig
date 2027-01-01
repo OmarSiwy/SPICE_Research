@@ -60,7 +60,7 @@ pub fn boundsOf(window: anytype, context: anytype, turn: *const Turn, rates: ?[2
     const tested = window.track.lane.kind.tested(context.accuracy);
     policy.bounds(method, &.{attempt.order}, history, tested, &bound, context.pool, context.width);
     var promoted = bound;
-    if (attempt.order == 1) policy.bounds(method, &.{2}, history, tested, &promoted, context.pool, context.width);
+    if (attempt.order < method.order()) policy.bounds(method, &.{2}, history, tested, &promoted, context.pool, context.width);
     return .{ .bound = bound[0], .promoted = promoted[0] };
 }
 

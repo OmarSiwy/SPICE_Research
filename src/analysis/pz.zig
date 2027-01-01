@@ -1,9 +1,9 @@
 //! Pole-zero analysis: a circuit, one parameter row per lane (an operating
-//! point, an input source and an output unknown) and the accuracy options
+//! point, an input, a source or a current between two nodes, and an output unknown) and the accuracy options
 //! in; per lane the poles of the linearised circuit and the zeros of the
-//! transfer function from the source to the output out. Poles are the
-//! finite `s` with `det(G + sC) = 0`; zeros those of the pencil bordered
-//! by the source's branch and the output, `[G + sC, -e_b; e_out^T, 0]`,
+//! transfer function from the input to the output out, or one of the two. Poles are the
+//! finite `s` with `det(G + sC) = 0`, in which no input has a say; zeros those of the pencil bordered
+//! by the input's rows and the output, `[G + sC, -b; e_out^T, 0]`,
 //! where the input is free and the output held at zero. Both are solved
 //! block by block of the pencil, a small block dense and a large one by a
 //! sparse factor (`eigen.pencil`). Every root is given, of any
@@ -11,7 +11,7 @@
 //! nearest `Params.around`, and its result's name says so, as it does where
 //! the determinant counts a root that was not found. The infinite eigenvalues a singular `C` leaves (the algebraic
 //! rows) are eliminated, and a root that may be rounding's is named (docs/DECISIONS.md SS15). The batch's spine: its lanes gathered (`schedule`); `G` and `C`
-//! at the operating points (`evaluate`, `stamp_linear`, `assemble`); both
+//! at the operating points (`evaluate`, `stamp_linear`, `assemble`); the
 //! pencils solved (`factor`); the rows (`output`).
 //! Cites: circuit-sim-by-hand `analyses/04-ac-polezero-sparameters.md`
 //! section 2 (poles of `(G, C)`, the infinite ones discarded, QZ rather
@@ -23,6 +23,7 @@
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const Context`: what one lane batch runs on (`small_signal`).
+//! - `pub const Wants = enum`: which roots are asked for.
 //! - `pub const Params = struct`: one pole-zero analysis.
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
 //! - `pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
@@ -61,14 +62,20 @@ pub const SourceId = core.Handle("voltage_source");
 /// What one lane batch runs on.
 pub const Context = small_signal.Context;
 
-/// One pole-zero analysis.
+/// Which roots are asked for; the others are not searched.
+pub const Wants = enum { both, poles, zeros };
+
+/// One pole-zero analysis. Poles alone are the circuit's, and need neither input nor output.
 pub const Params = struct {
     /// The row of the session's `op` table it linearises at.
     operating_point: u32 = 0,
-    /// The input source of the transfer function whose zeros are asked for.
-    source: SourceId,
+    wants: Wants = .both,
+    /// The input source of the transfer function whose zeros are asked for; `.none` where the input is a current.
+    source: SourceId = .none,
+    /// The node that such a current enters and the one it leaves; `.none` for ground.
+    current: [2]core.UnknownId = @splat(.none),
     /// Its output: a node voltage or a branch current.
-    output: core.UnknownId,
+    output: core.UnknownId = .none,
     /// The node its volts are measured against; `.none` for ground.
     against: core.UnknownId = .none,
     /// How many poles and how many zeros are given, a conjugate pair never
@@ -126,8 +133,9 @@ pub fn run(
     const solved = probe.begin(site.io, site.ledger);
     for (lanes.rows, 0..) |session_row, lane| {
         const row = table[lanes.parameterRow(lane)];
-        assert(row.output.index() < n);
-        assert(row.source.index() < system.source_rows.len);
+        assert(row.wants == .poles or row.output.index() < n);
+        assert(row.source == .none or row.source.index() < system.source_rows.len);
+        assert(row.wants == .poles or row.source != .none or row.current[0] != row.current[1]);
         outcome.iterations[session_row.index()] = 0;
         outcome.converged[session_row.index()] = try rootsOf(T, gpa, context, &linearized, lane, count, row, &outcome.waveforms[session_row.index()].points);
     }
@@ -137,7 +145,7 @@ pub fn run(
 
 /// The result of one pole-zero analysis: one complex point holding
 /// `pole(1)`, `pole(2)`, ... then `zero(1)`, ..., as ngspice names them;
-/// no point when it found neither, under one column named `pole(1)`, since
+/// no point when it found neither, under one column named `pole(1)`, or `zero(1)` where zeros alone were asked for, since
 /// a table without a column is none. The plot's name tells the ones that rounding may have made, and why poles or zeros were not found. Copies the roots into `arena`.
 /// Asserts the counts `run` wrote.
 pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result {
@@ -152,7 +160,7 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
         if (params.nearest == null and own.counted == own.given) try missed.print(arena, " ({d} {s} are given and counted, but the determinant has some elsewhere", .{ own.given, what }) else if (params.nearest == null and own.counted >= 0) try missed.print(arena, " ({d} {s} are given and {d} are counted: they differ", .{ own.given, what, own.counted }) else try missed.print(arena, " (the {s} may not be all", .{what});
         try missed.print(arena, " between {e:.0} and {e:.0} rad/s)", .{ own.least, own.most });
     }
-    if (poles + zeros == 0) return .{ .plotname = try std.mem.concat(arena, u8, &.{ "Pole-Zero Analysis", missed.items }), .varnames = &.{"pole(1)"}, .is_complex = true, .npoints = 0, .data = &.{} };
+    if (poles + zeros == 0) return .{ .plotname = try std.mem.concat(arena, u8, &.{ "Pole-Zero Analysis", missed.items }), .varnames = if (params.wants == .zeros) &.{"zero(1)"} else &.{"pole(1)"}, .is_complex = true, .npoints = 0, .data = &.{} };
     _ = circuit;
     assert(points.len == head + 3 * (poles + zeros));
     const varnames = try arena.alloc([]const u8, poles + zeros);
@@ -171,29 +179,40 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
     if (doubted > doubted_max) try doubts.print(arena, " and {d} more", .{doubted - doubted_max});
     if (doubts.items.len > 0) try doubts.append(arena, ')');
     try doubts.appendSlice(arena, missed.items);
-    const plotname = if (params.nearest == null) try std.fmt.allocPrint(arena, "Pole-Zero Analysis{s}", .{doubts.items}) else try std.fmt.allocPrint(arena, "Pole-Zero Analysis (the {d} poles and {d} zeros nearest {d} rad/s){s}", .{ poles, zeros, params.around, doubts.items });
+    const plotname = if (params.nearest == null) try std.fmt.allocPrint(arena, "Pole-Zero Analysis{s}", .{doubts.items}) else switch (params.wants) {
+        .both => try std.fmt.allocPrint(arena, "Pole-Zero Analysis (the {d} poles and {d} zeros nearest {d} rad/s){s}", .{ poles, zeros, params.around, doubts.items }),
+        else => |kind| try std.fmt.allocPrint(arena, "Pole-Zero Analysis (the {d} {t} nearest {d} rad/s){s}", .{ poles + zeros, kind, params.around, doubts.items }),
+    };
     return .{ .plotname = plotname, .varnames = varnames, .is_complex = true, .npoints = 1, .data = data };
 }
 
 // ---- private ----
 
-/// The poles and the zeros of lane `lane`, all or those nearest
-/// `row.around`, appended to `points` as `run` writes them; whether both were found.
-/// Small or large, one way: `eigen.pencil` cuts both pencils into blocks and hands each to the solver its size asks for.
+/// The roots that `row` wants of lane `lane`, all or those nearest
+/// `row.around`, appended to `points` as `run` writes them; whether they were found.
+/// Small or large, one way: `eigen.pencil` cuts the pencils into blocks and hands each to the solver its size asks for.
 fn rootsOf(comptime T: type, gpa: Allocator, context: Context(T), linearized: *const small_signal.Linearized(T), lane: usize, count: usize, row: Params, points: *std.ArrayList(f64)) Allocator.Error!bool {
     var memory: std.heap.ArenaAllocator = .init(gpa);
     defer memory.deinit();
-    var pencils: [2]pencil.Pencil = undefined;
-    for (&pencils, [_]bool{ false, true }) |*into, bordered| into.* = try pencilOf(T, memory.allocator(), context, linearized, lane, count, row, bordered);
-    var found: [2]pencil.Error!pencil.Found = undefined;
-    try pencil.nearest(gpa, &pencils, .{ .wanted = @max(row.nearest orelse std.math.maxInt(u32), 1), .around = row.around, .pivoting = .of(context.accuracy) }, context.pool, context.width, &found);
+    const kinds: []const bool = switch (row.wants) {
+        .both => &.{ false, true },
+        .poles => &.{false},
+        .zeros => &.{true},
+    };
+    var both: [2]pencil.Pencil = undefined;
+    const pencils = both[0..kinds.len];
+    for (pencils, kinds) |*into, bordered| into.* = try pencilOf(T, memory.allocator(), context, linearized, lane, count, row, bordered);
+    var results: [2]pencil.Error!pencil.Found = undefined;
+    const found = results[0..kinds.len];
+    try pencil.nearest(gpa, pencils, .{ .wanted = @max(row.nearest orelse std.math.maxInt(u32), 1), .around = row.around, .pivoting = .of(context.accuracy) }, context.pool, context.width, found);
     defer for (found) |one| if (one) |seen| gpa.free(seen.roots) else |_| {};
     const first = points.items.len;
     try points.appendNTimes(gpa, 0, head);
     var heads: [2]Head = @splat(.{});
     defer points.items[first..][0..head].* = @as(*const [head]f64, @ptrCast(&heads)).*;
     var some = true;
-    for (found, 0..) |one, which| {
+    for (found, kinds) |one, bordered| {
+        const which = @intFromBool(bordered);
         const seen = one catch |err| switch (err) {
             error.OutOfMemory => return error.OutOfMemory,
             error.SingularPencil, error.NoConvergence => {
@@ -223,11 +242,11 @@ fn pencilOf(comptime T: type, arena: Allocator, context: Context(T), linearized:
     const slots = conductance.slotCount();
     // The pencil bordered by the free input and the output held at zero; the poles' is what stands before the border.
     const starts = try arena.alloc(u32, n + 2);
-    const rows = try arena.alloc(u32, slots + 3);
-    const values = try arena.alloc(f64, 2 * (@as(usize, slots) + 3));
-    assert(row.against != row.output);
-    const a = values[0 .. slots + 3];
-    const b = values[slots + 3 ..];
+    const rows = try arena.alloc(u32, slots + 4);
+    const values = try arena.alloc(f64, 2 * (@as(usize, slots) + 4));
+    assert(!bordered or row.against != row.output);
+    const a = values[0 .. slots + 4];
+    const b = values[slots + 4 ..];
     @memset(b, 0);
     var entry: u32 = 0;
     for (0..n) |column| {
@@ -254,9 +273,20 @@ fn pencilOf(comptime T: type, arena: Allocator, context: Context(T), linearized:
         b[slot + shift] = linearized.capacitance()[laneIndex(own, lane, count)];
     }
     if (bordered) {
-        rows[entry] = @intCast(system.source_rows[row.source.index()]);
-        a[entry] = -1;
-        entry += 1;
+        if (row.source != .none) {
+            rows[entry] = @intCast(system.source_rows[row.source.index()]);
+            a[entry] = -1;
+            entry += 1;
+        } else {
+            // By rows, ascending, as every column. Which way round the current goes moves no root.
+            const ends = row.current;
+            for (if (@backingInt(ends[0]) < @backingInt(ends[1])) ends else .{ ends[1], ends[0] }, [_]f64{ -1, 1 }) |end, sign| {
+                if (end == .none) continue;
+                rows[entry] = @intCast(end.index());
+                a[entry] = sign;
+                entry += 1;
+            }
+        }
         starts[n + 1] = entry;
     }
     const size: usize = @as(usize, n) + @intFromBool(bordered);

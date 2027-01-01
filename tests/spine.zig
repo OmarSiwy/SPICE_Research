@@ -287,7 +287,7 @@ test "a pin that nothing can meet refuses its batch, and the rows it stood for p
     const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
         .circuit = &circuit,
         .queries = &.{ .{ .analysis = run.tagOf("op"), .params = 0 }, .{ .analysis = run.tagOf("ac"), .params = 0 } },
-        .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .source = .from(1), .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } }} },
+        .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .drives = &.{.{ .source = .from(1) }}, .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } }} },
         .machine = &machine,
         .overrides = .{ .threads = 0 },
     });
@@ -433,8 +433,8 @@ test "a row whose prerequisite failed is cancelled: it evaluates nothing and pub
 }
 
 test "what walks no path is refused Meyer's gate charge with its model's name, a card without an oxide and the other analyses are not" {
-    // Oracle: DECISIONS M6: such a charge is a sum along a transient's path, which a
-    // periodic steady state and an alternating sensitivity do not walk; `mos1load.c` has
+    // Oracle: DECISIONS M6: such a charge is a sum along a transient's path, which a balance of
+    // harmonics and an alternating sensitivity do not walk, and shooting does; `mos1load.c` has
     // none where `tox` is not given.
     const gpa = testing.allocator;
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
@@ -457,7 +457,7 @@ test "what walks no path is refused Meyer's gate charge with its model's name, a
         try transistor.instance(&b, &.{ drain, gate, core.circuit.ground, core.circuit.ground }, &.{});
         var circuit = try b.finish();
         defer circuit.deinit();
-        inline for (.{ "op", "sens", "sens", "ac", "noise", "tran", "pss" }, .{ 0, 0, 1, 0, 0, 0, 0 }) |name, row| {
+        inline for (.{ "op", "sens", "sens", "ac", "noise", "tran", "pss", "pss" }, .{ 0, 0, 1, 0, 0, 0, 0, 1 }) |name, row| {
             var ledger: probe.Ledger = try .init(gpa, 1, 2);
             defer ledger.deinit(gpa);
             const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
@@ -466,15 +466,16 @@ test "what walks no path is refused Meyer's gate charge with its model's name, a
                 .parameters = .{
                     .op = &.{.{}},
                     .sens = &.{ .{ .output = .from(2) }, .{ .output = .from(2), .alternating = .{ .source = .from(1), .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } } } },
-                    .ac = &.{.{ .source = .from(1), .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } }},
+                    .ac = &.{.{ .drives = &.{.{ .source = .from(1) }}, .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } }},
                     .noise = &.{.{ .output = .from(0), .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } }},
                     .tran = &.{.{ .end = 1e-9, .print_step = 1e-10 }},
-                    .pss = &.{.{ .period = 1e-9 }},
+                    .pss = &.{ .{ .period = 1e-9 }, .{ .period = 1e-9 } },
                 },
+                .overrides = .{ .steady = if (std.mem.eql(u8, name, "pss") and row == 1) .harmonic_balance else null },
                 .machine = &machine,
             });
             errdefer std.debug.print("{s}, row {d}, {d} parameters of an oxide\n", .{ name, row, oxide.len });
-            const refused = oxide.len > 0 and (row == 1 or std.mem.eql(u8, name, "pss"));
+            const refused = oxide.len > 0 and row == 1;
             try testing.expectEqual(if (refused) run.Refusal{ .charge = .mos1 } else null, report.refusals[0]);
             if (refused) try testing.expectEqual(sched.Status.failed, report.statuses[0]);
         }
@@ -501,7 +502,7 @@ test "every analysis that was refused publishes its columns and no point, and th
         .sens = &.{.{ .output = output_unknown }},
         .noise = &.{.{ .output = output_unknown, .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } }},
         .sp = &.{.{ .ports = .{ .from(0), .from(1) }, .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } }},
-        .ac = &.{.{ .source = .from(1), .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } }},
+        .ac = &.{.{ .drives = &.{.{ .source = .from(1) }}, .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } }},
         .pz = &.{.{ .output = output_unknown, .source = .from(1) }},
         .pss = &.{.{ .period = 1e-6 }},
     };

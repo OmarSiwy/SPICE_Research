@@ -663,3 +663,5 @@ sh-felt	closed, measured: 1.1 to 1.9 times the work at equal error	closed, argue
 sh-swing	closed, measured: nothing	closed with it: the same steps
 sh-leave	closed, measured: nothing saved, and steps sent too far down	closed, argued: in a window a step has been iterated several times before it is judged
 sh-again	closed, measured: nothing	closed with it: the same steps
+shoot-again	built	a chain of steps, as shooting is: a processor's
+hb-parts	built	built with the balance: a part is a balance, and the parts a chain

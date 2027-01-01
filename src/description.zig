@@ -213,7 +213,7 @@ pub fn sessionOf(arena: Allocator, circuit: *const Circuit, parsed: Description,
             break :tag run.tagOf("dc");
         },
         .ac => |row| tag: {
-            parameters.ac = try arena.dupe(@typeInfo(@TypeOf(parameters.ac)).pointer.child, &.{.{ .source = .from(row.source), .sweep = .{ .scale = .decade_to_stop, .points = row.per_decade, .start = row.start, .stop = row.stop } }});
+            parameters.ac = try arena.dupe(@typeInfo(@TypeOf(parameters.ac)).pointer.child, &.{.{ .drives = try arena.dupe(std.meta.Child(@FieldType(@TypeOf(parameters.ac[0]), "drives")), &.{.{ .source = .from(row.source) }}), .sweep = .{ .scale = .decade_to_stop, .points = row.per_decade, .start = row.start, .stop = row.stop } }});
             break :tag run.tagOf("ac");
         },
     };

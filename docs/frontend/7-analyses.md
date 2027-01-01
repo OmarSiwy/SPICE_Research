@@ -5,6 +5,7 @@ A deck may ask for as many as it likes. They run in the order of the cards, each
 | Card | Asks |
 |---|---|
 | `.op` | the operating point |
+| `.op 1n 5n` | the state at these moments of the `.tran` |
 | `.dc v1 0 1.8 10m` | the operating point at every value of a sweep |
 | `.ac dec 20 1 1g` | the response to small signals |
 | `.tran 10p 10n` | the waveforms over time |
@@ -45,7 +46,13 @@ If no operating point is found, tell the solver where you expect one:
 
 A nodeset only starts the search there. It cannot change the answer of a circuit that has one, but it chooses between the two of a latch.
 
+**At moments of a transient.** `.op 1n 5n` gives the state of the deck's `.tran` at 1 ns and at 5 ns, each as a plot of one point, `Operating Point (time=1e-9)`. Nothing is solved for it: it is the wave between its two nearest points, as `.meas tran x find v(out) at=1n` reads it.
+
 A latch has a third answer, halfway between its states, where any push makes it fall. ngspice gives it without a word; here a warning counts such cells and names a node of one, and a `.nodeset` or `.ic` chooses. A `.nodeset` counts however the point was found (ngspice forgets it once it has to step `gmin`); where the circuit does not keep it a warning names the node. In large FinFET designs it also saves time: where every latch has a node with a `.nodeset` or an `.ic`, the operating point is found stage by stage and not by stepping `gmin`. An `.ic` holds a node until a transient begins. A latch built of ideal sources by formula is not seen.
+
+A trigger or a latch of bipolars is mostly told in the state that it is left in when all sources rise together from zero, and two halves that are equal, between which nothing decides, in the third. If its input is there before its supply it may stand in the other state; ngspice's `.op` often tells the point between. `.nodeset v(a)=5 v(b)=0`, both sides of it, chooses.
+
+An operating point does not say whether a current or voltage reference starts. One without a start-up circuit may have a dead state beside its own, as Brokaw's band gap has, and here as in ngspice you are told it alive, though its supply may leave it dead. Ask with a supply that rises, `vcc vcc 0 pwl(0 0 10m 5)` and `.tran 20u 20m`. To look for the dead state itself, name the output at 0, the node that drives it at 0 and the mirror's gate or base at the supply, `.nodeset v(out)=0 v(drive)=0 v(mirror)=5`; if you are still told it alive, no dead operating point was found.
 
 Two transistors that hold each other on, an SCR made of an npn and a pnp, have two states as well, and here the program chooses: you are told off, which is where a supply that rises leaves them, unless something at rest feeds the gate. ngspice tells on, off or a point between, as its search ends. A `.nodeset` on one of the two bases chooses on, `.nodeset v(g)=0.7`. Seen are bipolars of which each collector is at the other's base, or behind one resistor; not a pair of MOS transistors, and not the loop of a current reference, two mirrors on each other, which is told on.
 
@@ -83,7 +90,7 @@ least               =  -1.994200e-03 at=  1.800000e+00
 
 ## .ac
 
-`.ac dec 20 1 1g`: 20 points a decade from 1 Hz to 1 GHz. `oct` counts by octaves, and `lin 100 1k 2k` spreads 100 points evenly. At least one source needs an `ac` value: without one every answer is zero, and a warning says so. The circuit is taken as linear around its operating point, so `ac 1` is a convenience, not a voltage that could be too large: `v(out)` is then the gain.
+`.ac dec 20 1 1g`: 20 points a decade from 1 Hz to 1 GHz. `oct` counts by octaves, and `lin 100 1k 2k` spreads 100 points evenly. Several sources may have one, each with its phase (`ac 1 180`): they act together, at the price of one. At least one source needs an `ac` value: without one every answer is zero, and a warning says so. The circuit is taken as linear around its operating point, so `ac 1` is a convenience, not a voltage that could be too large: `v(out)` is then the gain.
 
 Results are complex. In `.meas`, `vm(x)` is the magnitude, `vdb(x)` the magnitude in decibels, `vp(x)` the phase in radians, `vr(x)` and `vi(x)` the two parts.
 
@@ -112,6 +119,8 @@ Each capacitor starts with the charge of its own `ic`, 0 V where its card says n
 
 `.op`, `.dc` and `.ac` do not use an `.ic`.
 
+`.matex 1u 5m`, ESpice's transient by a matrix exponential, is run as `.tran 1u 5m` and a warning says so. Its plot is called `MATEX Transient Analysis`, and what measures a `.tran` measures it.
+
 **An oscillator needs no push.** Its operating point is a balance that does not hold, and a run begins a ten-trillionth of a volt beside it, in transistors and formulas alike: it swings once that has grown, after some thirty of its time constants. An `.ic` on one node spares you the wait. A formula that stands at the edge of where it has a value, a root at 0 V or a comparison of two equal volts, is left where it is.
 
 ## .noise
@@ -121,6 +130,8 @@ Each capacitor starts with the charge of its own `ic`, 0 V where its card says n
 **Where it comes from.** A number behind the card, `.noise v(out) vin dec 20 1 1g 1`, puts the part of every resistor and device beside the two, in the same unit: `onoise_m1` for all of a transistor, `onoise_m1_id` for one of its sources. What each comes to over the whole band stands in `Integrated Noise`: `onoise_total_m1` at the output and `inoise_total_m1` at the input. That is ngspice's `pts_per_summary`; there the number also thins out the frequencies, here every one stays. If you want a few, name them, or their totals: a part that stands in a `.save`, a `.print`, a `.probe v(onoise_m1)` or a `.meas` is given without the number. A `.meas` reads the curves and the two totals of the whole, not those of a part. `.save all` does not ask for them, as in ngspice. In a circuit of 10,000 devices all the parts are 40,000 columns and take longer than the rest of the noise. The names are ngspice's, so those of a BSIM3, a BSIM4 and a B3SOI have points: `onoise.m1.id`, `onoise.m1.1overf`. A model ngspice has not keeps its author's names, in small letters. Parts add up by their squares, and so do their totals, to `onoise_total`.
 
 **A transistor used as a switch: its noise depends on the model.** A channel without a voltage across it has the noise of its resistance, `4kT/r`, which on a sampling capacitor of 1 pF adds up to `sqrt(kT/C)`, 6.4e-5 V. BSIM4 gives that, and BSIM3 with `noimod=2` or `4`; its default, `noimod=1`, has two thirds of the power, 5.3e-5 V. MOS levels 1, 2, 3, 6 and 9, the power MOS, the JFETs and the MESFETs take their noise from `gm`, which is nothing there: 4.3e-9 V or less on that capacitor. All of it is as in ngspice.
+
+**Without a sweep,** `.noise v(out) vin` or `.noise v(out) vin 1`, the card goes by the frequencies of the deck's `.ac`, as in HSPICE.
 
 A total from few points a decade is rough in every simulator: it adds up what lies between the points by a rule. With 3 points a decade the `inoise_total` of a one-transistor stage was 4 % off here and 14 % in ngspice; with 1,000 the two agree to 0.05 %. Ask for 20 or more where the total matters.
 
@@ -157,7 +168,7 @@ Pole-Zero Analysis: 1 point
   pole(2)                  -1.005000e7 3.001662e7j
 ```
 
-A sensitivity is in volts per unit of what the card says: `r1` is how many volts the output moves for one ohm more on its card, whatever its `m=` or its temperature make of it, `v1` for one volt, `e1_gain` for a gain of one more, of a linear `E`, `F`, `G` or `H`. What the card of a transistor, a diode, a switch or a formula says, a width or a saturation current, has none, and a warning names those elements. Poles are in radians a second. `.pz` alone gives the circuit's poles, `.pz v(out) vin` poles and zeros from a source to an output. ngspice's own form names the two nodes of the input, where a voltage source must stand, no port, the two of the output, `vol`, and `pol`, `zer` or `pz`. Every root is given, from millihertz to terahertz and however large the circuit, a zero at no frequency, as a coupling capacitor makes, as 0: 3,000 poles take one to three seconds, 10,000 a quarter of a minute on one core, and the four threads that a large circuit is given a third of that. From ten seconds on the command says beforehand how long it may take: the most, which wires need a tenth of and an array of equal cells a hundredth. `nearest=40` at the end of the card gives the 40 poles and the 40 zeros nearest to zero alone, at once, and the plot's name says so. They are counted by a way of their own, and if that number is not the number found the plot's name says both, and where: `(126 poles are given and 3006 are counted: they differ between 7e8 and 7e14 rad/s)`. `(149 poles are given and counted, but the determinant has some elsewhere between 5e9 and 2e10 rad/s)` is the same of poles whose number is right and whose place is not. Between those two sizes rely on none of them; outside every one is there. That happens to chains of hundreds of equal stages with gain, whose poles are more rounding than circuit, and to the zeros of an output that hardly hears the source. `(the zeros may not be all between 1e6 and inf rad/s)` is said where nobody can count them. Each of these is a warning at the card too. In a part of the circuit of fewer than six unknowns nobody counts, for rounding moves equal poles there by a thousandth at the most. Where the circuit's own form hides the count, as charges that cancel do, the numbers stop telling from some size on: over 200 unknowns that is the `may not be all` above, and up to 200 the roots beyond that size are given without having been checked, and without a word. Where rounding may have made one, which takes a circuit that all but loses a pole, the plot's name says `in doubt` and which.
+A sensitivity is in volts per unit of what the card says: `r1` is how many volts the output moves for one ohm more on its card, whatever its `m=` or its temperature make of it, `v1` for one volt, `e1_gain` for a gain of one more, of a linear `E`, `F`, `G` or `H`. What the card of a transistor, a diode, a switch or a formula says, a width or a saturation current, has none, and a warning names those elements. Poles are in radians a second. `.pz` alone gives the circuit's poles, `.pz v(out) vin` poles and zeros from a source to an output. ngspice's own form names the two nodes of the input, the two of the output, `vol` or `cur`, and `pol`, `zer` or `pz`, of which only what you ask for is worked out. With `vol` a voltage source must stand between the input's nodes, no port; with `cur` an ampere flows into the first and out of the second, and no source need stand there: `.pz in 0 out 0 cur pz`. Every root is given, from millihertz to terahertz and however large the circuit, a zero at no frequency, as a coupling capacitor makes, as 0: 3,000 poles take one to three seconds, 10,000 a quarter of a minute on one core, and the four threads that a large circuit is given a third of that. From ten seconds on the command says beforehand how long it may take: the most, which wires need a tenth of and an array of equal cells a hundredth. `nearest=40` at the end of the card gives the 40 poles and the 40 zeros nearest to zero alone, at once, and the plot's name says so. They are counted by a way of their own, and if that number is not the number found the plot's name says both, and where: `(126 poles are given and 3006 are counted: they differ between 7e8 and 7e14 rad/s)`. `(149 poles are given and counted, but the determinant has some elsewhere between 5e9 and 2e10 rad/s)` is the same of poles whose number is right and whose place is not. Between those two sizes rely on none of them; outside every one is there. That happens to chains of hundreds of equal stages with gain, whose poles are more rounding than circuit, and to the zeros of an output that hardly hears the source. `(the zeros may not be all between 1e6 and inf rad/s)` is said where nobody can count them. Each of these is a warning at the card too. In a part of the circuit of fewer than six unknowns nobody counts, for rounding moves equal poles there by a thousandth at the most. Where the circuit's own form hides the count, as charges that cancel do, the numbers stop telling from some size on: over 200 unknowns that is the `may not be all` above, and up to 200 the roots beyond that size are given without having been checked, and without a word. Where rounding may have made one, which takes a circuit that all but loses a pole, the plot's name says `in doubt` and which.
 
 ## .sp
 
@@ -245,7 +256,7 @@ A spectrum is as clean as the transient is fine. Between two points the curve is
 A slow filter or a rectifier takes a transient hundreds of periods to settle. These two go straight to where it ends up. Every source that moves must go through a whole number of its own periods in one of the card's, undamped, or be a `pwl` or a lone pulse that ends within it; one that does not is refused by name. A delay moves the wave and is otherwise forgotten: what is given is the state long after every start.
 
 - `.pss 1k 256` gives one period as a wave, in 256 steps. It is off by about `(2π/256)²/12` of itself.
-- `.hb 1k 16` gives the mean and 16 harmonics, complex, each the cosine that makes it: `v(out)` at 1 kHz is `-1j` for `sin(0 1 1k)`. It is exact for smooth waves. It is solved with 32 or more however few you ask for, and 100 at most. Where they do not settle, a note says how many to ask for.
+- `.hb 1k 16` gives the mean and 16 harmonics, complex, each the cosine that makes it: `v(out)` at 1 kHz is `-1j` for `sin(0 1 1k)`. It is exact for smooth waves. It is solved with 32 or more however few you ask for, and 100 at most. Where they do not settle, a note says how many to ask for. A circuit that switches may take seconds: where the search goes round, the sources are let in by parts.
 
 **A period that is found need not be one the circuit stays on.** Both solve for a state that repeats, and a pencil on its tip repeats too: twenty dividers by two, started from rest, gave a period in which none of them divides. Where parts of a circuit could go either way, let a `.tran` show which way they go.
 
@@ -262,7 +273,9 @@ Silence is no proof. A trigger that a small push leaves where it is and a larger
 | half the period | 7.7 mV | 2.1 mV | 1.9 mV | 0 | 0 |
 | 37% of it | 0.8 mV | 0.4 mV | 0.4 mV | 1.1 mV | 0.003 mV |
 
-So take `.pss 1meg 1024` there, or slower edges. A period that `.hb` finds is run once more in time from its own start, and a warning says where it is not kept and how far it is off; `.hbac` and `.hbnoise` repeat it. Ask for `.pss` with 1024 steps then, and not for more harmonics: the error does not fall evenly with them, and a filter told as 3.9% off at 32 was 6.7% off at 64, in silence. That run is one period long: what is slower than many periods keeps its wrong start, and its mean may be off by a part of its ripple that the warning does not know: in both rows of the table it names the source, 0.3 to 1.3% off, and not the filter. Silence means that it was compared and is kept, or that the circuit is linear with every sine among the harmonics, where `.hb` is exact. Where it could not be compared, because a step of the run in time was not solved, a warning says so. It costs a few hundredths of the `.hb`, and there is no word to leave it out. Behind a linear circuit under a pulse it costs more than the `.hb` itself, up to thirteen times as many instructions, for the `.hb` is a small matter there. Behind a `.pss` nothing is run again: ask once more with four times the steps where an edge matters. A sine above what a card is solved with, and a pulse that falls between its points, are named before the solve.
+So take `.pss 1meg 1024` there, or slower edges. A period that `.hb` finds is run once more in time from its own start, and a warning says where it is not kept and how far it is off; `.hbac` and `.hbnoise` repeat it. Ask for `.pss` with 1024 steps then, and not for more harmonics: the error does not fall evenly with them, and a filter told as 3.9% off at 32 was 6.7% off at 64, in silence. That run is one period long: what is slower than many periods keeps its wrong start, and its mean may be off by a part of its ripple that the warning does not know: in both rows of the table it names the source, 0.3 to 1.3% off, and not the filter. Silence means that it was compared and is kept, or that the circuit is linear with every sine among the harmonics, where `.hb` is exact. Where it could not be compared, because a step of the run in time was not solved, a warning says so. It costs a few hundredths of the `.hb`, and there is no word to leave it out. Behind a linear circuit under a pulse it costs more than the `.hb` itself, up to thirteen times as many instructions, for the `.hb` is a small matter there. Behind a `.pss` nothing is run again, but where its period was hard to find: ask once more with four times the steps where an edge matters. A sine above what a card is solved with, and a pulse that falls between its points, are named before the solve.
+
+**A converter wants 1024 steps and more.** Its switches turn in a few nanoseconds of a period of microseconds, which even steps fall beside: a boost converter's ripple came out 50% off at 256 steps, 4% at 1024 and a fifth of a percent at 2048. The mean of its output is far nearer, for the ripple is a small part of it. Where the period was hard to find, which most converters' is, it is run once more in time with finer steps, and a warning says where that leaves it. Silence does not say that the mean of a slow output is right: ask with four times the steps, and compare.
 
 An oscillator has no source that sets its period. Name a node that swings, and guess the frequency:
 
@@ -290,7 +303,7 @@ Oscillation Frequency: 1 point
   period                   3.055035e-9
 ```
 
-It is let go from rest with that node pushed aside, or from the deck's `.ic`, and runs for forty of the guessed periods before the exact search. A ring of five of SkyWater's transistors was found from a fifth of its frequency to five times it. If the node does not swing by then, the card is refused.
+It is let go from rest with that node pushed aside, or as the deck's `.ic` has it, the nodes you name held while everything else settles, and runs for forty of the guessed periods before the exact search, and on, up to four hundred, while its swing still grows. A ring of five of SkyWater's transistors was found from a fifth of its frequency to five times it. If the node does not swing by then, the card is refused.
 
 A deck may have both, beside each other and with different tones; each card has one tone.
 
@@ -344,7 +357,9 @@ Transient Noise Analysis: 1 point
 | `reltol` | 1e-3 | the relative error allowed; 1e-4 for careful work, 1e-6 for distortion |
 | `vntol`, `abstol` | 1e-6 V, 1e-12 A | the absolute errors allowed |
 | `gmin` | 1e-12 S | the least conductance of a junction |
-| `method=gear` | `trap` | damps the ringing that the trapezoidal rule leaves on hard edges |
+| `method=gear` | `trap` | damps the ringing that the trapezoidal rule leaves on hard edges; `bdf` is another word for it |
+| `xmu` | 0.5 | damps that ringing and keeps `trap`: each step leaves `xmu/(1-xmu)` of it, so 0.49 brings it to a fiftieth in a hundred steps. From 0 to 0.5; the further from 0.5, the more of a real oscillation goes too |
+| `maxord=1` | 2 | keeps a transient at backward Euler, with either method: it damps everything and takes many more steps. No method here or in ngspice goes over 2, so 3 to 6 are 2 and a warning says so |
 | `itl1`, `itl2`, `itl4` | 100, 50, 10 | iterations for an operating point, a sweep's point, a time step; a run that would stop for them goes back to its longest step that failed and gives each `itl1` |
 | `trtol` | none | asks for ngspice's own time steps and is the factor of their error test: `trtol=7` to compare with ngspice point by point ([below](#how-the-time-step-is-chosen)) |
 | `chgtol` | 1e-14 C | the charge under which a step's error is no longer held to `reltol` |
@@ -357,6 +372,10 @@ Transient Noise Analysis: 1 point
 | `evaluate=cpu`, `cuda`, `hip` | the quicker | runs transients on the processor, or on a graphics card ([below](#graphics-cards)) |
 
 Options about printing are ignored. Any other is named in a warning.
+
+`method`, `xmu` and `maxord` say how a `.tran` takes its steps; `.pss` and `.hb` have a rule of their own.
+
+Every element follows the temperature, and so does its noise. An element with `temp=60` has a temperature of its own, one with `dtemp=10` is ten degrees warmer than the circuit.
 
 ### How the time step is chosen
 
@@ -383,8 +402,6 @@ peak                =  9.625033e+00 at=  8.754297e-02
 With `.option trtol=7` the peak is 10.35 V, and ngspice 47 says 10.18. The longest step is 1 ms here, a seventeenth of a period; `.tran 0.1m 100m` gives 9.28 V. What a shorter step does not mend is rarely the step: try `reltol=1e-4` then.
 
 A card with `trtol` in it, whatever the number, gets ngspice's steps. Name it to compare two runs point by point, or to have the points of an earlier version.
-
-Every element follows the temperature, and so does its noise. An element with `temp=60` has a temperature of its own, one with `dtemp=10` is ten degrees warmer than the circuit.
 
 ## Equal parts
 
@@ -421,7 +438,7 @@ Calibrate again after a change of card or processor, and where the program may u
 
 - **The last digits are other ones.** The card solves twelve time steps at once and the processor one, so the two agree within `reltol` and not to the last bit. Each gives the same file every time. To compare files between computers, write `.option evaluate=cpu` in the deck, or `evaluate=cpu` after the command.
 - `.option evaluate=cuda` asks for the card whatever it costs, and that can be twenty times the processor's time. Leave the option out and the program chooses. Where the card cannot run the deck, that is an error with its reason; where the program had picked the card itself, the processor takes over and a warning says why, for instance that the card's memory is full. A card that another program is computing on is not picked. And a picked card is watched: where the first steps turn out to be more work there than expected, the processor starts the run over and a warning says so, which costs about a second. A circuit that becomes hard only later in its run is noticed later, and what the card has done by then is lost: by our estimate such a run can take up to about twice the processor's time. If a deck of yours does that, write `.option evaluate=cpu` in it.
-- A card runs transients of BSIM4 and BSIM-CMG transistors with wires, capacitors and sources from a node to ground. Other devices beside them are evaluated by the processor each round, which costs time. It does not run a circuit with coils, controlled voltage sources, sources between two nodes, lines, switches or digital parts, nor one under `method=gear` or one that measures a crossing while it runs.
+- A card runs transients of BSIM4 and BSIM-CMG transistors with wires, capacitors and sources from a node to ground. Other devices beside them are evaluated by the processor each round, which costs time. It does not run a circuit with coils, controlled voltage sources, sources between two nodes, lines, switches or digital parts, nor one under `method=gear`, `maxord=1` or an `xmu` of its own, or one that measures a crossing while it runs.
 - A deck with `.step`, `.mc` or anything else that makes several runs stays on the processor unless you ask for the card. Then up to eight runs share it, as many as its memory holds and `threads=` allows; each gives the file it gives alone.
 - On a gaming card the processor usually wins. Such cards are slow in double precision; long transients of layouts are where they come out ahead. Where hundreds of transistors share one node that is not held by an ideal source, such as a supply behind a resistor, the processor wins by far, and the program knows it.
 - `threads=` asks for the processor too.
