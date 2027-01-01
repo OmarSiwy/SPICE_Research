@@ -580,7 +580,7 @@ pass	noise/ngspice_mos2_cs.sp
 wrong	noise/ngspice_mos3_cs.sp	Integrated Noise: v(inoise_total)[0] = 6.98142987e-05, not 6.978966895515504e-05, 3.52914 tolerances off; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
 pass	noise/ngspice_mos3_mos9_channel.sp	
 wrong	noise/ngspice_vdmos_cs.sp	Integrated Noise: v(onoise_total)[0] = 7.57293399e-06, not 7.161593949439569e-06, 574.369 tolerances off; kept: 3 points a decade: at 2,000 both programs have one total; at 3 the output's is 4.5% off here and 1.2% there, the input's 0.4% and 29%
-wrong	noise/ngspice_vdmos_theta.sp	Integrated Noise: v(onoise_total)[0] = 7.30071568e-06, not 6.904661395811812e-06, 573.604 tolerances off; kept: 3 points a decade: at 2,000 both programs have one total; at 3 the output's is 4.5% off here and 1.2% there, the input's 0.4% and 29%
+wrong	noise/ngspice_vdmos_theta.sp	Integrated Noise: v(onoise_total)[0] = 7.30071029e-06, not 6.904661395811812e-06, 573.596 tolerances off; kept: 3 points a decade: at 2,000 both programs have one total; at 3 the output's is 4.5% off here and 1.2% there, the input's 0.4% and 29%
 refused	noise/noise_table_card_knots.sp	'.hdl' is no card this reader knows
 refused	noise/noise_table_lin_clamp.sp	'.hdl' is no card this reader knows
 refused	noise/noise_table_lin_interior.sp	'.hdl' is no card this reader knows

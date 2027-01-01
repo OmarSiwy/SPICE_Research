@@ -10,6 +10,7 @@
 // is the circuit's GMIN (b2ld.c:382), not 1e-12, and none goes from drain to source.
 // 26 December 2026: at rest the channel has its conductance, which a sign that was 0 there and a max() with 0 had taken,
 // and its weak inversion a root that is not lost in rounding.
+// 31 December 2026: an area or a perimeter that the element does not give, or gives as 0, is 0 (b2set.c:443 to 468), not one made of WDF, DELL and W.
 //
 // Laid out like models/mos1.va (same sections, same local names); the channel
 // core is b2eval.c's:
@@ -203,7 +204,7 @@ module bsim2(d, g, s, b);
 
     // --- parasitic resistance ---------------------------------------------
     parameter real rsh  = 0.0;    // sheet resistance [ohm/sq]
-    parameter real wdf  = 10.0;   // default diffusion width [um]
+    parameter real wdf  = 10.0;   // default diffusion width [um], stored and never read, as DELL (b2set.c)
     parameter real dell = 0.0;    // diffusion length reduction [um]
 
     // --- flicker noise (mos1noi.c form) -----------------------------------
@@ -223,7 +224,7 @@ module bsim2(d, g, s, b);
 
     // bias-independent
     real leff, weff, lum, wum, il, iw, tk, vt, vt0, cox, coxwl, bfac;
-    real adrn, asrc, pdrn, psrc, isatd, isats, vcrits, vcritd;
+    real isatd, isats, vcrits, vcritd;
     real czbs, czbssw, czbd, czbdsw, omj, omjsw;
     real gdrain, gsource, vddc, vdd2, vgg2, vbb2;
     real vfbe, phie, phis3, k1e, k2e, eta0e, etabe;
@@ -374,25 +375,17 @@ module bsim2(d, g, s, b);
         vt0 = 1.38064852e-23 * 300.15 / 1.6021766208e-19; // b2ld.c's junctions: CONSTvt0
 
         // ============ geometry, junction sizing ===========================
-        // Diffusion geometry: instance AD/AS/PD/PS when given, else the
-        // process defaults (wdf/dell are um, hence 1e-12 to m^2; perimeter
-        // falls back to the two channel-width edges).
-        asrc = as > 0.0 ? as : wdf * dell * 1.0e-12;
-        adrn = ad > 0.0 ? ad : wdf * dell * 1.0e-12;
-        psrc = ps > 0.0 ? ps : 2.0 * weff;
-        pdrn = pd > 0.0 ? pd : 2.0 * weff;
-
         // Is = JS * A_{S/D}; the 1e-15 floor is b2ld.c's.
-        isats = max(asrc * js, 1.0e-15);
-        isatd = max(adrn * js, 1.0e-15);
+        isats = max(as * js, 1.0e-15);
+        isatd = max(ad * js, 1.0e-15);
         vcrits = vt0 * ln(vt0 / (1.4142135623730951 * isats));
         vcritd = vt0 * ln(vt0 / (1.4142135623730951 * isatd));
 
         // CJ is F/m^2 and CJSW F/m: scale to farads before any charge use.
-        czbs   = cj   * asrc;
-        czbssw = cjsw * psrc;
-        czbd   = cj   * adrn;
-        czbdsw = cjsw * pdrn;
+        czbs   = cj   * as;
+        czbssw = cjsw * ps;
+        czbd   = cj   * ad;
+        czbdsw = cjsw * pd;
 
         omj   = max(1.0 - mj,   0.01);
         omjsw = max(1.0 - mjsw, 0.01);
@@ -413,7 +406,9 @@ module bsim2(d, g, s, b);
         ty  = type;
         vtx = vfbe + phie + k1e * sqrt(phie) - k2e * phie;  // zero-bias vth
         // The argument after the frame sign is the MODEINITJCT seed: vgs =
-        // type*vt0, vds = 0, vbs = -1. ponytail: fetlim's threshold is the
+        // type*vt0, vds = 0, vbs = -1. vt0 has the sign of its frame already, so
+        // a p channel begins off, as in ngspice (b2ld.c:157); from its threshold it
+        // takes more iterations (M22). ponytail: fetlim's threshold is the
         // zero-bias vth, where b2ld.c uses the previous load's von; porting the
         // von chain ahead of the limits (as mos1.va does) is the upgrade.
         vgs = ty * $limit(V(g, si), "fetlimds", vtx, ty, ty * vtx);

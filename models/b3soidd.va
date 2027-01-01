@@ -7,6 +7,7 @@
 //   Sinitsky, Stephen Tang and Wei Jin, UC Berkeley.
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
+// Changed here, 31 December 2026: the flicker noise by KF of M devices is that of as many side by side, where b3soiddnoi.c:200 takes AF of their sum.
 //
 // Same film/temperature prep as models/b3soifd.va (b3soiddset.c and
 // b3soiddtemp.c differ from the FD files only in the body node). Four
@@ -1073,7 +1074,7 @@ module b3soidd(d, g, s, e);
         cdn = m * abs(ids + ic - ibd + iii + idgidl);
         if ((noimod == 1) || (noimod == 4))
             // KF off: no power, which every evaluation would pay for too.
-            fln = (kf != 0.0) ? kf * pow(max(cdn, 1.0e-38), af) / (leff * leff * cox) : 0.0;
+            fln = (kf != 0.0) ? m * kf * pow(max(cdn / m, 1.0e-38), af) / (leff * leff * cox) : 0.0;
         else begin
             noian = $param_given(noia) ? noia : ((type > 0.0) ? 1.0e20 : 9.9e18);
             noibn = $param_given(noib) ? noib : ((type > 0.0) ? 5.0e4 : 2.4e3);

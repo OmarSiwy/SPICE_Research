@@ -65,11 +65,13 @@ const shares = [_]struct { []const u8, usize, f64 }{
       .{ "hisim2_va", 0, 0.6616 },
 };
 
-/// The kinds and cards whose curve is another a nanovolt from rest, by how much of the admittance; all four are so in ngspice 47. Under its
+/// The kinds and cards whose curve is another a nanovolt from rest, by how much of the admittance; all are so in ngspice 47. Under its
 /// threshold the power MOS saturates at 3e-8 V. BSIM3-SOI DD has a slope of its own at 0 V alone, 2.7e-3 from that of a picovolt. The weak
-/// inversion of BSIM1 brings some microamperes within 1e-16 V, a jump, so its slope at 0 V is as good as none; ngspice writes another by hand.
-/// BSIM2 goes near and under its threshold by the root of the drain's volts.
-const bends = [_]struct { []const u8, usize, f64 }{ .{ "vdmos", 0, 2e-3 }, .{ "b3soidd", 0, 4e-3 }, .{ "bsim1", 2, 1 }, .{ "bsim2", 0, 3e-3 } };
+/// inversion of BSIM1 brings some microamperes within 1e-7 V, where ngspice has a jump (M23), so its slope has begun to fall at 1e-9 V.
+/// BSIM2 goes near and under its threshold by the root of the drain's volts. BSIM1 has a second corner there, where the bulk stands at the
+/// source's volts: its capacitances are those of a drain over the source and a source over the bulk, which no push at one terminal meets
+/// (`tests/model_defaults.zig` holds them).
+const bends = [_]struct { []const u8, usize, f64 }{ .{ "vdmos", 0, 2e-3 }, .{ "b3soidd", 0, 4e-3 }, .{ "bsim1", 1, 2e-2 }, .{ "bsim1", 2, 5e-3 }, .{ "bsim2", 0, 3e-3 } };
 
 /// How far from 0 V a circuit at rest may be, behind all its resistors: a leak of 1e-12 S has it at 5e-8.
 const rest = 1e-6;

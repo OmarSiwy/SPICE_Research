@@ -60,8 +60,11 @@ ngspice 47 is what the models here are held against. These places are left on pu
 - **BSIM4:** `dtemp` warms the transistor. ngspice reads it and leaves the transistor cold.
 - **BSIM3, versions 3.2 and 3.2.2 with `tcj`, `tcjsw` or `tcjswg`:** a second analysis finds the junctions' capacitances as the first did. In ngspice they change a little with every analysis of a run, a `.op` too: by 0.24 to 0.37% each on SkyWater's memory transistors, 10 to 13% of the bulk's capacitance after 100. Not told.
 - **BSIM3, version 3.1 with `alpha0`:** the ionised current leaves the drain, into which the carriers run. ngspice's 3.1 takes it from the source, its later versions from the drain.
+- **BSIM3SOI, levels 55 and 56, and BSIM3 of version 3.1, with `m=` and `kf`:** the flicker noise is that of `m` transistors side by side. ngspice raises the current of all to the power `af`: 12% more volts at `m=3` and `af=1.2`. Not told.
 - **BSIM3SOI, level 56:** equal transistors draw equal currents. In ngspice only the first of each size has the leakage that holds its body, and the second draws up to 2% less under its threshold.
 - **BSIM3SOI, level 56:** `xdif` is the temperature exponent of the diffusion current, as its name says. ngspice stores it as `xbjt`. Not told.
+
+One place follows ngspice 47 where older releases differ: the threshold of a `vdmos` is `vto + tcvth (T - tnom)` for both channels. Releases up to 45 subtracted it for an n channel. A card with a positive `tcvth` for an n channel was likely written for one of those: turn its sign, or the transistor closes with heat.
 
 ## Which to use
 

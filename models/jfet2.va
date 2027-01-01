@@ -10,6 +10,7 @@
 // takes kT/q without N; the channel's potential is PB at the device's temperature; HFGAM is LFGAM where not given; HFE1 goes
 // with the drain's voltage and HFE2 with the source's, and the feedbacks read the trapped voltages; the traps and the heat are
 // there at small signal; the gate charge smooths over XI WOO/(XI + 1)/2 and its halves are added up along their own voltages.
+// 31 December 2026: the noise of M devices is that of as many side by side (jfet2noi.c); the channel's had M twice.
 //
 // Topology: D-RD-d', S-RS-s', gate junctions g-d' and g-s' with forward
 // exponential and reverse breakdown, and the PS dual-power-law channel between
@@ -304,11 +305,11 @@ module jfet2(d, g, s);
 
         // ---- noise (jfet2noi.c): RD/RS thermal, channel thermal 2/3|gm|,
         // flicker KF|Id|^AF/f. Raising V(g) raises vgs and vgd together, so
-        // ddx(id, V(g)) is dId/dVgs at constant Vds, the reference's gm.
+        // ddx(id, V(g)) is dId/dVgs at constant Vds, the reference's gm. Both are all M devices'.
         gm = abs(ddx(id, V(g)));
-        I(di, si) <+ white_noise(fourkt * (2.0 / 3.0) * gm * m, "channel");
+        I(di, si) <+ white_noise(fourkt * (2.0 / 3.0) * gm, "channel");
         if (kf > 0.0)
-            I(di, si) <+ flicker_noise(m * kf * pow(abs(id), af), 1.0, "flicker");
+            I(di, si) <+ flicker_noise(m * kf * pow(abs(id) / m, af), 1.0, "flicker");
 
         // Series RD/RS: zero is an exact short.
         if (rd > 0.0) begin

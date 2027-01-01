@@ -49,6 +49,20 @@ One whose flicker source the card puts in one of two places:
 12. `hicum_inner`, `hicum_outer`: HICUM/L2 with `cfbe` -1 and -2, its base resistances and its emitter's
     large enough that the places differ by 2.3 at the output and the bias hardly by the two releases' constants.
 
+Of M devices, whose noise is that of as many side by side, each with an AF that is not 1:
+
+13. `jfet2_many`, `mes_many`, `mos9_many`: a JFET and a MESFET of twice the area three times, and MOS level 9 three times.
+
+BSIM3 where its noise takes the channel's charge from CAPMOD 0, and by the two older releases ngspice keeps code for:
+
+14. `bsim3_sheet`: version 3.3.0, capmod 0, noimod 2.
+15. `bsim3_older`, `bsim3_older_weak`, `bsim3_oldest`: 3.2.2 and 3.1 with noimod 2, over the threshold by more than 0.1 V, and 3.2.2
+    with noimod 3 by less, where they go another way.
+
+And one whose slope by the gate has the mobility's part in it:
+
+16. `vdmos_theta`: a power MOS with THETA and SUBSHIFT, 0.4 V over its threshold.
+
 Per circuit: the output's density at one point a decade, with the flicker
 part of its (first) device alone, and the noise integrated over the band,
 from ngspice's own run at `PER_DECADE` points a decade. ngspice integrates
@@ -90,6 +104,18 @@ CIRCUITS = {
     **{name: (["vdd vdd 0 1.5", "vg g 0 dc 0.8 ac 1", "rl vdd out 1k", "q1 out g 0 0 qh",
                f".model qh npn level=8 flcomp=2.4 c10=2e-30 qp0=2e-14 t0=5e-12 rbx=20 rcx=5 re=200 rbi0=300 kf=1e-7 cfbe={place}"], "vg", "onoise_q1_1overfbe")
        for name, place in (("hicum_inner", -1), ("hicum_outer", -2))},
+    "jfet2_many": (["vdd vdd 0 5", "vg g 0 dc -0.5 ac 1", "rl vdd out 200", "j1 out g 0 j2 area=2 m=3",
+                    ".model j2 njf level=2 vto=-2 beta=1m lambda=0.02 rd=20 rs=30 is=1e-14 kf=1e-17 af=1.3"], "vg", "onoise_j1_1overf"),
+    "mes_many": (["vdd vdd 0 5", "vg g 0 dc -0.5 ac 1", "rl vdd out 200", "z1 out g 0 zm area=2 m=3",
+                  ".model zm nmf level=1 vto=-2 beta=1m lambda=0.02 rd=20 rs=30 is=1e-14 kf=1e-17 af=1.3"], "vg", "onoise_z1_1overf"),
+    "mos9_many": (["vdd vdd 0 5", "vg g 0 dc 2 ac 1", "rl vdd out 15k", "m1 out g 0 0 m9 w=10u l=2u m=3",
+                   ".model m9 nmos level=9 vto=0.7 kp=50u tox=20n gamma=0.5 phi=0.7 theta=0.05 kappa=0.2 nsub=1e16 vmax=1e5 kf=1e-24 af=1.3"], "vg", "onoise_m1_1overf"),
+    **{name: (["vdd vdd 0 3", f"vg g 0 dc {gate} ac 1", f"rl vdd out {load}", "m1 out g 0 0 mn w=2u l=0.5u nrd=1 nrs=1",
+               f".model mn nmos level=49 {card} tox=7n vth0=0.6 u0=400 rdsw=600 rsh=150 ef=0.95 cgso=0 cgdo=0 cgbo=0 cj=0 cjsw=0 cjswg=0"], "vg", "onoise.m1.1overf")
+       for name, card, gate, load in (("bsim3_sheet", "version=3.3.0 capmod=0 noimod=2", 1.2, "5k"), ("bsim3_older", "version=3.2.2 noimod=2", 1.2, "5k"),
+                                      ("bsim3_older_weak", "version=3.2.2 noimod=3", 0.62, "50k"), ("bsim3_oldest", "version=3.1 noimod=2", 1.2, "5k"))},
+    "vdmos_theta": (["vdd vdd 0 10", "vg g 0 dc 3.4 ac 1", "rl vdd out 50", "m1 out g 0 mv",
+                     ".model mv vdmos nchan vto=3 kp=0.5 lambda=0.01 theta=0.8 subshift=0.2 cgs=20p cgdmin=2p cgdmax=40p a=1 cjo=30p is=1e-14 kf=1e-22 af=1.2"], "vg", "onoise_m1_1overf"),
     "sky130_n": (["vdd vdd 0 1.8", "vg g 0 dc 0.7 ac 1", "rl vdd out 10k",
                   "m1 out g 0 0 sky130_nfet_01v8 w=1u l=0.15u ad=0.265p as=0.265p pd=2.53u ps=2.53u nrd=0 nrs=0"], "vg", "onoise.m1.1overf"),
     "sky130_p": (["vdd vdd 0 1.8", "vg g 0 dc 0.8 ac 1", "rl out 0 10k",
