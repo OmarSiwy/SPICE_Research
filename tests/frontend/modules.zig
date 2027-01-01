@@ -267,6 +267,7 @@ test "what a device of a module would leave out or be told wrongly is refused by
         .{ "resets", "", "V(p, n) <+ idt(1.0, 0.25, V(p) > 2);", ".op", &.{ "this program refuses it", "idt(x, ic, reset)" } },
         .{ "rejects", "", "// $discontinuity(-1)\n    $strobe(\"$discontinuity(-1)\"); $discontinuity(1);\n    if (V(p, n) > 2) $discontinuity ( -1 ); I(p, n) <+ V(p, n) / 1k;", ".op", &.{ "this program refuses it", "module rejects", "'$discontinuity(-1)'", "rejects.va:8)" } },
         .{ "within", "analog function real half; input v; real v; begin if (v > 1) $discontinuity(1 - 2); half = v / 2; end endfunction", "I(p, n) <+ half(V(p, n)) / 1k;", ".op", &.{ "this program refuses it", "'$discontinuity(-1)'", "within.va:4)" } },
+        .{ "first", "", "I(p, n) <+ V(p, n); end endmodule module other(p, n); inout p, n; electrical p, n; analog begin I(p, n) <+ V(p, n);", ".op", &.{ "VerA refuses it", "give each a file of its own" } },
         .{ "broken", "", "I(p, n) <+ V(p, n) /;", ".op", &.{ "VerA refuses it", "broken.va:6:", "error[" } },
         .{ "clock", "", "V(p, n) <+ sin(6.283185307179586e6 * $abstime);", ".pss 1meg", &.{} },
         .{ "tied", "", "V(p, n) <+ 0;", ".op", &.{ "this program builds none", "module tied joins its nodes 1 and 2 by a wire" } },

@@ -334,7 +334,9 @@ const Task = struct {
     /// Why VerA made no device of `path`, by what it said, `errors`.
     fn complaints(task: Task, errors: []const u8, path: []const u8) Allocator.Error![]const u8 {
         const lines = try task.linesOf(errors, "error[", &.{});
-        return if (lines.len > 0) task.arena.print("VerA refuses it: {s}", .{lines}) else task.arena.print("VerA ends without a device for '{s}': {s}", .{ path, std.mem.trim(u8, errors, " \n") });
+        // Its advice there is a word of its own command line.
+        const several = if (std.mem.find(u8, lines, "the source has more than one device") != null) "; a file that '.hdl' names holds one module: give each a file of its own" else "";
+        return if (lines.len > 0) task.arena.print("VerA refuses it: {s}{s}", .{ lines, several }) else task.arena.print("VerA ends without a device for '{s}': {s}", .{ path, std.mem.trim(u8, errors, " \n") });
     }
 
     /// The lines of `errors`, VerA's messages, a line each, that have `mark` and none of the codes `but`, as one; of more than `told_most` how many more.
