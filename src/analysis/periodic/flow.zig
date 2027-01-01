@@ -351,18 +351,19 @@ pub fn Flow(comptime T: type) type {
             probe.end(started, site.io, site.ledger, site.worker, site.query, .assemble, plane);
         }
 
-        /// Solves for the next point by the weights, the history and the sources' volts as they are, from the last point or, where that is not zero, from the one
-        /// that the run's `foretold` points foretell. `x` is then the point after Newton's last step and `charges[1]` its charges (DECISIONS SC10).
-        pub fn arrive(flow: *Self, gpa: Allocator, context: anytype, foretold: usize) Allocator.Error!void {
+        /// Solves for the next point by the weights, the history and the sources' volts as they are, from the last point, `x`, or, where `is_foretold`, from
+        /// the one in `rhs`. `x` is then the point after Newton's last step and `charges[1]` its charges (DECISIONS SC10).
+        pub fn arrive(flow: *Self, gpa: Allocator, context: anytype, is_foretold: bool) Allocator.Error!void {
             const plane = flow.x.len - flow.lane_count;
             const site = context.site;
             const failed = flow.failed[0];
-            try flow.solve(gpa, context, foretold);
-            if (foretold > 0 and flow.failed[0] and !failed) {
+            if (is_foretold) @memcpy(flow.moved, flow.x[0..plane]);
+            try flow.solve(gpa, context, is_foretold);
+            if (is_foretold and flow.failed[0] and !failed) {
                 // A step is unsolved where it is so from the last point.
                 flow.failed[0] = false;
-                @memcpy(flow.x[0..plane], flow.point(foretold - 1));
-                try flow.solve(gpa, context, 0);
+                @memcpy(flow.x[0..plane], flow.moved);
+                try flow.solve(gpa, context, false);
             }
             const measured = probe.begin(site.io, site.ledger);
             T.charges(context.system, &flow.stage, &flow.planes, flow.x[0..plane], flow.charges[1], context.pool, context.width);
@@ -543,7 +544,9 @@ pub fn Flow(comptime T: type) type {
             }
             probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, plane);
             // Behind the opening stage `x` is past the last point of the run.
-            try flow.arrive(gpa, context, if (flow.foretells and at > 1) at else 0);
+            const foretold = flow.foretells and at > 1;
+            if (foretold) flow.foretell(context, at);
+            try flow.arrive(gpa, context, foretold);
             const measured = probe.begin(site.io, site.ledger);
             if (at == 0) {
                 for (flow.rate, flow.charges[1], flow.charges[0], 0..) |*rate, new, old, index| rate.* = opening_share * flow.weights[index % lanes] * (new - old);
@@ -578,14 +581,23 @@ pub fn Flow(comptime T: type) type {
             probe.end(scope, site.io, site.ledger, site.worker, site.query, .stamp_linear, flow.volts.len);
         }
 
+        /// The point `at` as the ones before it have it, into `rhs`: of equal steps by as many as foretold the last one best (`ahead.zig`), of others on the line
+        /// through the last two, or at the last behind a corner.
+        fn foretell(flow: *Self, context: anytype, at: usize) void {
+            const plane = flow.x.len - flow.lane_count;
+            if (flow.grid.isEven()) return ahead.guess(flow.orbit[0 .. at * plane], context.system.voltage, context.accuracy, flow.rhs);
+            const by = if (flow.grid.opens(at)) 0 else flow.grid.shareOf(at) / flow.grid.shareOf(at - 1);
+            for (flow.rhs, flow.point(at - 1), flow.point(at - 2)) |*value, last, before| value.* = last + by * (last - before);
+        }
+
         /// One step's Newton solve on every lane, each limited to `limit` iterations from the last point, or to `itl4` from the one
-        /// that the `foretold` points of the run foretell; a lane that does not converge is marked failed.
-        fn solve(flow: *Self, gpa: Allocator, context: anytype, foretold: usize) Allocator.Error!void {
+        /// in `rhs` where that is foretold; a lane that does not converge is marked failed.
+        fn solve(flow: *Self, gpa: Allocator, context: anytype, is_foretold: bool) Allocator.Error!void {
             const system = context.system;
             const site = context.site;
             const plane = flow.x.len - flow.lane_count;
             const unknowns = flow.x[0..plane];
-            const most = if (foretold > 0) context.accuracy.itl4 else flow.limit;
+            const most = if (is_foretold) context.accuracy.itl4 else flow.limit;
             const restarted = probe.begin(site.io, site.ledger);
             for (flow.state.verdicts, 0..) |*verdict, lane| {
                 verdict.* = .converged;
@@ -594,8 +606,8 @@ pub fn Flow(comptime T: type) type {
             // The last point is what devices are limited from: a guess past a junction's knee would come back a thermal voltage an iteration.
             assembly.seedLimits(context.circuit, context.layout, &flow.stage, flow.x, context.pool);
             var tested: newton.Options = .of(context.accuracy);
-            if (foretold > 0) {
-                ahead.guess(flow.orbit[0 .. foretold * plane], system.voltage, context.accuracy, unknowns);
+            if (is_foretold) {
+                @memcpy(unknowns, flow.rhs);
                 tested.first_counts = true;
             }
             probe.end(restarted, site.io, site.ledger, site.worker, site.query, .step_control, flow.lane_count);

@@ -135,6 +135,7 @@ pub fn finer(comptime T: type, gpa: Allocator, context: anytype, hold: Hold, flo
     defer run.deinit(gpa);
     run.hold(0, hold.source, hold.volts);
     run.limit = patience(context.accuracy);
+    run.foretells = true;
     try run.period(gpa, context, start, length[0..1]);
     if (run.failed[0]) return .{ .unsolved = true };
     var update: shooting.Update = try .init(gpa, @intCast(n), &.{pinned});

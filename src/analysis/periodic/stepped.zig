@@ -114,6 +114,8 @@ pub fn walk(gpa: Allocator, context: anytype, flow: anytype, start: []f64, lengt
     for (past.at[1], past.at[2], past.at[3], past.rates[1], flow.charges[0], flow.rate) |*last, *before, *older, *rate, charge, slope| {
         last.*, before.*, older.*, rate.* = .{ charge, charge - longest * slope, charge - 2 * longest * slope, slope };
     }
+    const before = try gpa.dupe(f64, start);
+    defer gpa.free(before);
     var columns: [5][1]f64 = undefined;
     const weights: clock.Weights = .{ .current = &columns[0], .previous = &columns[1], .before = &columns[2], .slope = &columns[3], .predict = &columns[4] };
     var bounds: [2][1]f64 = undefined;
@@ -126,7 +128,10 @@ pub fn walk(gpa: Allocator, context: anytype, flow: anytype, start: []f64, lengt
         integrate.companion.history(context.pool, context.width, .{ weights.previous, weights.before, weights.slope }, past.reads(), flow.history);
         flow.limit = clock.iterations(timed.column(.patient)[0], context.accuracy);
         flow.failed[0] = false;
-        try flow.arrive(gpa, context, 0);
+        // Foretold on the line through the last two points, as a transient's are; at first there is one.
+        const by = weights.predict[0];
+        for (flow.rhs, start, before) |*value, last, older| value.* = last + by * (last - older);
+        try flow.arrive(gpa, context, by != 0);
         const judged = probe.begin(site.io, site.ledger);
         @memcpy(past.at[0], flow.charges[1]);
         past.rate(weights.current, flow.history, context.pool, context.width);
@@ -135,7 +140,10 @@ pub fn walk(gpa: Allocator, context: anytype, flow: anytype, start: []f64, lengt
         timed.settle(&.{.{ .converged = !flow.failed[0], .bound = bounds[0][0], .promoted = bounds[1][0] }}, &result);
         const stands = result[0] == .accepted;
         past.accept(&.{stands});
-        if (stands) @memcpy(start, flow.x[0..n]) else @memcpy(flow.x[0..n], start);
+        if (stands) {
+            @memcpy(before, start);
+            @memcpy(start, flow.x[0..n]);
+        } else @memcpy(flow.x[0..n], start);
         probe.end(judged, site.io, site.ledger, site.worker, site.query, .step_control, 1);
         if (!stands) continue;
         flow.commit(context);
