@@ -11,7 +11,7 @@
 //!     - `pub fn prerequisite(lanes: Lanes, lane: usize, index: usize) core.QueryId`
 //! - `pub const Waveform = struct`: the points a row publishes over time.
 //!     - `pub fn append(waveform: *Waveform, gpa: std.mem.Allocator, time: f64, values: []const f64, lane: usize, lane_count: usize) std.mem.Allocator.Error!bool`
-//!     - `pub fn deinit(waveform: *Waveform, gpa: std.mem.Allocator) void`
+//!     - `pub fn clear(waveform: *Waveform) void`, `pub fn lend(waveform: *const Waveform, result: *core.Result) void`, `pub fn deinit(waveform: *Waveform, gpa: std.mem.Allocator) void`
 //! - `pub const Lack = enum`: what had no room for a point more.
 //! - `pub const Steps = struct`: what a row's time loop did.
 //! - `pub const Push = struct`: what a small push of a period that was found does.
@@ -111,6 +111,13 @@ pub const Waveform = struct {
     io: ?std.Io = null,
     /// What had no room for a point more.
     lacks: Lack = .nothing,
+    /// The disk that takes the points once they are many, a block at a time; null keeps all of them in memory. The caller's.
+    spool: ?*core.Spool = null,
+    /// Those points on their way, and `points` the last block of them; and where they lie once the run has ended, the last block among them.
+    stream: ?core.Stream = null,
+    whole: []const f64 = &.{},
+    /// The time from which on somebody reads the points: of a long run those before it are let go.
+    from: f64 = 0,
 
     /// How often the points lie in memory on their way to the caller: as they grow, the run's copy and the reader's.
     const copies = 3;
@@ -137,14 +144,56 @@ pub const Waveform = struct {
         return true;
     }
 
-    /// Frees the points and the events.
+    /// Forgets every point.
+    pub fn clear(waveform: *Waveform) void {
+        waveform.points.clearRetainingCapacity();
+        if (waveform.stream) |*stream| stream.clear();
+    }
+
+    /// Gives `result`, a table of none of these points where they lie on a disk, all of them as they lie there.
+    pub fn lend(waveform: *const Waveform, result: *core.Result) void {
+        if (waveform.whole.len == 0) return;
+        result.npoints, result.data, result.spool = .{ waveform.whole.len / result.varnames.len, waveform.whole, waveform.spool };
+    }
+
+    /// Frees what is in memory. What lies on a disk is its owner's.
     pub fn deinit(waveform: *Waveform, gpa: std.mem.Allocator) void {
+        if (waveform.stream) |*stream| stream.drop();
         waveform.points.deinit(gpa);
         waveform.events.deinit(gpa);
     }
 
+    /// Puts the points on the disk once there are enough of them, and has room for `count` more numbers then; false where they stay in memory.
+    fn spill(waveform: *Waveform, gpa: std.mem.Allocator, count: usize) std.mem.Allocator.Error!bool {
+        const spool = waveform.spool orelse return false;
+        const points = waveform.points.items;
+        if (waveform.stream == null and points.len * @sizeOf(f64) < spool.begins_at) return false;
+        if (points[points.len - count] < waveform.from) {
+            // Nobody reads these. The later half stays, for whoever asks how the last steps went.
+            const gone = points.len / count / 2 * count;
+            waveform.points.replaceRangeAssumeCapacity(0, gone, &.{});
+            return gone > 0;
+        }
+        if (waveform.stream == null) waveform.stream = spool.begin();
+        const stream = if (waveform.stream) |*made| made else return false;
+        if (!stream.write(points)) {
+            if (stream.length > 0) waveform.lacks = .disk else {
+                // Not one block has room there.
+                stream.drop();
+                waveform.stream, waveform.spool = .{ null, null };
+            }
+            return false;
+        }
+        const block = @max(count, core.Spool.block_bytes / @sizeOf(f64));
+        if (waveform.points.capacity > 2 * block) waveform.points.clearAndFree(gpa) else waveform.points.clearRetainingCapacity();
+        try waveform.points.ensureTotalCapacityPrecise(gpa, block / count * count);
+        return true;
+    }
+
     /// Makes room for `count` more numbers, and says whether there is any.
     noinline fn grow(waveform: *Waveform, gpa: std.mem.Allocator, count: usize) std.mem.Allocator.Error!bool {
+        if (waveform.lacks != .nothing) return false;
+        if (try waveform.spill(gpa, count)) return true;
         if (waveform.lacks != .nothing) return false;
         const held = @sizeOf(f64) * (waveform.points.items.len + count);
         if (held >= asks_from) if (waveform.io) |io| if (core.freeMemory(io)) |free| {
@@ -159,7 +208,7 @@ pub const Waveform = struct {
 };
 
 /// What had no room for a point more.
-pub const Lack = enum { nothing, memory };
+pub const Lack = enum { nothing, memory, disk };
 
 /// What a row's time loop did: its steps, solves and events.
 pub const Steps = struct {
@@ -275,10 +324,17 @@ pub const Outcome = struct {
         };
     }
 
-    /// The last point of row `row` is there; a row that lacked room has not converged.
+    /// The last point of row `row` is there. Those that went to a disk are `whole` from now on, and none is in `points`; a row that lacked room has not converged.
     pub fn end(outcome: Outcome, row: core.QueryId) void {
-        const lacks = outcome.waveforms[row.index()].lacks;
-        if (lacks != .nothing) outcome.converged[row.index()], outcome.steps[row.index()].lacks = .{ false, lacks };
+        const waveform = &outcome.waveforms[row.index()];
+        if (waveform.stream) |*stream| if (waveform.points.items.len > 0) {
+            const due = stream.length / @sizeOf(f64) + waveform.points.items.len;
+            waveform.whole = stream.end(waveform.points.items) orelse &.{};
+            if (waveform.whole.len < due) waveform.lacks = .disk;
+            waveform.stream = null;
+            waveform.points.clearRetainingCapacity();
+        };
+        if (waveform.lacks != .nothing) outcome.converged[row.index()], outcome.steps[row.index()].lacks = .{ false, waveform.lacks };
     }
 
     /// Writes what row `row`'s Newton iterations and their solver did: the

@@ -232,7 +232,7 @@ pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem,
 fn onCard(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, lanes: u32, worth: ?exec.Worth, start: []const f64, last: []f64) Outcome {
     const totals = card.loop.run(backend, window, team, lanes, worth, start, last) catch |fault| {
         window.waveform.lacked.fault = fault;
-        window.waveform.points.clearRetainingCapacity();
+        window.waveform.clear();
         return .{ .refused = .card };
     };
     const end = totals.end;

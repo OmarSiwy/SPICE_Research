@@ -24,8 +24,8 @@ pub const Rows = struct {
     }
 };
 
-/// What `query` gives of a circuit of which `unknowns` are told. The points are those of its card; of a transient, whose steps are its own, as many as its
-/// length has of the longest it may take, and never fewer come. Asserts that `query` names a row of its analysis's table.
+/// What `query` gives of a circuit of which `unknowns` are told. The points are those of its card; of a transient, whose steps are its own, as many as the
+/// stretch that is read has of the longest it may take, and never fewer come. Asserts that `query` names a row of its analysis's table.
 pub fn rowsOf(session: Session, query: core.Query, unknowns: u64) Rows {
     const circuit = session.circuit;
     switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
@@ -34,7 +34,7 @@ pub fn rowsOf(session: Session, query: core.Query, unknowns: u64) Rows {
             const row = @field(session.parameters, @tagName(tag))[query.params];
             return switch (tag) {
                 .dc => .{ .points = row.count(), .columns = 1 + unknowns },
-                .tran => .{ .points = @intFromFloat(@min(1e18, @max(0, @round(row.end / assembly.longestStep(circuit, row)[0])))), .columns = 1 + if (row.kept.len > 0) row.kept.len else unknowns },
+                .tran => .{ .points = @intFromFloat(@min(1e18, @max(0, @round((row.end - row.from) / assembly.longestStep(circuit, row)[0])))), .columns = 1 + if (row.kept.len > 0) row.kept.len else unknowns },
                 .ac => .{ .points = row.sweep.count(), .columns = 1 + unknowns, .parts = 2 },
                 .pac => .{ .points = row.sweep.count() * (2 * @as(u64, row.sidebands) + 1), .columns = 1 + unknowns, .parts = 2 },
                 .pss => .{ .points = row.steps, .columns = 1 + unknowns },

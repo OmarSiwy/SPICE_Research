@@ -79,22 +79,37 @@ pub fn writtenAt(text: []const u8) struct { []const u8, bool } {
     return .{ text[0..end], depth == 0 };
 }
 
-/// A copy of `result` that holds its columns `columns`, in that order.
+/// A copy of `result` that holds its columns `columns`, in that order. Of points on a disk the copy lies there too, and there is none where the columns are all of them.
 pub fn picked(arena: Allocator, result: Result, columns: []const usize) Allocator.Error!Result {
     const each = width(result);
     const stride = result.varnames.len * each;
     const names = try arena.alloc([]const u8, columns.len);
-    const data = try arena.alloc(f64, result.npoints * names.len * each);
     for (names, columns) |*name, at| name.* = result.varnames[at];
-    switch (each) {
-        inline 1, 2 => |numbers| for (0..result.npoints) |point| for (columns, 0..) |at, into| {
-            data[(point * names.len + into) * numbers ..][0..numbers].* = result.data[point * stride + at * numbers ..][0..numbers].*;
-        },
-        else => unreachable,
-    }
     var copy = result;
     copy.varnames = names;
-    copy.data = data;
+    const is_whole = columns.len == result.varnames.len and for (columns, 0..) |at, into| {
+        if (at != into) break false;
+    } else true;
+    if (result.spool != null and is_whole) return copy;
+    const wide = names.len * each;
+    const block = if (result.spool == null) result.npoints else @max(1, core.Spool.block_bytes / (@sizeOf(f64) * @max(1, wide)));
+    const rows = try arena.alloc(f64, block * wide);
+    var stream = if (result.spool) |spool| spool.begin() orelse return error.OutOfMemory else null;
+    var first: usize = 0;
+    while (first < result.npoints) : (first += block) {
+        const from = result.data[first * stride ..][0 .. @min(block, result.npoints - first) * stride];
+        switch (each) {
+            inline 1, 2 => |numbers| for (0..from.len / stride) |point| for (columns, 0..) |at, into| {
+                rows[(point * names.len + into) * numbers ..][0..numbers].* = from[point * stride + at * numbers ..][0..numbers].*;
+            },
+            else => unreachable,
+        }
+        if (stream) |*made| if (made.put(rows[0 .. from.len / stride * wide])) result.spool.?.letGo(from) else {
+            made.drop();
+            return error.OutOfMemory;
+        };
+    }
+    copy.data = if (stream) |*made| made.end(&.{}) orelse return error.OutOfMemory else rows;
     return copy;
 }
 

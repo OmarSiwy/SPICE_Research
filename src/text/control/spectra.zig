@@ -199,7 +199,7 @@ fn outputAt(evaluator: *Evaluator, arena: Allocator, cursor: *Cursor) Error!Outp
 
 /// Fills `values` with `output` at evenly spaced moments of `[from, from + span)`; false where the transient has no such column.
 fn sample(transient: Result, output: Output, from: f64, span: f64, values: []f64) bool {
-    const stride = transient.varnames.len;
+    const stride, const many = .{ transient.varnames.len, transient.stretch() };
     @memset(values, 0);
     for (output.columns, [_]f64{ 1, -1 }) |name, sign| {
         if (name.len == 0) continue;
@@ -209,7 +209,10 @@ fn sample(transient: Result, output: Output, from: f64, span: f64, values: []f64
         var after: usize = 1;
         for (values, 0..) |*value, row| {
             const time = from + span * @as(f64, @floatFromInt(row)) / @as(f64, @floatFromInt(values.len));
-            while (after + 1 < transient.npoints and transient.data[after * stride] < time) after += 1;
+            while (after + 1 < transient.npoints and transient.data[after * stride] < time) {
+                after += 1;
+                if (transient.spool) |spool| if (after % many == 0) spool.letGo(transient.data[(after - many) * stride ..][0 .. many * stride]);
+            }
             const low = transient.data[(after - 1) * stride ..][0..stride];
             const high = transient.data[after * stride ..][0..stride];
             const share = if (high[0] > low[0]) std.math.clamp((time - low[0]) / (high[0] - low[0]), 0, 1) else 1;

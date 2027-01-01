@@ -101,6 +101,8 @@ pub const Session = struct {
     otherwise: ?plan.Overrides = null,
     /// Both sides' prices, by which a run on such a card goes on or gives way (`exec.Worth`); null where it never does.
     worth: ?exec.Worth = null,
+    /// The disk for the points of transients that are too many for memory: the results that lie there do until their owner gives them back. Null keeps all in memory.
+    spool: ?*core.Spool = null,
     /// Where the results are written, in query order; a null path writes none.
     destination: output.Selection = .{},
     /// The title of every plot written.
@@ -498,7 +500,7 @@ const Spine = struct {
                 for (view.lanes) |lane| outcome.end(lane);
                 // Every transient publishes its start, but one that a card did not run.
                 const waveform = spine.rows.items(.waveform)[first.index()];
-                if (@hasField(@TypeOf(context), "backend") and waveform.points.items.len == 0) return .{ .card = waveform.lacked };
+                if (@hasField(@TypeOf(context), "backend") and waveform.points.items.len + waveform.whole.len == 0) return .{ .card = waveform.lacked };
                 return null;
             },
         }
@@ -599,7 +601,8 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     const held = planes.allocator();
     var table: std.MultiArrayList(Row) = .empty;
     try table.ensureTotalCapacity(held, row_count);
-    for (0..row_count) |_| table.appendAssumeCapacity(.{ .waveform = .{ .io = io } });
+    // The points that another analysis reads stay in memory; so do those of equal parts that were run once, which are spread over all of them there.
+    for (0..row_count) |row| table.appendAssumeCapacity(.{ .waveform = .{ .io = io, .spool = if (folded != null or std.mem.findScalar(core.QueryId, schedule.prerequisites, .from(@intCast(row))) != null) null else session.spool } });
     // Kept where the caller says, or freed with the run; one that another run kept is only read, but for the values.
     var own: ?Topology = null;
     defer if (session.beside == null) if (own) |*topology| topology.deinit(gpa);
@@ -708,6 +711,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
             .npoints = 1,
             .data = try folding.rowsAsTold(folded, arena, "op", {}, spine.solutions[row.index() * n ..][0..n]),
         };
+        left.waveform.lend(&report.results[query]);
     }
     if (planning == null) try publish(gpa, io, session, report.results);
     return .{ .report = report, .published = published };

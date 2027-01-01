@@ -10,6 +10,7 @@
 const std = @import("std");
 const circuit_core = @import("circuit_core.zig");
 const advise = @import("advise");
+const core = @import("core");
 const exec = @import("exec");
 const frontend = @import("frontend");
 const output = @import("output");
@@ -88,11 +89,13 @@ const Chosen = struct {
     evaluate: ?exec.Backend = null,
     otherwise: ?plan.Overrides = null,
     worth: ?exec.Worth = null,
+    /// The disk that takes what is too much for memory.
+    spool: *core.Spool,
 
     /// Nothing else is pinned: how many threads a run wakes is the engine's own rule.
     pub fn prepare(chosen: Chosen, session: *run.Session) void {
         session.overrides = .{ .evaluate = chosen.evaluate, .linear = if ((chosen.evaluate orelse .cpu) != .cpu) .held_factor else null };
-        session.otherwise, session.worth = .{ chosen.otherwise, chosen.worth };
+        session.otherwise, session.worth, session.spool = .{ chosen.otherwise, chosen.worth, chosen.spool };
     }
 };
 
@@ -202,7 +205,11 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
     const groups = if (deck.searches()) @max(2, exec.coresAllowed(io)) else frontend.groupsIn(passes);
     var alone = arguments.threads orelse 1;
     var threads = alone;
-    var chosen: Chosen = .{ .alone = alone, .evaluate = arguments.evaluate };
+    // For each number on the disk the file takes eight bytes, or some twenty as text; and what a .save names may be picked out of the rest once more.
+    const picks: u64 = for (deck.outline.controls.items) |control| (if (control.kind == .save) break 1) else 0;
+    var spool: core.Spool = .init(gpa, io, arguments.out, picks + @as(u64, if (arguments.out == null) 0 else if (arguments.format == .binary or arguments.format == .fsdb or arguments.format == .sst2) 1 else 3));
+    defer spool.deinit();
+    var chosen: Chosen = .{ .alone = alone, .evaluate = arguments.evaluate, .spool = &spool };
     // The prices the runs are planned by: this machine's own where they were read.
     var calibration = advise.borrowed;
     {
@@ -228,7 +235,7 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
         elements -= job.built.ports.len + job.built.shunts;
         try writer.print("{s}\n{d} node{s}, {d} element{s}, {d} run{s}\n", .{ deck.title(), nodes, plural(nodes), elements, plural(elements), passes.len, plural(passes.len) });
         if (arguments.checks) return 0;
-        try frontend.checkRoom(&deck, gpa, &readers, notes, &advise.borrowed.machine, passes);
+        try frontend.checkRoom(&deck, gpa, &readers, notes, &advise.borrowed.machine, passes, &spool, arguments.out != null);
         if (arguments.threads == null) {
             const work = try advise.leastRounds(gpa, arena, job.session) *| elements *| passes.len;
             var transistors: u64 = 0;
