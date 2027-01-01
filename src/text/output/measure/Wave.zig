@@ -85,10 +85,7 @@ pub fn when(w: Wave, c: Clause) Error!f64 {
     const y2: ?Waveform = if (c.vec2.len > 0) try w.waveform(c.vec2, c.ops2, c.vectype) else null;
     var s: scan.Cross = .{ .c = c, .analysis = w.analysis, .td = c.td };
     var stretches = w.result.stretches();
-    if (w.len() > 0) while (stretches.next()) |of| {
-        var i = of[0];
-        while (i < of[1]) : (i += 1) if (s.feed(x.get(i), y.get(i), if (y2) |c2| c2.get(i) else nan)) return s.found;
-    };
+    if (w.len() > 0) while (stretches.next()) |of| for (of[0]..of[1]) |i| if (s.feed(x.get(i), y.get(i), if (y2) |c2| c2.get(i) else nan)) return s.found;
     return s.found;
 }
 
@@ -130,13 +127,12 @@ pub fn rmsInteg(w: Wave, c: Clause, rms: bool) Error!scan.Integral {
 
 // ---- private ----
 
-/// Gives `pass` the samples of `y` at those of the scale `x`, in their order, until it has enough.
-inline fn feed(w: Wave, x: Column, y: Waveform, pass: anytype) void {
+/// Gives `pass` the samples of `y` at those of the scale `x`, in their order, until it has enough. What `y` is, a column or a formula, is asked once a stretch.
+fn feed(w: Wave, x: Column, y: Waveform, pass: anytype) void {
+    if (w.len() == 0) return;
     var stretches = w.result.stretches();
-    if (w.len() > 0) while (stretches.next()) |of| {
-        // One index that runs: a `for` counts from zero and adds the first at each sample, 1% of a deck that measures.
-        var i = of[0];
-        while (i < of[1]) : (i += 1) if (pass.feed(x.get(i), y.get(i))) return;
+    while (stretches.next()) |of| switch (y) {
+        inline else => |source| for (of[0]..of[1]) |i| if (pass.feed(x.get(i), source.get(i))) return,
     };
 }
 
