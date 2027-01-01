@@ -30,6 +30,9 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 - **A buck converter has no periodic state here:** `BUCK` of `research/balance/decks.py`, a BSIM4 switch, a diode, a coil at 1 MHz. `.hb 1meg 32` gives up after 100 rounds, `.pss 1meg 256` in its second period, both aloud; `.tran` runs it.
 - **`.pss`, an `.sens` at a frequency and a sweep by `.dc` beside a node that only capacitors hold** may end without an answer. `.tf`, `.sens` at rest and `.hb` have theirs since 27 December (C20).
 
+- **A VBIC on a card** (`evaluate=cuda`) with a capacitance at its substrate resistance, from any start (1 January 2027): refused, by a sentence that speaks of nodes tied too tightly. The true cause: with `td=0` a node of its excess phase has nothing on the matrix's diagonal, a card scales each row by its diagonal, and no first step ends, however short. In the simulator, for the loop and a window run it. A program that chose the card goes back to the processor.
+- **PSP103 on a card, two terminals at the same volts to the last digit** (draw 11 of `research/stranger/transient/given.py`): "time step too small" at 8.03 us of 10; the loop and a window are right. In the simulator; not looked into further.
+- **A run that no step leads on from has no end on a card for minutes** (draw 56 of the same, a BSIM1 whose law stops ngspice 47 and our loop alike at 2.08 ps, "time step too small"): on a card it goes on in steps that bring nothing, over two minutes, memory as at first. In the simulator.
 - **HICUM, Mextram and `diode_cmc` with a transit time and next to no capacitance, switched on:** they have no limiter of their own, so T20 does nothing for them. Not tried.
 
 ## Ours: slow, and by much

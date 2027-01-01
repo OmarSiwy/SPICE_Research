@@ -53,6 +53,7 @@ pub fn judge(loop: anytype) !?clock.State {
     for (0..3) |back| path[back] = loop.past[2 - back];
     // Whether the first step from given volts is in front, and with it guesses off those volts alone.
     const first = loop.window.given and steps[0].turn.attempt.accepted == 0;
+    loop.falls = first;
     loop.published = 0;
     for (steps, 0..) |*step, k| {
         const turn = &step.turn;
@@ -175,7 +176,8 @@ fn enter(loop: anytype, k: usize) void {
     const step = &loop.steps[k];
     const last = if (k == 0) unit(loop.past[0].slot) else loop.steps[k - 1].weights;
     const second = if (k == 0) unit(loop.past[1].slot) else if (k == 1) unit(loop.past[0].slot) else loop.steps[k - 2].weights;
-    for (&step.weights, last, second) |*weight, a, b| weight.* = a + step.turn.weights.predict * (a - b);
+    const predict = if (loop.falls and k > 0) 0 else step.turn.weights.predict;
+    for (&step.weights, last, second) |*weight, a, b| weight.* = a + predict * (a - b);
     // A first step from given voltages that begins anew has its devices come up from zero volts, as in the loop (`tran.zig`, `attempt`).
     const anew = loop.window.given and step.turn.attempt.patient and step.turn.attempt.accepted == 0;
     step.seed = if (anew) untaken else if (k == 0) loop.past[0].slot else loop.steps[k - 1].slot;

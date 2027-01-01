@@ -106,7 +106,9 @@ fn place(window: anytype, context: anytype, lane: anytype, round: u32, next: *Tu
         .enter => {
             const last = if (next.front) next.past[0].updated else before.?.point.x;
             const second = if (next.front) next.past[1].updated else if (before.?.front) before.?.past[0].updated else window.waited(context, .ready, lane.step - 2, next.round).point.x;
-            sweep.extrapolate(context.pool, context.width, last[0..n], second[0..n], next.weights.predict, x[0..n]);
+            // The line from given volts to the first point that stands is their fall, in picoseconds: carried on over every step ahead it led a memory cell into its other state.
+            const falls = window.given and !next.front and round > 0 and lane.turnAt(round).first == 1;
+            sweep.extrapolate(context.pool, context.width, last[0..n], second[0..n], if (falls) 0 else next.weights.predict, x[0..n]);
             // Limited against the step before it, as a step solved alone is: a corner between
             // the last published point and here would limit every step past it.
             assembly.seedLimits(context.circuit, context.layout, &lane.stage, last, context.pool);

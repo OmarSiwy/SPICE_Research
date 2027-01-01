@@ -90,7 +90,7 @@ def run(folder, seed, way):
     refused = re.search(r"refused: (.*)", said)
     if refused:
         return "OFF " + refused[1]
-    if done.returncode or "NOT COMPLETE" in said or not out.exists():
+    if done.returncode or re.search("NOT COMPLETE|^failed", said, re.M) or not out.exists():
         return " ".join(re.findall(r"warning: (.*)", said))[-300:] or said[-200:]
     return table(out, nodes)
 

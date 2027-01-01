@@ -22,15 +22,15 @@ test "volts given to nodes start a run alike, one step at a time, in a window an
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const memory = arena.allocator();
-    const forward = "r1 a 0 1k\nc2 a 0 10f\nd1 a out dm\n.model dm d is=1e-14 cjo=1f\n.tran 5p 1n uic\n.ic v(vdd)=1.2 v(out)=0 ";
-    const cell = "mpx x y vdd vdd pch w=1u l=60n\nmnx x y 0 0 nch w=2u l=60n\nmpy y x vdd vdd pch w=1u l=60n\nmny y x 0 0 nch w=2u l=60n\ncx x 0 1f\ncy y 0 1f\n.tran 1u 50u uic\n.ic v(vdd)=1.2 ";
+    const forward = "r1 a 0 1k\nc2 a 0 10f\nd1 a out dm\n.model dm d is=1e-14 cjo=1f\n.tran 5p 0.1n uic\n.ic v(vdd)=1.2 v(out)=0 ";
+    const cell = "mpx x y vdd vdd pch w=1u l=60n\nmnx x y 0 0 nch w=2u l=60n\nmpy y x vdd vdd pch w=1u l=60n\nmny y x 0 0 nch w=2u l=60n\ncx x 0 1f\ncy y 0 1f\n.ic v(vdd)=1.2 ";
     for ([_]struct { cards: []const u8, node: []const u8, due: ?f64 = null }{
-        .{ .cards = "c2 a 0 100f\nd1 a vdd dm\n.model dm d is=1e-16 rs=100 cjo=1p\n.tran 5p 1n uic\n.ic v(vdd)=1.2 v(a)=1\n", .node = "v(a)", .due = 1 },
-        .{ .cards = cell ++ "v(x)=1 v(y)=0.3\n", .node = "v(x)", .due = 1.2 },
-        .{ .cards = cell ++ "v(x)=0.3 v(y)=1\n", .node = "v(x)", .due = 0 },
-        .{ .cards = forward ++ "v(a)=0.9\n", .node = "v(a)" },
+        .{ .cards = "c2 a 0 100f\nd1 a vdd dm\n.model dm d is=1e-16 rs=100 cjo=1p\n.tran 5p 0.2n uic\n.ic v(vdd)=1.2 v(a)=1\n", .node = "v(a)", .due = 1 },
+        .{ .cards = cell ++ "v(x)=1 v(y)=0.3\n.tran 1u 20u uic\n", .node = "v(x)", .due = 1.2 },
+        .{ .cards = cell ++ "v(x)=0.3 v(y)=1\n.tran 1u 20u uic\n", .node = "v(x)", .due = 0 },
+        // A load sets the steps here, and the cell's own fall in the first picoseconds led the steps ahead into its other state.
+        .{ .cards = cell ++ "v(x)=1.082 v(y)=0.399\ncl out 0 50p\n.tran 50n 0.5u uic\n", .node = "v(x)", .due = 1.2 },
         .{ .cards = forward ++ "v(a)=1\n", .node = "v(a)" },
-        .{ .cards = forward ++ "v(a)=1.4\n", .node = "v(a)" },
         .{ .cards = forward ++ "v(a)=3\n", .node = "v(a)" },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case.cards});

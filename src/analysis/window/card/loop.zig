@@ -155,6 +155,8 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
         past: [3]judging.Kept,
         free: std.ArrayList(u32),
         last_promoted: f64,
+        /// Whether the last point is the first behind given volts: no step ahead goes on along their fall to it (`enter.zig`).
+        falls: bool,
         /// By source and slot: its branch's current at the step's iterate.
         branch: []f64,
         /// Published steps whose unknowns are still on their way, and what of them the host knows: times, and a source's volts and current.
@@ -185,6 +187,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             loop.wide, loop.calm = .{ lanes, 0 };
             loop.past = @splat(.{ .time = 0, .slot = 0 });
             loop.last_promoted = std.math.inf(f64);
+            loop.falls = false;
             loop.published = 0;
             const sources = loop.split().sources.len;
             loop.free = try .initCapacity(memory, slots_max);

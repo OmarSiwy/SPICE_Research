@@ -7347,7 +7347,19 @@ Two ways led there: a junction given 1 V forward and more by an `.ic`, whose 24 
 *Where:* in the simulator, for the loop runs the same models and is right.
 *What had kept C12's second beginning out of a window,* a trigger that ended at -160 V and was called complete, was not that beginning. The steps behind the first are guesses off the given volts, and one may come to a point that is none and stay there while it waits, small updates and all; the balance was asked of the first step alone. Two lines: what is judged in one round with the first step is asked for its balance too,
 and once the first stands every step behind it begins again from there. All 190 starts of `tests/balance.zig` end at the trigger's point in a window of six, where it was let give up before.
+And those steps stand where the first one stands, and not on the line from the given volts through it: that line is the circuit's fall in its first picoseconds, and drawn on over steps a thousand times as long it put a memory cell of a femtofarad into its other state, where each step then balanced and passed every test.
 *A junction from 1 V forward on* has its first step on a card now, as in the loop: where its siemens leave no inverse, that is made of the devices as they come up from zero volts. Where a capacitor's own `ic` puts a junction that stores so far forward, which T21 starts without the charge of its current, a card does not run the deck: its kernels find the charges of its start, and would have that one.
+*Counted* (`research/stranger/transient/given.py`: 110 drawn starts, every kind of device with nodes inside, a bare junction and a memory cell, in turn; RTX 3070; further off than the loop from a careful run, by over 2 mV and twice as far):
+
+| | further off than the loop | no answer, where the loop has one | as the loop | does not run there |
+|---|---|---|---|---|
+| a card, before | 16 | 10, nine of them a signal | 21 | 59 |
+| a card, now | 0 | 3 | 42 | 63, told |
+| a window of twelve, now | 0 | 0 | 107 | |
+| 160 memory cells alone, a card: before, now | 6 in the other state; 0 | 0; 0 | 154; 160 | |
+
+Of the three, two are junctions that store and stand over 1.2 V forward by an `.ic`, whose start is no physical one (T29), and one stops in its middle (ISSUES.md). Four more draws are VBICs, which a card refuses now where it ended by a signal: a node of their excess phase has no conductance of its own, and a card divides each row by that (ISSUES.md).
+*Held by* `tests/frontend/given.zig` by every way, `tests/balance.zig` and that judge.
 
 **CH1. The program picks the card or the processor, by the time each is told to take.** (The owner's word, 30 December 2026: "by default, by the hardware there, and the user is told how long it will take". The lines are `research/campaign/card/choice/KILL.md`, committed before the code.)
 *What changes with it: the bits of an answer hang on the hardware.* Until now no choice did: HF9 prices a solver by constants "and no machine's" (`src/session/plan/holding.zig`), so that a deck gave the same bytes on every computer. A card's steps are iterated twelve at a time behind other factors, so its last digits are its own. The owner's word covers this one choice and no other: on one machine with one calibration the bytes stay the same at every worker count and from run to run, no planner inside the library picks a card by itself, and the constants of HF9 stay constants. Both sides are held to the same accuracy (KILL.md, line 6), and the guide says it.
