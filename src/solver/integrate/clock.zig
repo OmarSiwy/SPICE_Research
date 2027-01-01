@@ -437,9 +437,9 @@ inline fn decide(lane: *const Lane, breakpoints: []const f64, next: *State, outc
     // What is there is shorter than the run resolves: Newton has its point, and only the error asks for a step that there is not. Not
     // where the shortest step is lost beside the time: two points would share one. The next is of order 2, but behind a corner: a row
     // of backward Euler's would damp away what rings. So it is where the run would have ended and Newton has gone back and solved it
-    // (`State.patient`): what snaps there has no step that both can do with (docs/DECISIONS.md SC29).
+    // (`State.patient`), on our grid alone: what snaps there has no step that both can do with (docs/DECISIONS.md SC29).
     const grid = if (judged.accept) lane.grid else gridAt(lane.*, breakpoints[state.passed..], state.time, !outcome.converged);
-    if (!judged.accept and outcome.converged and (step <= grid.step_min or state.patient) and state.target > state.time and !std.math.isNan(outcome.bound)) {
+    if (!judged.accept and outcome.converged and (step <= grid.step_min or (state.patient and lane.kind == .own)) and state.target > state.time and !std.math.isNan(outcome.bound)) {
         judged = .{ .accept = true, .next = step, .order = 2 };
         if (next.unresolved.places == 0) next.unresolved = .{ .first = state.time, .shortest = lane.grid.step_min };
         next.unresolved.places += @intFromBool(next.unresolved.places == 0 or state.time > next.unresolved.last + 20 * lane.grid.step_min);
@@ -586,6 +586,7 @@ test "a run that Newton would end goes back to the longest step it left and take
 test "a step that Newton solves where the run would have ended stands, whatever its error, and is told" {
     // Oracle: by hand, as the test before. Newton fails on every length down to the shortest and the run goes back to 1 ms; there it is solved, and the error asks
     // for a millionth of it. The step stands at its length, one place is noted from its start to its end, and the next attempt has its ten iterations and is judged again.
+    // On ngspice's grid, which a deck with `trtol` asks for, the same attempt is refused (`dctran.c`: `newdelta > .9 * CKTdelta`).
     const lane: Lane = .{ .end = 10, .print_step = 1, .grid = .of(2), .kind = .own, .method = .trapezoid };
     var state: State = .init(lane, 10);
     state.accepted = 1;
@@ -598,6 +599,10 @@ test "a step that Newton solves where the run would have ended stands, whatever 
     const refused: Outcome = .{ .converged = true, .bound = 1e-9, .promoted = 1e-9 };
     state, _ = propose(lane, &.{10}, state);
     try testing.expectEqual(1e-3, state.step);
+    var theirs = lane;
+    theirs.kind = .ngspice;
+    _, const sent = verdict(theirs, &.{10}, state, refused);
+    try testing.expectEqual(Result.rejected, sent);
     state, const stood = verdict(lane, &.{10}, state, refused);
     try testing.expectEqual(Result.accepted, stood);
     try testing.expectEqual(1e-3, state.time);
