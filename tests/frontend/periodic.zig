@@ -174,6 +174,27 @@ test "a period beside a node that only capacitors hold" {
     }
 }
 
+test "a period by harmonics of a channel that fills late, whatever points its card leaves out" {
+    // Oracle: the same period in time, another solver. PSP has room for nine points along its channel, and a card uses 1, 2, 3, 5 or all.
+    if (!@hasField(device.Kind, "psp103_nqs") or !@hasField(device.Kind, "psp104_nqs")) return error.SkipZigTest;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_][]const u8{ "pspnqs103va", "pspnqs104va" }) |model| for ([_]u32{ 1, 3, 9 }) |points| {
+        errdefer std.debug.print("{s} of {d} points\n", .{ model, points });
+        const deck = try arena.allocator().print("late\n.model p {s} type=1 swnqs={d}\nvdd v 0 1.2\nvg g 0 sin(0.6 0.2 100meg)\nrl v d 2k\nn1 d g 0 0 p w=2u l=1u\n", .{ model, points });
+        const balance = (try answer(arena.allocator(), try arena.allocator().print("{s}.hb 100meg 8\n", .{deck}))).results[0];
+        const orbit = (try answer(arena.allocator(), try arena.allocator().print("{s}.pss 100meg 512\n", .{deck}))).results[0];
+        for (0..3) |harmonic| {
+            var sum: Complex = .init(0, 0);
+            for (0..512) |step| {
+                const angle = -2 * std.math.pi * @as(f64, @floatFromInt(harmonic * step)) / 512;
+                sum = sum.add(Complex.init(@cos(angle), @sin(angle)).mul(try at(orbit, "v(d)", step)));
+            }
+            try expectNear(sum.mul(.init(@as(f64, if (harmonic == 0) 1 else 2) / 512, 0)), try at(balance, "v(d)", harmonic), 2e-5);
+        }
+    };
+}
+
 test "few harmonics asked are few printed, not a rough solution" {
     // Oracle: the same rectifier asked for a hundred. Its diode conducts in short pulses, which eight cannot draw.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);

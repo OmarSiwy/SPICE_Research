@@ -25,7 +25,7 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 
 - **Hard circuits beside two bare capacitors** find no operating point: 74 of 192 drawn.
 - **A battery or an E source floating inside such a wire, and leaking BSIM4 gates on it:** 34 of 2,700 are refused.
-- **`.hb` with a delayed PSP channel (`pspnqs103va`, `pspnqs104va`) of fewer than nine points inside** (31 December): no period, and a warning. The points that are not used integrate zero, which has any mean, so the matrix at zero frequency is singular. With nine and a gate swing of 0.2 V it has the period, at 0.6 V it does not end either; `.pss` has them all.
+- **`.hb` of a delayed PSP channel (`pspnqs103va`, `pspnqs104va`) whose gate swings by 0.6 V** (31 December): no period, and a warning; at 0.2 V it has it, with any number of points inside (M25). `.pss` has them all.
 - **A formula cannot read `time`, nor `hertz`** (31 December): "no parameter is called 'time'". ngspice 44.2 reads both in a `B` and an `E`: `b1 a 0 v=time*1e9` is a ramp of 1 V a ns. A source `pwl(0 0 1 1)` beside it, read as `v(t)`, does what `time` would.
 - **`.pss` on eight equal stages in a row, each of which hears the one before alone,** 1 kohm and 100 nF with a gain of 100, at 1 MHz: "failed", aloud; `.hb` has it. The updates' GMRES meets a map far from normal (P17).
 - **A buck converter has no periodic state here:** `BUCK` of `research/balance/decks.py`, a BSIM4 switch, a diode, a coil at 1 MHz. `.hb 1meg 32` gives up after 100 rounds, `.pss 1meg 256` in its second period, both aloud; `.tran` runs it.

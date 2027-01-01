@@ -2741,6 +2741,11 @@ The root is closer to C than the bound on the exponent from a microvolt on, a hu
 Now it stands between the nodes of RBP. Every other noise of the model is ngspice's to four digits as before (`tests/frontend/periodic.zig`), so a card without RE or with a large RBP has ngspice's total. *Held by physics,* not by ngspice: a VBIC at rest, whose junctions are as good as open, has 4 k T Re Z at its collector and its emitter at 1 kHz and 1 GHz, with RBP given and not (`tests/at_rest.zig`):
 1.30 and 0.87 of it before. The deck of NO3 that held ngspice's place has an RBP of 1 Mohm now.
 
+**M25. A point of PSP's late channel that its card does not use stands at its value at rest, and is no integral.** (1 January 2027.)
+`psp103_nqs.va` and `psp104_nqs.va` have room for nine points along the channel, each `V(SPLINEi) <+ idt(-T fk_i, Q_i0)`; with SWNQS of 0 to 5 the `fk` of the others are 0. An integral of zero is right in time and at rest, and its row is empty at frequency 0: the mean's matrix of harmonic balance had no factor, and a `.hb` beside such a card no period, where `.pss` had it.
+Such a point is `Q_i0` now, which nothing reads. Nine lines a file; the release's equations are as they were. *Held by* `.pss`, another solver, at SWNQS of 1, 3 and 9 (`tests/frontend/periodic.zig`, red before); at SWNQS of 0 to 9 a transient keeps its numbers to 4e-13 of a column's largest and a small signal to 3e-9, where the last digits are the matrix's.
+*Not taken:* a row that is empty in the mean held at its start, in `islands.zig`: 15 lines, which would serve any model; take it when a second one is met.
+
 **ML1. Two link paths, one core: a development build links the model library, a release build compiles the models inline.**
 `build/models.zig` compiles each chosen model as one object, rooted at a
 generated file whose only line calls `exportModel` of the library's
