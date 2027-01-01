@@ -736,28 +736,6 @@ test "each transfer of a mixer is what a small signal there alone makes of its o
     }
 }
 
-test "a card in HSPICE's words for a shooting run is the card it stands for" {
-    // Oracle: that card, in the same deck, to the bit: a period of 1 ms in steps of 1 ms / 256, and everything about it at its tone.
-    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
-    defer arena.deinit();
-    const ring = "ring\nr1 x1 c1 1k\nc1 c1 0 1n\nr2 x2 c2 1k\nc2 c2 0 1n\nr3 x3 c3 1k\nc3 c3 0 1n\nb1 x1 0 v=-tanh(3*v(c3))\nb2 x2 0 v=-tanh(3*v(c1))\nb3 x3 0 v=-tanh(3*v(c2))\n";
-    const pairs = [_][3][]const u8{
-        .{ "clipper\n" ++ clipper, ".sn tres=3.90625u period=1m trinit=1n\n.snac dec 2 10 100\n.snxf v(out) dec 2 10 100\n.snnoise v(out) v1 dec 2 10 100 0 1\n", ".pss 1k 256\n.pac 1k dec 2 10 100\n.pxf v(out) 1k dec 2 10 100\n.pnoise v(out) v1 dec 2 10 100 1k\n" },
-        .{ "clipper\n" ++ clipper, ".sn tone=1k nharms=8\n.ptdnoise v(out) time=0.1m lin 1 10 10\n", ".pss 1k\n.ptdnoise v(out) time=0.1m lin 1 10 10\n" },
-        .{ ring, ".snosc v(c1) 300k 128\n.hbosc v(c1) 300k 15\n", ".pss v(c1) 300k 128\n.hb v(c1) 300k 15\n" },
-    };
-    for (pairs) |pair| {
-        errdefer std.debug.print("{s}", .{pair[1]});
-        const theirs = try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ pair[0], pair[1] }));
-        const ours = try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ pair[0], pair[2] }));
-        try testing.expectEqual(ours.results.len, theirs.results.len);
-        for (ours.results, theirs.results) |one, other| {
-            try testing.expectEqualStrings(one.plotname, other.plotname);
-            try testing.expectEqualSlices(f64, one.data, other.data);
-        }
-    }
-}
-
 test "the noise of a pumped diode at a moment is that of its current then" {
     // Oracle: by hand. Shot noise 2 q I through the diode's own V_t / I: 2 q V_t^2 / I(t), at every frequency far below its picofarad's;
     // halfway, where the current changes fastest, that is felt by 2e-4. The moments of a sweep are those of cards of their own, and a period on is the same.
@@ -862,12 +840,6 @@ test "what a circuit that repeats is not asked is refused by name" {
         .{ "vx b 0 sin(0 1 1.5k)\nr2 b 0 1k\n.hb 1k\n", "vx" },
         .{ ".ptdnoise v(a) time=1u lin 1 1k 1k\n", "'.pss'" },
         .{ ".pss 1k\n.ptdnoise v(a) lin 1 1k 1k\n", "'time=250n'" },
-        .{ ".snac lin 1 1k 1k\n", "'.pss'" },
-        .{ ".sn tone=1k\n.sn tone=2k\n.snac lin 1 1k 1k\n", "different tones" },
-        .{ ".sn tone=1k\n.snnoise v(a) v1 lin 1 1k 1k 1\n", "band 1" },
-        .{ ".sn tres=1m period=2m\n", "points" },
-        .{ ".sn tres=1m\n", "says its period" },
-        .{ ".sn 1k\n", "not read" },
         .{ ".pss 1k\n.ptdnoise v(a) time=-1u lin 1 1k 1k\n", "zero or later" },
         .{ ".pss 1k\n.hb 2k\n.ptdnoise v(a) time=1u lin 1 1k 1k\n", "different tones" },
         .{ "r2 b 0 1k\nc2 b 0 1n\n.hb v(b) 1k\n.ptdnoise v(b) time=1u lin 1 1k 1k\n", "oscillator" },

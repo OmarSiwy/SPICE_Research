@@ -86,9 +86,6 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 | `.pxf [v(out)] frequency dec\|oct\|lin points from to` | without an output the last node of the deck |
 | `.pnoise v(out) source dec\|oct\|lin points from to frequency` | |
 | `.ptdnoise v(out) time=<moment> dec\|oct\|lin points from to` | at the tone of the `.pss` or `.hb` above; `time=lin 3 250n 750n` for several moments |
-| `.sn tres=<step> period=<time>`, `.sn tone=<frequency>` | HSPICE's words for a `.pss` |
-| `.snac`, `.snxf v(out)`, `.snnoise v(out) source`, and `dec\|oct\|lin points from to` | `.pac`, `.pxf` and `.pnoise` at the tone of the `.sn` above |
-| `.snosc v(node) frequency [points]`, `.hbosc v(node) frequency [harmonics]` | an oscillator's `.pss` and `.hb` |
 | `.trannoise v(out) [points=20] [time=]` | of the `.tran` above |
 | `.ic v(node)=value ...` | where a transient starts, held while its operating point is solved; with `uic` without one |
 | `.nodeset v(node)=value ...` | |

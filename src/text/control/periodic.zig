@@ -13,9 +13,7 @@
 //! names a node, and the frequency is a guess. It is let go from rest with
 //! that node pushed aside, and the last period of a transient of forty is
 //! where the search for the orbit starts (`findStarts`).
-//! `.sn`, `.snac`, `.snxf` and `.snnoise` are HSPICE's words for `.pss`, `.pac`,
-//! `.pxf` and `.pnoise` (`inShooting`); `.snosc` and `.hbosc` are a `.pss` and a `.hb` in every word.
-//! Cites: docs/DECISIONS.md P1 to P8; HSPICE's `.hb`, `.hbac`, `.hbnoise`, `.sn...`
+//! Cites: docs/DECISIONS.md P1 to P8; HSPICE's `.hb`, `.hbac`, `.hbnoise`
 //! as ESpice reads them.
 //!
 //! Contents:
@@ -93,8 +91,7 @@ const push_min = 0.1;
 /// Below this many volts from top to bottom nothing swings.
 const swing_min = 1e-3;
 
-/// The least and the most a card may ask for.
-const steps_min = 8;
+/// The most a card may ask for.
 const steps_max = 1 << 20;
 
 /// Sidebands on each side of a `.pxf`, and of a `.pac` that names no number.
@@ -113,7 +110,6 @@ pub fn is(kind: Control.Kind) bool {
 /// The fundamental in hertz the card `control` names; null for one that takes that of a card above it.
 pub fn toneOf(evaluator: *Evaluator, control: Control) Error!?f64 {
     var cursor = evaluator.outline.files.at(control.rest);
-    if (inShooting(evaluator, control)) return if (control.kind == .pss) (try shooting(evaluator, control, &cursor)).tone else null;
     switch (control.kind) {
         .hbac, .pnoise, .hbnoise, .hbxf => {
             // An output and a source, and `dec points from to`, stand before it.
@@ -153,9 +149,7 @@ pub fn toneOf(evaluator: *Evaluator, control: Control) Error!?f64 {
 /// Puts the rows and queries of `control`, a card `is` knows, into `asker`; `cursor` stands behind its keyword.
 pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
     const evaluator = asker.evaluator;
-    // Its card has no word for a tone.
-    const is_borrowed = control.kind == .ptdnoise or control.kind != .pss and inShooting(evaluator, control);
-    const tone = if (is_borrowed) try toneAbove(asker, control) else try toneOf(evaluator, control);
+    const tone = try toneOf(evaluator, control);
     switch (control.kind) {
         .pss, .hb => {
             var row: Row("pss") = .{ .period = 1 / tone.?, .solver = if (control.kind == .pss) .shooting else .harmonic_balance, .steps = steps_default, .harmonics = harmonics_default };
@@ -167,7 +161,7 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
                 if (against != .none) return evaluator.refuse(.form, place, "an oscillator is named by one node", .{});
                 row.oscillator = .{ .entry = entry, .level = 0 };
             }
-            if (control.kind == .pss and inShooting(evaluator, control)) row.steps = (try shooting(evaluator, control, cursor)).steps else try card(evaluator, control, cursor, &row);
+            try card(evaluator, control, cursor, &row);
             const given = row.harmonics;
             row.harmonics = solvedWith(given);
             try mustRepeat(asker, control, if (row.oscillator == null) tone.? else null, if (control.kind == .hb) 2 * @as(u32, row.harmonics) + 1 else row.steps);
@@ -179,7 +173,7 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
             asker.last().oscillates = row.oscillator != null;
         },
         .pac, .hbac => {
-            if (control.kind == .pac and !is_borrowed) _ = try evaluator.value(cursor);
+            if (control.kind == .pac) _ = try evaluator.value(cursor);
             const sweep = try asker.sweepOf(control, cursor);
             const orbit = try orbitOf(asker, control, tone, cursor);
             var sidebands = if (control.kind == .pac) @min(orbit.given, sidebands_default) else orbit.given;
@@ -196,7 +190,7 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
         },
         .pxf, .hbxf => {
             const output, const against = if (control.kind == .hbxf or namesOutput(cursor.*)) try asker.quantity(cursor) else try lastNode(asker, control);
-            if (control.kind == .pxf and !is_borrowed) _ = try evaluator.value(cursor);
+            if (control.kind == .pxf) _ = try evaluator.value(cursor);
             const sweep = try asker.sweepOf(control, cursor);
             const orbit = try orbitOf(asker, control, tone, cursor);
             const sidebands = if (control.kind == .pxf) @min(orbit.given, sidebands_default) else orbit.given;
@@ -209,13 +203,8 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
             _ = try asker.source(cursor);
             const sweep = try asker.sweepOf(control, cursor);
             const orbit = try orbitOf(asker, control, tone, cursor);
-            const at = cursor.place();
-            if (cursor.peek() != 0) {
-                // How many sidebands fold: here all the period has do. Of a `.snnoise` the band of the output, and which side of it.
-                const number = try evaluator.value(cursor);
-                if (is_borrowed and number != 0) return evaluator.refuse(.unsupported, at, "a noise is given at the output's own frequency, band 0, and not in band {d}", .{number});
-                if (is_borrowed and cursor.peek() != 0) _ = try evaluator.value(cursor);
-            }
+            // How many sidebands fold: here all the period has do.
+            if (cursor.peek() != 0) _ = try evaluator.value(cursor);
             try asker.pnoise.append(asker.arena, .{ .periodic = orbit.row, .output = output, .against = against, .sweep = sweep });
             try asker.query("pnoise", asker.pnoise.items.len - 1);
             asker.last().shape = .{ .named = if (control.kind == .pnoise) "Periodic Noise Analysis" else "Harmonic Balance Noise Analysis" };
@@ -224,7 +213,7 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
             const output, const against = try asker.quantity(cursor);
             const moments = try momentsOf(asker, control, cursor);
             const sweep = try asker.sweepOf(control, cursor);
-            const orbit = try orbitOf(asker, control, tone, cursor);
+            const orbit = try orbitOf(asker, control, try toneAbove(asker, control), cursor);
             for (0..moments.count()) |at| {
                 const moment = moments.frequency(@intCast(at));
                 try asker.pnoise.append(asker.arena, .{ .periodic = orbit.row, .output = output, .against = against, .sweep = sweep, .instant = moment });
@@ -395,36 +384,10 @@ fn card(evaluator: *Evaluator, control: Control, cursor: *Cursor, row: *Row("pss
             // Two numbers behind `tones=` are two tones.
             if (key == .tones and cursor.peek() != 0 and !std.ascii.isAlphabetic(cursor.peek())) return evaluator.refuse(.unsupported, item.place, "a circuit driven by more than one tone is not built", .{});
         } else if (key == .nharms or numbers == 1) {
-            if (control.kind == .hb) row.harmonics = try count(u16, evaluator, cursor, "harmonics", 1, harmonics_max) else row.steps = try count(@TypeOf(row.steps), evaluator, cursor, "points a period", steps_min, steps_max);
+            if (control.kind == .hb) row.harmonics = try count(u16, evaluator, cursor, "harmonics", 1, harmonics_max) else row.steps = try count(@TypeOf(row.steps), evaluator, cursor, "points a period", 8, steps_max);
             numbers += 1;
         } else return evaluator.refuse(.unsupported, item.place, "what stands from here on this card is not read", .{});
     }
-}
-
-/// Whether `control` is one of HSPICE's cards of a shooting run that has a form of its own.
-fn inShooting(evaluator: *const Evaluator, control: Control) bool {
-    var cursor = evaluator.outline.files.at(control.card);
-    return switch (cursor.name()) {
-        names.of(".sn"), names.of(".snac"), names.of(".snxf"), names.of(".snnoise") => true,
-        else => false,
-    };
-}
-
-/// `tres=t period=T`, or `tone=f nharms=n`, of a `.sn`: its tone and its steps, those of a `.pss` where no `tres` says them. What it says besides
-/// is how HSPICE gets to the period and prints it.
-fn shooting(evaluator: *Evaluator, control: Control, cursor: *Cursor) Error!struct { tone: f64, steps: u32 } {
-    const Key = enum { tone, period, tres, nharms, trinit, maxtrinitcycles, numperout };
-    var given: [std.enums.values(Key).len]?f64 = @splat(null);
-    while (cursor.item()) |item| {
-        const key = std.meta.stringToEnum(Key, names.spelled(&item.key)) orelse return evaluator.refuse(.unsupported, item.place, "'{s}' on this card is not read", .{if (item.key != 0) names.spelled(&item.key) else cursor.word()});
-        const value = try evaluator.value(cursor);
-        if (!(value > 0) or !std.math.isFinite(value)) return evaluator.refuse(.value, item.place, "'{t}' is above zero, not {d}", .{ key, value });
-        given[@backingInt(key)] = value;
-    }
-    const tone = if (given[@backingInt(Key.period)]) |period| 1 / period else given[@backingInt(Key.tone)] orelse return evaluator.refuse(.form, control.card, "a '.sn' says its period: 'tres=1n period=1u', or 'tone=1meg'", .{});
-    const steps = if (given[@backingInt(Key.tres)]) |step| @round(1 / (tone * step)) else steps_default;
-    if (!(steps >= steps_min and steps <= steps_max)) return evaluator.refuse(.value, control.card, "{d} points a period: {d} to {d}", .{ steps, steps_min, steps_max });
-    return .{ .tone = tone, .steps = @intFromFloat(steps) };
 }
 
 /// Whether the word at `cursor` opens an output, `v(` or `i(`: a `.pxf` may begin with one or with its tone.
@@ -451,7 +414,7 @@ fn lastNode(asker: *Asker, control: Control) Error![2]core.UnknownId {
 fn toneAbove(asker: *Asker, control: Control) Error!f64 {
     return switch (asker.above) {
         .tone => |tone| tone,
-        .nothing => asker.evaluator.refuse(.form, control.card, "this card is about the period of a '.pss', a '.sn' or a '.hb' above it, and there is none", .{}),
+        .nothing => asker.evaluator.refuse(.form, control.card, "this card is about the period of a '.pss' or a '.hb' above it, and there is none", .{}),
         .oscillator => asker.evaluator.refuse(.unsupported, control.card, about_oscillator, .{}),
         .unlike => asker.evaluator.refuse(.form, control.card, "the periods above this card have different tones, and it does not say which it is about: give it a deck of its own", .{}),
     };
@@ -492,7 +455,7 @@ fn orbitOf(asker: *Asker, control: Control, tone: ?f64, cursor: *Cursor) Error!O
     var harmonics: u16 = harmonics_under;
     // Every `.hb...` card's tone stands here, and a `.pnoise`'s.
     const is_balanced = control.kind == .hbac or control.kind == .hbnoise or control.kind == .hbxf;
-    if (is_balanced or control.kind == .pnoise and !inShooting(asker.evaluator, control)) _ = try asker.evaluator.value(cursor);
+    if (is_balanced or control.kind == .pnoise) _ = try asker.evaluator.value(cursor);
     if (is_balanced and cursor.peek() != 0) harmonics = try count(u16, asker.evaluator, cursor, "harmonics", 1, harmonics_max);
     // The others have no word for a number of their own.
     try mustRepeat(asker, control, own, if (is_balanced) 2 * @as(u32, solvedWith(harmonics)) + 1 else null);

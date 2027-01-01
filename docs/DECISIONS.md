@@ -4431,11 +4431,6 @@ Supply ripple into a mixer took a `.pac` a source. `pac.Params.output` in place 
 *The cards:* `.pxf` and `.hbxf`, with ESpice's plots and columns; a source's column is `pxf_h0(v1#branch)`, where ESpice has the number of its row. Its `.pxf` names no output and takes the last node of the deck; so does ours, says which, and reads `v(out)` in front as well. `.save v(a) i(v1)` keeps what comes from there.
 *Held by* an RC by hand, a source's column and the output's among them, and a mixer of two diodes, 15 transfers from five sidebands against `.hbac` with that source alone, within 1e-9 of the largest (`tests/frontend/periodic.zig`).
 
-**P29. HSPICE's words for a shooting run are the cards they stand for.** (1 January 2027, on the lead's word.)
-ESpice reads `.sn`, `.snac`, `.snxf`, `.snnoise`, `.snosc` and `.hbosc` in its own dialect as other names of what it has. Here they are six rows of the keyword table onto the kinds that are there; the first four have a form of their own, which `periodic.zig` tells by the card's own word, so no kind and no analysis is added. `.sn tres=t period=T` is `.pss 1/T T/t`; what hangs on it takes its tone as a `.ptdnoise` does (P27). ESpice takes the deck's first `.sn` for all of them; ours the periods above the card, and where those have two tones it refuses, so that neither is taken in silence. ESpice reads `nharms` and solves with 256 steps all the same; so do we.
-*Two sayings in the corpus.* `hspice/sn_rc`, `snac_rc`, `snxf_rc` and `snnoise_rc` want these cards run; `aliases/sn`, `snac`, `snxf`, `snnoise`, `snosc` and `hbosc` want them refused, for a rule by which a translator writes the one spelling. The first four pass now, and the other six, which passed, do not. Taking the six rows out of `walk.zig` turns both round. `hspice/ptdnoise_diode` and `ptdnoise_time_sweep` were refused for their `.sn` and are 1.3% off now: they count temperatures from 25 degrees, HSPICE's rule; the same decks with them written out pass. All eight are on `corpus.py`'s list with the reason.
-*Held by* three decks against their other spelling, every plot to the bit (`tests/frontend/periodic.zig`).
-
 ## The bottleneck research's remaining fixes (items 3, 4, 5 and 11)
 
 **K22. When no lane holds the planes, the next fallback re-keys them; the planes replay and solve only groups that hold one of their lanes.**
