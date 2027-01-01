@@ -39,6 +39,10 @@ const bytes_max = 64 << 20;
 // Of VerA's warnings of a device that it writes (VA09..) two are no reason to refuse it: VA0909, a `$limit` without an effect, with which the answers are
 // the same, and VA0911, a noise that it has not, which a run without a noise does not miss. What another one says is left out of every run.
 
+/// What VerA says of a call of a task that nobody has defined, and the word by which it goes on.
+const no_task = "registered the analog system task";
+const lenient = "-Wno-unregistered-systf";
+
 /// Texts that VerA drops, and with them what they say.
 const texts = [_][]const u8{ "$strobe", "$display", "$write", "$monitor", "$debug", "$warning", "$info", "$error" };
 /// The analyses a source may ask for (LRM 4.6.1) but `noise`, which is answered as it should be: of any other the answer is an operating point's.
@@ -147,17 +151,21 @@ const Task = struct {
         const first, const second, const rule, const library, const written = paths;
         const compiler = compilers[0];
         // Where the source cannot be read at all, VerA says so.
-        const told = try task.run(&.{ compiler, "--error-format=short", "--color=never", "--emit=core", "--depfile", rule, "-o", first, path }, null);
+        const command = [_][]const u8{ compiler, "--error-format=short", "--color=never", "--emit=core", "--depfile", rule, "-o", first, path };
+        var told = try task.run(&command, null);
+        // A call of a task that nobody has defined does nothing, as in ESpice. A function that nobody has defined has no value: there VerA's word stands.
+        const idle = try task.linesOf(told.errors, no_task, &.{});
+        if (idle.len > 0 and (try task.linesOf(told.errors, "error[", &.{no_task})).len == 0) told = try task.run(&(command ++ .{lenient}), null);
         if (!told.succeeded) return task.fail("{s}", .{try task.complaints(told.errors, path)});
         const left_out = try task.linesOf(told.errors, "warning[VA09", &.{ "VA0909", "VA0911" });
         if (left_out.len > 0) return task.fail("this program refuses it, for VerA leaves a part of it out: {s}", .{left_out});
-        const values = try task.run(&.{ compiler, "-w", "--color=never", "--emit=core", "--values", "-DINSIDE", "-o", second, path }, null);
+        const values = try task.run(&.{ compiler, "-w", lenient, "--color=never", "--emit=core", "--values", "-DINSIDE", "-o", second, path }, null);
         if (!values.succeeded) return task.fail("{s}", .{try task.complaints(values.errors, path)});
 
         const text = try task.read(first);
         const name = nameIn(text) orelse return task.fail("'{s}' writes another interface than version {d}, which this program reads: {s}", .{ compiler, abi.version, std.mem.sliceTo(text, '\n') });
         var record: Record = .{ .module = name, .noiseless = try task.linesOf(told.errors, "warning[VA0911]", &.{}), .files = try task.filesOf(try task.read(rule)) };
-        try task.look(try task.run(&.{ compiler, "-w", "--dump=amir", path }, null), &record);
+        try task.look(try task.run(&.{ compiler, "-w", "--dump=amir", path }, null), idle, &record);
 
         record.library = try arena.print("{s}.{s}.so", .{ name, try task.digest(&.{ makers, text, try task.read(second) }) });
         if (cache.access(io, record.library, .{})) |_| {} else |_| {
@@ -219,8 +227,9 @@ const Task = struct {
         return kind;
     }
 
-    /// Reads from VerA's intermediate form, `dumped`, what it says nowhere else: what the device leaves out of `record`'s module.
-    fn look(task: Task, dumped: Done, record: *Record) Error!void {
+    /// Reads from VerA's intermediate form, `dumped`, what it says nowhere else: what the device leaves out of `record`'s module. `idle`: VerA's
+    /// lines about the tasks that nobody has defined.
+    fn look(task: Task, dumped: Done, idle: []const u8, record: *Record) Error!void {
         const form = dumped.output;
         if (!dumped.succeeded) return task.fail("VerA does not say what it calls: {s}", .{std.mem.trim(u8, dumped.errors, " \n")});
         if (std.mem.find(u8, form, "calln analysis,") != null) for (analyses) |name| {
@@ -230,6 +239,7 @@ const Task = struct {
         var notes: std.ArrayList([]const u8) = .empty;
         for (texts) |name| if (calls(form, name)) try notes.append(task.arena, try task.arena.print("what '{s}' of module {s} says is not shown", .{ name, record.module }));
         for ([_][]const u8{ "$finish", "$stop" }) |name| if (calls(form, name)) try notes.append(task.arena, try task.arena.print("'{s}' of module {s} ends no run", .{ name, record.module }));
+        if (idle.len > 0) try notes.append(task.arena, try task.arena.print("no standard knows a task that module {s} calls, and nothing that would define it is loaded (VPI): the call does nothing. VerA: {s}", .{ record.module, idle }));
         record.notes = notes.items;
     }
 

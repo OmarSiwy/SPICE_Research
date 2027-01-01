@@ -163,6 +163,7 @@ n1 out 0 vres r=3k
 | `$abstime`, or a variable that remembers the point before | runs in `.op` and `.tran`; what goes from no point of time to the next, `.pss`, `.hb` and `.trannoise`, refuses it, and so does a `.dc` for one that remembers. `c(V) * ddt(V)` does: write the charge, `ddt(q(V))` |
 | `V(a, b) <+ 0` between two of its ports, by its text or by its parameters, or from a port to ground | refused where the deck has two nodes there: write one node for both, or 0 |
 | `$strobe` and its kind, `$finish`, `$stop` | runs; a warning says that the text is not shown and the run not ended |
+| a task that no standard knows, `$my_note(...)` | runs; the call does nothing, and a warning says so. The value of such a function is refused |
 | string parameters, `$table_model`, files, random numbers, more than 64 nodes and currents | refused |
 
 OSDI files are not loaded: give the source that one was compiled from.

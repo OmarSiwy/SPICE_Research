@@ -8259,6 +8259,7 @@ it runs on: a library is good wherever the program is, and the answers do not ha
 and renames at the end. A lock was the plan's word. It is not needed: two `zig cc` hung because they shared a cache, and here each has its own.
 *No wrong number in silence.* What VerA refuses is passed on with its file, line and code. What its device leaves out or is told wrongly is refused by this program, which says so: a `timer` (VA0910, and every later warning of that group), `noise_table` in a deck with a noise (VA0911, VerA 0.30), `analysis()` of anything but a noise and `$port_connected` with a port left out, of which VerA says
 nothing, so its intermediate form is asked (`--dump=amir`), a wire between two terminals or to ground, which the core's merge within a device would lose, time and memory in an analysis that does not go from point to point, and a value inside a module that remembers. Text and `$finish` are named in a warning.
+*A task that nobody has defined*, `$my_note(...)`, does nothing and is said, as in ESpice: where all that VerA refuses are such calls (VA0636), it is asked again with `-Wno-unregistered-systf`. The value of such a function is refused, by VerA. That goes once VerA tells the two apart itself.
 *Not taken:* a module with a memory in a `.dc`. A latch there stands where the points before left it, which lanes do not know; `c(V) ddt(V)`, whose charge VerA keeps in the same place, does not, and nothing in the interface tells the two apart. Both are refused.
 *Cost:* a deck without an `.hdl` asks for no program and no folder.
 

@@ -329,6 +329,25 @@ test "a module keeps a transient off a card, and its own values have the time of
     }
 }
 
+test "a call of a task that nobody has defined does nothing and is said, and a function's value is refused" {
+    // Oracle: LRM 2.8.3 and 12.32: an application defines such a name, and there is none here. Ohm's law for what is left.
+    var bench: Bench = try .init();
+    defer bench.deinit();
+    const arena = bench.arena.allocator();
+    const card = try bench.module("noted", "p, n", "", "I(p, n) <+ V(p, n) / 1k; $my_note(V(p, n)); $my_other;");
+    // Of the second use as of the first.
+    for (0..2) |_| {
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = try answerWith(arena, &notes, try arena.print("bench\n{s}v1 a 0 1\nr1 a b 1k\nn1 b 0 noted\n.op\n", .{card}));
+        try testing.expectApproxEqRel(0.5, try only(told.results[0], "v(b)"), 1e-9);
+        try testing.expectEqual(@as(usize, 1), notes.rows.items.len);
+        for ([_][]const u8{ "the call does nothing", "`$my_note`", "`$my_other`", "VA0636" }) |word| try testing.expect(std.mem.find(u8, notes.rows.items[0].text, word) != null);
+    }
+    const value = try bench.module("valued", "p, n", "", "I(p, n) <+ V(p, n) * $my_gain(1); $my_note(1);");
+    try bench.refused(try arena.print("bench\n{s}v1 b 0 1\nn1 b 0 valued\n.op\n", .{value}), &.{ "VerA refuses it", "`$my_gain`" });
+}
+
 test "a module that stops a run is named with its element" {
     // Oracle: the module, which calls $fatal above 0.5 V, where the divider has it.
     var bench: Bench = try .init();
