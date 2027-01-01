@@ -87,10 +87,9 @@ pub fn picked(arena: Allocator, result: Result, columns: []const usize) Allocato
     for (names, columns) |*name, at| name.* = result.varnames[at];
     var copy = result;
     copy.varnames = names;
-    const is_whole = columns.len == result.varnames.len and for (columns, 0..) |at, into| {
+    if (result.spool != null and columns.len == result.varnames.len and for (columns, 0..) |at, into| {
         if (at != into) break false;
-    } else true;
-    if (result.spool != null and is_whole) return copy;
+    } else true) return copy;
     const wide = names.len * each;
     const block = if (result.spool == null) result.npoints else @max(1, core.Spool.block_bytes / (@sizeOf(f64) * @max(1, wide)));
     const rows = try arena.alloc(f64, block * wide);
