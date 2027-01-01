@@ -51,6 +51,10 @@ pub const Record = struct {
     adrift: bool = false,
     /// The first node that nothing holds at the point the lane came to, though something would at others (DECISIONS C18).
     stray: ?u32 = null,
+    /// The coil that closes a loop of coils and sources, whose flux alone says what goes round, of several the one with the most current; `maxInt` where the
+    /// point needed none. And whether anything goes round (DECISIONS C23).
+    loop: u32 = std.math.maxInt(u32),
+    goes_round: bool = false,
     /// The cells of the point that stand between two states (DECISIONS C15);
     /// of a sweep its first point's.
     undecided: Undecided = .{},

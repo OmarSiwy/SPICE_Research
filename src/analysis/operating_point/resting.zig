@@ -1,15 +1,16 @@
-//! A circuit linearised at its point of rest where nodes hang on capacitors alone: `G`, `C` and the point of one lane in; the factor of
+//! A circuit linearised at its point of rest where nodes hang on capacitors alone, or coils close a loop: `G`, `C` and the point of one lane in; the factor of
 //! the matrix that a slow change moves by out, and what an answer on it means. `G` has none, for the currents of such an island sum to nothing
-//! whatever its volts. As the point itself is found (`charged.zig`), the island's charge stands in the place of one of its rows: a source that is
-//! moved slowly moves the island by its capacitors, and what does not feel the island as if it were not there.
-//! Cites: docs/DECISIONS.md C19 and C20.
+//! whatever its volts, and the volts of such a loop whatever its current. As the point itself is found (`charged.zig`), the island's charge or the loop's flux stands
+//! in the place of one of its rows: a source that is moved slowly moves the island by its capacitors, and what does not feel the island as if it were not there.
+//! Cites: docs/DECISIONS.md C19, C20 and C23.
 //!
 //! Contents:
 //! - `pub const Resting = struct`: the factor.
-//!     - `pub fn init(resting: *Resting, gpa: Allocator, context: anytype, linearized: anytype, lane: usize) Allocator.Error!bool`
+//!     - `pub fn init(resting: *Resting, gpa: Allocator, context: anytype, linearized: anytype, lane: usize, with_loops: bool) Allocator.Error!bool`
 //!     - `pub fn deinit(resting: *Resting, gpa: Allocator) void`
 //!     - `pub fn solve(resting: *Resting, context: anytype, x: []f64) void`, `pub fn solveTransposed(resting: *Resting, context: anytype, x: []f64) void`
 //!     - `pub fn charges(resting: Resting, adjoint: []f64, held: []f64) bool`
+//!     - `pub fn isShort(resting: Resting, context: anytype, x: []const f64) bool`
 //!     - `pub fn takesCurrent(resting: Resting, into: core.UnknownId, out_of: core.UnknownId) bool`
 
 const std = @import("std");
@@ -30,13 +31,16 @@ pub const Resting = struct {
     island_of: []const u32,
     /// Per replaced row the capacitance it was divided by.
     scale: []const f64,
+    /// `G` as it was given, and room for a value a row.
+    siemens: []const f64,
+    sums: []f64,
     symbolic: sparse_lu.Symbolic,
     /// Borrows `symbolic`.
     numeric: sparse_lu.Numeric,
 
-    /// Makes that of lane `lane` of `linearized` (`small_signal.Linearized`, evaluated) in its place. False, with nothing to free, where no node is
-    /// afloat, where something from outside feeds an island, whose level then never rests, or where the matrix is singular all the same.
-    pub fn init(resting: *Resting, gpa: Allocator, context: anytype, linearized: anytype, lane: usize) Allocator.Error!bool {
+    /// Makes that of lane `lane` of `linearized` (`small_signal.Linearized`, evaluated) in its place, `with_loops` where the lane's point needed them (its
+    /// `Record.loop`). False, with nothing to free, where no node is afloat and no loop is there, where something from outside feeds an island, whose level then never rests, or where the matrix is singular all the same.
+    pub fn init(resting: *Resting, gpa: Allocator, context: anytype, linearized: anytype, lane: usize, with_loops: bool) Allocator.Error!bool {
         const system = context.system;
         const n: usize = system.unknown_count;
         const g = system.conductance.pattern;
@@ -55,12 +59,15 @@ pub const Resting = struct {
         const islands = try adrift.islandsOf(gpa, context.circuit, system.voltage, context.pool, context.site, x);
         defer gpa.free(islands);
         resting.island_of = try arena.dupe(u32, islands);
-        if (std.mem.allEqual(u32, islands, none) or try isFed(arena, g, siemens, islands)) return false;
+        const loops = if (with_loops) try @import("loops.zig").of(arena, context.circuit, true) else &.{};
+        if (loops.len == 0 and std.mem.allEqual(u32, islands, none) or try isFed(arena, g, siemens, islands)) return false;
         const scale = try arena.alloc(f64, n);
-        resting.closed = try .init(arena, g, c, siemens, islands, scale);
+        resting.closed = try .init(arena, g, c, siemens, islands, loops, scale);
         const values = try arena.alloc(f64, resting.closed.pattern.slotCount());
         resting.closed.fill(siemens, farads, scale, values);
         resting.scale = scale;
+        resting.siemens = siemens;
+        resting.sums = try arena.alloc(f64, n);
         resting.symbolic = sparse_lu.Symbolic.init(gpa, resting.closed.pattern, .minimum_degree) catch |err| switch (err) {
             error.OutOfMemory => return error.OutOfMemory,
             error.StructurallySingular => return false,
@@ -92,20 +99,31 @@ pub const Resting = struct {
         sparse_lu.solveTransposed(&resting.numeric, x, context.pool, context.width);
     }
 
-    /// Takes the entries of `adjoint` that are by a charge out of it and into `held`, a value a row of the island by the coulomb there: `adjoint` is by
+    /// Takes the entries of `adjoint` that are by a charge, or a flux, out of it and into `held`, a value a row of the island by the coulomb there: `adjoint` is by
     /// currents alone then, into any row that takes one. Whether there is any.
     pub fn charges(resting: Resting, adjoint: []f64, held: []f64) bool {
         assert(adjoint.len == resting.island_of.len and held.len == adjoint.len);
-        var any = false;
-        for (held, resting.island_of) |*by, island| {
-            const row = if (island == none) none else resting.closed.row_of_island[island];
-            by.* = if (row == none) 0 else adjoint[row] / resting.scale[row];
-            any = any or by.* != 0;
-        }
+        @memset(held, 0);
+        for (resting.closed.kept) |one| held[one.row] += one.of(adjoint[one.into] / resting.scale[one.into]);
+        const any = for (held) |by| {
+            if (by != 0) break true;
+        } else false;
         for (adjoint, resting.closed.replaced) |*entry, is| if (is) {
             entry.* = 0;
         };
         return any;
+    }
+
+    /// Whether the response `x` to one volt or one ampere leaves volts across a coil that closes a loop: what goes round then grows without end.
+    pub fn isShort(resting: Resting, context: anytype, x: []const f64) bool {
+        const g = context.system.conductance.pattern;
+        @memset(resting.sums, 0);
+        for (x, g.column_starts[0..x.len], g.column_starts[1..]) |value, first, end| {
+            for (g.row_of[first..end], resting.siemens[first..end]) |row, siemens| resting.sums[row.index()] += siemens * value;
+        }
+        return for (resting.closed.replaced, resting.island_of, resting.sums) |is, island, volts| {
+            if (is and island == none and @abs(volts) > 1e-9) break true;
+        } else false;
     }
 
     /// Whether a current that lasts can go into the node `into` and out of `out_of`, `.none` for ground: not into an island and out of elsewhere.

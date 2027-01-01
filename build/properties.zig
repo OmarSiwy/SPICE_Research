@@ -62,6 +62,8 @@ pub const Properties = struct {
     remembers: Memory = .charge,
     /// The parameters that give it what it remembers: a card on which each is zero or not given remembers nothing. None named: every card does.
     remembers_by: []const []const u8 = &.{},
+    /// Its first terminals are a collector, a base and an emitter: two of them can hold each other on (C25; `src/analysis/operating_point/risen.zig`).
+    bipolar: bool = false,
     /// The charges its step is tested by (SC1; the tests in `src/device/assembly/step_charges.zig`).
     bounded_by: Bound = .nodes,
     /// The parameters that are emission coefficients of its junctions: one that stands too far on comes back by so many times kT/q an iteration, and where
@@ -92,11 +94,11 @@ pub const rows = [_]Properties{
     .{ .name = "ccvs", .copies = true },
     .{ .name = "diode", .bounded_by = .{ .sites = .{ .first = 0, .count = 1 } }, .stores = .{ .first = 0, .count = 1 }, .emits_by = &.{ "n", "ns", "nr", "nbv" } },
     .{ .name = "diode_cmc", .copies = true },
-    .{ .name = "gummel_poon", .copies = true, .stores = .{ .first = 0, .count = 8 }, .emits_by = &.{ "nf", "nr", "ne", "nc", "ns" } },
+    .{ .name = "gummel_poon", .copies = true, .bipolar = true, .stores = .{ .first = 0, .count = 8 }, .emits_by = &.{ "nf", "nr", "ne", "nc", "ns" } },
     .{ .name = "hfet1", .copies = true },
     .{ .name = "hfet2", .copies = true },
-    .{ .name = "hicumL0", .copies = true },
-    .{ .name = "hicumL2_va", .copies = true, .remembers = .aside },
+    .{ .name = "hicumL0", .copies = true, .bipolar = true },
+    .{ .name = "hicumL2_va", .copies = true, .bipolar = true, .remembers = .aside },
     .{ .name = "hisim2_va", .copies = true },
     .{ .name = "ideal_switch", .copies = true, .remembers = .position, .remembers_by = &.{"vh"} },
     .{ .name = "inductor", .copies = true },
@@ -108,8 +110,8 @@ pub const rows = [_]Properties{
     .{ .name = "l_utsoi", .copies = true },
     .{ .name = "mes", .copies = true, .remembers_by = &.{ "cgs", "cgd" } },
     .{ .name = "mesa", .copies = true, .emits_by = &.{"n"} },
-    .{ .name = "mextram", .copies = true, .remembers = .aside },
-    .{ .name = "mextram_t", .copies = true },
+    .{ .name = "mextram", .copies = true, .bipolar = true, .remembers = .aside },
+    .{ .name = "mextram_t", .copies = true, .bipolar = true },
     .{ .name = "mos1", .copies = true, .remembers_by = &.{"tox"}, .bounded_by = .meyer },
     .{ .name = "mos2", .copies = true, .remembers_by = &.{"tox"}, .bounded_by = .meyer },
     .{ .name = "mos3", .copies = true, .remembers_by = &.{"tox"}, .bounded_by = .meyer },
@@ -121,7 +123,7 @@ pub const rows = [_]Properties{
     .{ .name = "psp104", .copies = true, .remembers = .aside },
     .{ .name = "psp104t", .copies = true, .remembers = .aside },
     .{ .name = "resistor", .copies = true },
-    .{ .name = "vbic13_4t", .copies = true, .remembers = .aside, .stores = .{ .first = 0, .count = 13 }, .emits_by = &.{ "nf", "nr", "nfp", "nei", "nen", "nci", "ncn", "ncip", "ncnp", "nbbe" } },
+    .{ .name = "vbic13_4t", .copies = true, .bipolar = true, .remembers = .aside, .stores = .{ .first = 0, .count = 13 }, .emits_by = &.{ "nf", "nr", "nfp", "nei", "nen", "nci", "ncn", "ncip", "ncnp", "nbbe" } },
     .{ .name = "vccs", .copies = true },
     .{ .name = "vcvs", .copies = true },
     .{ .name = "vdmos", .copies = true, .stores = .{ .first = 0, .count = 1 }, .emits_by = &.{ "n", "nbv" } },
