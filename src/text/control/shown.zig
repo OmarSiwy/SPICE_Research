@@ -3,7 +3,7 @@
 //! Cites: ngspice 47 `frontend/outitf.c` and `spicelib/analysis/noisean.c` (what the vectors are called).
 //!
 //! Contents:
-//! - `pub fn shown(arena: Allocator, names: *const Names, result: Result, without: []const u8, parts: ?Asked) Allocator.Error!Result`
+//! - `pub fn shown(arena: Allocator, names: *const Names, result: Result, parts: ?Asked) Allocator.Error!Result`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -43,23 +43,17 @@ const Last = struct { model: []const u8 = "", label: []const u8 = "", nth: usize
 const dotted = [_][]const u8{ "bsim3", "bsim4va", "b3soi" };
 
 /// A copy of `result` with the deck's names in place of the core's numbers
-/// and without the columns that are the reader's own or start with `without`;
+/// and without the columns that are the reader's own;
 /// of a noise's parts those in `parts`, all of them for null.
-pub fn shown(arena: Allocator, names: *const Names, result: Result, without: []const u8, parts: ?Asked) Allocator.Error!Result {
+pub fn shown(arena: Allocator, names: *const Names, result: Result, parts: ?Asked) Allocator.Error!Result {
     var columns: std.ArrayList(usize) = .empty;
     for (result.varnames, 0..) |column, at| {
         if (std.mem.findScalar(u8, column, hidden) != null) continue;
         if (names.has_shunts) if (names.of(column)) |found| if (found.name.len == 0) continue;
-        if (without.len > 0 and std.mem.startsWith(u8, column, without)) continue;
         // A coil is its inductance: what else the core's has, its deck did not write.
         if (std.mem.startsWith(u8, column, "lrs.") and !std.mem.endsWith(u8, column, ".l")) continue;
         const inside = std.mem.cutSuffix(u8, std.mem.cutPrefix(u8, column, "i(") orelse "", ")") orelse "";
         if (inside.len == 0 or isCurrent(names.of(inside), result.varnames, at)) try columns.append(arena, at);
-    }
-    // A pole-zero asked for one kind of roots that has the other alone.
-    if (columns.items.len == 0 and without.len > 0) {
-        const first = if (std.mem.eql(u8, without, "pole(")) "zero(1)" else "pole(1)";
-        return .{ .plotname = try arena.dupe(u8, result.plotname), .varnames = try arena.dupe([]const u8, &.{first}), .is_complex = true, .npoints = 0, .data = &.{} };
     }
     var copy = try plots.picked(arena, result, columns.items);
     if (std.mem.find(u8, result.plotname, "oise") != null or std.mem.find(u8, result.plotname, "NOISE") != null) copy = try parted(arena, names, copy, parts);

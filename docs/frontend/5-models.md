@@ -44,7 +44,7 @@ A parameter that neither ngspice's model nor this one has is left out, with a wa
 
 **Give a transistor its `ad`, `as`, `pd` and `ps`**, the areas and perimeters of its drain and source. Without them it has no junctions to charge: a chain of five of SkyWater's inverters is then 15% too fast, here as in ngspice. For one finger of width `w` whose ends are 0.29 um long, `ad=as=0.29*w` and `pd=ps=2*(w+0.29)`, in um for that kit.
 
-Values are in ngspice's units. A BSIM4 card's `version` settles only one thing: from which size on `nsd` and `ngate` are per cubic metre (1e23 at 4.8, 1.000001e24 before). The equations are those of 4.8.2 for every version, where ngspice has older ones for cards of 4.5, 4.6 and 4.7. SkyWater's and gf180's cards say 4.5 and 4.6 and draw what they draw in ngspice, within a millionth of the largest current of a curve. A card that gives something an older version takes otherwise, such as `igcmod=1` at 4.6, gets a warning that names it: expect another answer than ngspice's, or write `version=4.8` for both. A BSIM3 card's `version` settles which release's equations run, 3.3.0, 3.2.4 to 3.2 or 3.1, as in ngspice; 3.0 is refused, and so are `nqsmod=1` and `acm` over 0. A BSIM4 with `trnqsmod=1` or `acnqsmod=1`, whose channel fills late, is refused too: write 0 for a channel that follows at once, which is every card of both kits.
+Values are in ngspice's units. A BSIM4 card's `version` settles only one thing: from which size on `nsd` and `ngate` are per cubic metre (1e23 at 4.8, 1.000001e24 before). The equations are those of 4.8.2 for every version, where ngspice has older ones for cards of 4.5, 4.6 and 4.7. SkyWater's and gf180's cards say 4.5 and 4.6 and draw what they draw in ngspice, within a millionth of the largest current of a curve. A card that gives something an older version takes otherwise, such as `igcmod=1` at 4.6, gets a warning that names it: expect another answer than ngspice's, or write `version=4.8` for both. A card with `igcmod` and no `pigcd` gets one too: BSIM4 then works that share out by a formula that fails near the threshold, and the gate may draw microamperes to amperes, in ngspice as here; published cards give `pigcd=1`. A BSIM3 card's `version` settles which release's equations run, 3.3.0, 3.2.4 to 3.2 or 3.1, as in ngspice; 3.0 is refused, and so are `nqsmod=1` and `acm` over 0. A BSIM4 with `trnqsmod=1` or `acnqsmod=1`, whose channel fills late, is refused too: write 0 for a channel that follows at once, which is every card of both kits.
 
 **In a large circuit BSIM4's transistors and FinFETs are skipped while nothing moves** (levels 14, 54 and 72, from 500 of them; of FinFETs those [whose cards have code written for speed](#finfets)). Those of every other model, PSP among them, cost the same at each step whether they switch or stand still, so a large and mostly quiet circuit takes longer with them. What skipping moves in an answer stays within a small share of the tolerances.
 
@@ -119,5 +119,57 @@ xm2 out in vdd vdd sky130_fd_pr__pfet_01v8 w=2 l=0.15
 ```
 
 Its transistors are subcircuits, so their names start with `x`. Of the kit's thousand models only those you use are read. (On 23 December 2026 the run still stops with `OutOfRange`: the engine's BSIM4 allows some parameters less than the kit gives them. That is being widened.)
+
+## Your own Verilog-A
+
+A deck brings a module of its own with `.hdl`, and an `N` element is one of it, by its nodes, its name and its parameters. With this file, `vres.va`, beside the deck:
+
+```text
+`include "disciplines.vams"
+module vres(p, n);
+  inout p, n; electrical p, n;
+  parameter real r = 1k from (0:inf);
+  analog I(p, n) <+ V(p, n) / r;
+endmodule
+```
+
+`v(out)` of this one is 0.75 V:
+
+```text
+A divider with a resistor in Verilog-A
+.hdl "vres.va"
+v1 in 0 1
+r1 in out 1k
+n1 out 0 vres r=3k
+.op
+.end
+```
+
+- The path counts from the folder of the file that names it. An `.include` of a file that ends in `.va`, `.vams` or `.veriloga` is the same card. A file is one module, its top one, and may `` `include`` others from its own folder. It is read as Verilog-AMS 2023: an older text that uses a word as a name that is reserved since goes between `` `begin_keywords "VAMS-2.3" `` and `` `end_keywords ``.
+- `.model name vres r=3k` gives the module a card, which elements then name. `m=` is devices side by side, `temp=` and `dtemp=` the temperature of one, unless the module has parameters of those names. Ports at the end may be left out, and each is then a node of its own. All other names are the module's own, and so is its own: a module called `diode` is that one and not the built-in.
+- `$temperature` and `$vt` follow `.temp`, `$abstime` is the time of a transient, and `$simparam` knows `gmin`, `reltol`, `abstol`, `vntol` and `tnom`.
+- It runs in every analysis, in lanes of a `.step` and an `.mc` too, with the same bytes at any number of threads. It is as fast as a built-in model whose card has no code written for speed: a transistor takes some three times what the built-in BSIM4 does, and is not skipped while it rests. Never on a graphics card.
+
+**The first use compiles it.** That takes two programs, which a deck without an `.hdl` never asks for: VerA, the compiler ([github.com/Scouren/VerA](https://github.com/Scouren/VerA), for Linux; `vera` on the `PATH`, or `VERA=<its path>`), and Zig (`pip install ziglang==0.17.1`; or `ZIG=<its path>`). A resistor takes a third of a second, a BSIM4 some 17. What is made lies in `~/.cache/circuit-spice/hdl` (or under `XDG_CACHE_HOME`), and the next run opens it at once, until the source, a file it includes, or one of the two programs changes.
+
+**A module is a program.** Who runs a deck with an `.hdl` runs the code that it names, compiled, inside the simulator. VerA lets a module compute and nothing else: a source that opens a file is refused. But a module of a stranger's is a program of a stranger's, so read it first, as you would read a script. The folder of compiled modules is opened only if it is yours and nobody else may write it.
+
+**Who speaks.** An error that begins `VerA refuses it` is the compiler's, with the file, the line and its code; `vera --explain <code>` says more. `this program refuses it` is the simulator's own word. VerA's device leaves some of the language out, and what would then be wrong is refused here:
+
+| A module with | |
+|---|---|
+| `cross`, `above`, `timer`, `transition`, `slew`, `absdelay`, `@(initial_step)` and the other events | refused; but an `@(initial_step)` that computes values from the parameters runs |
+| `noise_table` | refused in a deck with a noise; runs in any other |
+| `analysis("tran")` and its like | refused: the module would be told of an operating point in every analysis. `analysis("noise")` is answered |
+| `idt(x, ic, reset)` | refused: VerA's device does not stand at `ic` while the reset holds. `idt(x, ic)` runs, and begins at `ic` with and without `uic` |
+| `$port_connected`, in an element that leaves a port out | refused: it would be told that the port is there |
+| `$abstime`, or a variable that remembers the point before | runs in `.op`, `.ac`, `.noise` and `.tran`; what does not go from one point of time to the next, `.pss`, `.hb` and `.trannoise`, refuses it, and so does a `.dc` for one that remembers. `c(V) * ddt(V)` does: write the charge, `ddt(q(V))` |
+| `V(a, b) <+ 0` between two of its ports, by its text or by its parameters, or from a port to ground | refused where the deck has two nodes there: write one node for both, or 0 |
+| `$discontinuity(-1)`, by which it rejects an iterate | refused, with the lines that may say so: VerA's device does not pass it on. In a limiter of the module's own, `$limit(V(a), mine)`, it runs: the device does without that limiter, so nothing was moved. Of `$discontinuity(0)` and higher orders a warning says that no step is smaller for it |
+| `$strobe` and its kind, `$finish`, `$stop` | runs; a warning says that the text is not shown and the run not ended |
+| a task that no standard knows, `$my_note(...)` | runs; the call does nothing, and a warning says so. The value of such a function is refused |
+| string parameters, `$table_model`, files, random numbers, more than 64 nodes and currents | refused |
+
+OSDI files are not loaded: give the source that one was compiled from.
 
 Next: [blocks](6-blocks.md).

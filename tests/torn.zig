@@ -201,7 +201,7 @@ test "a small signal about a point N2 finds takes the direct path, which has the
         report.* = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
             .circuit = &thick,
             .queries = &.{ .{ .analysis = run.tagOf("op"), .params = 0 }, .{ .analysis = run.tagOf("ac"), .params = 0 } },
-            .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .source = .from(0), .sweep = .{ .scale = .linear, .points = 1, .start = 1e6, .stop = 1e6 } }} },
+            .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .drives = &.{.{ .source = .from(0) }}, .sweep = .{ .scale = .linear, .points = 1, .start = 1e6, .stop = 1e6 } }} },
             .machine = &machine,
             .overrides = overrides,
         });

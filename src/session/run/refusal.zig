@@ -58,6 +58,8 @@ pub const Refusal = union(enum) {
     samples: device.Kind,
     /// This model waits for something in time, an event, a moment or what went into a delay (`abi.Layout.watches`), and nobody here asks it yet what.
     events: device.Kind,
+    /// This module, which the deck brought, asks for the time, and the analysis does not go from one point to the next.
+    module: device.Kind,
     /// A row's point holds this node at other volts than a source gives it, whose current would carry the difference.
     held: operating_point.held.Clash,
     /// A row asks for more of this than the core has room for.
@@ -95,13 +97,15 @@ pub const Refusal = union(enum) {
     /// get wrong; null for none. `gpa` holds a card meanwhile.
     pub fn ofPath(gpa: Allocator, circuit: *const Circuit, path: Path) Allocator.Error!?Refusal {
         for (circuit.batches, 0..) |batch, index| {
-            const record = device.layoutOf(device.kindOf(batch));
-            if (path.by_frequency and record.no_small_signal) return .{ .samples = device.kindOf(batch) };
-            if (path.moves and (record.watch_count > 0 or record.jumped != device.abi.no_state)) return .{ .events = device.kindOf(batch) };
-            if (path.delays and device.kindOf(batch) == .line) return .{ .delay = .from(index) };
-            if (path.drops_positions and device.holdsPosition(batch)) return .{ .position = device.kindOf(batch) };
-            if (path.sweeps and try device.hasHysteresis(gpa, batch)) return .{ .hysteresis = device.kindOf(batch) };
-            if (path.strays and try device.chargeOfPath(gpa, batch)) return .{ .charge = device.modelOfKernel(device.kindOf(batch)) };
+            const kind = device.kindOf(batch);
+            const record = device.layoutOf(kind);
+            if (path.by_frequency and record.no_small_signal) return .{ .samples = kind };
+            if (path.moves and (record.watch_count > 0 or record.jumped != device.abi.no_state)) return .{ .events = kind };
+            if ((path.strays or path.drops_positions) and device.timeField(kind) != null) return .{ .module = kind };
+            if (path.delays and kind == .line) return .{ .delay = .from(index) };
+            if (path.drops_positions and device.holdsPosition(batch)) return .{ .position = kind };
+            if (path.sweeps and try device.hasHysteresis(gpa, batch)) return .{ .hysteresis = kind };
+            if (path.strays and try device.chargeOfPath(gpa, batch)) return .{ .charge = device.modelOfKernel(kind) };
         }
         return null;
     }

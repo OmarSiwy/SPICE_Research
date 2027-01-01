@@ -250,7 +250,7 @@ fn evaluateRate(host: *const plan.machine.Host, circuit: *const Circuit) ?f64 {
     var microseconds: f64 = 0;
     var instances: u64 = 0;
     for (circuit.batches) |batch| {
-        const kernel = @tagName(device.kindOf(batch));
+        const kernel = device.nameOf(device.kindOf(batch));
         const model = for (host.models) |model| {
             if (std.mem.eql(u8, model.kernel, kernel)) break model;
         } else return null;

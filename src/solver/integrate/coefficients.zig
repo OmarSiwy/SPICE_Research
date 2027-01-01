@@ -5,7 +5,7 @@
 //! charges `q(x)`, never `C dv/dt`, so charge is conserved by construction:
 //! `dq/dt(t_new) = current q_new + previous q_old + before q_older +
 //! slope dq/dt(t_old)`. Backward Euler opens a run and follows every
-//! breakpoint; the trapezoid is ngspice's at `xmu = 0.5`; Gear-2 is the
+//! breakpoint; the trapezoid is ngspice's with its `xmu`; Gear-2 is the
 //! variable-step BDF2.
 //! Cites: ngspice `nicomcof.c` through the `spice-engine` skill's
 //! NUMERICS.md ("Companion coefficients", "Local truncation error"); ESpice
@@ -18,7 +18,8 @@
 //!     - `pub fn order(method: Method) u8`
 //!     - `pub fn errorConstant(method: Method) f64`
 //! - `pub const Weights = struct`: the four weights of one step.
-//! - `pub fn weights(method: Method, step: f64, step_before: f64) Weights`
+//! - `pub const undamped: f64`: the trapezoid's own share of the rate before.
+//! - `pub fn weights(method: Method, damping: f64, step: f64, step_before: f64) Weights`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -60,14 +61,19 @@ pub const Weights = struct {
     slope: f64,
 };
 
+/// The share of a trapezoid's step that goes by the rate before it: ngspice's `xmu`. Under it a ringing from step to step shrinks by
+/// `damping / (1 - damping)` each time; at 0 the weights are backward Euler's.
+pub const undamped = 0.5;
+
 /// The weights of a step of `step` seconds that follows one of
-/// `step_before` seconds (read by Gear-2 only). Asserts positive steps.
-pub fn weights(method: Method, step: f64, step_before: f64) Weights {
+/// `step_before` seconds (read by Gear-2 only), the trapezoid's with `damping`. Asserts positive steps and a damping up to `undamped`.
+pub fn weights(method: Method, damping: f64, step: f64, step_before: f64) Weights {
+    assert(damping >= 0 and damping <= undamped);
     assert(step > 0);
     assert(step_before > 0);
     const result: Weights = switch (method) {
         .backward_euler => .{ .current = 1 / step, .previous = -1 / step, .before = 0, .slope = 0 },
-        .trapezoid => .{ .current = 2 / step, .previous = -2 / step, .before = 0, .slope = -1 },
+        .trapezoid => .{ .current = 1 / step / (1 - damping), .previous = -1 / step / (1 - damping), .before = 0, .slope = -damping / (1 - damping) },
         .gear2 => gear: {
             const ratio = step / step_before;
             const current = (1 + 2 * ratio) / ((1 + ratio) * step);
@@ -97,7 +103,7 @@ fn rate(w: Weights, q_new: f64, q_old: f64, q_older: f64, rate_old: f64) f64 {
 /// One step of the scalar test equation `dq/dt = g(t)` from exact history:
 /// the charge the method gives at `t + h`, for the error-constant test.
 fn oneStep(method: Method, h: f64, q_old: f64, q_older: f64, g_new: f64, g_old: f64) f64 {
-    const w = weights(method, h, h);
+    const w = weights(method, undamped, h, h);
     // current q_new + previous q_old + before q_older + slope g_old = g_new.
     return (g_new - w.previous * q_old - w.before * q_older - w.slope * g_old) / w.current;
 }
@@ -142,7 +148,7 @@ fn rcDecay(method: Method, steps: u32, end: f64, stretch: f64) f64 {
     var step_before: f64 = mean;
     for (0..steps) |k| {
         const step = mean * if (k % 2 == 0) stretch else 2 - stretch;
-        const w = weights(if (k == 0) .backward_euler else method, step, step_before);
+        const w = weights(if (k == 0) .backward_euler else method, undamped, step, step_before);
         // v / R + rate = 0 with rate = current C v + history.
         const history = w.previous * q_old + w.before * q_older + w.slope * rate_old;
         v = -history / (1 / resistance + w.current * capacitance);
@@ -169,7 +175,7 @@ fn rlcRing(method: Method, steps: u32, end: f64) f64 {
     var q_older = q_old;
     var rate_old = [2]f64{ x[1], -(x[0] + resistance * x[1]) };
     for (0..steps) |k| {
-        const w = weights(if (k == 0) .backward_euler else method, h, h);
+        const w = weights(if (k == 0) .backward_euler else method, undamped, h, h);
         var history: [2]f64 = undefined;
         for (&history, q_old, q_older, rate_old) |*row, old, older, slope| row.* = w.previous * old + w.before * older + w.slope * slope;
         // [current C, -1; 1, current L + R] x = -history.

@@ -976,7 +976,7 @@ test "below threshold the gate's AC current is Meyer's capacitance, split betwee
             const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
                 .circuit = &circuit,
                 .queries = &.{.{ .analysis = run.tagOf("ac"), .params = 0 }},
-                .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .source = .from(@intCast(driven)), .sweep = .{ .points = 1, .start = 1e6, .stop = 1e6 } }} },
+                .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .drives = &.{.{ .source = .from(@intCast(driven)) }}, .sweep = .{ .points = 1, .start = 1e6, .stop = 1e6 } }} },
                 .machine = &machine,
             });
             // The frequency, then every unknown, real and imaginary: the gate's branch current is the last.
@@ -1017,7 +1017,7 @@ test "a BSIM4 common-source amplifier's AC response is ngspice's own BSIM4's wit
     var ledger: probe.Ledger = try .init(gpa, 1, 2);
     defer ledger.deinit(gpa);
     const ac = analyses.Module(.ac);
-    const sweep: ac.Params = .{ .source = .from(1), .sweep = .{ .scale = .decade, .points = 5, .start = 1e6, .stop = 1e11 } };
+    const sweep: ac.Params = .{ .drives = &.{.{ .source = .from(1) }}, .sweep = .{ .scale = .decade, .points = 5, .start = 1e6, .stop = 1e11 } };
     const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
         .circuit = &circuit,
         .queries = &.{.{ .analysis = run.tagOf("ac"), .params = 0 }},

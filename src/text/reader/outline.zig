@@ -16,12 +16,14 @@
 //! - `pub const Control = struct`, `Control.Kind = enum`: a dot card the later stages read.
 //! - `pub const Outline = struct`
 //!     - `pub fn copied(outline: *const Outline, arena: std.mem.Allocator) std.mem.Allocator.Error!*Outline`
+//!     - `pub fn about(outline: *const Outline, kind: Control.Kind, row: u32) ?u32`
 //!     - `pub fn subcircuit(outline: *const Outline, scope: u32, name: Key) ?u32`
 
 const std = @import("std");
 const cursor = @import("cursor.zig");
 const Files = @import("files.zig").Files;
 const Key = @import("names.zig").Key;
+const Module = @import("brought.zig").Module;
 const Place = cursor.Place;
 
 /// No row of whatever table is asked.
@@ -33,8 +35,9 @@ pub const Stretch = struct { piece: u32, first: u32, last: u32 };
 /// A `.func`: its arguments and where its body stands.
 pub const Function = struct { arguments: []const Key, body: Place };
 
-/// A `.model`: its name, where its type stands and the next bin of its name.
-pub const Model = struct { name: Key, place: Place, scope: u32, next: u32 = none };
+/// A `.model`: its name, where its type stands and the next bin of its name. `is_module`: no card of the deck, but one that a module it brings has
+/// by itself, until a card of the same name is read.
+pub const Model = struct { name: Key, place: Place, scope: u32, next: u32 = none, is_module: bool = false };
 
 /// The model named exactly, and the first and last of its bins; rows of `Outline.models`.
 pub const Bins = struct { exact: u32 = none, first: u32 = none, last: u32 = none };
@@ -73,7 +76,7 @@ pub const Control = struct {
     card: Place,
     rest: Place,
 
-    pub const Kind = enum { option, temperature, initial, nodeset, save, probe, print, measure, step, op, dc, ac, tran, noise, tf, sens, pz, sp, pss, hb, pac, hbac, pnoise, hbnoise, ptdnoise, pxf, hbxf, trannoise, four, fft, scatter, optimize };
+    pub const Kind = enum { option, temperature, initial, nodeset, save, probe, print, measure, step, op, dc, ac, tran, noise, tf, sens, pz, sp, pss, hb, pac, hbac, pnoise, hbnoise, ptdnoise, pxf, hbxf, trannoise, four, fft, moments, scatter, optimize };
 };
 
 /// The structure of one deck. Lives in the deck's arena.
@@ -84,6 +87,10 @@ pub const Outline = struct {
     models: std.ArrayList(Model) = .empty,
     controls: std.ArrayList(Control) = .empty,
     globals: std.ArrayList(Key) = .empty,
+    /// The modules that the deck brings (`.hdl`), by their names: a `.model` whose type is one of them is of it, whatever else is called so.
+    modules: std.AutoHashMapUnmanaged(Key, Module) = .empty,
+    /// The most nodes an N names: of the built-in models, or of a module that has more.
+    widest: u32 = 5,
     /// How the condition of each `.if` and `.elseif` that was asked turned out, in the deck's order: two walks of one deck with
     /// the same answers are the same outline.
     turns: std.ArrayList(bool) = .empty,
@@ -99,6 +106,15 @@ pub const Outline = struct {
         own.models = try outline.models.clone(arena);
         for (own.scopes.items) |*scope| scope.sets = try scope.sets.clone(arena);
         return own;
+    }
+
+    /// The card of `kind` that the one in row `row` of `controls` is about: the last above it, else the first; null where there is none.
+    pub fn about(outline: *const Outline, kind: Control.Kind, row: u32) ?u32 {
+        var found: ?u32 = null;
+        for (outline.controls.items, 0..) |one, at| if (one.kind == kind and (found == null or at < row)) {
+            found = @intCast(at);
+        };
+        return found;
     }
 
     /// The body `name` calls from inside `scope`: the nearest one out that defines it.

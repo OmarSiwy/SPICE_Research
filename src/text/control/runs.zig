@@ -506,7 +506,7 @@ fn pushOf(arena: Allocator, job: *const Job, push: anytype, asked: bool) Allocat
 
 /// Says of a pole-zero what its search says against its own answer, and of one that has none of what it was asked that this is its answer.
 fn sayRootless(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
-    for (report.statuses, report.results, job.asks) |status, result, asked| {
+    for (report.statuses, report.results, job.asks, job.session.queries) |status, result, asked, query| {
         const control = deck.outline.controls.items[asked.control];
         if (control.kind != .pz) continue;
         // It stands in the plot's name, a bracket each, behind how many were asked for.
@@ -514,15 +514,14 @@ fn sayRootless(deck: *const Deck, notes: *Notes, job: *const Job, report: *const
         var said = std.mem.splitSequence(u8, if (std.mem.startsWith(u8, result.plotname, plain)) result.plotname[plain.len .. result.plotname.len - 1] else "", ") (");
         while (said.next()) |part| {
             if (part.len == 0 or std.mem.find(u8, part, " nearest ") != null) continue;
-            if (asked.without.len > 0 and std.mem.find(u8, part, if (asked.without[0] == 'z') " zeros " else " poles ") != null) continue;
             try notes.warn(&deck.outline.files, .unsettled, control.card, "{s}", .{part});
         }
-        if (status != .complete) continue;
-        const has_any = result.npoints > 0 and for (result.varnames) |name| {
-            if (asked.without.len == 0 or !std.mem.startsWith(u8, name, asked.without)) break true;
-        } else false;
-        if (has_any) continue;
-        const none = if (asked.without.len == 0) "no poles and no zeros" else if (std.mem.eql(u8, asked.without, "pole(")) "no zeros" else "no poles";
+        if (status != .complete or result.npoints > 0) continue;
+        const none = switch (job.session.parameters.pz[query.params].wants) {
+            .both => "no poles and no zeros",
+            .poles => "no poles",
+            .zeros => "no zeros",
+        };
         try notes.warn(&deck.outline.files, .unsettled, control.card, "there are {s}: the answer has no point", .{none});
     }
 }

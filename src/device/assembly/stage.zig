@@ -32,6 +32,8 @@
 //!     - `pub fn field(stage: Stage, offsets: Offsets, index: u8) []f64`
 //!     - `pub fn setField(stage: *Stage, offsets: Offsets, index: u8, element: usize, value: f64) void`
 //!     - `pub fn leaveRest(stage: *Stage, circuit: *const Circuit, layout: Layout) void`
+//!     - `pub fn stand(stage: *Stage, circuit: *const Circuit, layout: Layout, still: f64) bool`
+//!     - `pub fn tellTime(stage: *Stage, layout: Layout, times: []const f64) void`
 //!     - `pub fn stateColumn(stage: Stage, plane: []f64, offsets: Offsets, index: u32) []f64`
 //! - `pub const Bypass = enum`: whether a lane batch's `linearize` evaluates every instance.
 //! - `pub fn stateCount(batch: Batch) u32`: the committed state fields of one instance of a batch.
@@ -96,6 +98,8 @@ pub const Layout = struct {
     blocked_of: []u32,
     /// The committed state that is a position (`device.holdsPosition`), first entry and count of each batch that has one; in `arena`.
     positions: []const [2]u32,
+    /// The instance fields that are the time (`device.timeField`), first entry and count of each batch that has one; in `arena`.
+    clocks: []const [2]u32,
     /// Whether some batch is closed over its inner nodes.
     closed: bool = false,
     /// The entries of all blocks together.
@@ -151,6 +155,8 @@ pub const Layout = struct {
         }
         var positions: std.ArrayList([2]u32) = .empty;
         for (circuit.batches, offsets) |batch, row| if (device.holdsPosition(batch)) try positions.append(arena.allocator(), .{ row.first_state, stateCount(batch) * batch.instance_count });
+        var clocks: std.ArrayList([2]u32) = .empty;
+        for (circuit.batches, offsets) |batch, row| if (device.timeField(device.kindOf(batch))) |field| try clocks.append(arena.allocator(), .{ row.first_field + field * batch.instance_count, batch.instance_count });
         const blocked_of = try arena.allocator().alloc(u32, circuit.batches.len);
         @memset(blocked_of, unblocked);
         var blocked: std.ArrayList(Blocked) = try .initCapacity(arena.allocator(), circuit.batches.len);
@@ -194,6 +200,7 @@ pub const Layout = struct {
             .blocked = blocked.items,
             .blocked_of = blocked_of,
             .positions = positions.items,
+            .clocks = clocks.items,
             .block_cell_count = @intCast(block_cells - cells - 1),
             .arena = arena,
             .field_count = @intCast(fields),
@@ -434,7 +441,7 @@ pub const Stage = struct {
                 @memset(stage.stateColumn(state.pending, row, @intCast(index)), default);
             }
         }
-        if (layout.own.within != .dc) stage.tell(circuit, layout, "$analysis", @floatFromInt(@backingInt(layout.own.within)));
+        if (layout.own.within != .dc) _ = stage.tell(circuit, layout, "$analysis", @floatFromInt(@backingInt(layout.own.within)));
         return stage;
     }
 
@@ -519,12 +526,31 @@ pub const Stage = struct {
     /// From the next evaluation on time moves for the models that ask whether it does (a field `$static`, 1 from the start): an `idt(x, ic)`
     /// of theirs is `ic` at rest, and integrates `x` in a transient, a small signal and a period. The other models have no such field.
     pub fn leaveRest(stage: *Stage, circuit: *const Circuit, layout: Layout) void {
-        stage.tell(circuit, layout, "$static", 0);
+        _ = stage.stand(circuit, layout, 0);
     }
 
-    /// Writes `value` into the field `name`, one of the simulator's own, of every model that has it.
-    fn tell(stage: *Stage, circuit: *const Circuit, layout: Layout, name: []const u8, value: f64) void {
-        for (circuit.batches, layout.offsets) |batch, offsets| if (device.fieldOf(device.kindOf(batch), name)) |index| @memset(stage.field(offsets, index), value);
+    /// From the next evaluation on those models stand at rest, for `still` at 1, or move, at 0; whether there is one.
+    pub fn stand(stage: *Stage, circuit: *const Circuit, layout: Layout, still: f64) bool {
+        return stage.tell(circuit, layout, "$static", still);
+    }
+
+    /// From the next evaluation on lane `k` stands at `times[k]` for the modules that ask for the time.
+    /// Asserts a time a lane.
+    pub fn tellTime(stage: *Stage, layout: Layout, times: []const f64) void {
+        assert(times.len == stage.lane_count);
+        for (layout.clocks) |clock| for (stage.fields[clock[0] * times.len ..][0 .. clock[1] * times.len], 0..) |*value, element| {
+            value.* = times[element % times.len];
+        };
+    }
+
+    /// Writes `value` into the field `name`, one of the simulator's own, of every model that has it; whether there is one.
+    fn tell(stage: *Stage, circuit: *const Circuit, layout: Layout, name: []const u8, value: f64) bool {
+        var has = false;
+        for (circuit.batches, layout.offsets) |batch, offsets| if (device.fieldOf(device.kindOf(batch), name)) |index| {
+            @memset(stage.field(offsets, index), value);
+            has = true;
+        };
+        return has;
     }
 
     /// State field `index` of the batch at `offsets` in `plane`, the

@@ -106,7 +106,7 @@ test "a floating body's operating point and response are ngspice's within 0.1% a
     defer circuit.deinit();
     const report = try session(gpa, arena.allocator(), &circuit, &.{ .{ .analysis = run.tagOf("op"), .params = 0 }, .{ .analysis = run.tagOf("ac"), .params = 0 } }, .{
         .op = &.{.{}},
-        .ac = &.{.{ .source = .from(1), .sweep = .{ .scale = .decade, .points = 1, .start = 1e6, .stop = 1e11 } }},
+        .ac = &.{.{ .drives = &.{.{ .source = .from(1) }}, .sweep = .{ .scale = .decade, .points = 1, .start = 1e6, .stop = 1e11 } }},
     }, .{});
     const point = report.results[0].data;
     try testing.expectApproxEqRel(fixture.point, point[output], 1e-3);

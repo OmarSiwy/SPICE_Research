@@ -139,11 +139,11 @@ pub fn build(b: *std.Build) void {
     const own = shared.instance(target, optimize, probe);
     const flipped = shared.instance(target, optimize, !probe);
     for (graph.modules) |spec| {
-        if (spec.path != null and spec.tested) addTests(b, check, tests, filters, every_model, spec.name, own.get(spec.name).?, 1);
+        if (spec.path != null and spec.tested) addTests(b, compiler, check, tests, filters, every_model, spec.name, own.get(spec.name).?, 1);
     }
     for ([_]bool{ false, true }) |in| {
         const name = if (in) "suites_probed" else "suites";
-        addTests(b, check, tests, filters, every_model, name, suites(b, if (in == probe) &own else &flipped, in, probe), 16);
+        addTests(b, compiler, check, tests, filters, every_model, name, suites(b, if (in == probe) &own else &flipped, in, probe), 16);
     }
 
     for (graph.drivers) |driver| {
@@ -157,7 +157,7 @@ pub fn build(b: *std.Build) void {
     var bare = shared;
     bare.models = production_models.add(b, target, "rejects,samples,stops,tells", compiler);
     const plain = bare.instance(target, optimize, probe);
-    addTests(b, check, tests, filters, false, graph.bare.name, consumer(b, &plain, b.path(graph.bare.path), target, optimize), 1);
+    addTests(b, compiler, check, tests, filters, false, graph.bare.name, consumer(b, &plain, b.path(graph.bare.path), target, optimize), 1);
     for ([_][]const u8{ "circuit_core", "spice" }) |name| {
         check.dependOn(&b.addExecutable(.{ .name = b.fmt("{s}-no-kernels", .{name}), .root_module = consumer(b, &plain, b.path(b.fmt("tools/{s}.zig", .{name})), target, optimize) }).step);
     }
@@ -251,8 +251,9 @@ fn suites(b: *std.Build, instance: *const Modules, in: bool, own: bool) *Module 
 
 /// `root`'s tests: type-checked by `check`, run by `test` and by
 /// `test-<name>`, `shards` processes of one binary at a time. The runner
-/// chooses the tests, so a filter compiles nothing.
-fn addTests(b: *std.Build, check: *std.Build.Step, tests: *std.Build.Step, filters: []const []const u8, every_model: bool, name: []const u8, root: *Module, shards: usize) void {
+/// chooses the tests, so a filter compiles nothing. A deck of theirs that brings a module has it
+/// compiled by the build's own two programs, `compiler` or what the environment calls `VERA` and this Zig, and kept in the build's cache.
+fn addTests(b: *std.Build, compiler: []const u8, check: *std.Build.Step, tests: *std.Build.Step, filters: []const []const u8, every_model: bool, name: []const u8, root: *Module, shards: usize) void {
     const options: std.Build.TestOptions = .{ .name = name, .root_module = root, .test_runner = .{ .path = b.path("tests/runner.zig"), .mode = .simple } };
     check.dependOn(&b.addTest(options).step);
     const binary = b.addTest(options);
@@ -260,6 +261,10 @@ fn addTests(b: *std.Build, check: *std.Build.Step, tests: *std.Build.Step, filte
     for (0..shards) |shard| {
         const run = b.addRunArtifact(binary);
         run.addArg(b.fmt("shard={d}/{d}", .{ shard, shards }));
+        const said = &b.graph.environ_map;
+        run.setEnvironmentVariable("VERA", said.get("VERA") orelse compiler);
+        run.setEnvironmentVariable("ZIG", b.graph.zig_exe);
+        run.setEnvironmentVariable("XDG_CACHE_HOME", b.fmt("{s}/modules", .{said.get("ZIG_LOCAL_CACHE_DIR") orelse ".zig-cache"}));
         for (filters) |filter| run.addArg(b.fmt("filter={s}", .{filter}));
         if (every_model) run.addArg("every-model");
         // A filtered run names what it ran; a whole one is silent, and kept while nothing changes.

@@ -132,7 +132,10 @@ const Again = struct {
         assert(record.linearize_count <= columns_max);
         for (again.outputs[0..record.linearize_count], again.values[0..record.linearize_count]) |*pointer, *value| pointer.* = value[0..1];
         const columns: Pointers = .fill(&again.pointers, record, stage.*, offsets, instance * stage.lane_count + lane, if (record.limits) stage.limited else stage.unknowns, stage.state.committed, 0);
-        return device.entriesOf(kind).linearize(&.{ .inputs = columns.evaluation(), .outputs = &again.outputs, .card = batch.cardOf(@intCast(instance), &again.card).ptr, .first = 0, .end = 1 });
+        var flags = device.entriesOf(kind).linearize(&.{ .inputs = columns.evaluation(), .outputs = &again.outputs, .card = batch.cardOf(@intCast(instance), &again.card).ptr, .first = 0, .end = 1 });
+        // A module of the deck's own that makes of numbers what is none has no value there either.
+        if (device.isBrought(kind)) flags.fatal = flags.fatal or !areNumbers(@ptrCast(&again.outputs), record.linearize_count) and areNumbers(columns.evaluation(), record.unknown_count);
+        return flags;
     }
 };
 
@@ -222,7 +225,7 @@ pub fn shareOf(scratch: [][*]f64, batch: Batch, own: *const Part, offsets: Offse
 }
 
 /// The first device, counted through the batches in their order, whose model stops at the point where `stage` evaluated it last in `lane`: it calls
-/// `$fatal` there or cannot be evaluated (`abi.Flags`). `maxInt` where none does. For a lane that failed: each device is evaluated once more, alone.
+/// `$fatal` there or cannot be evaluated (`abi.Flags`), or, a module of the deck's own, makes of numbers what is none. `maxInt` where none does. For a lane that failed: each device is evaluated once more, alone.
 pub fn stopped(circuit: *const core.circuit.Circuit, layout: Layout, stage: *const Stage, lane: usize) u32 {
     var again: Again = undefined;
     assert(lane < stage.lane_count);
@@ -304,6 +307,13 @@ pub fn accept(batch: Batch, offsets: Offsets, stage: *Stage, pool: *exec.Pool, w
 }
 
 // ---- private ----
+
+/// Whether the first of each of the first `count` columns is finite.
+fn areNumbers(columns: [*]const [*]const f64, count: usize) bool {
+    return for (columns[0..count]) |column| {
+        if (!std.math.isFinite(column[0])) break false;
+    } else true;
+}
 
 /// `linearize` of a hand-written model.
 fn linearizeBatch(comptime kind: device.HandWritten, batch: Batch, offsets: Offsets, stage: *Stage, range: Range, report: Report, pool: *exec.Pool, width: exec.Width) void {

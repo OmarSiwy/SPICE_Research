@@ -17,7 +17,9 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
+const device = @import("device");
 const exec = @import("exec");
+const brought = @import("brought.zig");
 const cursors = @import("cursor.zig");
 const expression = @import("expression.zig");
 const names = @import("names.zig");
@@ -41,11 +43,12 @@ const depth_max = 32;
 const sets_max = 256;
 
 /// What a dot card does, by its keyword.
-const Card = enum { subcircuit, ends, parameter, function, model, include, library, end_library, when, otherwise_when, otherwise, end_when, global, control, silent, unsupported };
+const Card = enum { source, subcircuit, ends, parameter, function, model, include, library, end_library, when, otherwise_when, otherwise, end_when, global, control, silent, unsupported };
 
 const Meaning = union(enum) { structure: Card, ask: outlines.Control.Kind };
 
 const meanings: std.StaticStringMap(Meaning) = .initComptime(.{
+    .{ ".hdl", Meaning{ .structure = .source } },
     .{ ".subckt", Meaning{ .structure = .subcircuit } },     .{ ".macro", Meaning{ .structure = .subcircuit } },
     .{ ".ends", Meaning{ .structure = .ends } },             .{ ".eom", Meaning{ .structure = .ends } },
     .{ ".param", Meaning{ .structure = .parameter } },       .{ ".params", Meaning{ .structure = .parameter } },
@@ -80,6 +83,7 @@ const meanings: std.StaticStringMap(Meaning) = .initComptime(.{
     .{ ".hbnoise", Meaning{ .ask = .hbnoise } },             .{ ".trannoise", Meaning{ .ask = .trannoise } },
     .{ ".mc", Meaning{ .ask = .scatter } },                  .{ ".ptdnoise", Meaning{ .ask = .ptdnoise } },
     .{ ".pxf", Meaning{ .ask = .pxf } },                     .{ ".hbxf", Meaning{ .ask = .hbxf } },
+    .{ ".matex", Meaning{ .ask = .tran } },
 });
 
 /// One `.if` still open: whether its branch at hand is read, and whether one was.
@@ -183,7 +187,8 @@ const Walker = struct {
         switch (meaning) {
             .ask => |kind| {
                 if (!reading.* or !walker.isReading()) return;
-                const control: Control = .{ .kind = kind, .card = card, .rest = cursor.place() };
+                // An `.op` with something behind it is of moments of a transient.
+                const control: Control = .{ .kind = if (kind == .op and cursor.peek() != 0) .moments else kind, .card = card, .rest = cursor.place() };
                 if (walker.scope == 0) {
                     try walker.outline.controls.append(walker.arena, control);
                     return if (kind == .dc or kind == .ac or kind == .tran) walker.search(control, &cursor);
@@ -253,13 +258,18 @@ const Walker = struct {
                 if (name == names.ground) try walker.notes.once(&walker.outline.files, .ignored, card, names.ground_note);
                 try walker.outline.globals.append(arena, name);
             },
-            .include => return walker.include(card, cursor.string(), 0),
+            .source, .include => {
+                const path = cursor.string();
+                if (what == .include and !brought.isSource(path)) return walker.include(card, path, 0);
+                if (cursor.peek() != 0) return walker.refuse(.form, cursor.place(), "what stands from here on this card is not read: a module has its parameters at its elements, or on a .model", .{});
+                return walker.bring(card, path);
+            },
             .control => {
                 walker.in_control = true;
                 try walker.notes.warn(&walker.outline.files, .ignored, card, "the control block is not run: the deck's own cards are", .{});
             },
             .silent => {},
-            .unsupported => return walker.refuse(.unsupported, card, "'{s}' is no card this reader knows", .{word}),
+            .unsupported => return walker.refuse(.unsupported, card, "'{s}' is no card this reader knows{s}", .{ word, if (std.ascii.findIgnoreCase(word, "osdi") != null) ": bring the source of the model, '.hdl \"file.va\"'" else "" }),
             .library, .end_library, .when, .otherwise_when, .otherwise, .end_when => unreachable, // `structure` took them
         }
     }
@@ -339,7 +349,7 @@ const Walker = struct {
         const row: u32 = @intCast(walker.outline.models.items.len);
         const models = &walker.outline.scopes.items[walker.scope].models;
         const exact = try models.getOrPutValue(arena, names.of(word), .{});
-        if (exact.value_ptr.exact != outlines.none) {
+        if (exact.value_ptr.exact != outlines.none and !walker.outline.models.items[exact.value_ptr.exact].is_module) {
             return walker.notes.warn(&walker.outline.files, .ignored, card, "model '{s}' is defined before: that one holds", .{word});
         }
         exact.value_ptr.exact = row;
@@ -371,8 +381,7 @@ const Walker = struct {
         if (path.len == 0) return walker.refuse(.form, card, "a file is not named", .{});
         if (walker.depth == depth_max) return walker.refuse(.file, card, "files are inside each other more than {d} deep", .{depth_max});
         const files = &walker.outline.files;
-        const folder = std.fs.path.dirname(files.rows.items[card.file].path) orelse ".";
-        const whole = try std.fs.path.resolveAlloc(walker.arena, &.{ folder, path });
+        const whole = try walker.beside(card, path);
         const row = files.open(walker.arena, walker.io, walker.pool, whole) catch |err| switch (err) {
             error.OutOfMemory => return error.OutOfMemory,
             else => return walker.refuse(.file, card, "'{s}' cannot be read: {t}", .{ whole, err }),
@@ -385,6 +394,41 @@ const Walker = struct {
             walker.scope = scope;
             return walker.refuse(.structure, card, "'{s}' opens a subcircuit it does not end, or ends one it did not open", .{whole});
         }
+    }
+
+    /// Brings in the module of the Verilog-A source at `path`: a model of its own name from here on, as if the deck had the card `.model name name`,
+    /// until it has one.
+    fn bring(walker: *Walker, card: Place, path: []const u8) Error!void {
+        if (path.len == 0) return walker.refuse(.form, card, "a file is not named", .{});
+        const arena = walker.arena;
+        const outline = walker.outline;
+        const whole = try walker.beside(card, path);
+        var said: []const u8 = "";
+        const module = brought.open(arena, walker.io, whole, &said) catch |err| switch (err) {
+            error.OutOfMemory => return error.OutOfMemory,
+            error.Failed => return walker.refuse(.file, card, "'{s}' is not brought in: {s}", .{ whole, said }),
+        };
+        const name = device.nameOf(module.kind)[device.Brought.mark.len..];
+        if (outline.modules.get(names.of(name))) |known| {
+            if (known.kind != module.kind) try walker.notes.warn(&outline.files, .ignored, card, "a module '{s}' is there before: that one holds", .{name});
+            return;
+        }
+        // A body is read for a call while others read theirs, and what it has in common with them does not change.
+        if (walker.call != null) return walker.refuse(.unsupported, card, "a module inside an .if of a subcircuit: put it outside", .{});
+        for (module.notes) |note| try walker.notes.once(&outline.files, .ignored, card, note);
+        try outline.modules.put(arena, names.of(name), module);
+        outline.widest = @max(outline.widest, device.layoutOf(module.kind).terminal_count);
+        const exact = try outline.scopes.items[0].models.getOrPutValue(arena, names.of(name), .{});
+        if (exact.value_ptr.exact != outlines.none) return;
+        exact.value_ptr.exact = @intCast(outline.models.items.len);
+        const row = outline.files.named.get(whole) orelse try outline.files.add(arena, walker.pool, whole, name);
+        try outline.models.append(arena, .{ .name = names.of(name), .place = .{ .at = 0, .file = row }, .scope = 0, .is_module = true });
+    }
+
+    /// The path that a card writes, from the folder of the file it stands in.
+    fn beside(walker: *Walker, card: Place, path: []const u8) Error![]const u8 {
+        const folder = std.fs.path.dirname(walker.outline.files.rows.items[card.file].path) orelse ".";
+        return std.fs.path.resolveAlloc(walker.arena, &.{ folder, path });
     }
 
     fn choose(walker: *Walker, what: Card, card: Place, cursor: *Cursor) Error!void {

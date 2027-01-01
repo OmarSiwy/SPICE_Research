@@ -383,7 +383,7 @@ pub fn names(arena: Allocator, circuit: *const Circuit, carried: device.Carried,
         const kind = device.kindOf(circuit.batches[part.batch]);
         const record = device.layoutOf(kind);
         for (record.generators[0..record.generator_count]) |generator| if (carried.holds(generator.kind)) for (part.first..part.first + part.count) |instance| {
-            into[next] = try std.fmt.allocPrint(arena, prefix ++ "{s}.{d}.{d}.{s}", .{ @tagName(kind), part.batch, instance, std.mem.span(generator.name) });
+            into[next] = try std.fmt.allocPrint(arena, prefix ++ "{s}.{d}.{d}.{s}", .{ device.nameOf(kind), part.batch, instance, std.mem.span(generator.name) });
             next += 1;
         };
     }

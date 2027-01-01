@@ -24,8 +24,10 @@ It goes on after a fault, so one run tells you of all of them. `circuit-spice` t
 | an analysis or option card in an .if that a step turns | such cards are the whole deck's: outside the `.if`, or two decks |
 | the values of this .step go by what a .step behind it moves | put that `.step` first |
 | diode has no 'jtun' here, which ngspice's model has | the build's model does less than ngspice's, and its answer would be another's; a parameter ngspice does not know either is only named in a warning |
-| what stands from here on this card is not read | more words than the card takes: HSPICE's `sweep`, a time after `.op` |
+| what stands from here on this card is not read | more words than the card takes: HSPICE's `sweep` |
 | more nodes than this element has here | a missing model name, or a blank inside an expression without braces |
+| VerA refuses it: ... error[VA0908] | a module that the deck brings (`.hdl`) asks for something its compiler has no device for; the line is the module's |
+| this program refuses it ... | the same, where the device would leave something out or be told wrongly |
 
 If the first element is missing, it stood on the first line, which is the title.
 
@@ -42,7 +44,7 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 
 | Not built | Instead |
 |---|---|
-| `E` or `G` with `laplace`, `freq` or a gate (`and`, `or`) | an RC for a pole, `value=` for a gate ([elements](3-elements.md#b-and-values-that-follow-the-circuit)); Verilog-A models, built into the engine |
+| `E` or `G` with `laplace`, `freq` or a gate (`and`, `or`) | an RC for a pole, `value=` for a gate ([elements](3-elements.md#b-and-values-that-follow-the-circuit)); a module of [your own](5-models.md#your-own-verilog-a) with `laplace_nd` |
 | a value that follows the time, or the current of an R, C, F, G or a transistor; a source's, an inductor's or a parameter's that follows a voltage | a B, an E, a G, an R or a C by voltages and `i(v1)` ([elements](3-elements.md#b-and-values-that-follow-the-circuit)) |
 | PSpice's words: `if`, `limit` of three values, `pwrs`, `stp`, `vt`, `t_abs`, `ako:`, `vswitch`, `iswitch` | `sprack translate --from pspice --to espice` writes such a file in this language ([language](2-language.md)) |
 | `.dc` over a switch with `vh` | a slow ramp and `.tran` |
@@ -58,8 +60,10 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 | more than one tone in `.hb`; small signals and noise about an oscillator | none yet |
 | 1/f noise in `.hbnoise`, `.pnoise`, `.ptdnoise` and `.trannoise` | `.noise`, which has it; a warning says where it is missing |
 | `.disto`, `.dcmatch`, `.phasenoise`, `.stb` and other cards of ESpice | none yet |
+| `.tran_noise`, `.acphasenoise`: second words for a card | `.trannoise`; `.noise`, whose `onoise_spectrum` in radians is a phase noise of `10 log10(onoise^2 / 2)` dBc/Hz |
 | `.control` blocks | the cards of the deck; the block is set aside with a warning |
-| Verilog-A at run time (`.hdl`, `.va` files) | build the model in |
+| OSDI files (`pre_osdi`, `.osdi`) | `.hdl` with the source, `.va` ([your own Verilog-A](5-models.md#your-own-verilog-a)) |
+| events, delays and `noise_table` in a module of Verilog-A; Verilog designs (`.v`) | what a module may have stands [there](5-models.md#your-own-verilog-a) |
 
 ## Refused here, passed over there
 

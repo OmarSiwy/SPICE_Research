@@ -169,6 +169,8 @@
         .{ .path = "frontend/kept.zig" },
         // A period that no circuit keeps is told.
         .{ .path = "frontend/lasting.zig" },
+        // Options and cards that say a thing ngspice's or ESpice's way, against closed forms.
+        .{ .path = "frontend/cards.zig" },
         // Coupled coils of a netlist.
         .{ .path = "frontend/coils.zig" },
         // Lines without loss of a netlist.
@@ -189,6 +191,8 @@
         .{ .path = "frontend/given.zig" },
         // Steps of a transient that a shorter one does not make easier: junctions that store their current alone, and what has to jump.
         .{ .path = "frontend/hard_steps.zig" },
+        // A module of Verilog-A that the deck brings: compiled, kept, opened, run, refused.
+        .{ .path = "frontend/modules.zig" },
         // Every deck of the guide to the netlist language (docs/frontend/), run, and the numbers printed beside it.
         .{ .path = "frontend/guide.zig" },
         // FinFETs: a published card in a user's deck, against ngspice with another compiler's build of the model.

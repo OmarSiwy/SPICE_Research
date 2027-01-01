@@ -25,8 +25,9 @@ const Built = @import("netlist").place.Built;
 const Error = @import("reader").notes.Notes.Error;
 
 /// A name of a `.save` card as a column, where it stands, and whether a plot
-/// has it. For a value inside a device that is there, what its model names.
-pub const Saved = struct { column: []const u8, place: @import("reader").cursor.Place, is_probe: bool = false, found: bool = false, offers: ?[]const [*:0]const u8 = null };
+/// has it. For a value inside a device that is there, what its model names, and whether that is a module of the deck's own that remembers
+/// something of the points before: its values are worked out a point by itself (`device.inside`), and would be another's.
+pub const Saved = struct { column: []const u8, place: @import("reader").cursor.Place, is_probe: bool = false, found: bool = false, offers: ?[]const [*:0]const u8 = null, remembers: bool = false };
 
 /// What the `.save` cards name, and whether every column is kept: where they
 /// name nothing, or `all`. Of a `.print` and a `.meas` only what is inside a
@@ -137,6 +138,9 @@ pub fn withInside(arena: Allocator, saved: []Saved, built: *const Built, solved:
         const batch = built.circuit.batches[batch_row];
         const offers = device.insideOf(batch);
         one.offers = offers;
+        const kind = device.kindOf(batch);
+        one.remembers = device.isBrought(kind) and device.layoutOf(kind).state_count > 0;
+        if (one.remembers) continue;
         const which = for (offers, 0..) |offer, at| {
             if (std.ascii.eqlIgnoreCase(std.mem.span(offer), one.column["@[".len + name.len .. one.column.len - 1])) break at;
         } else continue;
@@ -144,7 +148,7 @@ pub fn withInside(arena: Allocator, saved: []Saved, built: *const Built, solved:
         const values = try arena.alloc(f64, offers.len * points);
         // The arena takes the last of its blocks back.
         defer arena.free(values);
-        try device.inside(arena, batch, instance, .{ .data = solved.data, .stride = solved.varnames.len, .first = scale }, values);
+        try device.inside(arena, batch, instance, .{ .data = solved.data, .stride = solved.varnames.len, .first = scale, .timed = std.mem.eql(u8, solved.varnames[0], "time") }, values);
         @memcpy(worked_out[columns.items.len * points ..][0..points], values[which * points ..][0..points]);
         columns.appendAssumeCapacity(one.column);
     }
@@ -223,6 +227,8 @@ pub fn sayMissing(evaluator: *Evaluator, arena: Allocator, saved: []const Saved)
             try evaluator.notes.warn(files, .unknown, one.place, "no current is called '{s}' here: a plot has those of sources and coils, and a source of 0 V in series with an element gives its own", .{one.column});
         } else if (one.column[0] != '@') {
             try evaluator.notes.warn(files, .unknown, one.place, "nothing called '{s}' to save", .{one.column});
+        } else if (one.remembers) {
+            try evaluator.notes.warn(files, .unsupported, one.place, "'{s}' is not given: its module remembers something of the points before, and a value inside a device is worked out from one point alone", .{one.column});
         } else if (one.offers) |offers| {
             var list: std.ArrayList(u8) = .empty;
             for (offers) |offer| try list.print(arena, " {s}", .{offer});

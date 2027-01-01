@@ -218,6 +218,8 @@ its argument rests on the fresh factor ported from ESpice `lu_factor.zig`
 | `src/text/reader/polynomial.zig`, the order of a POLY's coefficients | ngspice 47 `src/xspice/icm/spice2poly/icm_spice2poly/cfunc.mod` (`nxtpwr`, SPICE 2G6's) | the rule, no code, 26 December 2026; its test writes the products out |
 | `src/text/netlist/behaviour.zig`, the corners of a TABLE | ngspice 47 `src/frontend/inpcom.c` (`inp_compat`: `input_domain` 0.1 and 0.001) | two numbers |
 | `src/text/netlist/passive.zig`, `tce` | ngspice 47 `src/spicelib/devices/res/restemp.c` | one power |
+| `src/solver/integrate/coefficients.zig` (`weights`, its `damping`), `src/text/control/options.zig` (`maxord`, `xmu`) | ngspice 47 `src/maths/ni/nicomcof.c`, `src/spicelib/analysis/dctran.c` | the trapezoid's two weights with `xmu`, and that no order goes over 2: a formula and a rule, no code, 1 January 2027 |
+| `src/text/netlist/passive.zig`, `ac` | ngspice 47 `src/spicelib/devices/res/{ressetup.c, restemp.c, resload.c}` | which analyses have a resistor's second value, and what counts for both: the rule, no code, 1 January 2027 |
 | `models/bsource.va`, what `exp`, `cosh` and `sinh` are past the largest double | ours, 26 December 2026 | infinite without a slope; ngspice 47's `PTexp` holds 1e99 and was not taken (docs/DECISIONS.md NL39) |
 | `models/bsource.va`, operations 38 to 40 | ngspice 47 `src/spicelib/parser/ptfuncs.c` (`PTpwr`) | cosh, sinh and the signed power as one operation each, 24 December 2026; the rule, no code |
 | `models/diode.va` | ngspice 47 `src/spicelib/devices/dio/{dioload.c, diotemp.c, diosetup.c}`, its head 5314f238 for the recombination current in reverse (a69b65c), `m` at level 3 (8533ad9) and the breakdown current with an area (e828574) | `ikf` and `ikr` limit the bottom's current and `ikp` (new) the sidewall's, where one knee limited the sum; recombination in reverse; no breakdown of a sidewall without `ns`; no plate without its oxide; a resistance under a nano-ohm counts; GMIN once whatever M; the rules, no code, 24 and 25 December 2026 (docs/DECISIONS.md M13) |
@@ -319,6 +321,13 @@ The matrix without the fixed nodes (plan step 2, `r5s-S3`).
 |---|---|---|
 | `src/solver/linear/matrix/reduction.zig`, `src/device/technique/mna/reduced.zig` | round 5 `small/REPORT.md` S3 (the idea, and that the source's current must stay in the convergence test); ngspice 45.2 `vsrcload.c` (the branch rows) | written here |
 | `research/assembly/` | branch `c-machine`, `research/campaign/machine/assemble_loop.cpp` (what to time apart) | written here on the core's own assembly |
+
+A module of Verilog-A that a deck brings (branch `own-verilog`).
+
+| Here | From | How |
+|---|---|---|
+| `.hdl`, and an `.include` of a `.va`, a `.vams` or a `.veriloga`, as the same card; a port left out floats; an unknown parameter of an element is an error | ESpice's main of 1 January 2027, `docs/using/devices.md`, `docs/using/reference.md` | the language |
+| `src/text/reader/brought.zig` | the same, `src/device/loader.zig` (that a build hangs on every file the source includes; `ZIG` for the compiler) | the idea; written here: VerA's text and a library of it, where ESpice has Zig compile VerA's Zig |
 
 A smaller circuit out of a circuit (branch `build-reduced`).
 

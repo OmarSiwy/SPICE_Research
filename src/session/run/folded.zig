@@ -265,7 +265,7 @@ const Marks = struct {
             if (row.oscillator) |phase| marks.unknown(phase.entry.index(), unlike(phase.entry.index()));
             if (row.start == .initial) marks.begun(row.start.initial);
         }
-        for (parameters.ac) |row| marks.source(row.source);
+        for (parameters.ac) |row| for (row.drives) |drive| marks.source(drive.source);
         for (parameters.pac) |row| marks.source(row.source);
         for (parameters.tf) |row| {
             marks.source(row.source);
@@ -373,6 +373,8 @@ fn isAsked(session: Session) bool {
     };
     // The points of a run made for those that start at them are of the circuit as it is.
     if (session.keep) |kept| if (kept.wants_points) return false;
+    // Equal resistors are one row, which has one value for small signals.
+    if (session.circuit.alternating.len > 0) return false;
     // One device's own field is another than its like's; so is a resistor that makes no noise.
     for (session.parameters.op) |row| if (row.field != null) return false;
     for (session.parameters.dc) |row| if (row.swept == .field) return false;

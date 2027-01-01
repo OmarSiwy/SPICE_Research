@@ -14,12 +14,17 @@
 //!
 //! Contents:
 //! - `pub const Kind = enum(u16)`: one tag per device model.
+//! - `pub const kinds_max`: the most kinds there can be.
 //! - `pub const HandWritten = enum(u16)`: the nine hand-written models, with `Kind`'s values.
 //! - `pub fn Device(comptime kind: HandWritten) type`: the namespace of a hand-written model.
 //! - `pub fn handWrittenOf(kind: Kind) ?HandWritten`: the hand-written model `kind` names, or null.
 //! - `pub fn productionOf(kind: Kind) ?u16`: the production model `kind` names, or null.
 //! - `pub fn inLanes(kind: Kind) bool`: whether it is evaluated several elements at a time.
 //! - `pub fn modelOfKernel(kind: Kind) Kind`: the model whose cards a kernel serves.
+//! - `pub fn nameOf(kind: Kind) [:0]const u8`
+//! - `pub fn bring(model: library.Brought) error{ LibraryMismatch, TooMany }!Kind`: a model that a deck brought.
+//! - `pub fn isBrought(kind: Kind) bool`
+//! - `pub fn timeField(kind: Kind) ?u8`: where a deck's module has the time of a point.
 //! - `pub fn kindOfProduction(index: u16) Kind`: the kind of a production model or kernel.
 //! - `pub fn layoutOf(kind: Kind) *const abi.Layout`: what a model declares, as data.
 //! - `pub fn propertiesOf(kind: Kind) *const Properties`: what it promises beside that.
@@ -47,15 +52,18 @@ const nand = @import("models/nand.zig");
 /// One tag per device model; a circuit batch stores its backing integer.
 /// The hand-written models come first, by their `name`, then the
 /// production models in name order, then their kernels, in the order a card
-/// is offered to them. Adding a hand-written model is one
+/// is offered to them. A model that a deck brings is a number behind them all, and no tag (`nameOf`). Adding a hand-written model is one
 /// file under `models/` and one entry of `hand_written`; a production
 /// model is one `.va` file under the repository's `models/`.
 pub const Kind = kinds: {
     var tags: [hand_written.len + library.count][]const u8 = undefined;
     for (hand_written, 0..) |Model, index| tags[index] = Model.name;
     for (library.names, hand_written.len..) |name, index| tags[index] = name;
-    break :kinds @Enum(u16, .exhaustive, &tags, &std.simd.iota(u16, tags.len));
+    break :kinds @Enum(u16, .nonexhaustive, &tags, &std.simd.iota(u16, tags.len));
 };
+
+/// The most tags there can be, those of models that decks bring among them.
+pub const kinds_max = hand_written.len + library.count + library.Brought.most;
 
 /// The nine hand-written models, with the values of their `Kind` tags:
 /// what a kernel instantiates per model.
@@ -107,9 +115,34 @@ pub fn modelOfKernel(kind: Kind) Kind {
     return kindOfProduction(library.baseOf(productionOf(kind) orelse return kind));
 }
 
+/// What `kind` is called, also where a deck brought it, which is no tag: `@tagName` of any other.
+pub fn nameOf(kind: Kind) [:0]const u8 {
+    return library.nameOf(productionOf(kind) orelse return @tagName(kind));
+}
+
+/// Takes in a model that a deck brought (`library.bring`); its kind.
+pub fn bring(model: library.Brought) error{ LibraryMismatch, TooMany }!Kind {
+    return kindOfProduction(try library.bring(model));
+}
+
+/// Whether a deck brought it.
+pub fn isBrought(kind: Kind) bool {
+    return @backingInt(kind) >= hand_written.len + library.count;
+}
+
+/// The instance field that a module of a deck's own has the time of a point in, `$abstime`; null where it asks for none. What the models of the build
+/// make of it nobody reads: no deck reaches one of them that would.
+pub fn timeField(kind: Kind) ?u8 {
+    if (!isBrought(kind)) return null;
+    const record = layoutOf(kind);
+    return for (record.field_names[0..record.field_count], 0..) |name, index| {
+        if (std.mem.eql(u8, std.mem.span(name), "$abstime")) break @intCast(index);
+    } else null;
+}
+
 /// The kind of production model or kernel `index` of `library`.
 pub fn kindOfProduction(index: u16) Kind {
-    assert(index < library.count);
+    assert(index < library.count + library.Brought.most);
     return @fromBackingInt(@intCast(hand_written.len + index));
 }
 
