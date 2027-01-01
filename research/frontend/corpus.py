@@ -10,6 +10,7 @@ With `ngspice` every wrong deck is run there too, and where that answers as we d
 is another program's or another release's. A run without it takes that verdict from `known`, unless the answer moved.
 A deck `<stem>.sp` has its oracle in `<stem>.expected.json` (Scouren/Conformance-Suite): plots by name, columns
 with their values and tolerances, matched row by row, at selected rows, at points of an axis or in any order.
+Our program runs a transient's deck on ngspice's steps (`on_ngspices_steps`), ngspice the deck as it is.
 Verdicts: `pass`, every column of every plot within its tolerance; `refused`, with the reader's first sentence or the engine's;
 `wrong`, with the first column that is off; `failed`, the run did not complete; `crashed`; `unjudged`, the oracle
 is one this script does not read (`checks`). A deck that must be refused passes when it is.
@@ -206,13 +207,28 @@ def moved(before, after):
     return one != two or (a is None) != (b is None) or a is not None and not (a == b or math.isnan(a) and math.isnan(b) or abs(a - b) <= 1)
 
 
+def on_ngspices_steps(deck, work):
+    """The deck to run in its folder: a transient's with `trtol=7` in its second line, in `work`, for the oracle's rows are ngspice's points
+    and a deck that names no `trtol` has steps of our own (docs/DECISIONS.md SC28). Any other, and one that names it, as it is."""
+    text = open(deck, encoding="latin1").read()
+    if not re.search(r"(?im)^\s*\.tran\b", text) or re.search(r"(?i)\btrtol\b", text):
+        return os.path.basename(deck)
+    folder = os.path.dirname(os.path.abspath(deck))
+    title, _, rest = text.partition("\n")
+    rest = re.sub(r"[\w.+-]+(?:/[\w.+-]+)+", lambda m: os.path.join(folder, m[0]) if os.path.isfile(os.path.join(folder, m[0])) else m[0], rest)
+    path = os.path.join(work, os.path.basename(deck))
+    with open(path, "w", encoding="latin1") as out:
+        out.write(f"{title}\n.options trtol=7\n{rest}")
+    return path
+
+
 def as_ngspice(ngspice, deck, spice):
     """Whether ngspice, asked the deck of a wrong verdict, answers as we do."""
     expect = json.load(open(deck[:-3] + ".expected.json"))["expect"]
     with tempfile.TemporaryDirectory() as work:
         ours, theirs = os.path.join(work, "ours"), os.path.join(work, "theirs")
         try:
-            mine = subprocess.run([spice, os.path.basename(deck), f"out={ours}", "format=raw", "threads=1"], capture_output=True, text=True, errors="replace", timeout=120, cwd=os.path.dirname(deck))
+            mine = subprocess.run([spice, on_ngspices_steps(deck, work), f"out={ours}", "format=raw", "threads=1"], capture_output=True, text=True, errors="replace", timeout=120, cwd=os.path.dirname(deck))
             told = subprocess.run([ngspice, "-b", "-r", theirs, os.path.basename(deck)], capture_output=True, text=True, errors="replace", timeout=120, cwd=os.path.dirname(deck), stdin=subprocess.DEVNULL)
             a, b = plots_of(open(ours, "rb").read()), plots_of(open(theirs, "rb").read())
         except (subprocess.TimeoutExpired, OSError, ValueError, KeyError, IndexError):
@@ -250,7 +266,7 @@ def verdict(spice, deck):
     with tempfile.TemporaryDirectory() as work:
         raw = os.path.join(work, "raw")
         try:
-            done = subprocess.run([spice, os.path.basename(deck), f"out={raw}", "format=raw", "threads=1"], capture_output=True, text=True, errors="replace", timeout=120, cwd=os.path.dirname(deck))
+            done = subprocess.run([spice, on_ngspices_steps(deck, work), f"out={raw}", "format=raw", "threads=1"], capture_output=True, text=True, errors="replace", timeout=120, cwd=os.path.dirname(deck))
         except subprocess.TimeoutExpired:
             return "failed", "120 seconds"
         said = [line.split(": refused: ", 1)[1] for line in done.stderr.splitlines() if ": refused: " in line]
