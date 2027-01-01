@@ -985,7 +985,7 @@ refused	tran/diode_self_heating_tran.sp	'dmod' after a model's name: more nodes 
 pass	tran/equal_current_sources.sp	
 pass	tran/finite_rise_negative.sp	
 pass	tran/finite_rise_positive.sp	
-wrong	tran/gear_maxord6_ngspice.sp	vmax = 3.685597e-01, not 0.3406919, 81.7977 tolerances off; kept: a swing that only the steps make, 1 V by hand: under uic our first step is 1e-11 s at most and ngspice's longer (docs/DECISIONS.md SC26, C12); behind a source in place of uic both take the same steps
+wrong	tran/gear_maxord6_ngspice.sp	vmax = 3.685597e-01, not 0.3406919, 81.7977 tolerances off; kept: by hand the tank swings with 1 V for ever: ours has 0.3685597 V left at the greatest and ngspice 47 0.3406919, so ours is nearer by 0.028 V; over the whole wave the two are alike, 0.80441 V from the cosine in the mean square for 0.80424. Under uic our first step is shorter (docs/DECISIONS.md SC26, C12); behind a source in place of uic both take the same steps
 pass	tran/ic_large.sp	
 pass	tran/ic_negative.sp	
 pass	tran/ic_no_uic_op.sp	
@@ -1038,7 +1038,7 @@ refused	tran/source_t0_trnoise.sp	the engine has no 'trnoise' source
 refused	tran/source_t0_trrandom.sp	the engine has no 'trrandom' source
 refused	tran/spectre_skipdc_euler.sp	the deck asks for no analysis (.op, .dc, .ac, .tran, ...; a control block is not run)
 pass	tran/switch_w_on_uic.sp	
-wrong	tran/trap_maxord1_ngspice.sp	vmax = 7.577069e-02, not 0.07584708, 1.00716 tolerances off; kept: a swing that only the steps make, 1 V by hand: under uic our first step is 1e-11 s at most and ngspice's longer (docs/DECISIONS.md SC26, C12); behind a source in place of uic both take the same steps
+wrong	tran/trap_maxord1_ngspice.sp	vmax = 7.577069e-02, not 0.07584708, 1.00716 tolerances off; kept: by hand the tank swings with 1 V for ever, and backward Euler damps both programs: ours has 0.0757707 V left, ngspice 47 0.0758471, so at the greatest ours is 7.6e-5 V further off; over the whole wave it is nearer, 0.53267 V from the cosine in the mean square for 0.53301. Under uic our first step is shorter (docs/DECISIONS.md SC26, C12); behind a source in place of uic both take the same steps
 wrong	tran/trap_xmu_damping.sp	Transient Analysis: row 106 is not at time=9.928000000000005e-07; kept: the kept answer is ngspice 44's, whose last step but one ends at 9.928e-7 s; 47's ends at 9.914e-7 as ours, the times of all 108 points alike and the currents within 2.3e-9 A
 pass	tran/tstart_tmax_ngspice.sp	
 wrong	tran/txl_tran_card_length_ignored.sp	o_8 = 4.999500e-01, not 0.5, 99.8004 tolerances off; kept: 0.5 exp(-0.01/100), by hand: the line has 0.01 ohm, which ngspice's TXL throws away

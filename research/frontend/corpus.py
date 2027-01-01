@@ -354,7 +354,6 @@ TXL = ("over the whole wave, not at this first sample alone, the kept answer of 
 ROOM = "HSPICE's rule, temperatures from 25 degrees where the deck has no tnom"
 STEPPED = "ESpice's own limit, no rule: ours runs a .tran to each end that the .step gives, at 0.6319 and 0.8646 V of an RC as by hand"
 EDGE = "the kept answer is ngspice's at its own steps, further than ours from a careful run of either program"
-FIRST = "a swing that only the steps make, 1 V by hand: under uic our first step is 1e-11 s at most and ngspice's longer (docs/DECISIONS.md SC26, C12); behind a source in place of uic both take the same steps"
 OURS = {"dc/diode_area_sidewall.sp": "IBV counts per area at level 1 too, by the manual (7.2.2, IBVeff = IBV AREAeff) and ngspice's source since e828574, whose build says 2.684085039 as ours; 47 says 2.666334846, 45 the corpus' 2.356824272 (docs/DECISIONS.md M13)",
         "phasenoise/acphasenoise_rc_ngspice.sp": "the deck's answer has Boltzmann's constant of 2014, 1.38064852e-23, as ngspice; ours is the exact 1.380649e-23 of 2019, whose root is 1.74e-7 more, and so is our noise",
         "regression/bjt_rbb_irb_ac.sp": SLOPE, "regression/bjt_rbb_rbm_ac.sp": SLOPE, "regression/bjt_card_tempco.sp": SLOPE,
@@ -367,7 +366,8 @@ OURS = {"dc/diode_area_sidewall.sp": "IBV counts per area at level 1 too, by the
         "multi_analysis/device_vbic_ce_amp.sp": "the one column that is missing is a node inside the transistor by ngspice's name for it; the others are within a hundredth of their tolerance",
         "noise/behavioural_resistor_noiseless.sp": "ngspice's rule, that a resistor whose value names a voltage makes no noise; ours has a resistor's (docs/DECISIONS.md NL15)",
         "tran/behavioural_capacitor.sp": "ngspice divides a capacitor by formula by its temperature factor and multiplies a plain one; ours multiplies both (docs/DECISIONS.md NL19)",
-        "tran/gear_maxord6_ngspice.sp": FIRST, "tran/trap_maxord1_ngspice.sp": FIRST,
+        "tran/gear_maxord6_ngspice.sp": "by hand the tank swings with 1 V for ever: ours has 0.3685597 V left at the greatest and ngspice 47 0.3406919, so ours is nearer by 0.028 V; over the whole wave the two are alike, 0.80441 V from the cosine in the mean square for 0.80424. Under uic our first step is shorter (docs/DECISIONS.md SC26, C12); behind a source in place of uic both take the same steps",
+        "tran/trap_maxord1_ngspice.sp": "by hand the tank swings with 1 V for ever, and backward Euler damps both programs: ours has 0.0757707 V left, ngspice 47 0.0758471, so at the greatest ours is 7.6e-5 V further off; over the whole wave it is nearer, 0.53267 V from the cosine in the mean square for 0.53301. Under uic our first step is shorter (docs/DECISIONS.md SC26, C12); behind a source in place of uic both take the same steps",
         "tran/trap_xmu_damping.sp": "the kept answer is ngspice 44's, whose last step but one ends at 9.928e-7 s; 47's ends at 9.914e-7 as ours, the times of all 108 points alike and the currents within 2.3e-9 A",
         "tran/bench_tline_ltra1_1_line.sp": STEPS, "tran/bench_tline_ltra2_2_line.sp": STEPS, "tran/bench_tline_txl1_1_line.sp": TXL, "tran/bench_tline_txl2_3_line.sp": TXL,
         "tran/txl_tran_card_length_ignored.sp": "0.5 exp(-0.01/100), by hand: the line has 0.01 ohm, which ngspice's TXL throws away",

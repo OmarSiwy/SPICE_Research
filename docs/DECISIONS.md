@@ -5860,8 +5860,9 @@ the next, by where the linker had put the model's 36 KB of code; 1 and 2.5 KB of
 other field says it. `maxord` 3 to 6 is 2, as there and in ESpice: `dctran.c` raises the order from 1 to 2 and never on, so no order above two is missing. `xmu` is `tran.Params.damping`, 0 to 0.5: `dq/dt = (q - q0) / (h (1 - xmu)) - q0' xmu / (1 - xmu)` (`nicomcof.c`); at 0.5 the weights have the bits they
 had. Over 0.5 a ringing grows from step to step, and the deck is refused. Neither was judged with replay or on a card, which both stay out (`features.replayBarOf`).
 *Against ngspice 47* (`tests/frontend/cards.zig`), a damped tank behind a source: the same number of points and six digits at `maxord=2`, `xmu=0.45`, `0.25` and Gear's. At `maxord=1` the steps go by second differences of the charges, which bring a last digit back into the next step: both programs take the same steps to
-1e-16 at the fifteenth and to 1e-6 at the sixtieth, then 337 points there and 344 here, one answer to 2e-5. *Not met:* under `uic` the first step is at most 1e-11 s here (C12) and ngspice's longer, so an undamped tank, whose swing is only what the steps leave of it, is 0.07577 V and 0.3686 V where ngspice has 0.07585 and 0.3407; it
-is 1 V by hand. `tran/trap_maxord1_ngspice` and `tran/gear_maxord6_ngspice` keep those numbers and stay wrong by that.
+1e-16 at the fifteenth and to 1e-6 at the sixtieth, then 337 points there and 344 here, one answer to 2e-5. *Not met:* under `uic` the first step is at most 1e-11 s here (C12) and ngspice's longer, so an undamped tank, whose swing is only what the steps leave of it, is another one. It swings with 1 V by hand.
+At `maxord=1` 0.07577 V are left here and 0.07585 there, so ours is 7.6e-5 V further off at the greatest and nearer over the whole wave (0.53267 V for 0.53301 in the mean square); with Gear's rule 0.3686 and 0.3407, ours nearer by 0.028 V, and alike over the wave (0.80441 for 0.80424). `tran/trap_maxord1_ngspice` and
+`tran/gear_maxord6_ngspice` keep ngspice's numbers and stay wrong by that. C12 stays as it is for circuits without devices too, though its reason, a latch, is none there: to take them out would move every other `uic` run of theirs (the lead, 1 January 2027).
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
