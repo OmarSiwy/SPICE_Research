@@ -28,15 +28,6 @@ const Wire = @import("wires.zig").Wire;
 const none = @import("wires.zig").none;
 const Pattern = core.pattern.Pattern;
 
-/// One over the seconds that a circuit has had at rest.
-const resting_weight = 1e-30;
-/// What a row's largest slope is made.
-const row_siemens = 1e-6;
-/// How many of SPICE's tolerances a wire's row may miss: a step that Newton was right to accept leaves up to three (DECISIONS C12).
-const slack = 3;
-/// A sum this small beside its terms is their rounding.
-const nothing = 1e-13;
-
 /// The wires of a system, and its rows that speak for them.
 pub const Rested = struct {
     wires: *const Wires,
@@ -185,6 +176,15 @@ pub const Rested = struct {
         return felt;
     }
 };
+
+/// One over the seconds that a circuit has had at rest.
+const resting_weight = 1e-30;
+/// What a row's largest slope is made.
+const row_siemens = 1e-6;
+/// How many of SPICE's tolerances a wire's row may miss: a step that Newton was right to accept leaves up to three (DECISIONS C12).
+const slack = 3;
+/// A sum this small beside its terms is their rounding.
+const nothing = 1e-13;
 
 // ---- private ----
 

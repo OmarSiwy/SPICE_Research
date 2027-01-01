@@ -13,6 +13,7 @@
 //!     - `pub fn factored(topology: *const Topology) Pattern`
 //!     - `pub fn hold(topology: *Topology, gpa: Allocator, session: Session) Allocator.Error!void`
 //!     - `pub fn extend(topology: *Topology, gpa: Allocator, session: Session) sparse_lu.Error!void`
+//!     - `pub fn memberOf(topology: *const Topology, placed: *const plan.Plan, problem: *const plan.Features) linear.Member`
 //!     - `pub fn cardBar(topology: *const Topology, circuit: *const Circuit, steps: bool) ?window.card.Bar`
 //!     - `pub fn deinit(topology: *Topology, gpa: Allocator) void`, `pub fn deinitSummed(topology: *Topology, gpa: Allocator) void`
 
@@ -26,6 +27,7 @@ const assembly = @import("assembly");
 const technique = @import("technique");
 const plan = @import("plan");
 const window = @import("window");
+const linear = @import("linear");
 const admission = @import("admission.zig");
 const root = @import("root.zig");
 const Session = root.Session;
@@ -181,6 +183,24 @@ pub const Topology = struct {
         const lumped = try torn_krylov.lumpedSlots(gpa, circuit, pattern);
         defer gpa.free(lumped);
         topology.torn = try .init(gpa, pattern, split, topology.system.voltage, mesh_of, lumped, full, torn_krylov.iterationsMax(full.counts));
+    }
+
+    /// The linear solver that `placed` names, on what was built for it; of the features `problem` a held factor's price. Asserts that it was.
+    pub fn memberOf(topology: *const Topology, placed: *const plan.Plan, problem: *const plan.Features) linear.Member {
+        const exact: sparse_lu.exact.Exact = .{
+            .symbolic = switch (placed.where.ordering) {
+                .minimum_degree, .independent_sets => &topology.sparse,
+                .nested_dissection => &topology.dissected.?,
+            },
+            .lanes = if (placed.where.ordering == .independent_sets) &topology.lanes.? else null,
+        };
+        return switch (placed.what.linear) {
+            .sparse_lu => .{ .sparse_lu = exact },
+            .dense_lu => .{ .dense_lu = &topology.dense.? },
+            .torn_krylov => .{ .torn_krylov = .{ .symbolic = &topology.torn.?, .precision = placed.where.preconditioner } },
+            // A pinned one holds whatever it costs; a chosen one leaves a length of step that comes out dearer.
+            .held_factor => .{ .held_factor = .{ .structure = &topology.held.?.structure, .taken = if (topology.held.?.currents) |*taken| taken else null, .exact = exact, .price = if (placed.reasonOf(.linear) == .pinned) null else admission.heldPrice(problem) } },
+        };
     }
 
     /// What keeps `circuit`, as the session split it, off a card (`window.card.barOf`); null for nothing. `steps`: whether what is asked is a transient as a card walks it.

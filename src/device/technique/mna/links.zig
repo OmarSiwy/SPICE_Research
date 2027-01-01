@@ -61,73 +61,6 @@ const probes_max = 2;
 const width_of_sums = 4;
 const F = core.lanes.Lanes(f64, width_of_sums);
 
-/// The links of `circuit` as it is `asked`; `known` is `core.classes.knownOf`'s: a linear device that reads such a node gives a known current, and no path. Lives
-/// in `arena`. Errors: `OutOfMemory`.
-pub fn look(arena: Allocator, circuit: *const Circuit, layout: assembly.Layout, known: []const bool, pool: *exec.Pool, width: exec.Width, site: assembly.Site, asked: Asked) Allocator.Error!Looked {
-    const n = circuit.unknown_count;
-    const probes: u32 = if (asked.at == null) probes_max else 1;
-    var stage: assembly.Stage = try .init(arena, circuit, layout, probes, .none);
-    stage.static = asked.per_second == 0;
-    if (asked.like) |like| for ([_][]f64{ stage.fields, stage.state.committed }, [_][]const f64{ like.fields, like.state.committed }) |into, from| {
-        for (into, 0..) |*value, at| value.* = from[at / probes];
-    };
-    const points = try arena.alloc(f64, probes * @as(usize, layout.entry_count));
-    if (asked.at) |at| @memcpy(points, at) else assembly.drawn.volts(circuit, probes, points);
-    assembly.seedLimits(circuit, layout, &stage, points, pool);
-    for ([_]core.circuit.ValuePlane{ .step_size, .iteration }) |plane| assembly.linearize(plane, circuit, layout, &stage, points, pool, width, site);
-
-    const instances = if (layout.offsets.len == 0) 0 else layout.offsets[layout.offsets.len - 1].first_instance + layout.offsets[layout.offsets.len - 1].instance_count;
-    const sums = try arena.alloc(f64, 2 * @as(usize, n + 1));
-    @memset(sums, 0);
-    var looked: Looked = .{ .stage = undefined, .probes = probes, .links = &.{}, .own = sums[0 .. n + 1], .farads = sums[n + 1 ..], .closed = try arena.alloc(bool, instances), .beside = try arena.alloc(u64, instances) };
-    var links: std.ArrayList(Link) = .empty;
-    const r, const s = .{ circuit.resistors, circuit.voltage_sources };
-    for (r.a, r.b, r.siemens) |a, b, siemens| {
-        try links.append(arena, .{ .strength = @abs(siemens), .a = indexOf(a, n), .b = indexOf(b, n) });
-        for ([_]core.circuit.NodeId{ a, b }) |node| looked.own[indexOf(node, n)] += @abs(siemens);
-    }
-    for (s.plus, s.minus) |a, b| try links.append(arena, .{ .strength = branch_siemens, .a = indexOf(a, n), .b = indexOf(b, n), .is_ideal = true });
-    for (asked.held) |node| try links.append(arena, .{ .strength = held_siemens, .a = node, .b = n });
-    for (circuit.grounded_capacitors.node, circuit.grounded_capacitors.farads) |node, farads| looked.farads[indexOf(node, n)] += @abs(farads);
-    const c = circuit.coupling_capacitors;
-    for (c.a, c.b, c.farads) |a, b, farads| for ([_]core.circuit.NodeId{ a, b }) |node| {
-        looked.farads[indexOf(node, n)] += @abs(farads);
-    };
-
-    const own = try arena.create(Device);
-    for (circuit.batches, layout.staged, layout.offsets, 0..) |batch, staged, offsets, index| {
-        const record = device.layoutOf(device.kindOf(batch));
-        for (0..batch.instance_count) |instance| {
-            own.start(record, layout.entries[offsets.first_unknown + instance ..], offsets.instance_count, n);
-            for (staged.outputs, 0..) |output, number| {
-                if (output.plane == .q or output.plane == .c and stage.static) continue;
-                const cells = stage.cells[laneIndex(layout.cell(.from(index), @intCast(number), @intCast(instance)), 0, probes)..][0..probes];
-                own.take(record, output, cells, if (batch.plane == .step_size) known else null);
-            }
-            looked.closed[offsets.first_instance + instance] = own.addsUp(record, probes);
-            own.dissolve();
-            looked.beside[offsets.first_instance + instance] = own.setApart(record, probes);
-            for (1..own.count) |line| {
-                looked.own[own.unknowns[line]] += own.slopeOf(line);
-                looked.farads[own.unknowns[line]] += own.farads[line];
-            }
-            own.cut();
-            try own.link(arena, &links, batch.plane == .iteration and asked.at == null);
-        }
-    }
-    std.sort.pdq(Link, links.items, {}, struct {
-        fn isStronger(_: void, one: Link, other: Link) bool {
-            if (one.strength != other.strength) return one.strength > other.strength;
-            return if (one.a != other.a) one.a < other.a else one.b < other.b;
-        }
-    }.isStronger);
-    while (links.items.len > 0 and !(links.items[links.items.len - 1].strength > 0)) links.items.len -= 1;
-    looked.links, looked.stage = .{ links.items, stage };
-    return looked;
-}
-
-// ---- private ----
-
 /// The partials of one device by the circuit's unknowns that it stands on.
 const Device = struct {
     /// Ground first, then its nodes, its terminals' before its inner ones, then the currents of its branches.
@@ -337,6 +270,73 @@ const Device = struct {
         if (strength > 0 and strength < std.math.inf(f64)) try links.append(arena, .{ .strength = strength, .a = own.unknowns[one], .b = own.unknowns[other], .is_ideal = own.cuts[1][one][other] > 0 });
     }
 };
+
+/// The links of `circuit` as it is `asked`; `known` is `core.classes.knownOf`'s: a linear device that reads such a node gives a known current, and no path. Lives
+/// in `arena`. Errors: `OutOfMemory`.
+pub fn look(arena: Allocator, circuit: *const Circuit, layout: assembly.Layout, known: []const bool, pool: *exec.Pool, width: exec.Width, site: assembly.Site, asked: Asked) Allocator.Error!Looked {
+    const n = circuit.unknown_count;
+    const probes: u32 = if (asked.at == null) probes_max else 1;
+    var stage: assembly.Stage = try .init(arena, circuit, layout, probes, .none);
+    stage.static = asked.per_second == 0;
+    if (asked.like) |like| for ([_][]f64{ stage.fields, stage.state.committed }, [_][]const f64{ like.fields, like.state.committed }) |into, from| {
+        for (into, 0..) |*value, at| value.* = from[at / probes];
+    };
+    const points = try arena.alloc(f64, probes * @as(usize, layout.entry_count));
+    if (asked.at) |at| @memcpy(points, at) else assembly.drawn.volts(circuit, probes, points);
+    assembly.seedLimits(circuit, layout, &stage, points, pool);
+    for ([_]core.circuit.ValuePlane{ .step_size, .iteration }) |plane| assembly.linearize(plane, circuit, layout, &stage, points, pool, width, site);
+
+    const instances = if (layout.offsets.len == 0) 0 else layout.offsets[layout.offsets.len - 1].first_instance + layout.offsets[layout.offsets.len - 1].instance_count;
+    const sums = try arena.alloc(f64, 2 * @as(usize, n + 1));
+    @memset(sums, 0);
+    var looked: Looked = .{ .stage = undefined, .probes = probes, .links = &.{}, .own = sums[0 .. n + 1], .farads = sums[n + 1 ..], .closed = try arena.alloc(bool, instances), .beside = try arena.alloc(u64, instances) };
+    var links: std.ArrayList(Link) = .empty;
+    const r, const s = .{ circuit.resistors, circuit.voltage_sources };
+    for (r.a, r.b, r.siemens) |a, b, siemens| {
+        try links.append(arena, .{ .strength = @abs(siemens), .a = indexOf(a, n), .b = indexOf(b, n) });
+        for ([_]core.circuit.NodeId{ a, b }) |node| looked.own[indexOf(node, n)] += @abs(siemens);
+    }
+    for (s.plus, s.minus) |a, b| try links.append(arena, .{ .strength = branch_siemens, .a = indexOf(a, n), .b = indexOf(b, n), .is_ideal = true });
+    for (asked.held) |node| try links.append(arena, .{ .strength = held_siemens, .a = node, .b = n });
+    for (circuit.grounded_capacitors.node, circuit.grounded_capacitors.farads) |node, farads| looked.farads[indexOf(node, n)] += @abs(farads);
+    const c = circuit.coupling_capacitors;
+    for (c.a, c.b, c.farads) |a, b, farads| for ([_]core.circuit.NodeId{ a, b }) |node| {
+        looked.farads[indexOf(node, n)] += @abs(farads);
+    };
+
+    const own = try arena.create(Device);
+    for (circuit.batches, layout.staged, layout.offsets, 0..) |batch, staged, offsets, index| {
+        const record = device.layoutOf(device.kindOf(batch));
+        for (0..batch.instance_count) |instance| {
+            own.start(record, layout.entries[offsets.first_unknown + instance ..], offsets.instance_count, n);
+            for (staged.outputs, 0..) |output, number| {
+                if (output.plane == .q or output.plane == .c and stage.static) continue;
+                const cells = stage.cells[laneIndex(layout.cell(.from(index), @intCast(number), @intCast(instance)), 0, probes)..][0..probes];
+                own.take(record, output, cells, if (batch.plane == .step_size) known else null);
+            }
+            looked.closed[offsets.first_instance + instance] = own.addsUp(record, probes);
+            own.dissolve();
+            looked.beside[offsets.first_instance + instance] = own.setApart(record, probes);
+            for (1..own.count) |line| {
+                looked.own[own.unknowns[line]] += own.slopeOf(line);
+                looked.farads[own.unknowns[line]] += own.farads[line];
+            }
+            own.cut();
+            try own.link(arena, &links, batch.plane == .iteration and asked.at == null);
+        }
+    }
+    std.sort.pdq(Link, links.items, {}, struct {
+        fn isStronger(_: void, one: Link, other: Link) bool {
+            if (one.strength != other.strength) return one.strength > other.strength;
+            return if (one.a != other.a) one.a < other.a else one.b < other.b;
+        }
+    }.isStronger);
+    while (links.items.len > 0 and !(links.items[links.items.len - 1].strength > 0)) links.items.len -= 1;
+    looked.links, looked.stage = .{ links.items, stage };
+    return looked;
+}
+
+// ---- private ----
 
 fn indexOf(node: core.circuit.NodeId, ground: u32) u32 {
     return if (node == core.circuit.ground) ground else node.index();

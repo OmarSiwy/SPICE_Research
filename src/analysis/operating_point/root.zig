@@ -394,8 +394,7 @@ pub fn Batch(comptime T: type) type {
             assembly.linearize(.iteration, context.circuit, context.layout, &batch.stage, batch.x, context.pool, context.width, site);
             // A rung scales the sources after the assembly, so any of them may move.
             batch.planes.form = if (context.system.reduced == null) .whole else if (batch.ladder.loading()) .reduced_with_columns else .reduced;
-            T.assemble(context.system, batch.stage, &batch.planes, unknowns, context.pool, context.width, site);
-            T.hold(context.system, &batch.stage, &batch.planes, unknowns, context.accuracy);
+            T.assembleHeld(context.system, &batch.stage, &batch.planes, unknowns, context.accuracy, context.pool, context.width, site);
             const planes: homotopy.Planes = .{ .lane_count = lanes, .jacobian = batch.planes.jacobian, .residual = batch.planes.residual, .x = unknowns, .volts = batch.volts };
             const entry_of = if (context.linear.split) |split| split.entry_of else null;
             for (batch.anchors.items) |anchor| anchor.load(context.system.conductance.pattern, entry_of, planes, batch.ladder.scale[anchor.lane]);
@@ -629,8 +628,7 @@ pub fn Batch(comptime T: type) type {
                     const before = try gpa.dupe(f64, batch.stage.limited);
                     defer gpa.free(before);
                     assembly.linearize(.iteration, context.circuit, context.layout, &batch.stage, batch.x, context.pool, context.width, context.site);
-                    T.assemble(context.system, batch.stage, &batch.planes, batch.x[0 .. @as(usize, context.system.unknown_count) * lanes], context.pool, context.width, context.site);
-                    T.hold(context.system, &batch.stage, &batch.planes, batch.x[0 .. @as(usize, context.system.unknown_count) * lanes], context.accuracy);
+                    T.assembleHeld(context.system, &batch.stage, &batch.planes, batch.x[0 .. @as(usize, context.system.unknown_count) * lanes], context.accuracy, context.pool, context.width, context.site);
                     @memcpy(batch.stage.limited, before);
                 }
                 batch.ladder.records[lane].unbalanced = try batch.missing(gpa, context, lane) orelse continue;

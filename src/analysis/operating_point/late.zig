@@ -549,8 +549,7 @@ fn isRounded(batch: anytype, lane: usize) bool {
 fn assembleAt(comptime T: type, context: anytype, alone: anytype) void {
     assembly.seedLimits(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
     assembly.linearize(.iteration, context.circuit, context.layout, &alone.stage, alone.x, context.pool, context.width, context.site);
-    T.assemble(context.system, alone.stage, &alone.planes, alone.x[0..context.system.unknown_count], context.pool, context.width, context.site);
-    T.hold(context.system, &alone.stage, &alone.planes, alone.x[0..context.system.unknown_count], context.accuracy);
+    T.assembleHeld(context.system, &alone.stage, &alone.planes, alone.x[0..context.system.unknown_count], context.accuracy, context.pool, context.width, context.site);
 }
 
 /// Whether no cell stands between two states where the one lane of `alone` came to rest. Without its wires a circuit may not have had what chooses one.

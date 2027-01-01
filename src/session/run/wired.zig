@@ -6,7 +6,8 @@
 //!
 //! Contents:
 //! - `pub fn wanted(comptime A: type) bool`
-//! - `pub fn of(comptime A: type, arena: Allocator, circuit: *const Circuit, layout: assembly.Layout, pool: *exec.Pool, width: exec.Width, site: assembly.Site, row: A.Params, record: ?*const Record, point: []const f64) Allocator.Error!?*const technique.Wires`
+//! - `pub const Started = struct`: the operating point a row starts from.
+//! - `pub fn topologyOf(comptime A: type, gpa: Allocator, arena: Allocator, circuit: *const Circuit, layout: assembly.Layout, pool: *exec.Pool, site: assembly.Site, row: A.Params, started: ?Started) Allocator.Error!?Topology`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -15,7 +16,11 @@ const exec = @import("exec");
 const assembly = @import("assembly");
 const technique = @import("technique");
 const Record = @import("nonlinear").continuation.Record;
+const Topology = @import("topology.zig").Topology;
 const Circuit = core.circuit.Circuit;
+
+/// The operating point that a row starts from, and how it was reached.
+pub const Started = struct { record: *const Record, point: []const f64 };
 
 /// What a step may leave of a wire's level, over all of it.
 const step_share = 1e-7;
@@ -25,31 +30,35 @@ const last_digit = 0x1p-53;
 const farads_least = 1e-18;
 const farads_at_device = 1e-17;
 
-/// Whether rows of analysis `A` are asked: its file says so (`sums_wires`), for its own rows and solves must agree with such a matrix.
+/// Whether rows of analysis `A` are asked: a transient's, and those of one whose file says so (`sums_wires`), for its own rows and solves must agree with such a matrix.
 pub fn wanted(comptime A: type) bool {
-    return @hasDecl(A, "sums_wires");
+    return A.family == .transient or @hasDecl(A, "sums_wires");
 }
 
-/// The wires whose sums `row` of analysis `A` wants in its matrix, in `arena`, or null for none: of a transient by its steps, of any other by the operating
-/// point `point`, its unknowns, that it stands on, and how that was reached. Errors: `OutOfMemory`.
-pub fn of(comptime A: type, arena: Allocator, circuit: *const Circuit, layout: assembly.Layout, pool: *exec.Pool, width: exec.Width, site: assembly.Site, row: A.Params, record: ?*const Record, point: []const f64) Allocator.Error!?*const technique.Wires {
+/// The topology of `row` of analysis `A` with the sums of its wires in the matrix, which it has in `arena`, or null where it wants none: of a transient by its
+/// steps, of any other by where it `started`. `layout` is that of the circuit's own, which must outlive it. Caller must `deinitSummed` it with `gpa`. Errors: `OutOfMemory`.
+pub fn topologyOf(comptime A: type, gpa: Allocator, arena: Allocator, circuit: *const Circuit, layout: assembly.Layout, pool: *exec.Pool, site: assembly.Site, row: A.Params, started: ?Started) Allocator.Error!?Topology {
     var asked: technique.Asked = .{};
     if (A.family == .transient) {
         const longest = assembly.longestStep(circuit, row)[0];
         if (!try mayLeave(arena, circuit, longest)) return null;
         asked.per_second = 1 / longest;
     } else {
-        if (!record.?.summed) return null;
-        const at = try arena.alloc(f64, point.len + 1);
-        @memcpy(at[0..point.len], point);
-        at[point.len] = 0;
+        if (!started.?.record.summed) return null;
+        const at = try arena.alloc(f64, started.?.point.len + 1);
+        @memcpy(at[0..started.?.point.len], started.?.point);
+        at[started.?.point.len] = 0;
         asked.at = at;
     }
     var open = layout.opened();
     open.dropBlocks();
     const wires = try arena.create(technique.Wires);
-    wires.* = try .of(arena, circuit, open, pool, width, site, asked);
-    return if (wires.list.len == 0) null else wires;
+    wires.* = try .of(arena, circuit, open, pool, .w4, site, asked);
+    if (wires.list.len == 0) return null;
+    return Topology.initSummed(gpa, pool, circuit, layout, wires) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.StructurallySingular => null, // as its own rows have it
+    };
 }
 
 // ---- private ----

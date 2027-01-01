@@ -40,15 +40,6 @@ const Term = device.staging.Term;
 /// No wire, unknown or column.
 pub const none = std.math.maxInt(u32);
 
-/// A link out of a wire this much weaker than its strongest one closes it: eight of sixteen digits are then left for what holds it.
-const gap = 1e-8;
-
-/// And in a transient: what rounding leaves of a step then moves a wire's level by a ten-millionth of it at the most.
-const gap_in_steps = 1e-9;
-
-/// A sum this small beside its terms is their rounding.
-const nothing = 1e-13;
-
 /// Nodes `order[first .. first + count]`, whose sum stands in the row of `row`; `above` is the smallest wire that it lies in.
 pub const Wire = struct { row: u32, first: u32, count: u32, above: u32 = none };
 
@@ -226,6 +217,15 @@ pub const Wires = struct {
         wires.shares, wires.share_terms = .{ shares.items, terms.items };
     }
 };
+
+/// A link out of a wire this much weaker than its strongest one closes it: eight of sixteen digits are then left for what holds it.
+const gap = 1e-8;
+
+/// And in a transient: what rounding leaves of a step then moves a wire's level by a ten-millionth of it at the most.
+const gap_in_steps = 1e-9;
+
+/// A sum this small beside its terms is their rounding.
+const nothing = 1e-13;
 
 /// Which wires a node is on.
 const Inside = struct {

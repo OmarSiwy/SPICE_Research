@@ -63,13 +63,13 @@
 //! - `pub fn stampLinear(system: *const System, circuit: *const Circuit, stage: assembly.Stage, planes: *Planes, volts: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
 //! - `pub fn stampOffset(system: *const System, stage: assembly.Stage, planes: *Planes, volts: []const f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn assemble(system: *const System, stage: assembly.Stage, planes: *Planes, x: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
-//! - `pub fn beginHolding(system: *const System, stage: *const assembly.Stage, planes: *Planes, x: []const f64) void`, `pub fn hold(system: *const System, stage: *const assembly.Stage, planes: *Planes, x: []const f64, accuracy: core.Accuracy) void`
+//! - `pub fn beginHolding(system: *const System, stage: *const assembly.Stage, planes: *Planes, x: []const f64) void`, `pub fn assembleHeld(system: *const System, stage: *const assembly.Stage, planes: *Planes, x: []const f64, accuracy: core.Accuracy, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
 //! - `pub fn capacitance(system: *const System, stage: *const assembly.Stage, planes: *Planes, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn stampCompanion(system: *const System, planes: *Planes, weights: []const f64, jacobian_step: []f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn assembleTransient(system: *const System, stage: *const assembly.Stage, planes: *Planes, x: []const f64, companion: Companion, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
 //! - `pub fn restingJacobian(system: *const System, stage: assembly.Stage, planes: *Planes) void`
 //! - `pub fn moveTo(system: *const System, circuit: *const Circuit, layout: assembly.Layout, stage: *assembly.Stage, planes: *Planes, step: []const f64, x: []f64, charge: []f64, moved: []f64, pool: *exec.Pool, width: exec.Width) void`
-//! - `pub fn isRounding(system: *const System, planes: *const Planes, cells: []const f64, x: []const f64, step: ?Companion, vntol: f64, lane: usize, magnitude: []f64) bool`
+//! - `pub const isRounding`: whether a lane is left with rounding alone (`mna/rounding.zig`).
 //! - `pub fn assembleAhead(system: *const System, stage: *const assembly.Stage, planes: *Planes, x: []const f64, weights: []const f64, jacobian_step: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
 //! - `pub fn stampSources(system: *const System, planes: *Planes, base: []const f64, volts: []const f64) void`
 //! - `pub fn charges(system: *const System, stage: *const assembly.Stage, planes: *const Planes, x: []const f64, out: []f64, pool: *exec.Pool, width: exec.Width) void`
@@ -100,6 +100,12 @@ const pulled = @import("mna/pulled.zig");
 const Tables = pulled.Tables;
 const linearised = @import("mna/passive.zig").Linearised;
 const Rested = @import("mna/rested.zig").Rested;
+/// The wires of a circuit that are too weakly held for a matrix of their own rows.
+pub const Wires = @import("mna/wires.zig").Wires;
+/// What they are looked for by.
+pub const Asked = @import("mna/wires.zig").Asked;
+/// Whether a lane is left with rounding alone.
+pub const isRounding = @import("mna/rounding.zig").isRounding;
 
 /// The registry's name of this technique.
 pub const name = "charge_flux_mna";
@@ -281,10 +287,6 @@ pub const Blocks = enum { never, where_less, always };
 /// nodes that ideal sources fix may leave the matrix, how its tables are
 /// laid, and whether a step of a stage that replays reads the transistors' blocks; and the wires whose sums are to stand in some rows of the whole matrix.
 pub const Wanted = struct { charges: bool = true, reduced: bool = false, laying: Laying = .grouped, blocks: Blocks = .never, wires: ?*const Wires = null };
-
-/// The wires of a circuit that are too weakly held for a matrix of their own rows, and what they are looked for by.
-pub const Wires = @import("mna/wires.zig").Wires;
-pub const Asked = @import("mna/wires.zig").Asked;
 
 /// A lane batch linearised at its iterates, as a solver asks it for the
 /// matrix that no device's state enters.
@@ -548,9 +550,10 @@ pub fn beginHolding(system: *const System, stage: *const assembly.Stage, planes:
     system.summed.?.begin(system, stage.padded(), planes, x);
 }
 
-/// Has the system that `assemble` made at `x` hold every wire, where there are any, by what enters it or by the charge it began with (`mna/rested.zig`): an
-/// operating point's equations. Any other reader of a resting system has the currents alone. Asserts one lane of a system with wires.
-pub fn hold(system: *const System, stage: *const assembly.Stage, planes: *Planes, x: []const f64, accuracy: core.Accuracy) void {
+/// `assemble`, and then every wire, where there are any, held by what enters it or by the charge it began with (`mna/rested.zig`): an operating point's
+/// equations. Any other reader of a resting system has the currents alone. Asserts one lane of a system with wires.
+pub fn assembleHeld(system: *const System, stage: *const assembly.Stage, planes: *Planes, x: []const f64, accuracy: core.Accuracy, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void {
+    assemble(system, stage.*, planes, x, pool, width, site);
     if (system.summed) |*rows| rows.apply(system, stage.padded(), planes, x, accuracy);
 }
 
@@ -606,53 +609,6 @@ pub fn assembleTransient(
     probe.end(scope, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, slots) * lane_count);
 }
 
-/// Whether lane `lane`'s residual at `x`, as the last assembly left it, `step`'s or at rest without one, is no more than the
-/// rounding of what it was summed from (DECISIONS SC18): on every row under 1e-12 of those terms' magnitudes, and on a
-/// branch, whose terms may all be zero, or under `vntol`. A node has no such floor: where next to nothing holds
-/// it, `abstol` is volts. A term is a slope, a device's in `cells` too, times the unknown it is taken at: one last digit of that moves the row by as
-/// much, whatever little current the device makes of the difference of two. No voltage is known better than `vntol` is, so a
-/// node at zero volts has terms as well. A step can be so short that one last digit of a voltage is a large
-/// current in a capacitor, and no iteration brings two iterates closer. A NaN is none. `magnitude` is scratch, one
-/// value an unknown. Allocates nothing. Asserts its size and that of `x`.
-pub fn isRounding(system: *const System, planes: *const Planes, cells: []const f64, x: []const f64, step: ?Companion, vntol: f64, lane: usize, magnitude: []f64) bool {
-    const lanes = planes.lane_count;
-    assert(x.len == @as(usize, system.unknown_count) * lanes);
-    assert(magnitude.len == system.unknown_count);
-    const weight = if (step) |given| given.weights[lane] else 0;
-    const constant = if (step) |given| given.jacobian_step else planes.conductance_step;
-    for (magnitude, 0..) |*sum, row| {
-        const at = laneIndex(row, lane, lanes);
-        sum.* = @abs(planes.offset[at]);
-        if (step) |given| sum.* += @abs(weight * planes.charge[at]) + @abs(given.history[at]);
-    }
-    const pattern = system.conductance.pattern;
-    const slopes = system.closed orelse system.jacobian;
-    for (0..system.unknown_count) |column| {
-        const size = sizeOf(system, x, vntol, column, lane, lanes);
-        for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
-            magnitude[pattern.row_of[slot].index()] += @abs(constant[laneIndex(slot, lane, lanes)]) * size;
-        }
-    }
-    for (slopes.slots, 0..) |slot, at| {
-        const column = std.sort.upperBound(u32, pattern.column_starts, slot, struct {
-            fn order(wanted: u32, start: u32) std.math.Order {
-                return std.math.order(wanted, start);
-            }
-        }.order) - 1;
-        const size = sizeOf(system, x, vntol, column, lane, lanes);
-        const sum = &magnitude[pattern.row_of[slot].index()];
-        for (pulled.segmentOf(slopes.conductance, at)) |term| sum.* += @abs(cells[laneIndex(term.cell, lane, lanes)]) * size;
-        if (step != null) for (pulled.segmentOf(slopes.capacitance, at)) |term| {
-            sum.* += @abs(weight * cells[laneIndex(term.cell, lane, lanes)]) * size;
-        };
-    }
-    return for (magnitude, system.voltage, 0..) |sum, node, row| {
-        // A wire's row at rest is over its size.
-        if (step == null) if (system.summed) |*rows| if (rows.shareOf(planes, row)) |share| if (share <= 1) continue;
-        if (!(@abs(planes.residual[laneIndex(row, lane, lanes)]) <= 1e-12 * sum + if (node) 0 else vntol)) break false;
-    } else true;
-}
-
 /// The parts of `assembleTransient` that a step's past does not enter, for
 /// a step solved before its past is known (`window`): `J` into
 /// `planes.jacobian`, `r` without its dynamic part into `planes.residual`
@@ -703,11 +659,6 @@ comptime {
 }
 
 // ---- private ----
-
-/// How large unknown `column` is, for `isRounding`.
-fn sizeOf(system: *const System, x: []const f64, vntol: f64, column: usize, lane: usize, lanes: u32) f64 {
-    return @max(@abs(x[laneIndex(column, lane, lanes)]), if (system.voltage[column]) vntol else 0);
-}
 
 /// The body of `Begun.finish`.
 fn finished(begun: *Begun, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!System {

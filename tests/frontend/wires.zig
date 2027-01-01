@@ -4,6 +4,7 @@
 //!
 //! Contents:
 //! - `Unpinned.prepare(_: Unpinned, _: *run.Session) void`: leaves every choice to the planner.
+//! - `OnCard.prepare(_: OnCard, session: *run.Session) void`: a card, whatever the planner thinks.
 
 const std = @import("std");
 const testing = std.testing;
@@ -16,6 +17,12 @@ const machine: plan.machine.Machine = .{ .host = .{ .name = "fixture" } };
 
 const Unpinned = struct {
     pub fn prepare(_: Unpinned, _: *run.Session) void {}
+};
+
+const OnCard = struct {
+    pub fn prepare(_: OnCard, session: *run.Session) void {
+        session.overrides.linear, session.overrides.evaluate = .{ .held_factor, .cuda };
+    }
 };
 
 // ---- private ----
@@ -134,4 +141,22 @@ test "a gate that leaks behind its own resistance is found at rest" {
     const cards = ".model a" ++ model ++ "3 rshg=10k igcmod=1 igbmod=1)\n.model b" ++ model ++ "1 rshg=0.01 rsh=5)\nvdd vdd 0 1.2\nm0 d0 g 0 0 a w=0.8u l=0.1u\nr0 d0 vdd 100k\n" ++
         "m1 d1 g 0 0 b w=0.8u l=0.1u nrd=1 nrs=1\nr1 d1 vdd 10k\ncb g 0 20f\n.op\n";
     try testing.expectApproxEqAbs(0, (try last(&.{"v(g)"}, cards, 1)).?[0], 1e-4);
+}
+
+test "a card refuses a run that wants a wire's sum, and never tells it wrong" {
+    // Oracle: by hand, as above: 1 fF behind 1 micro-ohm in steps of up to 1 us. No card needs to be there to be refused.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var notes: frontend.Notes = .init(gpa);
+    defer notes.deinit();
+    var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", "card\nvd d 0 1.2\nr1 a b 1u\nc1 b d 1f\nm1 d a 0 0 n w=1u l=0.1u\n.model n nmos(level=54 version=4.8)\n.tran 1u 200u\n");
+    defer deck.deinit();
+    var memory: run.Memory = .init(gpa, testing.io);
+    defer memory.deinit();
+    const told = try deck.simulate(&memory, arena.allocator(), testing.io, &pool, &notes, &machine, OnCard{});
+    try testing.expectEqual(.failed, told.statuses[0]);
+    try testing.expectEqual(run.Refusal{ .off_card = .wire }, told.refusal.?);
 }
