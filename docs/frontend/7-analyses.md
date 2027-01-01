@@ -371,7 +371,7 @@ rl out 0 1k
 ```
 
 ```text
-peak                =  9.608829e+00 at=  3.752088e-02
+peak                =  9.625033e+00 at=  8.754297e-02
 ```
 
 With `.option trtol=7` the peak is 10.35 V, and ngspice 47 says 10.18. The longest step is 1 ms here, a seventeenth of a period; `.tran 0.1m 100m` gives 9.28 V. What a shorter step does not mend is rarely the step: try `reltol=1e-4` then.

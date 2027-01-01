@@ -327,7 +327,7 @@ def verdict(spice, deck):
                     return "wrong", f"{check['column']} has a mean of {mean:.4g} and a sigma of {sigma:.4g}"
                 continue
             if check["kind"] == "repeatability":
-                subprocess.run([spice, os.path.basename(deck), f"out={raw}", "format=raw", "evaluate=cpu"], capture_output=True, cwd=os.path.dirname(deck))
+                subprocess.run([spice, on_ngspices_steps(deck, work), f"out={raw}", "format=raw", "evaluate=cpu"], capture_output=True, cwd=os.path.dirname(deck))
                 if [p[2].values for p in every] != [p[2].values for p in plots_of(open(raw, "rb").read())]:
                     return "wrong", "a second run has other numbers"
                 continue

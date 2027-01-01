@@ -121,8 +121,8 @@ pub const Params = struct {
     grid: clock.Grid = .ngspice,
     /// The point of each converged step the row publishes; null leaves it
     /// to the run: `.updated` in a window of steps, else ngspice's,
-    /// `.linearised` (`integrate.published`), or with `grid = .own` whichever a step's last update
-    /// calls for. With `grid = .ngspice`, `.linearised` is ngspice mode (DECISIONS SC7).
+    /// `.linearised` (`integrate.published`). With `grid = .ngspice`,
+    /// `.linearised` is ngspice mode (DECISIONS SC7); a deck on our grid asks for `.updated` (SC28).
     published: ?Published = null,
     /// The method: `.trapezoid` (ngspice's default) or `.gear2`, each
     /// opening at backward Euler; `.backward_euler` throughout on a fixed grid only.
@@ -359,9 +359,8 @@ fn Batch(comptime T: type) type {
         /// weight moves (no device), and each lane's restamps.
         cache: matrix.cache.Cache,
         lanes: []clock.Lane,
-        /// Which point of its converged steps each lane publishes, and the lanes that choose anew at every step (`newton.choosePoints`).
+        /// Which point of its converged steps each lane publishes.
         published: []Published,
-        chooses: []bool,
         /// The source each lane holds constant (`maxInt` for none), and its value.
         held: []u32,
         held_volts: []f64,
@@ -407,7 +406,7 @@ fn Batch(comptime T: type) type {
             inline for (.{ "weights", "bounds", "flags" }) |field| for (&@field(self, field)) |*column| {
                 column.* = try own.alloc(std.meta.Child(@TypeOf(column.*)), count);
             };
-            inline for (.{ "stamped", "theta", "held_volts", "outcomes", "results", "iterations", "held", "lanes", "published", "chooses", "crossings", "given" }) |field| {
+            inline for (.{ "stamped", "theta", "held_volts", "outcomes", "results", "iterations", "held", "lanes", "published", "crossings", "given" }) |field| {
                 @field(self, field) = try own.alloc(std.meta.Child(@FieldType(Self, field)), count);
             }
             const runs = try own.alloc(events.breakpoints.Run, count);
@@ -425,8 +424,6 @@ fn Batch(comptime T: type) type {
                 self.given[index], lane.given = .{ row.start == .initial, row.start == .initial };
                 // The spine refused a row that asks for a point the run does not publish.
                 self.published[index] = integrate.published.publishedBy(row.published, context.window, context.bypass == .budget).?;
-                // A linear circuit's step is one solve, whose point is its last (`newton.Options.linear`).
-                self.chooses[index] = row.grid == .own and row.published == null and self.published[index] == .linearised and !context.circuit.isLinear();
                 run_of.* = .{ .end = row.end, .merge = lane.grid.merge, .held = held.*, .corner = lane.corner };
             }
             self.tested, self.watch = .{ self.lanes[0].kind.tested(context.accuracy), try .init(own, self.crossings) };
@@ -533,7 +530,6 @@ fn Batch(comptime T: type) type {
             probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, 2 * @as(u64, context.system.unknown_count) * count);
 
             try self.solve(gpa, context);
-            nonlinear.newton.choosePoints(&self.state, self.chooses, self.x[0..self.dx.len], self.dx, context.system.voltage, .of(context.accuracy), self.published);
             self.measure(context);
             self.locate(context);
             const settled = probe.begin(site.io, site.ledger);

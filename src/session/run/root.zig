@@ -156,8 +156,7 @@ pub const Report = struct {
     /// The times of the events each transient query settled.
     events: [][]const f64,
     /// The point of its converged steps each transient published
-    /// (`tran.Params.published`); null where none was planned. On the grid of our own
-    /// `.linearised` stands for the choice a run has at each step there (DECISIONS SC28).
+    /// (`tran.Params.published`); null where none was planned.
     published: []?integrate.published.Published,
     /// The plan of each query's lane batch, or null for a query that was
     /// never planned: cancelled, or refused before its plan.

@@ -76,6 +76,28 @@ test "a comparator by formula and an RC turn as often as they should, at the ste
     }
 }
 
+test "a node between two junctions keeps its charge, period after period" {
+    // Oracle: by hand. No current reaches `a`, which two shut junctions alone join to the rest, so what they store there is what it was: 2 (1 - sqrt(1 - v)) pC each
+    // by the card, at the volts across it. The point before Newton's last update leaves that update's charge out at every step, up to `reltol` of 95 V: over these
+    // fifty periods half a per cent of what goes to and fro, over a thousand 9.5, and 21 in ngspice 47. The point after it errs by the square.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "between junctions\nvs s 0 sin(50 45 1meg)\nd1 a s dj\nd2 0 a dj\n.model dj d(is=1e-30 cjo=1p vj=1 m=0.5)\n.ic v(a)=20 v(s)=50\n.tran 20n 50u uic\n.options gmin=1e-19";
+    for ([_]struct { []const u8, f64, f64 }{ .{ "\n", 0, 1e-8 }, .{ " trtol=7\n", 1e-3, 1 } }) |case| {
+        const wave = (try asked.answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ deck, case[0] }))).results[0];
+        const columns = [2]usize{ try asked.columnOf(wave, "v(a)"), try asked.columnOf(wave, "v(s)") };
+        var charge: [2]f64 = undefined;
+        for (&charge, [_]usize{ 0, wave.npoints - 1 }) |*at, point| {
+            const a, const s = .{ wave.data[point * wave.varnames.len + columns[0]], wave.data[point * wave.varnames.len + columns[1]] };
+            at.* = 2 * (1 - @sqrt(1 - (a - s))) - 2 * (1 - @sqrt(1 + a));
+        }
+        // What goes to and fro is 12 pC, as the source's 95 V leave `a` some 46 and 1 V.
+        const lost = @abs(charge[1] - charge[0]) / 12;
+        errdefer std.debug.print("{s} {e}\n", .{ case[0], lost });
+        try testing.expect(lost >= case[1] and lost < case[2]);
+    }
+}
+
 test "a deck that names trtol gets ngspice's steps, and one that does not ours" {
     // Oracle: the rule (docs/DECISIONS.md SC28): `trtol` is the factor of ngspice's own test, so who names it means that test, whatever he gives.
     var pool: exec.Pool = try .init(testing.allocator, testing.io, 1);
