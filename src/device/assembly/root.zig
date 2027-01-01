@@ -28,7 +28,7 @@
 //!
 //! Contents:
 //! - `pub const Site = struct`: where a region is recorded.
-//! - `pub const Offsets`, `pub const Layout`, `pub const Staged`, `pub const Stage`, `pub const Bypass`, `pub const Kept`, `pub const stateCount`: the layout and the planes (`stage.zig`).
+//! - `pub const Offsets`, `pub const Own`, `pub const Layout`, `pub const Staged`, `pub const Stage`, `pub const Bypass`, `pub const Kept`, `pub const stateCount`: the layout and the planes (`stage.zig`).
 //! - `pub const Place`, `pub const places_max`, `pub const placesOf`: where a staged output enters the planes (`staged.zig`).
 //! - `pub const Foretold`: whether a lane's devices stand where their slopes foretold them (`foretold.zig`).
 //! - `pub const Lines`, `pub const Delay`, `pub const setMoving`, `pub const longestStep`, `pub const delaysOf`: what the lines without loss remember, and what of the matrix turns with the frequency (`lines.zig`).
@@ -110,6 +110,8 @@ pub const Site = struct { io: std.Io, ledger: ?*probe.Ledger, worker: u32, query
 pub const Offsets = planes.Offsets;
 /// The offsets of every batch and the gather tape, built once per topology.
 pub const Layout = planes.Layout;
+/// What one lane batch has of a layout of its own.
+pub const Own = planes.Own;
 /// What one batch stages per instance.
 pub const Staged = staged.Staged;
 /// Where an output of a layout record enters a plane, and the most places one has.
@@ -274,7 +276,7 @@ pub fn linearizeMoved(circuit: *const Circuit, layout: Layout, stage: *Stage, x:
 /// Asserts that `limited` holds one flag per lane.
 pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: *const Stage, limited: []bool) void {
     assert(limited.len == stage.lane_count);
-    defer if (layout.rejects) run.rejected(circuit, layout, stage, limited);
+    if (stage.rejects) return refusedLanes(circuit, layout, stage, limited);
     if (!stage.moved_known) return walkedLanes(circuit, layout, stage, limited);
     @memcpy(limited, stage.moved_lanes);
     // The walk agrees, in every checked build; those that replay keep no columns to walk.
@@ -417,6 +419,12 @@ fn gatherInstances(circuit: *const Circuit, layout: Layout, plane: []f64, lanes:
         const column = offsets.first_unknown + unknown * offsets.instance_count;
         kernel.gather.run(pool, x, lanes, layout.entries[column + first .. column + end], plane[(column + first) * lanes .. (column + end) * lanes]);
     }
+}
+
+/// `limitedLanes` of a circuit with a model that may reject an iterate. Apart, so that the others pay one look.
+noinline fn refusedLanes(circuit: *const Circuit, layout: Layout, stage: *const Stage, limited: []bool) void {
+    if (stage.moved_known) @memcpy(limited, stage.moved_lanes) else walkedLanes(circuit, layout, stage, limited);
+    run.rejected(circuit, layout, stage, limited);
 }
 
 /// `limitedLanes` by looking at every instance of every limiting batch.

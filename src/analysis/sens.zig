@@ -128,9 +128,10 @@ pub fn run(
         const point = outcome.values[lanes.prerequisite(lane, 0).index() * context.system.unknown_count ..][0..context.system.unknown_count];
         const waveform = &outcome.waveforms[session_row.index()];
         // A model that asks is told of the small signal that an alternating row is.
-        var own = context;
-        if (row.alternating != null) own.layout.within = .ac;
-        outcome.converged[session_row.index()] = try one(T, gpa, own, row, point, outcome, lanes.prerequisite(lane, 0), &waveform.points);
+        const own: assembly.Own = .{ .widths = context.layout.own.widths, .within = if (row.alternating == null) .dc else .ac };
+        var told = context;
+        told.layout = context.layout.with(&own);
+        outcome.converged[session_row.index()] = try one(T, gpa, told, row, point, outcome, lanes.prerequisite(lane, 0), &waveform.points);
         outcome.iterations[session_row.index()] = 0;
     }
 }

@@ -391,8 +391,8 @@ const Spine = struct {
                 const of_kernels = widths[models.len..][0..problem.models.len];
                 plan.modelWidths(&placed, spine.session.machine, problem.models, of_kernels);
                 for (widths[0..models.len], kernel_of) |*width, kernel| width.* = of_kernels[kernel];
-                var layout = topology.layout;
-                layout.widths, layout.within = .{ widths[0..models.len], requested.withinOf(A, spine.row_queries[first.index()], rows) };
+                const own: assembly.Own = .{ .widths = widths[0..models.len], .within = requested.withinOf(A, spine.row_queries[first.index()], rows) };
+                const layout = topology.layout.with(&own);
                 if (@hasField(A.Params, "published")) for (view.lanes) |lane| {
                     const asked = rows[spine.row_queries[lane.index()].params].published;
                     spine.rows.items(.published)[lane.index()] = integrate.published.publishedBy(asked, placed.where.window, placed.what.bypass == .budget) orelse return .{ .published = asked.? };

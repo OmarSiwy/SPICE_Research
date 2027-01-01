@@ -126,7 +126,7 @@ const Again = struct {
     outputs: [columns_max][*]f64,
 
     /// What the model of `instance` in `lane`, a production model, says at the point where `stage` evaluated it last.
-    fn ask(again: *Again, batch: Batch, offsets: Offsets, stage: *const Stage, instance: usize, lane: usize) device.abi.Flags {
+    noinline fn ask(again: *Again, batch: Batch, offsets: Offsets, stage: *const Stage, instance: usize, lane: usize) device.abi.Flags {
         const kind = device.kindOf(batch);
         const record = device.layoutOf(kind);
         assert(record.linearize_count <= columns_max);

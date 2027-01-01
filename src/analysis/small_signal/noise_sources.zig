@@ -335,7 +335,7 @@ const Of = struct {
         for (0..inputs) |column| in[column] = values[column..].ptr;
         for (0..2 * generators) |column| out[column] = densities[column..].ptr;
         for (0..of.pass.sources.point_count) |point| {
-            for (values[n..][0..record.field_count], 0..) |*value, field| value.* = of.pass.stage.field(of.offsets, @intCast(field))[laneIndex(instance, point, of.pass.sources.point_count)];
+            for (values[n..][0..record.field_count], 0..) |*value, field| value.* = of.pass.stage.fields[laneIndex(of.offsets.first_field + field * of.offsets.instance_count + instance, point, of.pass.sources.point_count)];
             for (values[n + record.field_count ..][0..record.state_count], 0..) |*value, state| {
                 value.* = of.pass.stage.state.committed[laneIndex(of.offsets.first_state + state * of.offsets.instance_count + instance, point, of.pass.sources.point_count)];
             }
