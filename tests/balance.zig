@@ -1,5 +1,5 @@
 //! Suite: a point is accepted only where its currents balance
-//! (docs/DECISIONS.md C12, T20): operating points from starts that lose the
+//! (docs/DECISIONS.md C12, T23): operating points from starts that lose the
 //! nodes' common level, alone and in lanes; the row and the current it
 //! names; the ladder's end where no point balances; shooting and harmonic
 //! balance from the same starts; the deck that came back at -330 kV; and time

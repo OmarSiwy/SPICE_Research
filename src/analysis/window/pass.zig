@@ -67,7 +67,7 @@ pub fn pass(window: anytype, context: anytype, lane: anytype, round: u32) void {
 
 /// Whether the currents balance at the lane's iterate, `lane.history` being what its past gives of the rows' rates. Asked of the
 /// first step from given voltages (DECISIONS C12), for the devices are limited from those there and no solve made them, and of every
-/// step beside volts at which Newton's test lets a junction pass on its way (T20), as `tran.zig` does.
+/// step beside volts at which Newton's test lets a junction pass on its way (T23), as `tran.zig` does.
 pub fn balanced(window: anytype, context: anytype, lane: anytype, turn: *const Turn) bool {
     const n: usize = context.system.unknown_count;
     const residual = window.room[0..n];

@@ -459,7 +459,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
         }
 
         /// Whether step `k`, every step before which is published, balances its currents at its iterate, which comes up for it with
-        /// what the past gives: the window's own test, on its lane (`pass.zig`, DECISIONS C12 and T20), the devices at that very point.
+        /// what the past gives: the window's own test, on its lane (`pass.zig`, DECISIONS C12 and T23), the devices at that very point.
         pub fn balances(loop: *Self, step: *judging.Step, k: usize) Error!bool {
             const window = loop.window;
             const lane = &window.lanes[0];

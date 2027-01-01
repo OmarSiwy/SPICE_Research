@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""count.py circuits|rest <circuit-spice> [another]   a junction beside volts, where Newton's test on voltages lets it pass on its way (docs/DECISIONS.md T20, C12).
+"""count.py circuits|rest <circuit-spice> [another]   a junction beside volts, where Newton's test on voltages lets it pass on its way (docs/DECISIONS.md T23, C12).
 
 circuits: five converters and clamps, scaled to stand at 5 to 1,000 V, against the same program run carefully: how far the least and the greatest of a node and of
 the coil's current are off, and their rms, in shares of the careful run's swing. rest: 400 drawn networks of diodes, zeners and bipolars at 48 to 1,000 V by `.op` and

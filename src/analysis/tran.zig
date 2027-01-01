@@ -586,7 +586,7 @@ fn Batch(comptime T: type) type {
         /// balance: in its first step from given voltages (DECISIONS
         /// C12), for the devices are limited from those there, and no solve made
         /// them; and wherever some node stands so high that Newton's test lets a junction
-        /// pass on its way (T20). The first passed ngspice's test and may go on to `itl1`: a shorter step
+        /// pass on its way (T23). The first passed ngspice's test and may go on to `itl1`: a shorter step
         /// would start from the same voltages.
         noinline fn refuseUnbalanced(self: *Self, context: Context(T), lane: usize) void {
             if (self.given[lane] and self.clock.column(.accepted)[lane] == 0) {

@@ -1334,7 +1334,7 @@ not balance is not accepted yet and Newton goes on. Shooting puts a period's
 start where its own Newton wants it and limits from there. From random starts
 of the trigger it called steps of millions of volts converged, and harmonic
 balance 68 of 1,543 periodic states up to 1e16 V; now neither does.
-*Beside more than 26 V* (31 December 2026, T20) the currents that meet are those that flow, every time step is asked, and a false point of `.op` that this passed is refused.
+*Beside more than 26 V* (31 December 2026, T23) the currents that meet are those that flow, every time step is asked, and a false point of `.op` that this passed is refused.
 *The start stays.* Three other things an unsettled component could hand over
 were tried (`research/starts/unsettled.txt`): its volts with the last point its
 devices were really limited at, which changes nothing on small circuits and
@@ -1809,7 +1809,7 @@ Nor a run whose caller has pushed the circuit himself, `.hb`'s run-up (`tran.Par
 *Known:* equal rings that nobody pushes swing as one where they are folded, and each in its own phase with `fold=0`; which is right no circuit says.
 *Counted after:* 360 of 360 start, with ngspice's period to 1e-4. Of 1,097 decks 0 worse, 0 moved; of the ledger's 122 lines `typed.switches` takes 0.7% more, whose steps fall otherwise, and no other over 0.05%. With a nanovolt in its place 4 decks were worse; 1e-14 started all as well.
 
-**T20. Beside more than 26 V a time step is accepted only where its currents balance; and there a current is what flows, not what the volts would drive to ground.** (31 December 2026; the lines were set before the code.)
+**T23. Beside more than 26 V a time step is accepted only where its currents balance; and there a current is what flows, not what the volts would drive to ground.** (31 December 2026; the lines were set before the code.)
 *What went wrong* (found by two searches at once). Newton's test reads voltages alone. A junction that is too far on comes back by kT/q an iteration, 26 mV, whatever it carries; beside a node over 26 V `reltol` allows that, so the second iteration passed with a current e to the many of the right one, and the step handed it to a coil.
 A boost stage ended at 1.6e9 V for 116.3, a coil into a 60 V zener at 61.4 for 60.2, a diode behind 5 uH at -8,043 V for -422, each called complete; a relay and a rectifier stopped. Of 100 drawn coils let go into a zener or a rectifier 11 stopped and 8 were wrong where ngspice 47 is right.
 *The rule.* Where some node of a circuit that is not linear stands over `(26 mV - vntol) / reltol` (`balance.looseOver`), a converged step is held to C12's balance before it is accepted, and one that misses goes on. The whole circuit, for a junction of 9 V beside the rest is 40% off in its current as well (draw 452). One function for the loop, the window and the card, which says in its round whether a node stands so high and then gives up the point with what the past makes of its rates (`kernels.Behind`);

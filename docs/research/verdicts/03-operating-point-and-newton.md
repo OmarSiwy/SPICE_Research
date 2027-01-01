@@ -364,7 +364,7 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **On a card.** One reduction over the rows, once an operating point.
 - **Shooting and harmonic balance.** Needed there as well: without it 68 of 1,543 periodic states of the trigger, from random guesses, are nonsense called converged.
 - **The start beside it.** What an unsettled component of the wave order hands over stays as it was: each other form costs more iterations (DECISIONS C12).
-- **Beside more than 26 V** every time step is held to it since 31 December 2026, and the currents that meet are those that flow: a node at 97 V beside 200 Ohm had been allowed to lose 8 mA, for the product of the two is half an ampere (DECISIONS T20).
+- **Beside more than 26 V** every time step is held to it since 31 December 2026, and the currents that meet are those that flow: a node at 97 V beside 200 Ohm had been allowed to lose 8 mA, for the product of the two is half an ampere (DECISIONS T23).
 - **A transient from voltages the caller gives** is held to it in its first step, one step at a time and in a window. It needs a few iterations more there than `itl4` allows, and gets them. **Where:** `src/solver/nonlinear/balance.zig`.
 
 ### C13-islands Nodes without a DC path from the charge they start with: TAKEN

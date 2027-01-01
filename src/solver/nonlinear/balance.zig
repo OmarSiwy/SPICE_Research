@@ -15,7 +15,7 @@
 //! accepts by its step, and at a point it was right to accept a row misses
 //! up to 3 tolerances; where it was wrong, over 950 of the 1,000 there are
 //! (docs/DECISIONS.md C12).
-//! A lane is loose where some node stands so far from ground that Newton's test lets a junction pass on its way (T20): a time step is asked for its
+//! A lane is loose where some node stands so far from ground that Newton's test lets a junction pass on its way (T23): a time step is asked for its
 //! balance there, and a linear element counts by the volts across it.
 //! Cites: Nagel 1975 section 3.2 (Kirchhoff's current law is what is solved);
 //! ngspice 47 `niconv.c` (its devices' own currents, tested each iteration).
@@ -52,7 +52,7 @@ pub fn roomOf(context: anytype) usize {
 }
 
 /// The volts of a node over which Newton's test under `accuracy` allows a voltage kT/q and more. An exponential that is too far on comes back by that much an
-/// iteration, so beside such a node a junction passes on its way, with a current that is still e to the many of the right one (docs/DECISIONS.md T20). 26 V at the defaults.
+/// iteration, so beside such a node a junction passes on its way, with a current that is still e to the many of the right one (docs/DECISIONS.md T23). 26 V at the defaults.
 pub fn looseOver(accuracy: core.Accuracy) f64 {
     return (0.026 - accuracy.vntol) / accuracy.reltol;
 }
