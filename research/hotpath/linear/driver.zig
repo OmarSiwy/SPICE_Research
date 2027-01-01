@@ -162,7 +162,7 @@ fn sessionOf(arena: Allocator, circuit: *const Circuit, parsed: description.Pars
                 break :tag run.tagOf("dc");
             },
             .ac => |row| tag: {
-                parameters.ac = try arena.dupe(Row("ac"), &.{.{ .source = .from(row.source), .sweep = .{ .points = row.per_decade, .start = row.start, .stop = row.stop } }});
+                parameters.ac = try arena.dupe(Row("ac"), &.{.{ .drives = try arena.dupe(std.meta.Child(@FieldType(Row("ac"), "drives")), &.{.{ .source = .from(row.source) }}), .sweep = .{ .points = row.per_decade, .start = row.start, .stop = row.stop } }});
                 break :tag run.tagOf("ac");
             },
         };
@@ -173,7 +173,7 @@ fn sessionOf(arena: Allocator, circuit: *const Circuit, parsed: description.Pars
         parameters.dc = try arena.dupe(Row("dc"), &.{.{ .swept = .{ .source = .from(knobs.source) }, .start = knobs.start, .stop = knobs.stop, .step = knobs.step }});
         tag = run.tagOf("dc");
     } else if (eql(u8, analysis, "ac")) {
-        parameters.ac = try arena.dupe(Row("ac"), &.{.{ .source = .from(knobs.source), .sweep = decades }});
+        parameters.ac = try arena.dupe(Row("ac"), &.{.{ .drives = try arena.dupe(std.meta.Child(@FieldType(Row("ac"), "drives")), &.{.{ .source = .from(knobs.source) }}), .sweep = decades }});
         tag = run.tagOf("ac");
     } else if (eql(u8, analysis, "noise")) {
         parameters.noise = try arena.dupe(Row("noise"), &.{.{ .output = .from(knobs.output), .source = .from(knobs.source), .sweep = decades }});

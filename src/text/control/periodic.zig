@@ -156,6 +156,7 @@ pub fn toneOf(evaluator: *Evaluator, control: Control) Error!?f64 {
 pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
     const evaluator = asker.evaluator;
     const tone = try toneOf(evaluator, control);
+    if (control.kind != .pss and control.kind != .hb) try sayAlternating(asker, control);
     switch (control.kind) {
         .pss, .hb => {
             var row: Row("pss") = .{ .period = 1 / tone.?, .solver = if (control.kind == .pss) .shooting else .harmonic_balance, .steps = steps_default, .harmonics = harmonics_default };
@@ -185,7 +186,7 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
             var sidebands = if (control.kind == .pac) @min(orbit.given, sidebands_default) else orbit.given;
             if (cursor.peek() != 0) sidebands = try count(u16, evaluator, cursor, "sidebands", 0, orbit.given);
             const before = asker.pac.items.len;
-            // As in `.ac`, each source is asked alone, and `Answers` turns and sums them.
+            // Each source is asked alone, and `Answers` turns and sums them.
             for (asker.built.signals, 0..) |signal, source| if (signal.magnitude != 0) {
                 try asker.pac.append(asker.arena, .{ .periodic = orbit.row, .source = .from(source), .magnitude = signal.magnitude, .sweep = sweep, .sidebands = sidebands });
                 try asker.query("pac", asker.pac.items.len - 1);
@@ -487,6 +488,13 @@ fn orbitOf(asker: *Asker, control: Control, tone: ?f64, cursor: *Cursor) Error!O
     try mustRepeat(asker, control, own, if (is_balanced) 2 * @as(u32, solvedWith(harmonics)) + 1 else null);
     try asker.pss.append(asker.arena, .{ .period = 1 / own, .solver = .harmonic_balance, .harmonics = solvedWith(harmonics) });
     return .{ .row = @intCast(asker.pss.items.len - 1), .given = harmonics };
+}
+
+/// Says at a small signal about a period that resistors have there what they have at rest, where a card has another value for small signals.
+fn sayAlternating(asker: *Asker, control: Control) Error!void {
+    if (asker.built.circuit.alternating.len == 0) return;
+    const evaluator = asker.evaluator;
+    try evaluator.notes.once(&evaluator.outline.files, .ignored, control.card, "the 'ac' of a resistor counts in '.ac', '.noise', '.pz' and '.sp'; about a period it has the resistance it has at rest");
 }
 
 /// Refuses the card, by the name of the source, where one moves and does not repeat with `tone`: with none an oscillator's own period is asked for.

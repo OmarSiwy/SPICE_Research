@@ -38,7 +38,7 @@ fn operatingPoint(gpa: Allocator, arena: Allocator, circuit: *const Circuit, bes
     return run.run(gpa, arena, testing.io, &pool, &ledger, .{
         .circuit = circuit,
         .queries = queries[0..if (beside_ac) 2 else 1],
-        .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .source = .from(0), .sweep = .{ .scale = .decade, .points = 1, .start = 1e6, .stop = 1e6 } }} },
+        .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .drives = &.{.{ .source = .from(0) }}, .sweep = .{ .scale = .decade, .points = 1, .start = 1e6, .stop = 1e6 } }} },
         .accuracy = .{},
         .machine = &machine,
         .overrides = .{},

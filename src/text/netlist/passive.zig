@@ -41,8 +41,9 @@ pub const Surroundings = struct { settings: *const Settings, moved_to: ?f64 = nu
 /// what is still to be multiplied with it. `quiet`: a resistor that makes no noise, `is_noisy`:
 /// one that is said to make some; `is_charge`: coulombs, not farads; `is_elsewhere`: it asks for a temperature that is not
 /// the circuit's; `is_tempered`: its coefficients count in `factor`;
-/// `loses_model`: those of its `.model` do not. `share`: a plain resistor's ohms over those its card or model gives; `celsius`: how warm it is.
-pub const Value = struct { amount: f64, factor: f64 = 1, quiet: bool = false, is_noisy: bool = false, is_charge: bool = false, is_elsewhere: bool = false, is_tempered: bool = false, loses_model: bool = false, share: f64 = 1, start: ?f64 = null, celsius: f64 = 0, flicker: ?Flicker = null };
+/// `loses_model`: those of its `.model` do not. `share`: a plain resistor's ohms over those its card or model gives; `celsius`: how warm it is;
+/// `alternating`: the ohms it has for small signals, where the card says others.
+pub const Value = struct { amount: f64, factor: f64 = 1, quiet: bool = false, is_noisy: bool = false, is_charge: bool = false, is_elsewhere: bool = false, is_tempered: bool = false, loses_model: bool = false, share: f64 = 1, start: ?f64 = null, celsius: f64 = 0, flicker: ?Flicker = null, alternating: ?f64 = null };
 
 /// What a resistor's model says of its 1/f noise, for `resistor.va`: `coefficient |I|^current / (area f^frequency)` for each of
 /// `parallel` side by side (`resnoise.c`).
@@ -77,6 +78,7 @@ const Given = struct {
     quiet: bool = false,
     is_noisy: bool = false,
     start: ?f64 = null,
+    alternating: ?f64 = null,
 
     /// The value `model` gives an element of this size; null where it gives none.
     fn ofModel(given: Given, letter: u8, model: ?*const Model) ?f64 {
@@ -188,7 +190,11 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
             },
             .bv_max, .nt => {},
             .temp => given.own = worth,
-            .ac => return evaluator.refuse(.unsupported, item.place, "a value of its own for small signals is not built", .{}),
+            .ac => {
+                if (letter != 'r') return evaluator.refuse(.unsupported, item.place, "a value of its own for small signals is a resistor's", .{});
+                if (!(worth >= 0) or !std.math.isFinite(worth)) return evaluator.refuse(.value, item.place, "{e} ohms for small signals: the engine takes a positive resistance", .{worth});
+                given.alternating = worth;
+            },
             .tce => {
                 if (letter != 'r') return evaluator.refuse(.unsupported, item.place, "an exponential temperature coefficient is a resistor's", .{});
                 given.exponential = worth;
@@ -209,6 +215,7 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
     const second = given.second orelse worthOf(model, &.{ "tc2", "tc2r" }) orelse 0;
     const exponential = given.exponential orelse if (letter == 'r') worthOf(model, &.{"tce"}) else null;
     if (is_charge or isFollowing(at_nominal)) {
+        if (given.alternating != null) return evaluator.refuse(.unsupported, place, "a resistor whose value follows the circuit has no other for small signals", .{});
         if (given.exponential != null) return evaluator.refuse(.unsupported, place, "an exponential temperature coefficient beside a formula of the circuit is not built", .{});
         if (given.start != null) try evaluator.notes.warn(&evaluator.outline.files, .ignored, place, "the 'ic' of an element whose value is a formula of the circuit is left out, as ngspice does: give its node with .ic", .{});
         // ngspice's B source in its place stands at the circuit's temperature, whatever the element says, and has the
@@ -220,7 +227,7 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
     }
     const tempered = if (exponential) |percent| std.math.pow(f64, 1.01, percent * above) else (second * above + first) * above + 1;
     const whole = at_nominal * tempered * given.scale;
-    return .{ .amount = if (letter == 'c') whole * given.parallel else whole / given.parallel, .quiet = given.quiet, .share = tempered * given.scale / given.parallel, .celsius = celsius, .start = given.start, .flicker = if (letter == 'r') given.flickerOf(model) else null };
+    return .{ .amount = if (letter == 'c') whole * given.parallel else whole / given.parallel, .quiet = given.quiet, .share = tempered * given.scale / given.parallel, .celsius = celsius, .start = given.start, .flicker = if (letter == 'r') given.flickerOf(model) else null, .alternating = if (given.alternating) |ohms| @max(ohms, ohms_min) * tempered * given.scale / given.parallel else null };
 }
 
 /// The parameters of a `.model` of `letter` this file reads, in the order
