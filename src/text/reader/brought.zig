@@ -232,12 +232,6 @@ const Task = struct {
     fn look(task: Task, dumped: Done, idle: []const u8, answered: []const u8, record: *Record) Error!void {
         const form = dumped.output;
         if (!dumped.succeeded) return task.fail("VerA does not say what it calls: {s}", .{std.mem.trim(u8, dumped.errors, " \n")});
-        var at: usize = 0;
-        // An integral with a reset is its `ic` while that holds (LRM 4.5.4), and so has VerA's interpreter it; its device goes there within seconds (80378b8f).
-        while (std.mem.findPos(u8, form, at, "callop idt, ")) |call| {
-            at = call + "callop idt, ".len;
-            if ((try task.argumentsOf(form, at)).len > 2) return task.fail("this program refuses it: it resets an integral, 'idt(x, ic, reset)', and the device that VerA writes does not stand at 'ic' while the reset holds", .{});
-        }
         record.asks_ports = std.mem.find(u8, form, "calln $port_connected,") != null;
         var notes: std.ArrayList([]const u8) = .empty;
         for (texts) |name| if (calls(form, name)) try notes.append(task.arena, try task.arena.print("what '{s}' of module {s} says is not shown", .{ name, record.module }));

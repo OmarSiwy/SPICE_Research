@@ -10,6 +10,7 @@ const testing = std.testing;
 const core = @import("core");
 const exec = @import("exec");
 const frontend = @import("frontend");
+const run = @import("run");
 const asks = @import("asked.zig");
 const answerWith = asks.answerWith;
 const answerBy = asks.answerBy;
@@ -210,6 +211,66 @@ test "an integral of a module begins at its ic where a transient is given its st
     for (one.results, several.results) |a, b| try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(a.data), std.mem.sliceAsBytes(b.data));
 }
 
+test "an integral stands at its ic while its reset holds and counts on from there, and sees the end of it a step late at the most" {
+    // Oracle: LRM 4.5.4, by hand: of 1 V from 0.25 on it is 0.65 after 0.4 s, 0.25 under the reset, and 0.25 and the time since the reset ended behind it. The device keeps
+    // what the last accepted point with the reset on left, so that what is too much is never under nothing nor over what one step gains.
+    var bench: Bench = try .init();
+    defer bench.deinit();
+    const arena = bench.arena.allocator();
+    const card = try bench.module("rst", "i, o, r", "", "V(o) <+ idt(V(i), 0.25, V(r) > 0.5);");
+    const head = try arena.print("bench\n{s}v1 i 0 1 ac 1\nn1 i o r rst\nr1 o 0 1k\n", .{card});
+    const corners = "vr r 0 pwl(0 0 0.5 0 0.501 1 0.7 1 0.701 0)\n";
+    // Diodes with a charge behind a coil, which the reset switches: their steps are refused about both turns.
+    const beside = "e1 x 0 r 0 20\nr2 x a 1k\nd1 a 0 dd\nl1 a g 1m\nd2 g 0 dd\nc2 g 0 10n\n.model dd d(is=1e-14 tt=1u cjo=1n)\n";
+    for ([_]f64{ 1e-3, 1e-2, 1e-1 }) |step| for ([_][]const u8{ "", " uic" }) |how| for ([_][]const u8{ "", beside }) |others| {
+        errdefer std.debug.print("steps of {d} s{s}, {d} letters beside\n", .{ step, how, others.len });
+        const text = try arena.print("{s}{s}{s}.tran {d} 1{s}\n", .{ head, corners, others, step, how });
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        var pool: exec.Pool = try .init(testing.allocator, testing.io, 1);
+        defer pool.deinit(testing.allocator);
+        var deck = try frontend.readText(testing.allocator, testing.io, &pool, &notes, "deck", text);
+        defer deck.deinit();
+        var job = try deck.build(testing.allocator, &pool, &notes, &asks.machine, (try deck.passes(arena, &notes))[0]);
+        defer job.deinit();
+        const report = try run.run(testing.allocator, arena, testing.io, &pool, null, job.session);
+        try testing.expect(others.len == 0 or report.steps[0].rejected > 10);
+        try testing.expectApproxEqAbs(0.65, try asks.valueAt(report.results[0], "v(o)", 0.4), 1e-9);
+        try testing.expectApproxEqAbs(0.25, try asks.valueAt(report.results[0], "v(o)", 0.6), 1e-9);
+        // The edge, of a millisecond, is taken in steps of some tenths of it.
+        const late = try asks.valueAt(report.results[0], "v(o)", 0.9) - 0.4495;
+        try testing.expect(late > -1e-9 and late < 0.5e-3);
+    };
+    // Where no corner is near, 1 V over its half from 1/12 to 5/12 of its second.
+    for ([_]f64{ 1e-3, 1e-2, 3e-2 }) |step| {
+        const wave = (try asks.answer(arena, try arena.print("{s}vr r 0 sin(0 1 1)\n.tran {d} 1 0 {1d}\n", .{ head, step }))).results[0];
+        try testing.expectApproxEqAbs(0.25, try asks.valueAt(wave, "v(o)", 0.3), 1e-9);
+        const late = try asks.valueAt(wave, "v(o)", 0.9) - (0.25 + 0.9 - 5.0 / 12.0);
+        try testing.expect(late > -1e-9 and late < step);
+    }
+    for ([_][]const u8{ "0", "1" }, [_]f64{ -1.0 / (2.0 * std.math.pi), 0 }) |reset, gain| {
+        const told = try asks.answer(arena, try arena.print("{s}vr r 0 {s}\n.op\n.ac lin 1 1 1\n", .{ head, reset }));
+        try testing.expectApproxEqAbs(0.25, try only(told.results[0], "v(o)"), 1e-12);
+        const phasor = told.results[1].data[2 * try columnOf(told.results[1], "v(o)") ..][0..2];
+        try testing.expectApproxEqAbs(0, phasor[0], 1e-12);
+        try testing.expectApproxEqAbs(gain, phasor[1], 1e-9);
+    }
+    // Its state is no charge: what it was under the reset its volts hang on.
+    const swept = try asks.answer(arena, try arena.print("{s}vr r 0 0\n.dc vr 0 1 0.5\n", .{head}));
+    try testing.expectEqual(.hysteresis, std.meta.activeTag(swept.refusal orelse return error.NotRefused));
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const deck = try arena.print("{s}{s}.param w=1\n.step param w list 1 2 3 4 5\nn2 j p r rst\nr3 p 0 1k\nv3 j 0 {{w}}\n.tran 10m 1\n", .{ head, corners });
+    const one = try answerBy(arena, &notes, 1, deck);
+    for (one.results, 1..) |wave, slope| try testing.expectApproxEqAbs(0.25 + 0.4 * @as(f64, @floatFromInt(slope)), try asks.valueAt(wave, "v(p)", 0.4), 1e-9);
+    for ([_]u32{ 4, 16 }) |workers| for (one.results, (try answerBy(arena, &notes, workers, deck)).results) |a, b| try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(a.data), std.mem.sliceAsBytes(b.data));
+    // One that resets itself is at its ic, which ends the reset, and over the bound, which begins it: there is no such point.
+    const own = try bench.module("resets_itself", "i, o", "", "V(o) <+ idt(V(i), 0.25, V(o) > 0.5);");
+    const ends = try answerWith(arena, &notes, try arena.print("bench\n{s}v1 i 0 1\nn1 i o resets_itself\nr1 o 0 1k\n.tran 10m 1\n", .{own}));
+    try testing.expect(ends.statuses[0] == .failed);
+    try testing.expect(std.mem.startsWith(u8, notes.rows.items[notes.rows.items.len - 1].text, "time step too small at 2.5"));
+}
+
 test "a module has the same answers at one worker and at several, in every analysis" {
     // Oracle: closed forms for the small signal (1 / (1 + j w R C)) and the noise (4 k T R behind a divider that halves it); and the run on one worker for
     // every byte of the others.
@@ -263,7 +324,6 @@ test "what a device of a module would leave out or be told wrongly is refused by
         .{ "resets_time", "", "V(p, n) <+ idtmod(1.0, 0, 1);", ".op", &.{ "VerA refuses it", "resets_time.va:6:", "VA0908", "`idtmod`" } },
         .{ "knots", "", "I(p, n) <+ V(p, n) / 1k + noise_table('{1, 1e-18, 1k, 2e-18}, \"t\");", ".noise v(b) v1 dec 1 1 1k", &.{ "this program refuses it", "the noise 't' of module knots", "a table over frequency" } },
         .{ "unfiled", "", "I(p, n) <+ V(p, n) / 1k + noise_table(\"nowhere.tbl\", \"f\");", ".noise v(b) v1 dec 1 1 1k", &.{ "this program refuses it", "the noise 'f' of module unfiled", "a table over frequency" } },
-        .{ "resets", "", "V(p, n) <+ idt(1.0, 0.25, V(p) > 2);", ".op", &.{ "this program refuses it", "idt(x, ic, reset)" } },
         .{ "first", "", "I(p, n) <+ V(p, n); end endmodule module other(p, n); inout p, n; electrical p, n; analog begin I(p, n) <+ V(p, n);", ".op", &.{ "VerA refuses it", "give each a file of its own" } },
         .{ "broken", "", "I(p, n) <+ V(p, n) /;", ".op", &.{ "VerA refuses it", "broken.va:6:", "error[" } },
         .{ "tied", "", "V(p, n) <+ 0;", ".op", &.{ "this program builds none", "module tied joins its nodes 1 and 2 by a wire" } },

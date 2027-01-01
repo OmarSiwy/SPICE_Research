@@ -25,7 +25,7 @@ probe call site compiles to nothing.
 
 Licensed under Apache-2.0. Gompute (MIT), the GPU layer, is pinned by commit
 and content hash in `build.zig.zon`. VerA (Apache-2.0) compiles the production
-models of `models/`: commit 80378b8f of https://github.com/Scouren/VerA, which
+models of `models/`: commit ad8133c3 of https://github.com/Scouren/VerA, which
 is no release yet, pinned in `flake.nix`. The build looks for its program as `core-models` beside
 `build.zig`: `nix develop` links it there, and so does
 `nix build .#core-models -o core-models`; without Nix, build that commit by
