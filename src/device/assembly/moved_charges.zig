@@ -32,30 +32,11 @@ pub const Which = enum { stored, all };
 /// More siemens than any part has: a junction of 1e-14 A has them from 1.1 V on.
 const siemens_most = 1e6;
 
-/// A displacement of a batch's columns by a step of the circuit's unknowns.
-const ByStep = struct {
-    entries: []const u32,
-    step: []const f64,
-
-    /// Whether the unknowns that a card merges may be moved apart.
-    const parts_merged = false;
-
-    fn at(by: ByStep, column: usize, element: usize, lanes: usize) f64 {
-        return by.step[laneIndex(by.entries[column + element / lanes], element % lanes, lanes)];
-    }
-
-    fn moves(_: ByStep, _: usize) bool {
-        return true;
-    }
-};
-
 /// A displacement of a batch's columns from its evaluated point to its iterate, for the charges of `sites`.
 const FromPoint = struct {
     iterate: []const f64,
     point: []const f64,
     sites: device.Sites,
-
-    const parts_merged = true;
 
     fn at(from: FromPoint, column: usize, element: usize, lanes: usize) f64 {
         return from.iterate[column * lanes + element] - from.point[column * lanes + element];
@@ -129,11 +110,27 @@ pub fn moveCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, step:
     for (circuit.batches, 0..) |batch, index| {
         if (batch.plane == .step_size) continue;
         if (stage.kept) |kept| if (kept.replays(index)) continue;
-        moveBatch(circuit, layout, stage, index, ByStep{ .entries = layout.entries, .step = step }, 0, 1);
+        moveBy(layout, stage, index, device.layoutOf(device.kindOf(batch)).reference, step);
     }
 }
 
 // ---- private ----
+
+/// Adds to the staged charges of batch `index` their staged partials times what `step` moves their unknowns by, against the
+/// displacement of the `reference` unknown where one floats with it. Scalar: each element has its unknowns somewhere else.
+fn moveBy(layout: Layout, stage: *Stage, index: usize, reference: u8, step: []const f64) void {
+    const offsets, const count: usize, const lanes: usize = .{ layout.offsets[index], layout.offsets[index].instance_count, stage.lane_count };
+    for (layout.staged[index].moves) |move| {
+        const charges = staging.column(f64, stage.cells, offsets.first_cell, offsets.instance_count, move.charge, stage.lane_count);
+        const partials = staging.column(f64, stage.cells, offsets.first_cell, offsets.instance_count, move.partial, stage.lane_count);
+        const entries = layout.entries[columnOf(offsets, move.column)..][0..count];
+        const against: ?[]const u32 = if (move.floats) layout.entries[columnOf(offsets, reference)..][0..count] else null;
+        for (entries, 0..) |entry, instance| for (0..lanes) |lane| {
+            const moved = step[laneIndex(entry, lane, lanes)];
+            charges[instance * lanes + lane] += partials[instance * lanes + lane] * (if (against) |own| moved - step[laneIndex(own[instance], lane, lanes)] else moved);
+        };
+    }
+}
 
 /// `moveBatch` for the elements of `lane`: where there is no other, side by side.
 fn moveLane(circuit: *const Circuit, layout: Layout, stage: *Stage, index: usize, lane: usize, back: FromPoint) void {
@@ -144,29 +141,22 @@ fn moveLane(circuit: *const Circuit, layout: Layout, stage: *Stage, index: usize
 /// Adds to the staged charges of batch `index`, for its elements `first`, `first + stride` and so on, their staged partials times
 /// `displacement` of each column. A partial by an unknown that floats with
 /// the model's reference is, negated, the reference's too (`placesOf`).
-inline fn moveBatch(circuit: *const Circuit, layout: Layout, stage: *Stage, index: usize, displacement: anytype, first: usize, stride: usize) void {
+fn moveBatch(circuit: *const Circuit, layout: Layout, stage: *Stage, index: usize, displacement: FromPoint, first: usize, stride: usize) void {
     const lanes: usize = stage.lane_count;
     const offsets = layout.offsets[index];
     const record = device.layoutOf(device.kindOf(circuit.batches[index]));
-    const outputs = layout.staged[index].outputs;
-    for (outputs, 0..) |output, partial_index| {
-        if (output.plane != .c) continue;
-        if (!displacement.moves(output.row)) continue;
-        // A constant capacitance stages no charge.
-        const site: u32 = for (outputs, 0..) |charge, position| {
-            if (charge.plane == .q and charge.row == output.row) break @intCast(position);
-        } else continue;
-        const charges = staging.column(f64, stage.cells, offsets.first_cell, offsets.instance_count, site, stage.lane_count);
-        const partials = staging.column(f64, stage.cells, offsets.first_cell, offsets.instance_count, @intCast(partial_index), stage.lane_count);
+    for (layout.staged[index].moves) |move| {
+        if (!displacement.moves(layout.staged[index].outputs[move.partial].row)) continue;
+        const charges = staging.column(f64, stage.cells, offsets.first_cell, offsets.instance_count, move.charge, stage.lane_count);
+        const partials = staging.column(f64, stage.cells, offsets.first_cell, offsets.instance_count, move.partial, stage.lane_count);
         // The unknowns that a card merges stand in one place of the circuit, but a limiter moves only the one behind the resistance: the last of those this charge reads.
-        const own = if (@TypeOf(displacement).parts_merged) std.mem.findScalarLast(u16, layout.staged[index].places, @intCast(partial_index)) else null;
-        const column = columnOf(offsets, if (own) |place| record.outputs[place].column else output.column);
-        const floats = record.floating >> @intCast(output.column) & 1 != 0;
+        const own = std.mem.findScalarLast(u16, layout.staged[index].places, move.partial);
+        const column = columnOf(offsets, if (own) |place| record.outputs[place].column else move.column);
         const reference = columnOf(offsets, record.reference);
         var element = first;
         while (element < charges.len) : (element += stride) {
             const moved = displacement.at(column, element, lanes);
-            charges[element] += partials[element] * (if (floats) moved - displacement.at(reference, element, lanes) else moved);
+            charges[element] += partials[element] * (if (move.floats) moved - displacement.at(reference, element, lanes) else moved);
         }
     }
 }

@@ -620,8 +620,8 @@ fn Batch(comptime T: type) type {
         /// (`step_control`).
         fn measure(self: *Self, context: Context(T)) void {
             var measured = probe.begin(context.site.io, context.site.ledger);
-            // With replay the update, which every converged lane then takes, reads the charges where it leads.
-            if (self.stage.kept == null) T.charges(context.system, &self.stage, &self.planes, self.x[0..self.dx.len], self.charges.at[0], context.pool, context.width);
+            // With replay, and on our grid where it is every lane's, the update, which every converged lane then takes, reads the charges where it leads.
+            if (self.stage.kept == null and !self.sumsOnce()) T.charges(context.system, &self.stage, &self.planes, self.x[0..self.dx.len], self.charges.at[0], context.pool, context.width);
             if (std.mem.findScalar(Published, self.published, .updated) != null) self.update(context);
             exec.copy(context.pool, self.x[0..self.dx.len], self.unknowns.at[0]);
             if (self.bounding.reads_states) {
@@ -646,7 +646,13 @@ fn Batch(comptime T: type) type {
             for (self.flags[0], self.published, self.state.verdicts, self.clock.column(.status)) |*moves, published, verdict, status| moves.* = published == .updated and verdict == .converged and status == .running;
             // One lane that moves takes Newton's step where it lies, ground's zero behind it.
             const step = if (self.lane_count == 1 and self.flags[0][0]) self.dx.ptr[0..self.interpolated.len] else integrate.published.stepsOf(self.dx, self.flags[0], self.interpolated);
+            if (self.sumsOnce()) return T.moveAndSum(context.system, context.circuit, context.layout, &self.stage, &self.planes, step, self.x[0..self.dx.len], self.charges.at[0], context.pool, context.width);
             T.moveTo(context.system, context.circuit, context.layout, &self.stage, &self.planes, step, self.x[0..self.dx.len], self.charges.at[0], self.slope, context.pool, context.width);
+        }
+
+        /// Whether a step's charges are summed once alone, where its update leads. On ngspice's grid they are summed before it and moved by `C`, whose last digits stay.
+        fn sumsOnce(self: *const Self) bool {
+            return self.lanes[0].kind == .own and std.mem.allEqual(Published, self.published, .updated);
         }
 
         /// For each lane whose attempt ends a converged step and whose
@@ -660,8 +666,7 @@ fn Batch(comptime T: type) type {
         fn locate(self: *Self, context: Context(T)) void {
             // A batch that watches nothing has no stage here.
             if (self.watch.sides.len == 0) return;
-            const site = context.site;
-            const located = probe.begin(site.io, site.ledger);
+            const site, const located = .{ context.site, probe.begin(context.site.io, context.site.ledger) };
             var found: u64 = 0;
             for (self.outcomes, self.theta, 0..) |outcome, *theta, lane| {
                 theta.* = 0;

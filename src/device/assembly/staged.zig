@@ -11,6 +11,7 @@
 //!
 //! Contents:
 //! - `pub const Staged = struct`: what one batch stages.
+//! - `pub const Move = struct`: how a staged charge goes with an unknown.
 //! - `pub const Place = struct`, `pub const places_max`: where an output enters a plane.
 //! - `pub fn of(arena: Allocator, batch: Batch) Allocator.Error!Staged`
 //! - `pub fn mixtureOf(arena: Allocator, batch: Batch) Allocator.Error!?*const Mixture`
@@ -35,9 +36,15 @@ pub const Staged = struct {
     places: []const u16,
     /// Per staged output how many places it enters (`placesOf`).
     place_counts: []const u16,
+    /// Every partial that moves a staged charge, in the outputs' order: what a displacement of the unknowns is taken along (`moved_charges.moveCharges`).
+    moves: []const Move,
     /// What the cards of a batch of several differ in; null for a batch of one card, or whose model has no kernel.
     mixture: ?*const Mixture = null,
 };
+
+/// A staged charge and a partial of it, by their places among the staged outputs, and the unknown it is by; where that
+/// floats with the model's reference, the reference's own displacement counts against it (`placesOf`).
+pub const Move = struct { charge: u16, partial: u16, column: u8, floats: bool };
 
 /// One place an output enters a plane: a row, a column for a partial, and
 /// whether negated.
@@ -54,7 +61,7 @@ pub fn of(arena: Allocator, batch: Batch) Allocator.Error!Staged {
     const merges_none = for (batch.merges, 0..) |root, unknown| {
         if (root != unknown) break false;
     } else true;
-    if (merges_none) return .{ .outputs = all, .places = &.{}, .place_counts = try countsOf(arena, record, all), .mixture = try mixtureOf(arena, batch) };
+    if (merges_none) return .{ .outputs = all, .places = &.{}, .place_counts = try countsOf(arena, record, all), .moves = try movesOf(arena, record, all), .mixture = try mixtureOf(arena, batch) };
     assert(batch.merges.len == record.unknown_count);
     assert(record.reference == abi.no_row); // a kernel's unknowns are merged already, and `Coupling` names them
     const outputs = try arena.alloc(abi.Output, all.len);
@@ -70,7 +77,7 @@ pub fn of(arena: Allocator, batch: Batch) Allocator.Error!Staged {
             staged += 1;
         }
     }
-    return .{ .outputs = outputs[0..staged], .places = places, .place_counts = try countsOf(arena, record, outputs[0..staged]) };
+    return .{ .outputs = outputs[0..staged], .places = places, .place_counts = try countsOf(arena, record, outputs[0..staged]), .moves = try movesOf(arena, record, outputs[0..staged]) };
 }
 
 /// What the cards of `batch` differ in, where it has several of a kernel, whose constants lie behind its model's words; else null. Slices live in `arena`.
@@ -126,6 +133,21 @@ pub fn placesOf(record: *const abi.Layout, output: abi.Output, buffer: *[places_
 }
 
 // ---- private ----
+
+/// The moves of `outputs`; a constant capacitance stages no charge, and has none.
+fn movesOf(arena: Allocator, record: *const abi.Layout, outputs: []const abi.Output) Allocator.Error![]const Move {
+    const moves = try arena.alloc(Move, outputs.len);
+    var count: usize = 0;
+    for (outputs, 0..) |output, partial| {
+        if (output.plane != .c) continue;
+        const charge: u16 = for (outputs, 0..) |other, position| {
+            if (other.plane == .q and other.row == output.row) break @intCast(position);
+        } else continue;
+        moves[count] = .{ .charge = charge, .partial = @intCast(partial), .column = output.column, .floats = record.floating >> @intCast(output.column) & 1 != 0 };
+        count += 1;
+    }
+    return moves[0..count];
+}
 
 /// The number of places of each of `outputs`.
 fn countsOf(arena: Allocator, record: *const abi.Layout, outputs: []const abi.Output) Allocator.Error![]const u16 {
