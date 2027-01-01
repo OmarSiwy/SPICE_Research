@@ -7,6 +7,12 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault, mended (model-texts): a transistor of SkyWater or GlobalFoundries without areas had no body diode, silently (the model's text) | 1e-14 A under version 4.6 as in ngspice: -0.655 V at 1 mA for -1.388; both kits' circuits hand on `ad=0` | DECISIONS M29 |
+| fault, mended (model-texts): junctions of silicon carbide never conducted, and under some -130 degrees none did, in nine texts and two gates (the model's text) | the exponential ended 80 kT/q up, which is nothing for 1e-48 A; it ends at 1e13 A now | DECISIONS M26 |
+| out (model-texts): 300 kT/q in the place of 80 for every junction | 3 of 160 drawn clamps and stages stop that ended, bipolar stages up to 10% more instructions: Newton comes down an exponential by one kT/q an iteration | DECISIONS M26 |
+| fault, mended (model-texts): HICUM with `flcomp=2.4`, which our own warning says to write, had 5e-4 to 9e-4 too much current (the model's text) | the constants that the maker kept for its 3.1.0; for 300 to 310 alone now | DECISIONS M27 |
+| fault, mended (model-texts): VBIC under -100 and over 500 degrees answered as at that end, without a word (the release's default) | 1.0673 V at -196 for 0.9660; -250 to 1000 now, and a temperature past a model's bounds is named | DECISIONS M30 |
+| fault, mended (model-texts): cards with a 0 or 1 that switches a term off were refused | of 1,422 pairs of parameter and value that ngspice runs 291 before, LEFT now | DECISIONS M28 |
 | fault, mended (inner-gate): 378 uA into the gate of a BSIM4 with `rgatemod=2` and a thin oxide, for 2.35 nA, silently | the equations have a second rest where a card gives no `pigcd`, in ngspice's C too, and the start climbed into it from 0 V; an inner node starts at its terminal now: 2 of 1,950 drawn cards for 144, and such a card is told | DECISIONS ST17 |
 | in (small-cards): order one throughout, a damped trapezoid, `bdf` | ngspice 47's points and six digits at order two and at any `xmu`; at order one its steps to rounding, which that order feeds back; 5 decks of the corpus more, no byte of another transient moved | DECISIONS SC27 |
 | in (small-cards): `r ... ac=`, a resistor's own value for small signals | by hand to 1e-12; three decks of the corpus more, two of them ngspice's own examples | DECISIONS NL46 |
