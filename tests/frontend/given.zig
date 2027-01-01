@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const testing = std.testing;
+const device = @import("device");
 const asks = @import("asked.zig");
 const Way = asks.Way;
 const at = asks.valueAt;
@@ -53,6 +54,22 @@ test "volts given to nodes start a run alike, one step at a time, in a window an
             }
         };
     }
+}
+
+test "a thyristor that nothing triggers stays off, though the steps ahead in a window find it on" {
+    if (!@hasField(device.Kind, "gummel_poon")) return error.SkipZigTest;
+    // Oracle: by hand. Two bipolars that hold each other are off while 1 kohm holds the lower base, and the zener to it carries nothing under 6.2 V: the anode goes up with the ramp to 4.5 V in 0.9 ms. On, it would stand at 0.9 V, which solves each step's equations as well:
+    // a step that was iterated on guesses came to that and passed every test, and the crowbar of a supply fired at 2.98 V in a window and at 2.95 on a card.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_]Way{ .loop, .window, .rounds, .card }) |way| if (way.isHere()) {
+        errdefer std.debug.print("{t}\n", .{way});
+        const told = try asks.answerThis(arena.allocator(), way, &.{"crowbar\nvi in 0 pwl(0 0 1m 5 5m 5 6m 9 10m 9)\nr1 in a 10\ndz g a dzen\n.model dzen d(bv=6.2 ibv=1m rs=5)\nrg g 0 1k\nx1 a g 0 scr\n.tran 10u 1m\n.subckt scr anode gate cathode\n" ++
+            "qp 6 4 1 pfor\nqn 4 6 5 nfor\nrfor 6 4 3.75g\nrrev 1 4 3.75g\nrshort 6 5 1k\nrlat 2 6 17\nron 3 5 82.5m\ndfor 6 4 zbrk\ndrev 1 4 zbrk\ndgate 6 5 zgate\nra anode 1 1m\nrg gate 2 1m\nrk 3 cathode 1m\n" ++
+            ".model zbrk d (is=3.2e-16 ibv=100u bv=30)\n.model zgate d (is=1e-16 ibv=100u bv=10 vj=.3)\n.model pfor pnp(is=5e-15 bf=.95 cje=5p cjc=1p tf=0.3u)\n.model nfor npn(is=1e-12 ise=1e-9 bf=100 rc=.25 cje=100p cjc=100p cjs=0 tf=0.3u)\n.ends\n"});
+        try testing.expectEqual(.complete, told.statuses[0]);
+        for ([_]f64{ 0.3e-3, 0.6e-3, 0.9e-3 }) |time| try testing.expectApproxEqAbs(5e3 * time, try at(told.results[0], "v(a)", time), 1e-2);
+    };
 }
 
 test "a card that cannot tell two nodes apart says so" {

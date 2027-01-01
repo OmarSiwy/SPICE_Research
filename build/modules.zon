@@ -302,7 +302,7 @@
     .ptx = .{
         "div.rn.f64", ".entry window_rows(", ".entry window_entries(", ".entry window_system(", ".entry window_dots(",
         ".entry window_update(", ".entry window_right(", ".entry window_held(", ".entry window_correct(", ".entry window_apply(",
-        ".entry window_solution(", ".entry window_close(", ".entry window_sites(", ".entry window_place(", ".entry window_publish(",
+        ".entry window_solution(", ".entry window_close(", ".entry window_leaps(", ".entry window_sites(", ".entry window_place(", ".entry window_publish(",
     },
 
     // Files that must fail to compile. The case passes only when one error

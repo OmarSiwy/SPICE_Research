@@ -38,8 +38,6 @@ pub fn grade(window: anytype, context: anytype, lane: anytype, round: u32) void 
         regrid(window.track, turn, pred);
         // Newton cannot go on from a point that gives no number.
         if (turn.move == .keep and (turn.over or turn.lost and !turn.front)) turn.move = .enter;
-        // Nor from a guess off given volts, where it may have come to a point that is none: once the first step stands those behind it begin again from that.
-        if (window.given and turn.first == 1 and turn.heard.settled != &window.origin_point and turn.move != .idle) turn.move = .enter;
         turn.onward = if (turn.move == .idle) turn.next else grid.forecast(track, turn.next, if (turn.move == .keep) bounds else null, turn.heard.last_promoted);
     }
     lane.graded.raise(site.io, round);

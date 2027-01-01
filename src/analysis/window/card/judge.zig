@@ -51,9 +51,6 @@ pub fn judge(loop: anytype) !?clock.State {
     // The window as this round had it, for the steps that follow its trajectory.
     var path: [3 + lanes_max]Kept = undefined;
     for (0..3) |back| path[back] = loop.past[2 - back];
-    // Whether the first step from given volts is in front, and with it guesses off those volts alone.
-    const first = loop.window.given and steps[0].turn.attempt.accepted == 0;
-    loop.falls = first;
     loop.published = 0;
     for (steps, 0..) |*step, k| {
         const turn = &step.turn;
@@ -76,11 +73,11 @@ pub fn judge(loop: anytype) !?clock.State {
         turn.lost = !std.math.isFinite(worst);
         if (!leads) continue;
         const passed = worst <= 1 and loop.round.limited[k] == 0 and step.iterates >= 2;
-        const begins = first and k == 0;
-        const converged = passed and (!(first or loop.round.loose[k] != 0) or try loop.balances(step, k));
+        const begins = loop.window.given and turn.attempt.accepted == 0;
+        const converged = passed and (!(begins or loop.round.loose[k] != 0) or try loop.balances(step, k));
         const limit = clock.iterations(turn.attempt.patient or (passed and begins), accuracy);
         if (!converged and !turn.lost and step.led < limit) continue;
-        turn.over = !converged and step.iterates > step.led;
+        turn.over = step.iterates > step.led and (!converged or loop.round.leaps[k] != 0);
         if (turn.over) continue;
         const bounds = boundsOf(loop, k);
         turn.after, const result = clock.verdict(track.lane, track.breakpoints, turn.attempt, .{ .converged = converged, .bound = bounds.bound, .promoted = bounds.promoted });
@@ -110,7 +107,6 @@ pub fn judge(loop: anytype) !?clock.State {
         turn.changed = false;
         grading.regrid(track, turn, if (k == 0) null else &steps[k - 1].turn);
         if (turn.move == .keep and (turn.over or turn.lost and k > 0)) turn.move = .enter;
-        if (first and loop.published > 0 and turn.move != .idle) turn.move = .enter;
         if (turn.move == .idle) {
             alive = k;
             break;
@@ -176,8 +172,7 @@ fn enter(loop: anytype, k: usize) void {
     const step = &loop.steps[k];
     const last = if (k == 0) unit(loop.past[0].slot) else loop.steps[k - 1].weights;
     const second = if (k == 0) unit(loop.past[1].slot) else if (k == 1) unit(loop.past[0].slot) else loop.steps[k - 2].weights;
-    const predict = if (loop.falls and k > 0) 0 else step.turn.weights.predict;
-    for (&step.weights, last, second) |*weight, a, b| weight.* = a + predict * (a - b);
+    for (&step.weights, last, second) |*weight, a, b| weight.* = a + step.turn.weights.predict * (a - b);
     // A first step from given voltages that begins anew has its devices come up from zero volts, as in the loop (`tran.zig`, `attempt`).
     const anew = loop.window.given and step.turn.attempt.patient and step.turn.attempt.accepted == 0;
     step.seed = if (anew) untaken else if (k == 0) loop.past[0].slot else loop.steps[k - 1].slot;

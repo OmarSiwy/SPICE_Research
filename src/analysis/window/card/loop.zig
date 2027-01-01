@@ -155,8 +155,6 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
         past: [3]judging.Kept,
         free: std.ArrayList(u32),
         last_promoted: f64,
-        /// Whether the last point is the first behind given volts: no step ahead goes on along their fall to it (`enter.zig`).
-        falls: bool,
         /// By source and slot: its branch's current at the step's iterate.
         branch: []f64,
         /// Published steps whose unknowns are still on their way, and what of them the host knows: times, and a source's volts and current.
@@ -187,7 +185,6 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             loop.wide, loop.calm = .{ lanes, 0 };
             loop.past = @splat(.{ .time = 0, .slot = 0 });
             loop.last_promoted = std.math.inf(f64);
-            loop.falls = false;
             loop.published = 0;
             const sources = loop.split().sources.len;
             loop.free = try .initCapacity(memory, slots_max);
@@ -265,6 +262,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             loop.round.bound = @splat(@splat(std.math.inf(f64)));
             loop.round.limited = @splat(0);
             loop.round.loose = @splat(0);
+            loop.round.leaps = @splat(0);
             loop.round.size = @splat(1);
         }
 
@@ -438,10 +436,11 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             try queue.upload(f64, &far.solution, loop.round.solution[0..directions]);
             try loop.launch(kernels.Solution, groupsOf(view.unknowns, lanes_max), .{ .view = view.*, .index = directions });
             try loop.launch(kernels.Close, groupsOf(view.matrix_rows, lanes_max), .{ .view = view.* });
+            try loop.launch(kernels.Leaps, groupsOf(view.unknowns, lanes_max), .{ .view = view.* });
             try loop.launch(kernels.Sites, groupsOf(view.sites, lanes_max), .{ .view = view.* });
             try queue.download(f64, &loop.round.worst, &far.worst);
             for (&loop.round.bound, &far.bound) |*bound, *there| try queue.download(f64, bound, there);
-            inline for (.{ "limited", "loose" }) |field| try queue.download(u32, &@field(loop.round, field), &@field(far, field));
+            inline for (.{ "limited", "loose", "leaps" }) |field| try queue.download(u32, &@field(loop.round, field), &@field(far, field));
             try queue.download(f64, loop.fed, view.fed);
             try loop.wait();
             @memset(loop.round.worst[loop.round.live..loop.count], std.math.inf(f64));

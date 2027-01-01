@@ -57,7 +57,7 @@ pub const Room = struct {
         if (room.asked > 0) try writer.print("{d} MB were asked of its memory and {d} were free, so end what else uses it", .{ room.asked / megabytes, room.free / megabytes }) else if (room.fault) |fault| switch (fault) {
             error.OutOfMemory => try writer.writeAll("the computer has no memory left for what the run keeps, so keep fewer nodes with .save"),
             error.InverseTooLarge => try writer.writeAll("the matrix of a longer step has far more in it than that of the first"),
-            error.Inseparable => try writer.writeAll("two nodes are tied too tightly for single precision to tell them apart, by a resistor of micro-ohms or by a junction given far forward"),
+            error.Inseparable => try writer.writeAll("two nodes are tied too tightly for single precision to tell them apart, by a resistor of micro-ohms or by a junction far forward"),
             error.Dearer => try writer.writeAll("its steps are more work there than was told, and the processor will be done sooner"),
             error.Stopped => try writer.writeAll("it was told to"),
             else => try writer.print("its driver says {t}", .{fault}),
