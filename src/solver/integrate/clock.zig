@@ -75,7 +75,7 @@ pub const Grid = enum(u8) {
     /// the research collection's hand-worked runs and of order tests.
     fixed,
     /// Ours: ngspice's rules with the error held tighter (`tested`) and a first iterate through three points (`propose`);
-    /// what a deck gets that names no `trtol` (docs/DECISIONS.md SC26).
+    /// what a deck gets that names no `trtol` (docs/DECISIONS.md SC28).
     own,
 
     /// The tolerances by which a step's error is tested on this grid (`policy.bounds`): `accuracy`'s, and on ours `own_trtol`
@@ -331,11 +331,11 @@ pub const Clock = struct {
 };
 
 /// ngspice's `trtol` on our grid. Its error constant leaves out what makes a divided difference a derivative, a factor of six at order 2,
-/// so a step may still miss 0.7% of a charge, where ngspice's 7 lets 4% pass (docs/DECISIONS.md SC26).
+/// so a step may still miss 0.7% of a charge, where ngspice's 7 lets 4% pass (docs/DECISIONS.md SC28).
 const own_trtol = 1.2;
 
 /// Times `chgtol`: a charge under this is tested as if it were this large, 0.05 pC at the defaults. With ngspice's own floor the nets of on-chip logic take a quarter
-/// more work for a tenth less error, since their answers hang on the longest step (docs/DECISIONS.md SC26).
+/// more work for a tenth less error, since their answers hang on the longest step (docs/DECISIONS.md SC28).
 const own_floor = 5.0;
 
 /// The longest first step of a run from given voltages, in seconds, under any cell's own time. Over a longer one a latch has several solutions, and which
@@ -431,7 +431,7 @@ inline fn decide(lane: *const Lane, breakpoints: []const f64, next: *State, outc
     // What is there is shorter than the run resolves: Newton has its point, and only the error asks for a step that there is not. Not
     // where the shortest step is lost beside the time: two points would share one. The next is of order 2, but behind a corner: a row
     // of backward Euler's would damp away what rings. So it is where the run would have ended and Newton has gone back and solved it
-    // (`State.patient`): what snaps there has no step that both can do with (docs/DECISIONS.md SC27).
+    // (`State.patient`): what snaps there has no step that both can do with (docs/DECISIONS.md SC29).
     const grid = if (judged.accept) lane.grid else gridAt(lane.*, breakpoints[state.passed..], state.time, !outcome.converged);
     if (!judged.accept and outcome.converged and (step <= grid.step_min or state.patient) and state.target > state.time and !std.math.isNan(outcome.bound)) {
         judged = .{ .accept = true, .next = step, .order = 2 };
@@ -480,8 +480,6 @@ inline fn decide(lane: *const Lane, breakpoints: []const f64, next: *State, outc
             next.patient = true;
             next.proposed = next.unsolved;
         } else next.status = .failed;
-        // The length gone back to may be forty times the last step, whose move says nothing of it.
-        next.unguessed = next.patient and lane.kind == .own;
         return .rejected;
     }
     next.time = next.target;
@@ -927,7 +925,7 @@ test "on our grid a guess lies on the parabola through three points that no corn
 }
 
 test "on our grid the error is held tighter but for the smallest charges, and a trtol asked for is ngspice's" {
-    // Oracle: docs/DECISIONS.md SC26, its two numbers typed here once.
+    // Oracle: docs/DECISIONS.md SC28, its two numbers typed here once.
     const asked: core.Accuracy = .{ .reltol = 1e-4, .trtol = 3, .chgtol = 1e-15 };
     const ours = Grid.own.tested(asked);
     try testing.expectEqual(1.2, ours.trtol);

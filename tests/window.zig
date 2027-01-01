@@ -321,7 +321,7 @@ test "every accepted step of a window passes its grid's test and stands on that 
     // truncation bound of the devices' charges must accept the step (`cktterr.c`,
     // `dctran.c`), whose end the clock proposes from the step before; only a step that was
     // rejected first may end earlier, and none later. On our grid the bound is the tighter one
-    // (DECISIONS SC26), which steps five times as long feel, and the loop is held to the same.
+    // (DECISIONS SC28), which steps five times as long feel, and the loop is held to the same.
     const gpa = testing.allocator;
     var circuit = try circuits.cmosChain(gpa, .bsim4va, shape);
     defer circuit.deinit();

@@ -244,7 +244,7 @@ pub fn bound(step: []f64, voltage: []const bool, most: f64) void {
 
 /// The point that each lane flagged in `chooses` publishes of the time step it has converged on, into `published`: the one after Newton's last update, which errs by
 /// that update's square, or where no unknown moved by over `left_out` of its tolerance the one before, for then moving the charges costs more than it mends. What
-/// the test lets pass is up to `reltol` of a node, and a junction's charge moves by a factor of e for 26 mV (docs/DECISIONS.md SC26).
+/// the test lets pass is up to `reltol` of a node, and a junction's charge moves by a factor of e for 26 mV (docs/DECISIONS.md SC28).
 /// Asserts the sizes of the planes.
 pub fn choosePoints(state: *const State, chooses: []const bool, x: []const f64, step: []const f64, voltage: []const bool, options: Options, published: []Published) void {
     const lanes: u32 = @intCast(state.verdicts.len);
@@ -429,7 +429,7 @@ test "a lane alone gets ngspice's verdict and moves as one unknown after another
 }
 
 test choosePoints {
-    // Oracle: the rule by hand (docs/DECISIONS.md SC26). Of 2 V the test lets 2.001 mV pass and of 1 mA 1.001 uA, so three tenths of it are 0.6003 mV and 0.3003 uA: a
+    // Oracle: the rule by hand (docs/DECISIONS.md SC28). Of 2 V the test lets 2.001 mV pass and of 1 mA 1.001 uA, so three tenths of it are 0.6003 mV and 0.3003 uA: a
     // lane under both publishes the point before its last update, one over either, or with an update that is no number, the one after it. A lane that has not converged
     // and one that does not choose keep what they have.
     var verdicts = [_]Verdict{ .converged, .converged, .converged, .converged, .failed, .converged };

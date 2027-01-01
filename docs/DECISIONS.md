@@ -5336,7 +5336,7 @@ oracle for iterations is ngspice's count. Two cases exceed it: `ring_1k`
 last digits cause them: with the continuation start `ring_1k` had none and
 `ring_10k` one, which is unexplained.
 
-**SC5. ngspice's grid is the default; who wants less error shortens the longest step, and on SRAM and power circuits may take `trtol`.** (Of the library and of a deck that names `trtol`; a deck that does not has SC26's. Settled 23 December 2026, SC12; the advice judged again the same day, `research/kinds/README.md`, verdict 6. It said `trtol` alone.)
+**SC5. ngspice's grid is the default; who wants less error shortens the longest step, and on SRAM and power circuits may take `trtol`.** (Of the library and of a deck that names `trtol`; a deck that does not has SC28's. Settled 23 December 2026, SC12; the advice judged again the same day, `research/kinds/README.md`, verdict 6. It said `trtol` alone.)
 With ngspice's grid the core makes ngspice's error (SC13, SC14, RB3 and the kinds' README say where not). The old proof, "to 0.1 mV on the twelve busy cases", was one run each against 45.2.
 For more care, on 80 circuits of nine kinds: what is left of the default's rms error, and the Newton iterations it takes, rejected steps included.
 
@@ -5539,7 +5539,7 @@ level, an exact symmetry of a circuit with no clock: never an iteration more,
 0.05 to 0.35 uV left, 40 lines, and Newton's test as blind as before.
 *For any error left after a tight last step:* look at its shape first.
 
-**SC12. ngspice's steps stay the default; steps of our own may become a second value of `grid`, if they earn it.** (They did: SC26, 1 January 2027, for decks that name no `trtol`. 23 December 2026. The owner left the choice to the lead: "make the best long-term decision".)
+**SC12. ngspice's steps stay the default; steps of our own may become a second value of `grid`, if they earn it.** (They did: SC28, 1 January 2027, for decks that name no `trtol`. 23 December 2026. The owner left the choice to the lead: "make the best long-term decision".)
 The question came from `third`: on ngspice's steps the third-order current only lowers the error; its speed comes from a longest step
 stretched past ngspice's, which gives up the comparison step by step.
 *Why not the default:* that comparison finds our bugs, and "the same steps, the same error" is the claim a reader can check. It holds in ngspice's mode only
@@ -5903,7 +5903,7 @@ remembers the last breakpoint it passed (`State.passed`) and looks on from there
 the median, and 1.00 on `cell_corners`. *Its line, halved, is missed:* what is left is spread over 25 passes, none over a fifth of it, and a good part of the bound, the test and the charges is the circuit's by now. *Not told by a count:* two BSIM4 circuits took 5% more cycles in one build and 3% less in
 the next, by where the linker had put the model's 36 KB of code; 1 and 2.5 KB of padding turned it as well. *Rises:* `.hb` of a mixer 1.2% more instructions and no more cycles (one more `inc` in the turns of `spectral.deriveEntry`), `.trannoise` 0.4% and 3% of the cycles, 3,000 `.save` cards 0.4%.
 
-**SC26. A deck that names no `trtol` gets steps of our own: ngspice's rules with the error held six times tighter, a first iterate through three points, and the point after Newton's last update where that moved something.** (1 January 2027; the owner left the choice to the lead, who chose the accurate answer as the default. The lines were set before the code.)
+**SC28. A deck that names no `trtol` gets steps of our own: ngspice's rules with the error held six times tighter, a first iterate through three points, and the point after Newton's last update where that moved something.** (1 January 2027; the owner left the choice to the lead, who chose the accurate answer as the default. The lines were set before the code.)
 *What went wrong.* At SPICE's default tolerances 78 of 375 judged circuits as people type them were off by over 1% of a swing, 17 by over 5% (ngspice 85 and 25 of 359). `cktterr.c` multiplies the plain divided difference by 1/12 and 1/2, but a third divided difference is a sixth of a third derivative and a second one half of a second, so its estimate is 6 and 2 times under the error; `trtol=7`, "the factor by which it is too large", comes on top.
 A step may so miss 4% of a charge where `reltol` says 0.1%. A rectifier as everybody types it first stood at 10.35 V behind a source of 10 (ngspice 47: 10.18; by hand 9.29; now 9.61).
 *The rule,* a third value of `tran.Params.grid`, `.own` (`integrate.clock.Grid`), which the reader gives a deck that does not name `trtol`:
@@ -5927,7 +5927,7 @@ A step may so miss 4% of a charge where `reltol` says 0.1%. A rectifier as every
 *The forecast* (FC2) goes to two and a half times the least steps for two; its middle stands, the median of 103 circuits being 1.00 of ngspice's steps. It counts no truncation, so the few that take many more, a transformer whose stray capacitance rings through a run of 100 ms, are told too little, as before.
 *Tried and not taken:* [sharper-steps](../research/sharper-steps/README.md).
 
-**SC27. A step that Newton solves only where the run would have ended stands, whatever its error, and is told.** (1 January 2027, with SC26, which asks the error more often.)
+**SC29. A step that Newton solves only where the run would have ended stands, whatever its error, and is told.** (1 January 2027, with SC28, which asks the error more often.)
 T22 lets a run that would end go back once to the longest step that Newton left, with more iterations. Where it is solved there the error test still refused it and sent it down the same lengths to the same end: between a junction that snaps and the tighter test there was no step that both could do with. It now stands as one at the shortest length does (SC20), at the step's order 2, and the run says where and how often.
 A ladder of diodes with 13 ns of transit time, lost at `trtol` 1 to 1.5 in the program before as well, runs at all of six settings and is 0.5 to 0.6% from the answer on ngspice's steps. A circuit that Newton never leaves keeps its bytes.
 
@@ -6434,7 +6434,7 @@ step, which misses the ramps (200 on `tran_chain`).
 **FC2. The high end is what runs did, and it is not a bound.**
 A step may shrink 1e11 times, so no count is safe. Without a log the
 assumption is two and a half times the least and 3.5 iterations a step (the comparison ran at
-1.00 to 1.30 and 2.06 to 2.77, all at one print step, and on the steps of SC26 97 open circuits of the coverage
+1.00 to 1.30 and 2.06 to 2.77, all at one print step, and on the steps of SC28 97 open circuits of the coverage
 take 1.00 of ngspice's in the median, 1.18 in the tenth that takes most, and 1.81 at most); from ten logged
 runs on it is their extreme and a fifth more.
 

@@ -29,7 +29,7 @@ pub const Asked = struct {
     settings: Settings = .{},
     accuracy: core.Accuracy = .{},
     method: @FieldType(Row("tran"), "method") = .trapezoid,
-    /// Our steps; ngspice's for a deck that names `trtol`, which is the factor of ngspice's own test (docs/DECISIONS.md SC26).
+    /// Our steps; ngspice's for a deck that names `trtol`, which is the factor of ngspice's own test (docs/DECISIONS.md SC28).
     grid: @FieldType(Row("tran"), "grid") = .own,
     /// The longest step of a transient that names none; 0 for ngspice's own bound.
     longest: f64 = 0,

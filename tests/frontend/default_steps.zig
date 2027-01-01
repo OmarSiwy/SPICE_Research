@@ -1,4 +1,4 @@
-//! Suite: the steps that a deck gets which asks for nothing (docs/DECISIONS.md SC26): circuits whose answer is known by hand and that
+//! Suite: the steps that a deck gets which asks for nothing (docs/DECISIONS.md SC28): circuits whose answer is known by hand and that
 //! ngspice's steps miss by more than one per cent, and that a deck which names `trtol` has ngspice's.
 //!
 //! Contents: tests only.
@@ -77,7 +77,7 @@ test "a comparator by formula and an RC turn as often as they should, at the ste
 }
 
 test "a deck that names trtol gets ngspice's steps, and one that does not ours" {
-    // Oracle: the rule (docs/DECISIONS.md SC26): `trtol` is the factor of ngspice's own test, so who names it means that test, whatever he gives.
+    // Oracle: the rule (docs/DECISIONS.md SC28): `trtol` is the factor of ngspice's own test, so who names it means that test, whatever he gives.
     var pool: exec.Pool = try .init(testing.allocator, testing.io, 1);
     defer pool.deinit(testing.allocator);
     for ([_][]const u8{ "", ".options reltol=1e-4 chgtol=1e-15 method=gear\n", ".options trtol=7\n", ".options reltol=1e-4 trtol=1\n" }, 0..) |options, k| {

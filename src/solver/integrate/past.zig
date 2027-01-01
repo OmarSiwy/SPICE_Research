@@ -127,8 +127,8 @@ pub const Past = struct {
     /// ngspice's MODEINITPRED: the accepted point plus `factors[lane]`
     /// times its difference from the one before, less `bends[lane]` times the
     /// difference before that (`clock.propose`). Where a lane bends its guess, an entry whose last two moves went
-    /// opposite ways starts from the accepted point: a parabola foretells sevenfold what alternates from step to step,
-    /// as the trapezoid leaves a node too fast for it, and the guess then lies where a switch stands the other way.
+    /// opposite ways is taken to go back to the point before the last: so goes a node that is too fast for the trapezoid, to and fro
+    /// undamped, and a parabola would foretell that sevenfold and lie where a switch stands the other way.
     /// Asserts one entry per lane.
     pub fn predict(past: *const Past, factors: []const f64, bends: []const f64, lanes: []const bool, into: []f64, pool: *exec.Pool, width: exec.Width) void {
         assert(factors.len == past.lane_count and bends.len == past.lane_count);
@@ -206,7 +206,7 @@ fn Predicted(comptime shape: enum { along_a_line, along_a_parabola }) type {
                 if (shape == .along_a_parabola) {
                     const earlier = behind - F.load(of.oldest, at);
                     const alternates = F.both(bends, F.cmp(.lt, moved * earlier, F.splat(0)));
-                    guess = F.select(alternates, from, guess - bend * earlier);
+                    guess = F.select(alternates, behind, guess - bend * earlier);
                 }
                 F.store(of.into, at, F.select(moves, guess, F.load(of.into, at)));
             }
@@ -297,7 +297,7 @@ test "the first iterate is the line through each flagged lane's own two points, 
     // lanes: lane 0 from its accepted point 3 (behind 1) by 0.5 gives 4 and from 30 (behind
     // 10) gives 40; lane 1 from 6 (behind 4) by 2 gives 10 and from 60 (behind 40) gives
     // 100, less a quarter of what it moved before that, 2 and 20: 9.5 and 95; lane 2 is not flagged. Where
-    // what it moved before that was the other way, -2, its guess is its accepted point, and lane 0's stays the line.
+    // what it moved before that was the other way, -2, its guess is the point before its last, and lane 0's stays the line.
     const gpa = testing.allocator;
     var past: Past = try .init(gpa, 2, 3);
     defer past.deinit(gpa);
@@ -314,6 +314,6 @@ test "the first iterate is the line through each flagged lane's own two points, 
         past.at[3][1] = 6;
         defer past.at[3][1] = 2;
         past.predict(&.{ 0.5, 2, 3 }, &.{ 0, 0.25, 7 }, &.{ true, true, false }, &iterate, &pool, width);
-        try testing.expectEqualSlices(f64, &.{ 4, 6, 9, 40, 95, 9, 0 }, &iterate);
+        try testing.expectEqualSlices(f64, &.{ 4, 4, 9, 40, 95, 9, 0 }, &iterate);
     }
 }
