@@ -202,10 +202,10 @@ const corrected = [_]struct { models: []const []const u8, name: []const u8, how:
     .{ .models = &.{ "gummel_poon", "diode", "mos1", "mos2", "mos3", "mos6", "mos9" }, .name = "fc", .how = .{ .most = 0.9999 } },
     .{ .models = &.{"diode"}, .name = "fcs", .how = .{ .most = 0.9999 } },
     .{ .models = &.{ "jfet", "jfet2", "vdmos" }, .name = "fc", .how = .{ .most = 0.95 } },
-    // A grading of 1 has a logarithm for its charge, where C and the engine's text divide by 0: a millionth beside it has the same one.
-    .{ .models = &.{ "diode", "vdmos" }, .name = "m", .how = .{ .beside = 0.999999 } },
-    .{ .models = &.{ "vdmos", "mos1", "mos2", "mos3", "mos6", "mos9" }, .name = "mj", .how = .{ .beside = 0.999999 } },
-    .{ .models = &.{ "diode", "mos1", "mos2", "mos3", "mos6", "mos9" }, .name = "mjsw", .how = .{ .beside = 0.999999 } },
+    // A grading of 1 has a logarithm for its charge, where C and the engine's text divide by 0. Nearer to 1 its rounding moves a transient's steps.
+    .{ .models = &.{ "diode", "vdmos" }, .name = "m", .how = .{ .beside = 0.9999 } },
+    .{ .models = &.{ "vdmos", "mos1", "mos2", "mos3", "mos6", "mos9", "bsim3" }, .name = "mj", .how = .{ .beside = 0.9999 } },
+    .{ .models = &.{ "diode", "mos1", "mos2", "mos3", "mos6", "mos9", "bsim3" }, .name = "mjsw", .how = .{ .beside = 0.9999 } },
 };
 
 /// Per model what ngspice 47's reads and the engine's has no parameter for:
