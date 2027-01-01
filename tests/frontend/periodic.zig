@@ -206,6 +206,39 @@ test "a period by harmonics of a channel that fills late, whatever points its ca
     };
 }
 
+test "a period in time of a transistor whose gate sums its charge along the run, beside one whose does not" {
+    // Oracle: the transient, whose path is the same sum: its thirtieth period by 400 steps, its mean and its first harmonic. The stage has
+    // long settled then; `.hb`, whose samples are no path, is refused by name.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const mos = "m1 d g 0 0 m w=10u l=1u";
+    const Case = struct { kind: []const u8, card: []const u8, element: []const u8, bias: f64, swing: f64, supply: f64, load: []const u8 };
+    for ([_]Case{
+        .{ .kind = "mos1", .card = "nmos level=1 vto=0.7 kp=100u tox=20n cgso=0.2n cgdo=0.2n", .element = mos, .bias = 1.5, .swing = 1.2, .supply = 5, .load = "20k" },
+        .{ .kind = "mos2", .card = "nmos level=2 vto=0.7 kp=100u tox=20n cgso=0.2n cgdo=0.2n", .element = mos, .bias = 1.5, .swing = 1.2, .supply = 5, .load = "20k" },
+        .{ .kind = "mos3", .card = "nmos level=3 vto=0.7 kp=100u tox=20n cgso=0.2n cgdo=0.2n", .element = mos, .bias = 1.5, .swing = 1.2, .supply = 5, .load = "20k" },
+        .{ .kind = "mos6", .card = "nmos level=6 vto=0.7 kc=5e-5 nc=1 tox=20n cgso=0.2n cgdo=0.2n", .element = mos, .bias = 1.5, .swing = 1.2, .supply = 5, .load = "20k" },
+        .{ .kind = "mos9", .card = "nmos level=9 vto=0.7 kp=100u tox=20n cgso=0.2n cgdo=0.2n", .element = mos, .bias = 1.5, .swing = 1.2, .supply = 5, .load = "20k" },
+        .{ .kind = "mes", .card = "nmf vto=-1.5 beta=1m cgs=1p cgd=0.5p", .element = "z1 d g 0 m", .bias = -0.8, .swing = 0.6, .supply = 3, .load = "1k" },
+        .{ .kind = "mesa", .card = "nmf level=2", .element = "z1 d g 0 m l=1u w=20u", .bias = -0.3, .swing = 0.5, .supply = 3, .load = "1k" },
+        .{ .kind = "hfet1", .card = "nhfet level=5", .element = "z1 d g 0 m l=1u w=20u", .bias = 0.3, .swing = 0.4, .supply = 2, .load = "1k" },
+        .{ .kind = "hfet2", .card = "nhfet level=6", .element = "z1 d g 0 m l=1u w=20u", .bias = 0.3, .swing = 0.4, .supply = 2, .load = "1k" },
+        .{ .kind = "jfet2", .card = "njf level=2 vto=-1.5 beta=1m cgs=1p cgd=0.5p", .element = "j1 d g 0 m", .bias = -0.8, .swing = 0.6, .supply = 3, .load = "1k" },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case.kind});
+        if (std.meta.stringToEnum(device.Kind, case.kind) == null) continue; // `-Dmodels=all` has it
+        const stage = try arena.allocator().print("stage\n.model m {s}\nvdd v 0 {d}\nv1 a 0 sin({d} {d} 10meg)\nr0 a g 5k\n{s}\nr1 v d {s}\nc1 d 0 0.1p\n", .{ case.card, case.supply, case.bias, case.swing, case.element, case.load });
+        const orbit = (try answer(arena.allocator(), try arena.allocator().print("{s}.pss 10meg 256\n", .{stage}))).results[0];
+        const run = (try answer(arena.allocator(), try arena.allocator().print("{s}.options reltol=1e-5\n.tran 0.25n 3u 2.9u 0.25n\n", .{stage}))).results[0];
+        const want = try meanAndFirst(run, "v(d)", 2.9e-6, 1e-7);
+        for (want, try meanAndFirst(orbit, "v(d)", 0, 1e-7)) |due, got| try testing.expectApproxEqAbs(due, got, 2e-3 * std.math.hypot(want[1], want[2]));
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = try answerWith(arena.allocator(), &notes, try arena.allocator().print("{s}.hb 10meg 8\n", .{stage}));
+        try testing.expectEqual(.failed, told.statuses[0]);
+    }
+}
+
 test "few harmonics asked are few printed, not a rough solution" {
     // Oracle: the same rectifier asked for a hundred. Its diode conducts in short pulses, which eight cannot draw.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);

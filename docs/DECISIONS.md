@@ -4450,6 +4450,14 @@ balance is (P15), and told where it is not kept: 19 of the 27 and 2 of the 26. T
 *Not taken.* A line search on the mismatch: a stiff coil's row reads kilovolts for milliamperes, so its size says little. Multiple shooting (`cA08-ms`): more code, and the warm-up stays. A period on the steps that a transient took is held.
 *In parallel:* lanes that find their period go through it together as before; one that searches again does so alone, for it is rare.
 
+**P35. Shooting walks the path that a gate's charge is summed along, so levels 1, 2, 3, 6 and 9, the MESFETs, the HEMTs and the JFET of level 2 have their `.pss`.** (1 January 2027; period-faults.)
+M6 and M20 refuse them in every periodic analysis: Meyer's capacitances, and those of the MESFETs, are no slope of a charge, the model adds up what each step brings, and a period held at the operating point's path had its second harmonic half off. But shooting is a path. `Flow` commits what such devices remember at each point, as a transient does, and at the period's start; the sum drifts from period to period, and only its differences are read.
+Nothing of a model changes, and a circuit without one asks once whether there is one.
+*The map lacks the slope by the point remembered.* It cost no round that shows. Where it ever does: `dq(a to b) = -dq(b to a)`, so it is the evaluation with the two points exchanged.
+*Judged* by main's settled transients of 4,000 steps, ten drawn stages of each of ten kinds, sines and pulses from 1 to 100 MHz behind 0.3 to 10 kohm: mean and harmonics 1 to 3 of gate and drain within 7.3e-4 of the swing at 1,024 steps, 1.3e-4 on the median; at 256 within 1.2e-3 but for one HEMT, 3.8e-3, and one stage of level 6, which has none at 256. *What the plan asked and no such model has:* a charge that comes back to zero over a period. Two gates that
+move by turns leave some of Meyer's charge behind on every round, in the transient as here; the mean current of a gate is the transient's.
+*Still refused:* harmonic balance, whose samples are no path, what stands on it, and the `.sens` of an `.ac`. `C(x) x'` with the capacitance in front of the derivative is the way there; 250 lines, planned.
+
 ## The bottleneck research's remaining fixes (items 3, 4, 5 and 11)
 
 **K22. When no lane holds the planes, the next fallback re-keys them; the planes replay and solve only groups that hold one of their lanes.**

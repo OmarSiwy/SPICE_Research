@@ -411,12 +411,12 @@ const Spine = struct {
                     .clash => |clash| return .{ .held = clash },
                     .free => |free| spine.gpa.free(free),
                 };
-                // So is what walks no path where a charge is only given along one: a periodic analysis, and an alternating
-                // sensitivity, which moves a device from a point it remembers.
+                // So is what walks no path where a charge is only given along one: a periodic analysis but for a period by shooting, and an
+                // alternating sensitivity, which moves a device from a point it remembers.
                 const strays = if (@hasField(A.Params, "alternating")) for (view.lanes) |lane| {
                     if (rows[spine.row_queries[lane.index()].params].alternating != null) break true;
-                } else false else A.family == .periodic;
-                if (Refusal.ofPath(spine.gpa, spine.session.circuit, .{ .strays = strays, .sweeps = @hasDecl(A, "sweeps"), .drops_positions = @hasDecl(A, "drops_positions"), .delays = strays or std.mem.eql(u8, A.name, "pz") or std.mem.eql(u8, A.name, "tnoise") }) catch return .out_of_memory) |why| return why;
+                } else false else A.family == .periodic and !(@hasDecl(A, "Steady") and placed.what.steady == .shooting);
+                if (Refusal.ofPath(spine.gpa, spine.session.circuit, .{ .strays = strays, .sweeps = @hasDecl(A, "sweeps"), .drops_positions = @hasDecl(A, "drops_positions"), .delays = strays or A.family == .periodic or std.mem.eql(u8, A.name, "pz") or std.mem.eql(u8, A.name, "tnoise") }) catch return .out_of_memory) |why| return why;
                 // Ifs up: a card where none opens, or a linear solver without the codes the
                 // analysis needs, is refused; then the plan picks the linear solver.
                 // Its driver takes a fifth of a second to open, which a price alone is not worth.
