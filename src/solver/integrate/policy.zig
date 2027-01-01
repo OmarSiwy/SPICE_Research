@@ -118,13 +118,13 @@ const Asked = struct {
 /// `del = trtol tol / max(abstol, constant |dd|)`, its square root at
 /// order 2. NaN for a lane where any value read is NaN or infinite, so a
 /// non-finite charge is never taken for a small error. Allocates nothing.
-/// Asserts one order of 1 or 2 per lane, an order-2 `method`, and planes
+/// Asserts one order per lane that `method` has, one of order 2 for null, and planes
 /// that hold whole rows.
 pub fn bounds(method: coefficients.Method, orders: ?[]const u8, history: History, accuracy: core.Accuracy, out: []f64, pool: *exec.Pool, width: exec.Width) void {
     const lanes = history.lane_count;
-    assert(method.order() == 2);
     assert(out.len == lanes);
-    if (std.debug.runtime_safety) if (orders) |each| assert(each.len == lanes and std.mem.findNone(u8, each, &.{ 1, 2 }) == null);
+    if (std.debug.runtime_safety) if (orders) |each| assert(each.len == lanes and std.mem.findNone(u8, each, ([2]u8{ 1, 2 })[0..method.order()]) == null);
+    assert(orders != null or method.order() == 2);
     for (history.charges) |plane| assert(plane.len == history.charges[0].len);
     if (history.rates) |rates| for (rates) |plane| assert(plane.len == history.charges[0].len);
     for (history.steps) |plane| assert(plane.len == lanes);
@@ -140,7 +140,7 @@ pub fn bounds(method: coefficients.Method, orders: ?[]const u8, history: History
 
 /// ngspice's verdict on a converged step of `step` seconds at `order`,
 /// from its bound at that order and, at order 1, at order 2 (`promoted`,
-/// unread otherwise). The first step after the operating point skips the
+/// unread otherwise, NaN for a method that has none). The first step after the operating point skips the
 /// truncation test and repeats. Otherwise the step stands when the bound,
 /// `min(2 step, bound)`, exceeds 0.9 of it; a rejected step is taken again
 /// at the bound and the same order, or at an eighth and order 1 when the

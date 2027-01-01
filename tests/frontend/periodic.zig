@@ -78,6 +78,17 @@ fn mixerVolts(g: f64, m: f64, hertz: f64) [2 * mixer_reach + 1]Complex {
     return volts;
 }
 
+/// The mean of `name` over the period of `length` that begins at `from` in `wave`, and its first harmonic's two parts, by 400 points.
+fn meanAndFirst(wave: core.Result, name: []const u8, from: f64, length: f64) ![3]f64 {
+    var sums: [3]f64 = @splat(0);
+    for (0..400) |point| {
+        const share = @as(f64, @floatFromInt(point)) / 400;
+        const value = try asks.valueAt(wave, name, from + share * length);
+        for (&sums, [_]f64{ 1, 2 * @cos(2 * std.math.pi * share), 2 * @sin(2 * std.math.pi * share) }) |*sum, weight| sum.* += weight * value / 400;
+    }
+    return sums;
+}
+
 // ---- tests ----
 
 test "the steady state in time and by harmonics" {
@@ -171,6 +182,60 @@ test "a period beside a node that only capacitors hold" {
         const clipped = try at(beside, "v(o)", harmonic);
         try expectNear(try at(alone, "v(o)", harmonic), clipped, 1e-6);
         try expectNear(clipped.mul(.init(2.0 / 3.0, 0)), try at(beside, "v(g)", harmonic), 1e-9);
+    }
+}
+
+test "a period by harmonics of a channel that fills late, whatever points its card leaves out" {
+    // Oracle: the same period in time, another solver. PSP has room for nine points along its channel, and a card uses 1, 2, 3, 5 or all.
+    if (!@hasField(device.Kind, "psp103_nqs") or !@hasField(device.Kind, "psp104_nqs")) return error.SkipZigTest;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_][]const u8{ "pspnqs103va", "pspnqs104va" }) |model| for ([_]u32{ 1, 3, 9 }) |points| {
+        errdefer std.debug.print("{s} of {d} points\n", .{ model, points });
+        const deck = try arena.allocator().print("late\n.model p {s} type=1 swnqs={d}\nvdd v 0 1.2\nvg g 0 sin(0.6 0.2 100meg)\nrl v d 2k\nn1 d g 0 0 p w=2u l=1u\n", .{ model, points });
+        const balance = (try answer(arena.allocator(), try arena.allocator().print("{s}.hb 100meg 8\n", .{deck}))).results[0];
+        const orbit = (try answer(arena.allocator(), try arena.allocator().print("{s}.pss 100meg 512\n", .{deck}))).results[0];
+        for (0..3) |harmonic| {
+            var sum: Complex = .init(0, 0);
+            for (0..512) |step| {
+                const angle = -2 * std.math.pi * @as(f64, @floatFromInt(harmonic * step)) / 512;
+                sum = sum.add(Complex.init(@cos(angle), @sin(angle)).mul(try at(orbit, "v(d)", step)));
+            }
+            try expectNear(sum.mul(.init(@as(f64, if (harmonic == 0) 1 else 2) / 512, 0)), try at(balance, "v(d)", harmonic), 2e-5);
+        }
+    };
+}
+
+test "a period in time of a transistor whose gate sums its charge along the run, beside one whose does not" {
+    // Oracle: the transient, whose path is the same sum: its thirtieth period by 400 steps, its mean and its first harmonic. The stage has
+    // long settled then; `.hb`, whose samples are no path, is refused by name.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const mos = "m1 d g 0 0 m w=10u l=1u";
+    const Case = struct { kind: []const u8, card: []const u8, element: []const u8, bias: f64, swing: f64, supply: f64, load: []const u8 };
+    for ([_]Case{
+        .{ .kind = "mos1", .card = "nmos level=1 vto=0.7 kp=100u tox=20n cgso=0.2n cgdo=0.2n", .element = mos, .bias = 1.5, .swing = 1.2, .supply = 5, .load = "20k" },
+        .{ .kind = "mos2", .card = "nmos level=2 vto=0.7 kp=100u tox=20n cgso=0.2n cgdo=0.2n", .element = mos, .bias = 1.5, .swing = 1.2, .supply = 5, .load = "20k" },
+        .{ .kind = "mos3", .card = "nmos level=3 vto=0.7 kp=100u tox=20n cgso=0.2n cgdo=0.2n", .element = mos, .bias = 1.5, .swing = 1.2, .supply = 5, .load = "20k" },
+        .{ .kind = "mos6", .card = "nmos level=6 vto=0.7 kc=5e-5 nc=1 tox=20n cgso=0.2n cgdo=0.2n", .element = mos, .bias = 1.5, .swing = 1.2, .supply = 5, .load = "20k" },
+        .{ .kind = "mos9", .card = "nmos level=9 vto=0.7 kp=100u tox=20n cgso=0.2n cgdo=0.2n", .element = mos, .bias = 1.5, .swing = 1.2, .supply = 5, .load = "20k" },
+        .{ .kind = "mes", .card = "nmf vto=-1.5 beta=1m cgs=1p cgd=0.5p", .element = "z1 d g 0 m", .bias = -0.8, .swing = 0.6, .supply = 3, .load = "1k" },
+        .{ .kind = "mesa", .card = "nmf level=2", .element = "z1 d g 0 m l=1u w=20u", .bias = -0.3, .swing = 0.5, .supply = 3, .load = "1k" },
+        .{ .kind = "hfet1", .card = "nhfet level=5", .element = "z1 d g 0 m l=1u w=20u", .bias = 0.3, .swing = 0.4, .supply = 2, .load = "1k" },
+        .{ .kind = "hfet2", .card = "nhfet level=6", .element = "z1 d g 0 m l=1u w=20u", .bias = 0.3, .swing = 0.4, .supply = 2, .load = "1k" },
+        .{ .kind = "jfet2", .card = "njf level=2 vto=-1.5 beta=1m cgs=1p cgd=0.5p", .element = "j1 d g 0 m", .bias = -0.8, .swing = 0.6, .supply = 3, .load = "1k" },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case.kind});
+        if (std.meta.stringToEnum(device.Kind, case.kind) == null) continue; // `-Dmodels=all` has it
+        const stage = try arena.allocator().print("stage\n.model m {s}\nvdd v 0 {d}\nv1 a 0 sin({d} {d} 10meg)\nr0 a g 5k\n{s}\nr1 v d {s}\nc1 d 0 0.1p\n", .{ case.card, case.supply, case.bias, case.swing, case.element, case.load });
+        const orbit = (try answer(arena.allocator(), try arena.allocator().print("{s}.pss 10meg 256\n", .{stage}))).results[0];
+        const run = (try answer(arena.allocator(), try arena.allocator().print("{s}.options reltol=1e-5\n.tran 0.25n 3u 2.9u 0.25n\n", .{stage}))).results[0];
+        const want = try meanAndFirst(run, "v(d)", 2.9e-6, 1e-7);
+        for (want, try meanAndFirst(orbit, "v(d)", 0, 1e-7)) |due, got| try testing.expectApproxEqAbs(due, got, 2e-3 * std.math.hypot(want[1], want[2]));
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = try answerWith(arena.allocator(), &notes, try arena.allocator().print("{s}.hb 10meg 8\n", .{stage}));
+        try testing.expectEqual(.failed, told.statuses[0]);
     }
 }
 
@@ -418,12 +483,62 @@ test "a ring finds its own period, in time and by harmonics" {
     const guess = try arena.allocator().print("{e}", .{1.33 / period});
     const in_time = (try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ ring, ".pss v(a) ", guess, " 1000\n" }))).results[0];
     try testing.expectApproxEqRel(period, (try at(in_time, "time", 1000)).re, 5e-5);
+    // An `.ic` on one node, a supply that is not named with it, and one that leaves its node where it rests, half the supply here.
+    for ([_][]const u8{ "0", "0.9" }) |volts| {
+        errdefer std.debug.print("v(a) at {s} V\n", .{volts});
+        const held = (try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ ring, ".ic v(a)=", volts, "\n.pss v(a) ", guess, " 1000\n" }))).results[0];
+        try testing.expectApproxEqRel(period, (try at(held, "time", 1000)).re, 5e-5);
+    }
     const by_harmonics = (try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ ring, ".hb v(a) ", guess, " 24\n" }))).results[0];
     try testing.expectApproxEqRel(1 / period, (try at(by_harmonics, "frequency", 1)).re, 5e-5);
     const said = (try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ ring, ".hb v(a) ", guess, " 24\n.save v(a)\n" }))).results[1];
     try testing.expectEqualStrings("Oscillation Frequency", said.plotname);
     try testing.expectApproxEqRel(period, (try at(said, "period", 0)).re, 5e-5);
     try testing.expectApproxEqRel(1 / period, (try at(said, "frequency", 0)).re, 5e-5);
+}
+
+test "a ring has the same period from a guess of a quarter of its frequency as from a near one" {
+    // Oracle: the near guess. Eleven stages whose edges take a twentieth of a period: by steps made for the far guess, 16 in a period of the ring, it seemed some per
+    // cent longer than it is, and the search that began there ended nowhere.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var text: std.ArrayList(u8) = .empty;
+    try text.appendSlice(arena.allocator(), "ring\n.model n nmos level=54 version=4.8 toxe=1.8e-9 vth0=0.35 u0=0.03 k1=0.5\n.model p pmos level=54 version=4.8 toxe=1.8e-9 vth0=-0.35 u0=0.01 k1=0.5\nvdd v 0 1\n.ic v(x0)=1\n");
+    for (0..11) |stage| try text.print(arena.allocator(), "mp{0d} x{1d} x{0d} v v p w=2u l=0.1u\nmn{0d} x{1d} x{0d} 0 0 n w=1u l=0.1u\nc{0d} x{0d} 0 20f\n", .{ stage, (stage + 1) % 11 });
+    var periods: [2]f64 = undefined;
+    for (&periods, [_][]const u8{ "130meg", "32.675meg" }) |*period, guess| {
+        errdefer std.debug.print("a guess of {s}\n", .{guess});
+        period.* = (try at((try answer(arena.allocator(), try arena.allocator().print("{s}.pss v(x0) {s} 256\n", .{ text.items, guess }))).results[0], "time", 256)).re;
+    }
+    try testing.expectApproxEqRel(periods[0], periods[1], 1e-6);
+}
+
+test "a ring of nineteen stages has its period by three steps an edge, as by eight" {
+    // Oracle: the finer steps, whose search needs no second start. The transient that measures a period takes 64 steps in each, which fall beside the edges of a long ring, 38 in
+    // one period: measured by the card's own steps the coarser search arrives too. Three steps an edge are 2% of the period off.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const ring = try asks.longRing(arena.allocator(), 19);
+    var periods: [2]f64 = undefined;
+    for (&periods, [_][]const u8{ "56", "300" }) |*period, steps| {
+        errdefer std.debug.print("{s} steps\n", .{steps});
+        const orbit = (try answer(arena.allocator(), try arena.allocator().print("{s}.pss v(x0) 50meg {s}\n", .{ ring, steps }))).results[0];
+        period.* = (try at(orbit, "time", orbit.npoints - 1)).re;
+    }
+    try testing.expectApproxEqRel(periods[1], periods[0], 3e-2);
+}
+
+test "a tank that takes two hundred periods to grow up has its period" {
+    // Oracle: closed form of van der Pol's tank, `i = -g1 v + g3 v^3` over a loss of `1/R`: it swings by `sqrt(4 (g1 - 1/R) / (3 g3))`, 1 V, at `1 / (2 pi sqrt(L C))`, 1 MHz,
+    // and grows by `(g1 - 1/R) / 2 C`, a third of itself in ten periods. Pushed by 0.1 V it swings by 0.3 V after the forty that an oscillator is given.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const tank = "tank\nl1 t 0 25.330296u\nc1 t 0 1n\nr1 t 0 10k\nb1 t 0 i='-1.6e-4*v(t)+8e-5*v(t)*v(t)*v(t)'\n";
+    const balance = (try answer(arena.allocator(), tank ++ ".hb v(t) 1meg 7\n")).results[0];
+    try testing.expectApproxEqRel(@as(f64, 1e6), (try at(balance, "frequency", 1)).re, 1e-4);
+    try testing.expectApproxEqRel(@as(f64, 1), (try at(balance, "v(t)", 1)).magnitude(), 1e-3);
+    const orbit = (try answer(arena.allocator(), tank ++ ".pss v(t) 1meg 512\n")).results[0];
+    try testing.expectApproxEqRel(@as(f64, 1e-6), (try at(orbit, "time", 512)).re, 1e-4);
 }
 
 test "about a circuit that does not bend, small signals and noise are those of rest" {
@@ -465,7 +580,8 @@ test "the parts of a noise are in its own unit, and each element has its whole" 
 }
 
 test "the noises inside a device have the names ngspice gives them, and no name holds what ends one in a file" {
-    // Oracle: ngspice 47 on these decks, by name; a kind without numbers here is asked for its names' letters alone.
+    // Oracle: ngspice 47 on these decks, by name; a kind without numbers here is asked for its names' letters alone. VBIC's `rbp` has
+    // another place there, and another noise (DECISIONS M24).
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const Case = struct { kind: []const u8, card: []const u8, model: []const u8, want: []const u8 = "" };
@@ -480,7 +596,7 @@ test "the noises inside a device have the names ngspice gives them, and no name 
             .kind = "vbic13_4t",
             .card = "q1 x b 0 0 n",
             .model = "npn(level=4 is=1e-16 ibei=1e-18 iben=1e-16 rcx=8 rci=20 rbx=10 rbi=30 re=1 rbp=12 rs=5 kfn=1e-14 isp=1e-18)",
-            .want = "onoise_q1_1overfbe=3.69109116e-09 onoise_q1_1overfbep=2.18280900e-12 onoise_q1_ib=6.60731428e-10 onoise_q1_ibep=3.90738251e-13 onoise_q1_ic=1.09278221e-08 onoise_q1_iccp=7.34162755e-20 onoise_q1_rb=5.91669834e-09 onoise_q1_rbi=1.02480221e-08 onoise_q1_rbp=5.40118191e-10 onoise_q1_rc=1.35706265e-18 onoise_q1_rci=9.10481643e-19 onoise_q1_re=1.87102430e-09 onoise_q1_rs=2.87889441e-19",
+            .want = "onoise_q1_1overfbe=3.69109116e-09 onoise_q1_1overfbep=2.18280900e-12 onoise_q1_ib=6.60731428e-10 onoise_q1_ibep=3.90738251e-13 onoise_q1_ic=1.09278221e-08 onoise_q1_iccp=7.34162755e-20 onoise_q1_rb=5.91669834e-09 onoise_q1_rbi=1.02480221e-08 onoise_q1_rc=1.35706265e-18 onoise_q1_rci=9.10481643e-19 onoise_q1_re=1.87102430e-09 onoise_q1_rs=2.87889441e-19",
         },
         .{
             .kind = "jfet",
@@ -626,28 +742,64 @@ test "each of four oscillator cards of one deck is the one it is alone" {
     try testing.expectEqual(cards.len, seen);
 }
 
-test "too few harmonics for sharp edges are told, with how many to ask for, and what stands on the period says so" {
-    // Oracle: the program itself, asked as it says: this inverter fails with 1 and with 16 harmonics and is solved with 64. Between 24 and 32 the
-    // last bits of its models decide.
-    // The lines are counted by hand.
+test "a balance without an end is told, with how many harmonics to ask for, and what stands on the period says so" {
+    // Oracle: by hand: a load that takes 1 mA at the most is driven with 2, and what is left over goes into a femtofarad: 1e5 V and more, where the
+    // load has no slope. The lines are counted by hand.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
-    const inverter = "inverter\n.model n nmos level=1 vto=0.4 kp=300u\n.model p pmos level=1 vto=-0.4 kp=120u\nvdd vdd 0 1.8\n" ++
-        "v1 a 0 pulse(0 1.8 0 20p 20p 480p 1n) ac 1\nmn b a 0 0 n w=2u l=0.2u\nmp b a vdd vdd p w=5u l=0.2u\nc1 b 0 1f\n";
-    for ([_]struct { []const u8, []const []const u8 }{
-        .{ ".hb 1g 16\n.hbac lin 1 1meg 1meg\n.hbnoise v(b) v1 lin 1 1meg 1meg\n", &.{ "ask for 32", "'.hb' this stands on", "'.hb' this stands on" } },
-    }) |case| {
-        var notes: frontend.Notes = .init(testing.allocator);
-        defer notes.deinit();
-        const told = try answerWith(arena.allocator(), &notes, try arena.allocator().print("{s}{s}", .{ inverter, case[0] }));
-        for (told.statuses) |status| try testing.expect(status != .complete);
-        for (case[1], 9..) |words, line| {
-            errdefer std.debug.print("line {d}: {s}\n", .{ line, words });
-            for (notes.rows.items) |note| {
-                if (note.line == line and std.mem.find(u8, note.text, words) != null) break;
-            } else return error.NotTold;
-        }
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const told = try answerWith(arena.allocator(), &notes, "full\ni1 0 x sin(0 2m 1meg) ac 1\nb1 x 0 i='1m*tanh(v(x))'\nr1 x 0 1g\nc1 x 0 1f\n.hb 1meg 16\n.hbac lin 1 1k 1k\n.hbnoise v(x) i1 lin 1 1k 1k\n");
+    for (told.statuses) |status| try testing.expect(status != .complete);
+    for ([_][]const u8{ "ask for 32", "'.hb' this stands on", "'.hb' this stands on" }, 6..) |words, line| {
+        errdefer std.debug.print("line {d}: {s}\n", .{ line, words });
+        for (notes.rows.items) |note| {
+            if (note.line == line and std.mem.find(u8, note.text, words) != null) break;
+        } else return error.NotTold;
     }
+}
+
+test "a balance that goes round has its period by letting the sources in by parts" {
+    // Oracle: the period in time, another solver. Four diodes in a ring switch at 10 MHz; the inverter's edges take 2% of its period.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const decks = [_]struct { []const u8, []const u8, []const u8, f64 }{
+        .{ "ring\n.model d d is=1e-12 n=1.05 rs=0.2 cjo=20p tt=5n\nvlo l 0 sin(0 1 10meg)\nrs l l1 50\nvrf r 0 sin(0 0.1 20meg)\nrr r r1 50\nd1 l1 a d\nd2 a r1 d\nd3 b l1 d\nd4 r1 b d\nra a 0 200\nrb b 0 200\nca a 0 10p\n", "10meg", "v(a)", 2e-3 },
+        .{ "inverter\n.model n nmos level=1 vto=0.4 kp=300u\n.model p pmos level=1 vto=-0.4 kp=120u\nvdd vdd 0 1.8\nv1 a 0 pulse(0 1.8 0 20p 20p 480p 1n)\nmn b a 0 0 n w=2u l=0.2u\nmp b a vdd vdd p w=5u l=0.2u\nc1 b 0 1f\n", "1g", "v(b)", 2e-2 },
+    };
+    for (decks) |row| {
+        const deck, const tone, const node, const tolerance = row;
+        errdefer std.debug.print("{s}", .{deck});
+        const length = (try answer(arena.allocator(), try arena.allocator().print("{s}.pss {s} 1024\n", .{ deck, tone }))).results[0];
+        const balance = (try answer(arena.allocator(), try arena.allocator().print("{s}.hb {s} 16\n", .{ deck, tone }))).results[0];
+        const want = try meanAndFirst(length, node, 0, (try at(length, "time", 1024)).re);
+        try expectNear(.init(want[0], 0), try at(balance, node, 0), tolerance);
+        try expectNear(.init(want[1], -want[2]), try at(balance, node, 1), tolerance);
+    }
+}
+
+test "a converter has its period in time, from a cold start and with edges that Newton takes long over" {
+    // Oracle: the settled transients of the same decks (reltol 1e-4 and 1,000 steps a period after 400 periods, 200 after 6,000), and by hand what every period
+    // has: no mean volt on a coil. A step of each wants more iterations than a transient's would be given. The buck is sent to 3.6 V behind a supply of 1.8
+    // by its first move, and has no step with an end from there; the charge pump finds none before it has run by itself.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const buck = "buck\n.model n nmos level=54 version=4.8 toxe=1.8e-9 vth0=0.35 u0=0.03 k1=0.5\nvin in 0 1.8\nvg g 0 pulse(0 3 0 5n 5n 400n 1u)\nm1 in g sw 0 n w=2000u l=0.2u\nd1 0 sw d\n.model d d is=1e-9 rs=0.05 cjo=10p\nl1 sw out 2u\nc1 out 0 1u\nr1 out 0 5\n.pss 1meg 1024\n";
+    const pump = "pump\n.model d d is=1e-12 n=1.05 rs=0.2 cjo=0.1p\nvd v 0 3\nva a 0 pulse(0 3 0 5n 5n 490n 1u)\nvb b 0 pulse(3 0 0 5n 5n 490n 1u)\nd0 v x1 d\nd1 x1 x2 d\nd2 x2 out d\nc1 x1 a 1n\nc2 x2 b 1n\nco out 0 10n\nro out 0 100k\n.pss 1meg 256\n";
+    for ([_][]const u8{ buck, pump }, [_]f64{ 0.5235, 7.4207 }, [_]f64{ 1e-3, 1e-3 }) |deck, want, tolerance| {
+        errdefer std.debug.print("{s}", .{deck});
+        const orbit = (try answer(arena.allocator(), deck)).results[0];
+        try testing.expectApproxEqAbs(want, (try meanAndFirst(orbit, "v(out)", 0, 1e-6))[0], tolerance);
+        if (deck.ptr == buck.ptr) try testing.expectApproxEqAbs(want, (try meanAndFirst(orbit, "v(sw)", 0, 1e-6))[0], 5e-3);
+    }
+}
+
+test "a node between two capacitors has a period in time, where they divide the source" {
+    // Oracle: by hand: half of the source, and no more at any time, for nothing else ever gave it a charge.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const orbit = (try answer(arena.allocator(), "divider\nv1 a 0 sin(0 1 1meg)\nc1 a x 1p\nc2 x 0 1p\n.pss 1meg 256\n")).results[0];
+    for (0..257) |step| try testing.expectApproxEqAbs((try at(orbit, "v(a)", step)).re / 2, (try at(orbit, "v(x)", step)).re, 1e-9);
 }
 
 test "a hundred harmonics are solved for, and one more is refused in the card's own number" {

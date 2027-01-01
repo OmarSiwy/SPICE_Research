@@ -25,6 +25,7 @@
 //! - `pub fn roomOf(context: anytype) usize`: the scratch `missing` works in.
 //! - `pub fn looseOver(accuracy: core.Accuracy, emission: f64) f64`: the volts beside which Newton's test lets a junction pass on its way.
 //! - `pub fn isLoose(context: anytype, x: []const f64, lane: usize, lanes: u32) bool`: whether some node of a lane stands over them.
+//! - `pub fn hasValue(residual: []const f64, lanes: usize, lane: usize) bool`
 //! - `pub fn holds(context: anytype, point: anytype, lane: usize) bool`
 //! - `pub fn stands(room: []f64, context: anytype, point: anytype, lane: usize) bool`: of a time step's point.
 //! - `pub fn missing(room: []f64, context: anytype, point: anytype, lane: usize) ?Missing`
@@ -68,6 +69,14 @@ pub fn isLoose(context: anytype, x: []const f64, lane: usize, lanes: u32) bool {
     return for (voltage, 0..) |is_voltage, unknown| {
         if (is_voltage and @abs(x[laneIndex(unknown, lane, lanes)]) > over) break !context.circuit.isLinear();
     } else false;
+}
+
+/// Whether every row of `lane` has a number in `residual`, `lanes` side by side: a device that has no value at a point leaves none there.
+pub fn hasValue(residual: []const f64, lanes: usize, lane: usize) bool {
+    var at = lane;
+    return while (at < residual.len) : (at += lanes) {
+        if (!std.math.isFinite(residual[at])) break false;
+    } else true;
 }
 
 /// Whether `missing` finds nothing for certain, row by row: by the floor alone, or by most of the currents that meet

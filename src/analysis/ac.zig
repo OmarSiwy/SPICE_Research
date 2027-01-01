@@ -1,5 +1,5 @@
 //! AC small-signal analysis: a circuit, one parameter row per lane (an
-//! operating point, a driving source and a frequency sweep) and the
+//! operating point, the sources that drive it and a frequency sweep) and the
 //! accuracy options in; per lane the phasor of every unknown at every
 //! frequency of its sweep out, written as complex rows into the session's
 //! waveforms. The circuit is linearised once at each lane's operating
@@ -7,7 +7,7 @@
 //! frequency of every lane of the batch is then one lane of a complex
 //! factor of `G + jwC` on the pattern and order the operating point's
 //! symbolic step built, the lanes of one entry adjacent, and one solve with
-//! the source's phasor on its branch row. No Newton iteration: the system
+//! every source's phasor on its branch row. No Newton iteration: the system
 //! is linear. A frequency's bytes depend on its own operating point and
 //! frequency alone, so they equal its run as a one-point sweep. The
 //! batch's spine, each stage one region: its lanes gathered (`schedule`);
@@ -17,14 +17,13 @@
 //! (`small_signal.stretches`), `G + jwC` (`assemble`), its complex factor
 //! on that order (`factor`), the solve (`solve`) and the rows (`output`).
 //! Cites: circuit-sim-by-hand `analyses/04-ac-polezero-sparameters.md`
-//! section 1 (R1, R2, R6; `(G + jwC) X = B`, `B` the source's phasor);
+//! section 1 (R1, R2, R6; `(G + jwC) X = B`, `B` the sources' phasors);
 //! ngspice 44 manual 11.3.1 (`.ac`, its three scales); build brief 4.2,
 //! 4.5 and 4.6; docs/DECISIONS.md SS1 to SS4, SS14, SS16.
 //!
 //! Contents:
 //! - `pub const name`, `pub const requires`, `pub const family`
 //! - `pub const iterations_estimate`: no Newton iteration.
-//! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const Context`: what one lane batch runs on (`small_signal`).
 //! - `pub const Params = struct`: one AC sweep.
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
@@ -57,9 +56,6 @@ pub const family = .frequency;
 /// An AC solve iterates nothing: one complex factor per frequency.
 pub const iterations_estimate = 0;
 
-/// A voltage source of the circuit: a row of its source table.
-pub const SourceId = core.Handle("voltage_source");
-
 /// What one lane batch runs on.
 pub const Context = small_signal.Context;
 
@@ -67,10 +63,8 @@ pub const Context = small_signal.Context;
 pub const Params = struct {
     /// The row of the session's `op` table this sweep linearises at.
     operating_point: u32 = 0,
-    /// The source that carries the small signal.
-    source: SourceId,
-    /// Its phasor's magnitude, in volts, at phase zero.
-    magnitude: f64 = 1,
+    /// What carries the small signal, all at once; of one without any every answer is zero. The caller owns them for the run.
+    drives: []const small_signal.Drive,
     sweep: small_signal.Sweep,
 };
 
@@ -80,8 +74,8 @@ const Driven = struct {
     /// Per frequency itself, zero, and each unknown's real and imaginary parts.
     rows: []f64,
     stride: usize,
-    source_row: u32,
-    magnitude: f64,
+    source_rows: []const u32,
+    drives: []const small_signal.Drive,
 
     fn solve(driven: *const Driven, stretch: small_signal.stretches.Stretch) Allocator.Error!void {
         const site = stretch.site;
@@ -92,7 +86,10 @@ const Driven = struct {
         defer sparse_lu.freePlane(stretch.gpa, phasors);
         @memset(phasors.re, 0);
         @memset(phasors.im, 0);
-        @memset(phasors.re[@as(usize, driven.source_row) * lanes ..][0..lanes], driven.magnitude);
+        for (driven.drives) |drive| {
+            const row = @as(usize, driven.source_rows[drive.source.index()]) * lanes;
+            for (phasors.re[row..][0..lanes], phasors.im[row..][0..lanes]) |*re, *im| re.*, im.* = .{ re.* + drive.re, im.* + drive.im };
+        }
         sparse_lu.solve(stretch.numeric, phasors, stretch.pool, stretch.width);
         probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, lanes);
 
@@ -137,7 +134,7 @@ pub fn run(
     defer linearized.deinit(gpa);
     for (lanes.rows, 0..) |session_row, lane| {
         const row = table[lanes.parameterRow(lane)];
-        assert(row.source.index() < context.system.source_rows.len);
+        if (std.debug.runtime_safety) for (row.drives) |drive| assert(drive.source.index() < context.system.source_rows.len);
         outcome.converged[session_row.index()] = try sweep(T, gpa, context, linearized, lane, row, &outcome.waveforms[session_row.index()]);
         outcome.iterations[session_row.index()] = 0;
     }
@@ -178,7 +175,7 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
         .hertz = hertz,
         .rows = rows,
         .stride = stride,
-        .source_row = context.system.source_rows[row.source.index()],
-        .magnitude = row.magnitude,
+        .source_rows = context.system.source_rows,
+        .drives = row.drives,
     }, Driven.solve);
 }
