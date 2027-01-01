@@ -352,6 +352,7 @@ STEPS = "the kept answer is ngspice's at its own steps, 86 to 194 mV from its ow
 TXL = ("over the whole wave, not at this first sample alone, the kept answer of ngspice 44 is 0.48 V from ours at v(2) and 0.56 V at v(3); 47 is within 0.06 V of 44. TXL is no line at such a loss, 0.72 neper: "
        "the same line by ngspice 47's own LTRA card is 1.0 mV from ours in steps of 10 ps, its TXL card 0.48 V; and behind 200 ohm of a 1 V source it goes to 1.06 V at 25 ns before it comes to 1 (docs/DECISIONS.md T18)")
 ROOM = "HSPICE's rule, temperatures from 25 degrees where the deck has no tnom"
+SPELLED = "a rule of one spelling a card, for which a translator is to write the other; ours reads HSPICE's words for a shooting run, as ESpice 0.3.0 does and as `hspice/sn*_rc.sp` want it (docs/DECISIONS.md P29)"
 STEPPED = "ESpice's own limit, no rule: ours runs a .tran to each end that the .step gives, at 0.6319 and 0.8646 V of an RC as by hand"
 EDGE = "the kept answer is ngspice's at its own steps, further than ours from a careful run of either program"
 OURS = {"dc/diode_area_sidewall.sp": "IBV counts per area at level 1 too, by the manual (7.2.2, IBVeff = IBV AREAeff) and ngspice's source since e828574, whose build says 2.684085039 as ours; 47 says 2.666334846, 45 the corpus' 2.356824272 (docs/DECISIONS.md M13)",
@@ -367,6 +368,8 @@ OURS = {"dc/diode_area_sidewall.sp": "IBV counts per area at level 1 too, by the
         "tran/bench_tline_ltra1_1_line.sp": STEPS, "tran/bench_tline_ltra2_2_line.sp": STEPS, "tran/bench_tline_txl1_1_line.sp": TXL, "tran/bench_tline_txl2_3_line.sp": TXL,
         "tran/txl_tran_card_length_ignored.sp": "0.5 exp(-0.01/100), by hand: the line has 0.01 ohm, which ngspice's TXL throws away",
         "hspice/behavioural_resistor.sp": "HSPICE's rule, temperatures from 25 degrees where the deck has no tnom; ngspice 47 counts from 27 and says -1.827257196e-03 A on this deck, as ours",
+        **{f"hspice/ptdnoise_{deck}.sp": f"{ROOM}; the same circuit with them written out, its twin of ngspice, passes" for deck in ("diode", "time_sweep")},
+        **{f"aliases/{deck}.sp": SPELLED for deck in ("hbosc", "sn", "snac", "snnoise", "snosc", "snxf")},
         "hspice/temp_list.sp": f"{ROOM}; ngspice 47 asked for one temperature at a time says the same to 1e-15, and with tnom=25 ours is the kept answer to 1e-15",
         "hspice/tran_segments.sp": "HSPICE's rule, that a second pair on a .tran is its next stretch; in ngspice 47 and here the third number is where the output begins, here 1 ns, and the fourth the longest step, so that no row stands at the first sample, 1 ns",
         "invalid/hspice_unquoted_expression.sp": "HSPICE's rule, no expression without quotes; ours reads one after `key=` (docs/frontend/2-language.md) and says 2 kohm",

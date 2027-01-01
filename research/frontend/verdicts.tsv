@@ -88,15 +88,15 @@ pass	ac/vdmos_body_diode.sp
 pass	ac/vdmos_gate_caps.sp	
 pass	aliases/acphasenoise.sp	'.acphasenoise' is no card this reader knows
 pass	aliases/envlp.sp	'.envlp' is no card this reader knows
-pass	aliases/hbosc.sp	'.hbosc' is no card this reader knows
+wrong	aliases/hbosc.sp	accepted, and it must be refused; kept: a rule of one spelling a card, for which a translator is to write the other; ours reads HSPICE's words for a shooting run, as ESpice 0.3.0 does and as `hspice/sn*_rc.sp` want it (docs/DECISIONS.md P29)
 pass	aliases/jitter.sp	'.jitter' is no card this reader knows
 pass	aliases/montecarlo.sp	'.montecarlo' is no card this reader knows
 pass	aliases/power.sp	'.power' is no card this reader knows
-pass	aliases/sn.sp	'.sn' is no card this reader knows
-pass	aliases/snac.sp	'.snac' is no card this reader knows
-pass	aliases/snnoise.sp	'.snnoise' is no card this reader knows
-pass	aliases/snosc.sp	'.snosc' is no card this reader knows
-pass	aliases/snxf.sp	'.snxf' is no card this reader knows
+wrong	aliases/sn.sp	accepted, and it must be refused; kept: a rule of one spelling a card, for which a translator is to write the other; ours reads HSPICE's words for a shooting run, as ESpice 0.3.0 does and as `hspice/sn*_rc.sp` want it (docs/DECISIONS.md P29)
+wrong	aliases/snac.sp	accepted, and it must be refused; kept: a rule of one spelling a card, for which a translator is to write the other; ours reads HSPICE's words for a shooting run, as ESpice 0.3.0 does and as `hspice/sn*_rc.sp` want it (docs/DECISIONS.md P29)
+wrong	aliases/snnoise.sp	accepted, and it must be refused; kept: a rule of one spelling a card, for which a translator is to write the other; ours reads HSPICE's words for a shooting run, as ESpice 0.3.0 does and as `hspice/sn*_rc.sp` want it (docs/DECISIONS.md P29)
+wrong	aliases/snosc.sp	accepted, and it must be refused; kept: a rule of one spelling a card, for which a translator is to write the other; ours reads HSPICE's words for a shooting run, as ESpice 0.3.0 does and as `hspice/sn*_rc.sp` want it (docs/DECISIONS.md P29)
+wrong	aliases/snxf.sp	accepted, and it must be refused; kept: a rule of one spelling a card, for which a translator is to write the other; ours reads HSPICE's words for a shooting run, as ESpice 0.3.0 does and as `hspice/sn*_rc.sp` want it (docs/DECISIONS.md P29)
 pass	aliases/stimuli.sp	'.stimuli' is no card this reader knows
 pass	aliases/tran_noise.sp	'.tran_noise' is no card this reader knows
 pass	aliases/value_scale.sp	a source by formula takes m, tc1, tc2, temp, dtemp and reciproctc after it
@@ -404,7 +404,7 @@ refused	hspice/meas_lstb.sp	'.lstb' is no card this reader knows
 refused	hspice/meas_lstb_ngspice.sp	'.lstb' is no card this reader knows
 refused	hspice/meas_match.sp	'.variation' is no card this reader knows
 refused	hspice/meas_match_ngspice.sp	'.variation' is no card this reader knows
-refused	hspice/meas_ptdnoise.sp	'.sn' is no card this reader knows
+refused	hspice/meas_ptdnoise.sp	a measurement is over 'tran', 'ac', 'dc' or 'noise'
 refused	hspice/meas_ptdnoise_ngspice.sp	a measurement is over 'tran', 'ac', 'dc' or 'noise'
 refused	hspice/net_one_port.sp	'.net' is no card this reader knows
 refused	hspice/net_one_port_ngspice.sp	'.net' is no card this reader knows
@@ -424,9 +424,9 @@ refused	hspice/pole_step.sp	a controlled source by 'pole' is not built, only a l
 refused	hspice/port_series_z0.sp	the engine has no 'P' element
 refused	hspice/power.sp	'.power' is no card this reader knows
 pass	hspice/power_ngspice.sp	
-refused	hspice/ptdnoise_diode.sp	'.sn' is no card this reader knows
+wrong	hspice/ptdnoise_diode.sp	Periodic Time-Dependent Noise Analysis (time=2.5000000000000004e-7): ptdnoise_density[0] = 1.42911847e-19, not 1.4101474798657552e-19, 13.4532 tolerances off; kept: HSPICE's rule, temperatures from 25 degrees where the deck has no tnom; the same circuit with them written out, its twin of ngspice, passes
 pass	hspice/ptdnoise_diode_ngspice.sp	
-refused	hspice/ptdnoise_time_sweep.sp	'.sn' is no card this reader knows
+wrong	hspice/ptdnoise_time_sweep.sp	Periodic Time-Dependent Noise Analysis (time=2.5000000000000004e-7): ptdnoise_density[0] = 1.42911847e-19, not 1.410147479865755e-19, 13.4532 tolerances off; kept: HSPICE's rule, temperatures from 25 degrees where the deck has no tnom; the same circuit with them written out, its twin of ngspice, passes
 pass	hspice/ptdnoise_time_sweep_ngspice.sp	
 pass	hspice/pz_source.sp	
 other	hspice/resistor_default_tnom.sp	Operating Point: i(v1)[0] = -0.000505050505, not -0.0005, 505 tolerances off; ngspice 47 answers this deck as we do
@@ -438,10 +438,10 @@ refused	hspice/sample_rc.sp	'.sample' is no card this reader knows
 refused	hspice/sample_rc_ngspice.sp	'.sample' is no card this reader knows
 refused	hspice/search_lib.sp	'divider.inc' cannot be read: FileNotFound
 refused	hspice/sffm_order.sp	the engine has no 'sffm' source
-refused	hspice/sn_rc.sp	'.sn' is no card this reader knows
-refused	hspice/snac_rc.sp	'.sn' is no card this reader knows
-refused	hspice/snnoise_rc.sp	'.sn' is no card this reader knows
-refused	hspice/snxf_rc.sp	'.sn' is no card this reader knows
+pass	hspice/sn_rc.sp	
+pass	hspice/snac_rc.sp	
+pass	hspice/snnoise_rc.sp	
+pass	hspice/snxf_rc.sp	
 wrong	hspice/temp_list.sp	Operating Point (temp=-55): v(a)[0] = 0.897614569, not 0.8918258085313189, 649.018 tolerances off; kept: HSPICE's rule, temperatures from 25 degrees where the deck has no tnom; ngspice 47 asked for one temperature at a time says the same to 1e-15, and with tnom=25 ours is the kept answer to 1e-15
 other	hspice/tnom_default.sp	Operating Point: v(a)[0] = 0.791142267, not 0.7859038965696223, 666.456 tolerances off; ngspice 47 answers this deck as we do
 wrong	hspice/tran_segments.sp	Transient Analysis: v(out)[0] = nan, not 0.18126924692201818, nan tolerances off; kept: HSPICE's rule, that a second pair on a .tran is its next stretch; in ngspice 47 and here the third number is where the output begins, here 1 ns, and the fourth the longest step, so that no row stands at the first sample, 1 ns
