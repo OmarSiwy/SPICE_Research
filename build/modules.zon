@@ -262,6 +262,8 @@
         .{ .path = "numberings.zig" },
         // The Newton system pulled at the slots devices touch, against plain sums over every slot.
         .{ .path = "assemble.zig" },
+        // The sums of weakly held wires in some of its rows, against the plain rows added up here.
+        .{ .path = "wires.zig" },
         // N2 through the spine on the bench's SRAM array: mesh blocks, N2 against direct, lanes.
         .{ .path = "torn.zig" },
         // The operating point's continuation ladder, MOS limiting and nodesets, against ngspice and closed forms.

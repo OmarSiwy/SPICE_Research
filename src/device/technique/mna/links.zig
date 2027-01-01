@@ -318,14 +318,15 @@ const Device = struct {
         for (1..own.node_count) |one| {
             const all = &own.cuts[@intFromBool(drawn)][one];
             var nearest: usize = 0;
-            for (1..one) |other| if (all[other] > all[nearest]) {
+            if (own.is_beside[one]) continue;
+            for (1..one) |other| if (!own.is_beside[other] and all[other] > all[nearest]) {
                 nearest = other;
             };
             try own.add(arena, links, one, nearest, all[nearest]);
             if (!drawn) continue;
             const whole = &own.cuts[0][one];
             nearest = 0;
-            for (1..own.node_count) |other| if (other != one and whole[other] > whole[nearest]) {
+            for (1..own.node_count) |other| if (other != one and !own.is_beside[other] and whole[other] > whole[nearest]) {
                 nearest = other;
             };
             if (one >= own.terminal_count or nearest >= own.terminal_count) try own.add(arena, links, one, nearest, whole[nearest]);
