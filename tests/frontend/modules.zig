@@ -258,34 +258,20 @@ test "what a device of a module would leave out or be told wrongly is refused by
     const arena = bench.arena.allocator();
     const rest = "v1 a 0 1\nr1 a b 1k\n";
     const cases = [_]struct { []const u8, []const u8, []const u8, []const u8, []const []const u8 }{
-        .{ "edged", "real seen;", "@(cross(V(p, n) - 0.5, 1)) seen = seen + 1; I(p, n) <+ V(p, n) * seen;", ".op", &.{ "VerA refuses it", "edged.va:6:", "VA0908", "`cross`" } },
-        .{ "late", "", "I(p, n) <+ absdelay(V(p, n), 1n);", ".op", &.{ "VerA refuses it", "VA0908", "`absdelay`" } },
-        .{ "corner", "", "@(timer(1n)) ; I(p, n) <+ V(p, n);", ".tran 1n 10n", &.{ "this program refuses it", "VerA leaves a part of it out", "VA0910", "`timer`" } },
-        .{ "knots", "", "I(p, n) <+ V(p, n) / 1k + noise_table('{1, 1e-18, 1k, 2e-18}, \"t\");", ".noise v(b) v1 dec 1 1 1k", &.{ "this program refuses it", "noise of module knots", "VA0911", "`noise_table`" } },
-        .{ "which", "", "I(p, n) <+ V(p, n) * (analysis(\"tran\") ? 1 : 2);", ".op", &.{ "this program refuses it", "analysis(\"tran\")" } },
-        .{ "either", "", "I(p, n) <+ V(p, n) * (analysis(\"noise\", \"ac\") ? 1 : 2);", ".op", &.{ "this program refuses it", "analysis(\"ac\")" } },
+        .{ "resets_time", "", "V(p, n) <+ idtmod(1.0, 0, 1);", ".op", &.{ "VerA refuses it", "resets_time.va:6:", "VA0908", "`idtmod`" } },
+        .{ "knots", "", "I(p, n) <+ V(p, n) / 1k + noise_table('{1, 1e-18, 1k, 2e-18}, \"t\");", ".noise v(b) v1 dec 1 1 1k", &.{ "this program refuses it", "the noise 't' of module knots", "a table over frequency" } },
+        .{ "unfiled", "", "I(p, n) <+ V(p, n) / 1k + noise_table(\"nowhere.tbl\", \"f\");", ".noise v(b) v1 dec 1 1 1k", &.{ "this program refuses it", "the noise 'f' of module unfiled", "a table over frequency" } },
         .{ "resets", "", "V(p, n) <+ idt(1.0, 0.25, V(p) > 2);", ".op", &.{ "this program refuses it", "idt(x, ic, reset)" } },
-        .{ "rejects", "", "// $discontinuity(-1)\n    $strobe(\"$discontinuity(-1)\"); $discontinuity(1);\n    if (V(p, n) > 2) $discontinuity ( -1 ); I(p, n) <+ V(p, n) / 1k;", ".op", &.{ "this program refuses it", "module rejects", "'$discontinuity(-1)'", "rejects.va:8)" } },
-        .{ "within", "analog function real half; input v; real v; begin if (v > 1) $discontinuity(1 - 2); half = v / 2; end endfunction", "I(p, n) <+ half(V(p, n)) / 1k;", ".op", &.{ "this program refuses it", "'$discontinuity(-1)'", "within.va:4)" } },
         .{ "first", "", "I(p, n) <+ V(p, n); end endmodule module other(p, n); inout p, n; electrical p, n; analog begin I(p, n) <+ V(p, n);", ".op", &.{ "VerA refuses it", "give each a file of its own" } },
         .{ "broken", "", "I(p, n) <+ V(p, n) /;", ".op", &.{ "VerA refuses it", "broken.va:6:", "error[" } },
-        .{ "clock", "", "V(p, n) <+ sin(6.283185307179586e6 * $abstime);", ".pss 1meg", &.{} },
         .{ "tied", "", "V(p, n) <+ 0;", ".op", &.{ "this program builds none", "module tied joins its nodes 1 and 2 by a wire" } },
         .{ "sunk", "parameter real r = 0;", "if (r == 0) V(p) <+ 0; else I(p) <+ V(p) / r; I(n) <+ V(n);", ".op", &.{ "this program builds no wire", "module sunk holds its node 1 at ground" } },
-        .{ "latch", "real high;", "if (V(p, n) > 0.5) high = 1; I(p, n) <+ V(p, n) * high;", ".dc v1 0 1 0.1", &.{} },
     };
     for (cases) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});
         const card = try bench.module(case[0], "p, n", case[1], case[2]);
         const deck = try arena.print("bench\n{s}{s}n1 b 0 {s}\n{s}\n", .{ card, rest, case[0], case[3] });
-        if (case[4].len > 0) {
-            try bench.refused(deck, case[4]);
-            continue;
-        }
-        // The analysis is refused by the engine, which names the module.
-        const told = try asks.answer(arena, deck);
-        const refusal = told.refusal orelse return error.NotRefused;
-        try testing.expectEqual(.module, std.meta.activeTag(refusal));
+        try bench.refused(deck, case[4]);
     }
     // Without a noise in the deck the same module misses none.
     const noisy = try bench.module("noisy", "p, n", "", "I(p, n) <+ V(p, n) / 1k; if (analysis(\"noise\")) I(p, n) <+ white_noise(4e-18, \"shot\");");
@@ -308,6 +294,71 @@ test "what a device of a module would leave out or be told wrongly is refused by
     try bench.refused(try arena.print("bench\n{s}{s}n1 b 0 pair rr=1\n.op\n", .{ pair, rest }), &.{"'rr' is no parameter of module pair"});
     try bench.refused(try arena.print("bench\n{s}{s}n1 b 0 pair r=-1\n.op\n", .{ pair, rest }), &.{ "module pair refuses this element's card", "r=-1" });
     try bench.refused(try arena.print("bench\n{s}{s}n1 b 0 pair 5\n.op\n", .{ pair, rest }), &.{"a value without a name behind 'module pair'"});
+}
+
+test "an analysis that cannot have a module is refused by what the module's record says, and the others have it" {
+    // Oracle: Ohm's law, and by hand: what waits for a moment of time or asks for it has no place where nobody watches or time does not go on; a latch stands where the
+    // points before left it, and a charge that is summed along a path is none in a sweep of resting points, where no current flows through it.
+    var bench: Bench = try .init();
+    defer bench.deinit();
+    const arena = bench.arena.allocator();
+    const Tag = std.meta.Tag(@typeInfo(@FieldType(@typeInfo(@typeInfo(@TypeOf(asks.answer)).@"fn".return_type.?).error_union.payload, "refusal")).optional.child);
+    for ([_]struct { []const u8, []const u8, []const u8, []const u8, ?Tag }{
+        .{ "edged", "real seen;", "@(cross(V(p, n) - 0.25, 1)) seen = seen + 1; I(p, n) <+ V(p, n) * (1m + seen);", ".tran 1n 10n", .events },
+        .{ "edged", "real seen;", "@(cross(V(p, n) - 0.25, 1)) seen = seen + 1; I(p, n) <+ V(p, n) * (1m + seen);", ".op", null },
+        .{ "late", "", "I(p, n) <+ absdelay(V(p, n), 1n) / 1k;", ".ac dec 1 1k 1k", .events },
+        .{ "late", "", "I(p, n) <+ absdelay(V(p, n), 1n) / 1k;", ".op", null },
+        .{ "corner", "", "@(timer(1n)) ; I(p, n) <+ V(p, n) / 1k;", ".tran 1n 10n", .events },
+        .{ "sampled", "", "I(p, n) <+ V(p, n) / 2k + zi_nd(V(p, n), '{1.0}, '{1.0}, 1n) / 2k;", ".ac dec 1 1k 1k", .samples },
+        .{ "clock", "", "V(p, n) <+ sin(6.283185307179586e6 * $abstime);", ".pss 1meg", .module },
+        .{ "latch", "real high;", "if (V(p, n) > 2) high = 1; I(p, n) <+ V(p, n) * (1m + high);", ".dc v1 0 1 0.5", .hysteresis },
+        .{ "latch", "real high;", "if (V(p, n) > 2) high = 1; I(p, n) <+ V(p, n) * (1m + high);", ".pss 1meg", .position },
+        .{ "summed", "", "I(p, n) <+ V(p, n) / 1k + 1p * (1 + V(p, n)) * ddt(V(p, n));", ".hb 1meg", .charge },
+        .{ "summed", "", "I(p, n) <+ V(p, n) / 1k + 1p * (1 + V(p, n)) * ddt(V(p, n));", ".dc v1 0 1 0.5", null },
+    }) |case| {
+        errdefer std.debug.print("{s} {s}\n", .{ case[0], case[3] });
+        const card = try bench.module(case[0], "p, n", case[1], case[2]);
+        const told = try asks.answer(arena, try arena.print("bench\n{s}v1 a 0 1 ac 1\nr1 a b 1k\nn1 b 0 {s}\n{s}\n", .{ card, case[0], case[3] }));
+        if (case[4]) |due| {
+            try testing.expectEqual(due, std.meta.activeTag(told.refusal orelse return error.NotRefused));
+            continue;
+        }
+        try testing.expectEqual(null, told.refusal);
+        const row = told.results[0].data[(told.results[0].npoints - 1) * told.results[0].varnames.len ..];
+        try testing.expectApproxEqRel(0.5, row[try columnOf(told.results[0], "v(b)")], 1e-9);
+    }
+}
+
+test "a module is told which analysis it is in" {
+    // Oracle: LRM table 4-22, by hand: 1 kohm at rest, 3 where a transient begins and goes on, and another beside the one in a small signal and at the point it rests on.
+    var bench: Bench = try .init();
+    defer bench.deinit();
+    const arena = bench.arena.allocator();
+    const card = try bench.module("which", "p, n", "", "I(p, n) <+ V(p, n) / (analysis(\"tran\") ? 3k : 1k) + (analysis(\"ac\", \"noise\") ? 1 : 0) * V(p, n) / 1k;");
+    for ([_]struct { []const u8, f64 }{ .{ ".op", 0.5 }, .{ ".dc v1 1 1 1", 0.5 }, .{ ".tran 1n 10n", 0.75 }, .{ ".ac dec 1 1k 1k", 1.0 / 3.0 } }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        // Each before others, which begin at the same volts of the sources.
+        const wave = (try asks.answer(arena, try arena.print("bench\n{s}v1 a 0 1 ac 1\nr1 a b 1k\nn1 b 0 which\n{s}\n.op\n.tran 1n 2n\n.ac dec 1 1k 2k\n", .{ card, case[0] }))).results[0];
+        const parts: usize = if (wave.is_complex) 2 else 1;
+        for (0..wave.npoints) |point| try testing.expectApproxEqRel(case[1], wave.data[parts * (point * wave.varnames.len + try columnOf(wave, "v(b)"))], 1e-9);
+    }
+}
+
+test "a point that a module rejects is none, in a deck and beside a point that it takes" {
+    // Oracle: Ohm's law: 1 kohm behind 1 kohm stands at half of the source, and the module takes 2 V.
+    var bench: Bench = try .init();
+    defer bench.deinit();
+    const arena = bench.arena.allocator();
+    const own = try bench.module("rejects", "p, n", "", "// $discontinuity(-1)\n    if (V(p, n) > 2) $discontinuity ( -1 ); I(p, n) <+ V(p, n) / 1k;");
+    const within = try bench.module("within", "p, n", "analog function real half; input v; real v; begin if (v > 2) $discontinuity(1 - 2); half = v / 2; end endfunction", "I(p, n) <+ half(V(p, n)) / 500;");
+    for ([_][2][]const u8{ .{ own, "rejects" }, .{ within, "within" } }) |case| for ([_]f64{ 3, 5 }) |volts| {
+        errdefer std.debug.print("{s} {d}\n", .{ case[1], volts });
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = try answerWith(arena, &notes, try arena.print("bench\n{s}v1 a 0 {d}\nr1 a b 1k\nn1 b 0 {s}\n.op\n", .{ case[0], volts, case[1] }));
+        try testing.expectEqual(volts < 4, told.statuses[0] == .complete);
+        if (volts < 4) try testing.expectApproxEqRel(volts / 2, try only(told.results[0], "v(b)"), 1e-9) else try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "no operating point was found") != null);
+    };
 }
 
 test "a module keeps a transient off a card, and its own values have the time of their point" {
@@ -480,4 +531,11 @@ test "two first uses at once both end, and a program that is not there is named 
         defer _ = setenv(variable, before, 1);
         try bench.refused(use.deck, &.{ try arena.print("{s}=/nowhere/program names no program", .{variable}), "github.com/Scouren/VerA", "pip install ziglang==0.17.1" });
     }
+    // One that is there and speaks another version is asked, and named before it compiles: what 0.30.1 answers.
+    const before = try arena.printSentinel("{s}", .{std.mem.span(std.c.getenv("VERA") orelse return error.NoProgram)}, 0);
+    try bench.folder.dir.writeFile(testing.io, .{ .sub_path = "older", .data = "#!/bin/sh\necho 'vera 0.30.1, commit 92779265'\necho 'Verilog, Verilog-A, Verilog-AMS; --emit=core has interface version 14'\n" });
+    try bench.folder.dir.setFilePermissions(testing.io, "older", .fromMode(0o755), .{});
+    _ = setenv("VERA", try arena.printSentinel("{s}/older", .{bench.path}, 0), 1);
+    defer _ = setenv("VERA", before, 1);
+    try bench.refused(use.deck, &.{ "writes version 14 of the interface to models and this program reads version 15", "github.com/Scouren/VerA" });
 }

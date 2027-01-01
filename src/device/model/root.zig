@@ -22,7 +22,7 @@
 //! - batches (`batch.zig`): `Card`, `card`, `prepare`, `cardWords`, `begin`, `finish`, `example`, `withoutKernel`, `parameterOf`, `changeCard`, `changeCardAll`, `setGmin`, `sameCard`, `ProductionCard`,
 //!   `productionCard`, `productionCardAmong`, `Among`, `joins`, `kindOf`, `sumsCharge`, `chargeOfPath`, `hasHysteresis`, `holdsPosition`, `asksAnalysis`, `leastEmission`, `modelOf`, `mergesOf`, `dcPatternOf`, `gated`,
 //!   `insideOf`, `Points`, `inside`, `plane`
-//! - what noise leaves out (`omitted_noise.zig`): `Carried`, `Omission`, `omittedNoise`
+//! - what noise leaves out (`omitted_noise.zig`): `Carried`, `Omission`, `omittedNoise`, `tabled`
 
 const models = @import("models.zig");
 const batch = @import("batch.zig");
@@ -81,6 +81,8 @@ pub const Carried = omitted_noise.Carried;
 pub const Omission = omitted_noise.Omission;
 /// Every one of them.
 pub const omittedNoise = omitted_noise.omittedNoise;
+/// A source of a model that no analysis carries.
+pub const tabled = omitted_noise.tabled;
 /// A production model's library entries.
 pub const entriesOf = models.entriesOf;
 /// One named value of a production model's card or instance.

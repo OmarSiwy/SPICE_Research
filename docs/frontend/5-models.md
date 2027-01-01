@@ -158,15 +158,16 @@ n1 out 0 vres r=3k
 
 | A module with | |
 |---|---|
-| `cross`, `above`, `timer`, `transition`, `slew`, `absdelay`, `@(initial_step)` and the other events | refused; but an `@(initial_step)` that computes values from the parameters runs |
+| `cross`, `above`, `timer`, `transition`, `slew`, `absdelay`, `$bound_step`, a filter in z (`zi_nd`) | runs in `.op` and `.dc`; every other analysis refuses it, for this program does not watch for what it waits for. An `@(initial_step)` that computes values from the parameters runs everywhere |
 | `noise_table` | refused in a deck with a noise; runs in any other |
-| `analysis("tran")` and its like | refused: the module would be told of an operating point in every analysis. `analysis("noise")` is answered |
+| `analysis("tran")` and its like | runs, and is answered as the standard has it, also at the operating point that an analysis begins with; a period counts as a transient, and `"nodeset"` is never so |
 | `idt(x, ic, reset)` | refused: VerA's device does not stand at `ic` while the reset holds. `idt(x, ic)` runs, and begins at `ic` with and without `uic` |
 | `$port_connected`, in an element that leaves a port out | refused: it would be told that the port is there |
-| `$abstime`, or a variable that remembers the point before | runs in `.op`, `.ac`, `.noise` and `.tran`; what does not go from one point of time to the next, `.pss`, `.hb` and `.trannoise`, refuses it, and so does a `.dc` for one that remembers. `c(V) * ddt(V)` does: write the charge, `ddt(q(V))` |
+| `$abstime`, or a variable that remembers the point before | runs in `.op`, `.ac`, `.noise` and `.tran`; what does not go from one point of time to the next, `.pss`, `.hb` and `.trannoise`, refuses it, and so does a `.dc` for one whose current hangs on what it remembers. `c(V) * ddt(V)` remembers a charge: it runs in a `.dc` and in a `.pss` by shooting, and `.hb` refuses it; write the charge, `ddt(q(V))` |
 | `V(a, b) <+ 0` between two of its ports, by its text or by its parameters, or from a port to ground | refused where the deck has two nodes there: write one node for both, or 0 |
-| `$discontinuity(-1)`, by which it rejects an iterate | refused, with the lines that may say so: VerA's device does not pass it on. In a limiter of the module's own, `$limit(V(a), mine)`, it runs: the device does without that limiter, so nothing was moved. Of `$discontinuity(0)` and higher orders a warning says that no step is smaller for it |
+| `$discontinuity(-1)`, by which it rejects an iterate | runs: such a point is never an answer. In a limiter of the module's own, `$limit(V(a), mine)`, it says nothing: the device does without that limiter, so nothing was moved. Of `$discontinuity(0)` and higher orders a warning says that no step is smaller for it |
 | `$strobe` and its kind, `$finish`, `$stop` | runs; a warning says that the text is not shown and the run not ended |
+| a question to the simulator that VerA answers itself, `$simprobe` or a `$simparam` that it does not know in the default of a parameter | runs, by the value beside the name; a warning says so |
 | a task that no standard knows, `$my_note(...)` | runs; the call does nothing, and a warning says so. The value of such a function is refused |
 | string parameters, `$table_model`, files, random numbers, more than 64 nodes and currents | refused |
 

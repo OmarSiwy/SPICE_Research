@@ -12,6 +12,7 @@
 //! - `pub const Carried = enum`: the kinds of generator an analysis carries.
 //!     - `pub fn holds(carried: Carried, kind: abi.NoiseKind) bool`
 //! - `pub const Omission = struct`: one source of one batch.
+//! - `pub fn tabled(kind: models.Kind) ?[]const u8`: a source of a model that is in no density of any analysis.
 //! - `pub fn omittedNoise(arena: Allocator, circuit: *const Circuit, carried: Carried) Allocator.Error![]const Omission`
 
 const std = @import("std");
@@ -41,6 +42,15 @@ pub const Omission = struct {
     devices: u32,
     source: []const u8,
 };
+
+/// The first noise source of the model of `kind` that is a table over frequency, which no analysis carries; null for none.
+pub fn tabled(kind: models.Kind) ?[]const u8 {
+    const record = models.layoutOf(kind);
+    if (record.omitted_count > 0) return std.mem.span(record.omitted[0].name);
+    return for (record.generators[0..record.generator_count]) |generator| {
+        if (!Carried.holds(.white_and_flicker, generator.kind)) break std.mem.span(generator.name);
+    } else null;
+}
 
 /// Every noise source of `circuit`'s devices that an analysis carrying
 /// `carried` leaves out, batch by batch. The list lives in `arena`, its

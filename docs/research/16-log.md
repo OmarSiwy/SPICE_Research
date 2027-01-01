@@ -7,7 +7,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
-| in (abi-15): the interface to models at version 15; the sources without the waveforms and timers that no evaluation reached; `copies` and `remembers` by VerA's record | @@LOG@@ | DECISIONS ML24 |
+| in (abi-15): the interface to models at version 15; the sources without the waveforms and timers that no evaluation reached; `copies` and `remembers` by VerA's record; a deck's module by its record in the place of VerA's intermediate form | @@LOG@@ | DECISIONS ML24 |
 | in (own-verilog): `.hdl "x.va"`, a module of the deck's own, written by VerA, made a library by Zig, opened | one more model behind those of the build: bodies, `.step`, `.mc` and every analysis take it as it is | DECISIONS NL47, [verdict](verdicts/10d-device-contract.md#own-module-a-module-of-the-decks-own-compiled-and-opened-while-the-program-runs-taken) |
 | fault, mended before it was in: `idt(x, ic)` under `uic` began at 0 | its row at rest says where it begins, at the given volts: 0.5 + t to 1e-9 for t; no model of the build has one | DECISIONS NL47 |
 | in (own-verilog): a module of up to 64 ports, those at the end left out | an `N` had five places; the widest module of the deck says how many now, and a deck without one pays nothing | DECISIONS NL47 |
