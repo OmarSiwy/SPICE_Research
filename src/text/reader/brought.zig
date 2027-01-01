@@ -245,12 +245,48 @@ const Task = struct {
             at = call + "callop idt, ".len;
             if ((try task.argumentsOf(form, at)).len > 2) return task.fail("this program refuses it: it resets an integral, 'idt(x, ic, reset)', and the device that VerA writes does not stand at 'ic' while the reset holds", .{});
         }
+        // `$discontinuity(-1)` says that this iterate is no solution (LRM 9.17.1), and the device does not pass it on (0.30.1); version 15 of the interface
+        // has a byte for it. What only a limiter of the module's own says stands not in the form, and need not: the device has no such limiter (VA0909).
+        at = 0;
+        while (std.mem.findPos(u8, form, at, "systask $discontinuity, ")) |call| {
+            at = call + "systask $discontinuity, ".len;
+            for (try task.argumentsOf(form, at)) |degree| {
+                const order = std.fmt.parseFloat(f64, std.mem.cutPrefix(u8, degree, "const ") orelse "") catch -1;
+                if (order < 0) return task.fail("this program refuses it: by '$discontinuity(-1)' module {s} rejects an iterate, and the device that VerA writes does not say so, which could give a wrong answer (see {s})", .{ record.module, try task.placesOf(record.files) });
+            }
+        }
         record.asks_ports = std.mem.find(u8, form, "calln $port_connected,") != null;
         var notes: std.ArrayList([]const u8) = .empty;
         for (texts) |name| if (calls(form, name)) try notes.append(task.arena, try task.arena.print("what '{s}' of module {s} says is not shown", .{ name, record.module }));
+        if (calls(form, "$discontinuity")) try notes.append(task.arena, try task.arena.print("'$discontinuity' of module {s} makes no step smaller", .{record.module}));
         for ([_][]const u8{ "$finish", "$stop" }) |name| if (calls(form, name)) try notes.append(task.arena, try task.arena.print("'{s}' of module {s} ends no run", .{ name, record.module }));
         if (idle.len > 0) try notes.append(task.arena, try task.arena.print("no standard knows a task that module {s} calls, and nothing that would define it is loaded (VPI): the call does nothing. VerA: {s}", .{ record.module, idle }));
         record.notes = notes.items;
+    }
+
+    /// Where `files` call `$discontinuity` of anything but a plain number of 0 or more, as `file:line`: VerA's form has its calls and not their places.
+    fn placesOf(task: Task, files: []const [2][]const u8) Error![]const u8 {
+        const word = "$discontinuity";
+        var all: std.ArrayList(u8) = .empty;
+        for (files) |file| {
+            const text = try task.read(file[1]);
+            var at: usize = 0;
+            var line: usize = 1;
+            while (at < text.len) {
+                const rest = text[at..];
+                const length = for ([_][2][]const u8{ .{ "//", "\n" }, .{ "/*", "*/" }, .{ "\"", "\"" } }) |ends| {
+                    if (std.mem.startsWith(u8, rest, ends[0])) break if (std.mem.findPos(u8, rest, ends[0].len, ends[1])) |end| end + ends[1].len else rest.len;
+                } else if (std.mem.startsWith(u8, rest, word)) word.len else 1;
+                const behind = std.mem.trimStart(u8, rest[length..], " \t");
+                if (length == word.len and rest[0] == '$' and std.mem.startsWith(u8, behind, "(")) {
+                    const order = std.fmt.parseFloat(f64, std.mem.trim(u8, std.mem.sliceTo(behind[1..], ')'), " \t")) catch -1;
+                    if (order < 0) try all.print(task.arena, "{s}{s}:{d}", .{ if (all.items.len > 0) ", " else "", std.fs.path.basename(file[1]), line });
+                }
+                line += std.mem.countScalar(u8, rest[0..length], '\n');
+                at += length;
+            }
+        }
+        return all.items;
     }
 
     /// What the arguments of a call are in the intermediate form `form`, whose list begins with the value named at `first`: `%7 = arg %6, 0` is the last

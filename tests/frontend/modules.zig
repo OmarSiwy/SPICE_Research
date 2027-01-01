@@ -265,6 +265,8 @@ test "what a device of a module would leave out or be told wrongly is refused by
         .{ "which", "", "I(p, n) <+ V(p, n) * (analysis(\"tran\") ? 1 : 2);", ".op", &.{ "this program refuses it", "analysis(\"tran\")" } },
         .{ "either", "", "I(p, n) <+ V(p, n) * (analysis(\"noise\", \"ac\") ? 1 : 2);", ".op", &.{ "this program refuses it", "analysis(\"ac\")" } },
         .{ "resets", "", "V(p, n) <+ idt(1.0, 0.25, V(p) > 2);", ".op", &.{ "this program refuses it", "idt(x, ic, reset)" } },
+        .{ "rejects", "", "// $discontinuity(-1)\n    $strobe(\"$discontinuity(-1)\"); $discontinuity(1);\n    if (V(p, n) > 2) $discontinuity ( -1 ); I(p, n) <+ V(p, n) / 1k;", ".op", &.{ "this program refuses it", "module rejects", "'$discontinuity(-1)'", "rejects.va:8)" } },
+        .{ "within", "analog function real half; input v; real v; begin if (v > 1) $discontinuity(1 - 2); half = v / 2; end endfunction", "I(p, n) <+ half(V(p, n)) / 1k;", ".op", &.{ "this program refuses it", "'$discontinuity(-1)'", "within.va:4)" } },
         .{ "broken", "", "I(p, n) <+ V(p, n) /;", ".op", &.{ "VerA refuses it", "broken.va:6:", "error[" } },
         .{ "clock", "", "V(p, n) <+ sin(6.283185307179586e6 * $abstime);", ".pss 1meg", &.{} },
         .{ "tied", "", "V(p, n) <+ 0;", ".op", &.{ "this program builds none", "module tied joins its nodes 1 and 2 by a wire" } },
@@ -354,6 +356,26 @@ test "a call of a task that nobody has defined does nothing and is said, and a f
     }
     const value = try bench.module("valued", "p, n", "", "I(p, n) <+ V(p, n) * $my_gain(1); $my_note(1);");
     try bench.refused(try arena.print("bench\n{s}v1 b 0 1\nn1 b 0 valued\n.op\n", .{value}), &.{ "VerA refuses it", "`$my_gain`" });
+}
+
+test "a discontinuity without a rejection is said and runs, and so does one in a limiter that the device has not" {
+    // Oracle: Ohm's law at 1 V. LRM 9.17.1: 0 and more are an order of the derivative that jumps. 9.17.3: a limiter that moves nothing rejects nothing.
+    var bench: Bench = try .init();
+    defer bench.deinit();
+    const arena = bench.arena.allocator();
+    const limiter = "analog function real half; input v, was; real v, was; begin half = v; if (v > was + 0.1) begin half = was + 0.1; $discontinuity(-1); end end endfunction";
+    for ([_]struct { []const u8, []const u8, []const u8, usize }{
+        .{ "jumps", "", "I(p, n) <+ V(p, n) / 1k; if (V(p, n) > 2) $discontinuity(0); $discontinuity;", 1 },
+        .{ "limits", limiter, "I(p, n) <+ $limit(V(p, n), half) / 1k;", 0 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = try answerWith(arena, &notes, try arena.print("bench\n{s}v1 a 0 2\nr1 a b 1k\nn1 b 0 {s}\n.op\n", .{ try bench.module(case[0], "p, n", case[1], case[2]), case[0] }));
+        try testing.expectApproxEqRel(1, try only(told.results[0], "v(b)"), 1e-9);
+        try testing.expectEqual(case[3], notes.rows.items.len);
+        if (case[3] > 0) try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "'$discontinuity' of module jumps makes no step smaller") != null);
+    }
 }
 
 test "a module that stops a run is named with its element" {
