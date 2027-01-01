@@ -1,6 +1,6 @@
 //! Suite: options and cards of ngspice and ESpice that ask for a thing in their own way, each against a closed form or the card it stands for: the order
-//! and the damping of a transient, `.matex`, an `.op` at times, a `.noise` over the `.ac`.
-//! Cites: ngspice 47 `nicomcof.c`, `dctran.c`; docs/DECISIONS.md SC26, NL45.
+//! and the damping of a transient, `.matex`, an `.op` at times, a `.noise` over the `.ac`, and poles and zeros of a current.
+//! Cites: ngspice 47 `nicomcof.c`, `dctran.c`; docs/DECISIONS.md SC26, NL45, PZ2.
 //!
 //! Contents:
 //! - `Window.prepare(window: Window, session: *run.Session) void`: pins a window of steps.
@@ -187,6 +187,62 @@ test "what such a card cannot be is refused with its reason" {
         defer notes.deinit();
         try testing.expectError(error.Refused, asks.answerWith(arena.allocator(), &notes, try arena.allocator().print("rc\nv1 a 0 1\nr1 a b 1k\nc1 b 0 1p\n{s}\n", .{case[0]})));
         errdefer std.debug.print("{s}\n", .{notes.rows.items[0].text});
+        try testing.expect(std.mem.find(u8, notes.rows.items[0].text, case[1]) != null);
+    }
+}
+
+test "poles and zeros of a current between two nodes, and the poles of a circuit without a source" {
+    // Oracle: by hand. An ampere into r1, c1 to r2: V2 / I = s c r1 r2 / (1 + s c (r1 + r2)). Into the same node behind a source of 0 V it goes to ground and moves nothing. Between the
+    // ends of c1 alone it sees r1 + r2 beside c1, so v(2) = -r2 / (1 + s c (r1 + r2)), no zero. A net -1 mS beside 1 uF grows by 1,000 a second. Of three sections, each a coil beside
+    // its resistor, the poles are -R / L, and the three zeros of the three coils are at 0.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const pass = "pass\nr1 1 0 1k\nr2 2 0 1k\nc1 1 2 1p\n";
+    const sections = "sections\niin 1 0 ac\nr1 1 0 1\nl1 1 0 0.05\ngm2 2 0 1 0 1\nr2 2 0 2\nl2 2 0 0.05\ngm3 3 0 2 0 1\nr3 3 0 4\nl3 3 0 0.05\n.pz 1 0 3 0 cur ";
+    for ([_]struct { []const u8, []const []const u8, []const f64 }{
+        .{ pass ++ ".pz 1 0 2 0 cur pz\n", &.{ "pole(1)", "zero(1)" }, &.{ -5e8, 0 } },
+        .{ pass ++ ".pz 0 1 2 0 cur pz\n", &.{ "pole(1)", "zero(1)" }, &.{ -5e8, 0 } },
+        .{ pass ++ ".pz 1 2 2 0 cur pz\n", &.{"pole(1)"}, &.{-5e8} },
+        .{ pass ++ ".pz 1 0 2 0 cur pol\n", &.{"pole(1)"}, &.{-5e8} },
+        .{ pass ++ ".pz 1 0 2 0 cur zer\n", &.{"zero(1)"}, &.{0} },
+        .{ pass ++ ".pz\n", &.{"pole(1)"}, &.{-5e8} },
+        .{ pass ++ "v1 1 0 0\n.pz 1 0 2 0 cur pz\n", &.{"pole(1)"}, &.{-1e9} },
+        .{ "falls\nr1 out 0 1k\ng1 out 0 out 0 -.002\nc1 out 0 1u\n.pz\n", &.{"pole(1)"}, &.{1e3} },
+        .{ sections ++ "pz\n", &.{ "pole(1)", "pole(2)", "pole(3)", "zero(1)", "zero(2)", "zero(3)" }, &.{ -80, -40, -20, 0, 0, 0 } },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        const result = (try asks.answer(arena.allocator(), case[0])).results[0];
+        errdefer for (result.varnames, 0..) |name, k| std.debug.print("{s} {e}\n", .{ name, result.data[2 * k] });
+        try testing.expectEqual(case[1].len, result.varnames.len);
+        var sorted: [6]f64 = undefined;
+        for (sorted[0..case[1].len], 0..) |*into, k| into.* = result.data[2 * k];
+        const poles = std.mem.findScalar(f64, case[2], 0) orelse case[2].len;
+        std.mem.sort(f64, sorted[0..poles], {}, std.sort.asc(f64));
+        for (case[1], result.varnames, case[2], sorted[0..case[1].len], 0..) |name, found, due, got, k| {
+            try testing.expectEqualStrings(name, found);
+            try testing.expectApproxEqAbs(due, got, 1e-9 * @abs(due));
+            try testing.expectEqual(0, result.data[2 * k + 1]);
+        }
+    }
+}
+
+test "the roots of one kind are those of both, and its input is a voltage or a current" {
+    // Oracle: the card that asks for both, to the bit; refused is what names neither.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const ladder = "t\nv1 a 0 1\nr1 a b 1k\nc1 b 0 1u\nc2 a b 3u\nr2 b c 2k\nc3 c 0 10p\nl1 c d 1m\nr4 d 0 50\n.pz a 0 d 0 vol {s}\n";
+    const both = (try asks.answer(arena.allocator(), try arena.allocator().print(ladder, .{"pz"}))).results[0];
+    const poles = (try asks.answer(arena.allocator(), try arena.allocator().print(ladder, .{"pol"}))).results[0];
+    const zeros = (try asks.answer(arena.allocator(), try arena.allocator().print(ladder, .{"zer"}))).results[0];
+    try testing.expectEqual(3, poles.varnames.len);
+    try testing.expectEqual(1, zeros.varnames.len);
+    try testing.expectEqualSlices(f64, both.data[0..6], poles.data);
+    try testing.expectEqualSlices(f64, both.data[6..], zeros.data);
+    for ([_][2][]const u8{ .{ "1 0 2 0 vel pz", "a voltage or a current" }, .{ "1 1 2 0 cur pz", "both nodes of this input are one" }, .{ "1 0 2 0 vol pz", "no voltage source stands between" } }) |case| {
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const text = try arena.allocator().print("pass\nr1 1 0 1k\nr2 2 0 1k\nc1 1 2 1p\n.pz {s}\n", .{case[0]});
+        try testing.expectError(error.Refused, asks.answerWith(arena.allocator(), &notes, text));
         try testing.expect(std.mem.find(u8, notes.rows.items[0].text, case[1]) != null);
     }
 }

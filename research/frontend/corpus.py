@@ -364,6 +364,7 @@ OURS = {"dc/diode_area_sidewall.sp": "IBV counts per area at level 1 too, by the
         **{f"noise/device_bsim4_noise_ad_velocity{deck}.sp": f"{VTL}; and {TOTAL}" for deck in ("", "_lc_explicit", "_lc_zero")},
         "noise/contributions.sp": "ngspice's totals at 2 points a decade, 4e-4 from what both programs give at 1,000, where ours are 2e-4 from it, the parts and the whole alike (docs/DECISIONS.md NL44)",
         "hspice/noise_ac_sweep.sp": "ngspice's totals at 2 points a decade, 2e-4 from ours; every spectrum is within its tolerance, and at 1,000 points both programs give 3.5534e-7 V, from which ours is 1.7e-4 and ngspice's 3.6e-4 (docs/DECISIONS.md NL44)",
+        "multi_analysis/device_vbic_ce_amp.sp": "the one column that is missing is a node inside the transistor by ngspice's name for it; the others are within a hundredth of their tolerance",
         "noise/behavioural_resistor_noiseless.sp": "ngspice's rule, that a resistor whose value names a voltage makes no noise; ours has a resistor's (docs/DECISIONS.md NL15)",
         "tran/behavioural_capacitor.sp": "ngspice divides a capacitor by formula by its temperature factor and multiplies a plain one; ours multiplies both (docs/DECISIONS.md NL19)",
         "tran/gear_maxord6_ngspice.sp": FIRST, "tran/trap_maxord1_ngspice.sp": FIRST,

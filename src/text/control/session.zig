@@ -10,6 +10,7 @@
 //! - `pub const Asker = struct`: turns analysis cards into rows and queries.
 //!     - `pub fn last(asker: *Asker) *Ask`, `pub fn query(asker: *Asker, comptime analysis: []const u8, row: usize) Allocator.Error!void`
 //!     - `pub fn sweepOf(asker: *Asker, control: Control, cursor: *Cursor)`, `pub fn source(asker: *Asker, cursor: *Cursor)`, `pub fn quantity(asker: *Asker, cursor: *Cursor)`
+//!     - `pub fn node(asker: *Asker, cursor: *Cursor)`, `pub fn nodeOrGround(asker: *Asker, cursor: *Cursor)`
 //! - `pub const Ask = struct`: a query's card.
 //! - `pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, machine: *const plan.machine.Machine, pass: Pass, shown_from: u32) Error!struct { run.Session, []const Ask, []const Nodeset }`
 //! - `pub fn asksAny(evaluator: *Evaluator) Error!void`
@@ -37,6 +38,7 @@ const search = @import("search.zig");
 const spectra = @import("spectra.zig");
 const moments = @import("moments.zig");
 const plots = @import("plots.zig");
+const poles = @import("poles.zig");
 const starts = @import("netlist").starts;
 const varied = @import("varied.zig");
 const Built = place.Built;
@@ -53,13 +55,13 @@ const Control = outlines.Control;
 
 /// A query's card, a row of `Outline.controls`; the first time a transient
 /// prints; how far a small signal is turned, in degrees; what the axis of a
-/// sweep is called; what the names of columns nobody asked for start with;
+/// sweep is called;
 /// whether every point of its result is one the circuit was solved at; and of
 /// a run that drives one port the circuit's ports, in the order of their runs;
 /// what the core's result becomes; whether its period was an unknown;
 /// whether a transient starts from given volts and not from rest;
 /// and which parts of a noise are given, null for all.
-pub const Ask = struct { control: u32, solves: bool, from: f64 = 0, phase: f64 = 0, scale: []const u8 = "", without: []const u8 = "", ports: []const ports_module.Port = &.{}, shape: periodic.Shape = .as_it_is, oscillates: bool = false, starts_given: bool = false, parts: ?naming.Asked = null };
+pub const Ask = struct { control: u32, solves: bool, from: f64 = 0, phase: f64 = 0, scale: []const u8 = "", ports: []const ports_module.Port = &.{}, shape: periodic.Shape = .as_it_is, oscillates: bool = false, starts_given: bool = false, parts: ?naming.Asked = null };
 
 /// Turns analysis cards into rows and queries.
 pub const Asker = struct {
@@ -168,10 +170,8 @@ pub const Asker = struct {
                 try asker.query("sens", asker.sens.items.len - 1);
             },
             .pz => {
-                const without = try asker.poles(control, cursor);
-                asker.pz.items[asker.pz.items.len - 1].nearest = try asker.nearestOf(cursor);
+                try asker.pz.append(arena, try poles.read(asker, control, cursor));
                 try asker.query("pz", asker.pz.items.len - 1);
-                asker.last().without = without;
             },
             .sp => {
                 const ports = try asker.portsOf(control);
@@ -213,54 +213,6 @@ pub const Asker = struct {
             return asker.refuse(.form, place_of, "a circuit with a port {d} has no port {d}", .{ port.number, due });
         }
         return ports;
-    }
-
-    /// `.pz in+ in- out 0 vol pol|zer|pz`; `.pz v(out) source`; or `.pz`
-    /// alone, the circuit's poles. What the names of the columns not asked
-    /// for start with, out.
-    fn poles(asker: *Asker, control: Control, cursor: *Cursor) Error![]const u8 {
-        const sources = asker.built.circuit.voltage_sources;
-        const unknownOf = core.circuit.Circuit.unknownOf;
-        var ahead = cursor.*;
-        if (if (ahead.item()) |item| item.key != 0 else true) {
-            if (sources.plus.len == 0) return asker.refuse(.unsupported, control.card, "the poles of a circuit without a source are not built", .{});
-            // No input and no output has a say in them: what the first source drives stands for both.
-            const driven = if (sources.plus[0] != core.circuit.ground) sources.plus[0] else sources.minus[0];
-            try asker.pz.append(asker.arena, .{ .source = .from(0), .output = unknownOf(driven) });
-            return "zero(";
-        }
-        _ = ahead.word();
-        if (ahead.take('(')) {
-            const output, const against = try asker.quantity(cursor);
-            try asker.pz.append(asker.arena, .{ .output = output, .against = against, .source = try asker.source(cursor) });
-            return "";
-        }
-        const ends = [2]core.circuit.NodeId{ try asker.nodeOrGround(cursor), try asker.nodeOrGround(cursor) };
-        const output = try asker.node(cursor);
-        const against = try asker.nodeOrGround(cursor);
-        if (against == output) return asker.refuse(.value, control.card, "both nodes of this output are one", .{});
-        if (cursor.name() != comptime names.of("vol")) return asker.refuse(.unsupported, control.card, "the input is a voltage: '.pz in 0 out 0 vol pz'", .{});
-        const row = for (asker.built.names.sources, 0..) |source_of, row| {
-            // Which way round moves no root.
-            if (!source_of.drives and (std.meta.eql(source_of.ends, ends) or std.meta.eql(source_of.ends, .{ ends[1], ends[0] }))) break row;
-        } else return asker.refuse(.unknown, control.card, "no voltage source stands between the input's nodes", .{});
-        for (asker.built.ports) |port| if (port.source == row) return asker.refuse(.unsupported, control.card, "the source between the input's nodes is a port and stands behind its {d} ohms, so its volts are not theirs: '.pz v(out) {s}' goes from the source itself", .{ port.ohms, asker.built.names.sources[row].name });
-        try asker.pz.append(asker.arena, .{ .source = .from(row), .output = unknownOf(output), .against = unknownOf(against) });
-        return switch (cursor.name()) {
-            names.of("pol") => "zero(",
-            names.of("zer") => "pole(",
-            names.of("pz") => "",
-            else => asker.refuse(.form, control.card, "what is asked for is 'pol', 'zer' or 'pz'", .{}),
-        };
-    }
-
-    /// `nearest=40` at a card's end: so many poles and so many zeros, the slowest; null for all of them.
-    fn nearestOf(asker: *Asker, cursor: *Cursor) Error!?u32 {
-        const item = cursor.item() orelse return null;
-        if (item.key != comptime names.of("nearest")) return asker.refuse(.form, item.place, "behind what a '.pz' asks for stands 'nearest=' and a number, or nothing", .{});
-        const count = try asker.evaluator.value(cursor);
-        if (!(count >= 1 and count <= 1e9 and count == @round(count))) return asker.refuse(.value, item.place, "'nearest' is a whole number from one on", .{});
-        return @intFromFloat(count);
     }
 
     /// `.tran step end [from [longest]] [uic]`.
@@ -455,7 +407,7 @@ pub const Asker = struct {
     }
 
     /// The node called next, or ground.
-    fn nodeOrGround(asker: *Asker, cursor: *Cursor) Error!core.circuit.NodeId {
+    pub fn nodeOrGround(asker: *Asker, cursor: *Cursor) Error!core.circuit.NodeId {
         const before = cursor.*;
         const name = cursor.name();
         if (names.isGround(name)) return core.circuit.ground;
@@ -464,7 +416,7 @@ pub const Asker = struct {
     }
 
     /// The node called next; ground is refused.
-    fn node(asker: *Asker, cursor: *Cursor) Error!core.circuit.NodeId {
+    pub fn node(asker: *Asker, cursor: *Cursor) Error!core.circuit.NodeId {
         const at = cursor.nextPlace();
         return asker.nodeCalled(cursor.word(), at);
     }

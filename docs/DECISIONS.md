@@ -7795,6 +7795,10 @@ The 600 networks: 600 right. Of 300 drawn linear decks scipy gives 24 zeros wher
 *Cost:* the elimination and the factor go four elements at a time now (`deflation.widths`, the same bits), which pays for the second one: a block of 100 unknowns with a slow root takes 0.92 of its instructions, one of ten 1.14, 15,000 more.
 *Not reached:* a root at the origin of more than some 80 unknowns in a row in one block, which is told as small as before, with PZ1's warning.
 
+**PZ2. An input is a source's row or a current at two nodes, and a card's poles need none.** (1 January 2027.) Poles are the roots of `det(G + sC)`, in which no input has a say, so `.pz` alone runs with neither input nor output, in a circuit without a source too. `.pz ... cur` (ngspice's) borders the zeros' pencil by -1 and 1 at the rows of its two
+nodes where `vol` has the source's row; a voltage source between them stays what it is at small signals, a short. `Params.wants` says which of the two pencils is made and solved: a `pol` card solved the zeros' as well and hid them, and the reader's way of hiding them (`Ask.without`) is gone. A `pol` whose zeros' search did not converge no longer ends as not
+complete. The reading of the card is in `poles.zig`. The closed forms hold to 1e-9 (`tests/frontend/cards.zig`), and where both kinds are asked every root has the bits it had.
+
 **PZ1. Every pole and zero is given, found by windows and counted by the determinant.** (29 December 2026; the owner: "fix .pz to find them all".)
 *The fault.* Past 200 unknowns a `.pz` gave the 40 roots nearest the origin (SS13), and only the plot's name said so; a circuit of 243 unknowns whose largest block has 57 was cut as well.
 *What finds them:* `sparse_eigen/window.zig` looks from a shift with 48 to 100 Arnoldi vectors and keeps the values nearest it that stand, with the disc they fill. Sixteen windows a round, whatever the workers, each on a core; the next go where a disc as large as its neighbours would just touch them. A shift on the real line is real arithmetic, one off it complex.

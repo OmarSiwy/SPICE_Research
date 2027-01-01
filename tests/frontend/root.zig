@@ -3183,9 +3183,9 @@ test "poles fifteen decades apart are all given, and the plot names one that rou
     try testing.expectEqual(2, told.results[0].varnames.len);
     for ([_]f64{ -1.00000002e11, -1e3 }, 0..) |pole, k| try testing.expectApproxEqRel(pole, told.results[0].data[2 * k], 1e-7);
     // The one of them nearest to zero, asked for in each of the three ways a `.pz` is written.
-    for ([_][]const u8{ "a 0 c 0 vol pol", "v(c) v1", "" }) |asked| {
-        const near = try answer(arena.allocator(), try arena.allocator().print("t\nv1 a 0 1\nr1 a b 1k\nc1 b 0 1u\nr2 b c 1k\nc2 c 0 10f\n.pz {s} nearest=1\n", .{asked}));
-        try testing.expectStringStartsWith(near.results[0].plotname, "Pole-Zero Analysis (the 1 poles and ");
+    for ([_][2][]const u8{ .{ "a 0 c 0 vol pol", "the 1 poles nearest 0 rad/s" }, .{ "v(c) v1", "the 1 poles and 0 zeros nearest" }, .{ "", "the 1 poles nearest" } }) |case| {
+        const near = try answer(arena.allocator(), try arena.allocator().print("t\nv1 a 0 1\nr1 a b 1k\nc1 b 0 1u\nr2 b c 1k\nc2 c 0 10f\n.pz {s} nearest=1\n", .{case[0]}));
+        try testing.expectStringStartsWith(near.results[0].plotname["Pole-Zero Analysis (".len..], case[1]);
         try testing.expectEqual(1, near.results[0].varnames.len);
         try testing.expectApproxEqRel(-1e3, near.results[0].data[0], 1e-7);
     }

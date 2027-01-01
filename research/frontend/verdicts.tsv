@@ -539,7 +539,7 @@ pass	multi_analysis/bench_pz_filt_bridge_t.sp
 refused	multi_analysis/bench_sens_diffpair.sp	Sensitivity Analysis: no column v(q1:ise)
 refused	multi_analysis/bsource_power_ngspice.sp	a power to what follows the circuit, of a base that may be negative, is not built
 pass	multi_analysis/device_jfet_vds_vgs.sp	
-refused	multi_analysis/device_vbic_ce_amp.sp	the input is a voltage: '.pz in 0 out 0 vol pz'
+wrong	multi_analysis/device_vbic_ce_amp.sp	AC Analysis: no column i(q1); kept: the one column that is missing is a node inside the transistor by ngspice's name for it; the others are within a hundredth of their tolerance
 refused	multi_analysis/ltra_rc_ac.sp	a line of 'r' and 'c' alone has no delay: a U with a .model of type urc is one
 pass	noise/balanced_temp_0.sp	
 pass	noise/balanced_temp_125.sp	
@@ -743,9 +743,9 @@ refused	pxf/divider.sp	'.pxf' is no card this reader knows
 refused	pxf/rc.sp	'.pxf' is no card this reader knows
 refused	pxf/two_poles.sp	'.pxf' is no card this reader knows
 pass	pz/bench_pz_filt_multistage.sp	
-refused	pz/bench_pz_pz2.sp	the input is a voltage: '.pz in 0 out 0 vol pz'
-refused	pz/bench_pz_pzt.sp	the input is a voltage: '.pz in 0 out 0 vol pz'
-refused	pz/bench_pz_simplepz.sp	the input is a voltage: '.pz in 0 out 0 vol pz'
+pass	pz/bench_pz_pz2.sp	
+pass	pz/bench_pz_pzt.sp	
+pass	pz/bench_pz_simplepz.sp	
 pass	pz/bench_pz_two_pole.sp	
 pass	pz/purely_resistive.sp	
 pass	pz/rc_highpass_zero.sp	
@@ -763,7 +763,7 @@ pass	pz/rlc_r_1000.sp
 pass	pz/rlc_r_63p2456.sp	
 pass	pz/two_equal_uncoupled.sp	
 pass	pz/unbuffered_ladder.sp	
-refused	pz/unstable_negative_conductance.sp	the poles of a circuit without a source are not built
+pass	pz/unstable_negative_conductance.sp	
 pass	pz/widely_separated_modes.sp	
 refused	qpss/idt_lowpass_two_tone.sp	'.hdl' is no card this reader knows
 refused	qpss/linear_two_tone_1_1.sp	'.qpss' is no card this reader knows

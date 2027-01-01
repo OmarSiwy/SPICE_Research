@@ -144,7 +144,7 @@ pub const Answers = struct {
             // The runs of one card's ports follow each other, and the last has them all behind it.
             if (ask.ports.len > 0 and query + 1 < job.asks.len and job.asks[query + 1].control == ask.control) continue;
             const is_noise = std.mem.eql(u8, result.plotname, noise_plot);
-            var named = try shown(arena, &job.built.names, if (is_noise) try plots.withShares(arena, result) else result, ask.without, ask.parts);
+            var named = try shown(arena, &job.built.names, if (is_noise) try plots.withShares(arena, result) else result, ask.parts);
             const sums = if (is_noise) sums: {
                 named, const sums = try plots.totals(arena, named);
                 break :sums sums;
