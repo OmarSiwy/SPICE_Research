@@ -306,6 +306,8 @@ pub const Cards = struct {
             if (version < 4.6 and std.mem.eql(u8, name, "bsim4va")) try cards.asBefore46(made);
             models.inUnits(name, version, made.parameters);
             if (std.mem.eql(u8, name, "bsim4va")) if (made.unlikeVersion(version)) |what| try evaluator.notes.once(&outline.files, .ignored, card, what);
+            // Its share of the channel's tunnelling is then below zero and huge where the gate is near the threshold (docs/DECISIONS.md M13, ST17).
+            if (std.mem.eql(u8, name, "bsim4va") and (made.worth("igcmod") orelse 0) != 0 and made.worth("pigcd") == null) try evaluator.notes.once(&outline.files, .unsettled, card, "a BSIM4 card whose gate leaks (igcmod) and that gives no 'pigcd' has it from a formula of BSIM4's that fails near the threshold: microamperes to amperes then run from gate to drain, in ngspice too, and a gate may stand at more than one voltage; published cards give 'pigcd=1'");
             if (released and std.mem.eql(u8, name, "bsim3")) made.parameters = try ofRelease(cards, evaluator, &outline.files, card, made.parameters, version);
         } else made.parameters = try passive.heard(evaluator, kind.letter, made.parameters, card);
         if (Reached.behind(evaluator)) |reached| if (made.kind != null) try reached.toModel(from, made, version);
