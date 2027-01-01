@@ -6675,14 +6675,15 @@ All but two of them go through the points once and forward. So the smallest desi
 
 | 1e7 points | File | Before | Now |
 |---|---|---|---|
-| every column | 560 MB | 2,522 MB | **60** |
-| `.meas` of one column beside it | 560 MB | 2,525 MB | 60 |
-| `.save` of one node | 160 MB | 853 MB | 56 |
+| every column | 560 MB | 2,522 MB | **61** |
+| `.meas` of one column beside it | 560 MB | 2,525 MB | 58 |
+| `.save` of one node | 160 MB | 853 MB | 57 |
 | `.save` of one and `.meas` of another | 160 MB | 1,265 MB | 59 |
-| from a fifth of the run on | 448 MB | 2,527 MB | 68 |
+| from a fifth of the run on | 448 MB | 2,527 MB | 71 |
 | `uic` | 560 MB | 2,528 MB | 60 |
+| eight runs of a `.step`, 2e6 points each, four at a time | 512 MB | 1,588 MB | 258 |
 
-*Time:* ten million points take 1.1% fewer instructions and 227 page faults for 580,509; a thousand points 1.0004 of the instructions. In the ledger no line is over 1.0030: `typed.rare` is there, a deck of 2 million instructions, and `filter_bank_1k.noise` at 1.0023, each for one instruction more a number that a csv gets. By the clock, in pairs beside other work (disturbed), a million points 0.93 to 0.96 with every column and 1.00 with one.
+*Time:* ten million points take 1.1% fewer instructions and 227 page faults for 580,509; a thousand points 1.0004 of the instructions. In the ledger the greatest rises are 1.0029, `typed.rare`, a deck of 2 million instructions, and 1.0021, `filter_bank_1k.noise`, each for one instruction more a number that a csv gets. By the clock, in pairs beside other work (disturbed), a million points 0.93 to 0.96 with every column and 1.00 with one.
 *Not taken:* a writer that is fed point by point. The header's number of points, the reader's names, the spectra, the measurements and the notes would each need a second way for points that come one at a time, beside the one for sweeps that are there at once; and a `.csv` of several runs its order. *Nor* blocks in memory that are never copied: the peak is then the file's size, and grows with it.
 *Who still holds every point in memory:* `.ac`, `.dc`, `.noise`, `.sp` and the periodic analyses, whose number the card says, so KM11 looks at it before; a transient that a `.trannoise` stands on; one of a folded circuit; one with a value inside a device among what is saved. The last three end by themselves where it runs out.
 *In parallel:* each run of a deck has a file of its own; one lock guards the list of them, taken once a megabyte read. *On a card* the points come home as before and go the same way.
