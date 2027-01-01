@@ -92,7 +92,8 @@ pub const Refusal = union(enum) {
     pub fn ofPath(gpa: Allocator, circuit: *const Circuit, path: Path) Allocator.Error!?Refusal {
         for (circuit.batches, 0..) |batch, index| {
             if (path.delays and device.kindOf(batch) == .line) return .{ .delay = .from(index) };
-            if (path.drops_positions and device.holdsPosition(batch)) return .{ .position = device.kindOf(batch) };
+            // A switch without a band remembers nothing: each evaluation takes where it stands from its own control. What has no path cannot follow it over its edge.
+            if (path.drops_positions and device.holdsPosition(batch) and (path.strays or device.isDigital(batch) or try device.hasHysteresis(gpa, batch))) return .{ .position = device.kindOf(batch) };
             if (path.sweeps and try device.hasHysteresis(gpa, batch)) return .{ .hysteresis = device.kindOf(batch) };
             if (path.strays and try device.chargeOfPath(gpa, batch)) return .{ .charge = device.modelOfKernel(device.kindOf(batch)) };
         }

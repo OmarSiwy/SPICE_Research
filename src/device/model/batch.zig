@@ -35,6 +35,7 @@
 //! - `pub fn chargeOfPath(gpa: Allocator, batch: Batch) Allocator.Error!bool`: whether the batch's card has one.
 //! - `pub fn hasHysteresis(batch: Batch) bool`: whether it is of switches that remember.
 //! - `pub fn holdsPosition(batch: Batch) bool`: whether it is of digital primitives or switches.
+//! - `pub fn isDigital(batch: Batch) bool`: whether it is of the first.
 //! - `pub fn leastEmission(batch: Batch) f64`: how many times kT/q its sharpest junction comes back by an iteration, 1 at the most.
 //! - `pub fn modelOf(comptime kind: HandWritten, batch: Batch) Device(kind).Model`: its card, typed.
 //! - `pub fn mergesOf(kind: Kind, model_card: []const f64, buffer: []u8) Merges`: the unknowns a card merges or grounds.
@@ -338,10 +339,15 @@ pub fn hasHysteresis(gpa: Allocator, batch: Batch) Allocator.Error!bool {
 }
 
 /// Whether `batch` is of a model whose position moves along a run: the
-/// digital primitives, hand-written with a `State`, and switches.
+/// digital primitives and switches.
 pub fn holdsPosition(batch: Batch) bool {
+    return models.propertiesOf(kindOf(batch)).remembers == .position or isDigital(batch);
+}
+
+/// Whether `batch` is of a digital primitive, hand-written with a `State`.
+pub fn isDigital(batch: Batch) bool {
     const kind = kindOf(batch);
-    return models.propertiesOf(kind).remembers == .position or models.handWrittenOf(kind) != null and models.layoutOf(kind).state_count > 0;
+    return models.handWrittenOf(kind) != null and models.layoutOf(kind).state_count > 0;
 }
 
 /// The least of 1 and the emission coefficients on the cards of `batch` (`Properties.emits_by`). Scalar: once a run, for a handful of cards.

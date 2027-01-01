@@ -151,7 +151,7 @@ test "a period has a source as it is once its delay is over" {
     try expectNear(.init(-1, 0), try at(table, "v(c)", 1), 1e-12);
     try expectNear(.init(0.5, 0), try at(table, "v(d)", 0), 2e-3);
     const wave = (try answer(arena.allocator(), deck ++ ".pss 1k 100\n")).results[0];
-    for ([_]usize{ 0, 10, 40, 60, 100 }, [_]f64{ 1, 1, 0, 0, 1 }) |point, high| try expectNear(.init(high, 0), try at(wave, "v(b)", point), 1e-9);
+    for ([_]f64{ 0, 0.1, 0.4, 0.6, 1 }, [_]f64{ 1, 1, 0, 0, 1 }) |share, high| try testing.expectApproxEqAbs(high, try asks.valueAt(wave, "v(b)", share * 1e-3), 1e-9);
 }
 
 test "the harmonics of a clipper are those of the transient it settles to" {
@@ -772,7 +772,7 @@ test "a balance that goes round has its period by letting the sources in by part
         errdefer std.debug.print("{s}", .{deck});
         const length = (try answer(arena.allocator(), try arena.allocator().print("{s}.pss {s} 1024\n", .{ deck, tone }))).results[0];
         const balance = (try answer(arena.allocator(), try arena.allocator().print("{s}.hb {s} 16\n", .{ deck, tone }))).results[0];
-        const want = try meanAndFirst(length, node, 0, (try at(length, "time", 1024)).re);
+        const want = try meanAndFirst(length, node, 0, (try at(length, "time", length.npoints - 1)).re);
         try expectNear(.init(want[0], 0), try at(balance, node, 0), tolerance);
         try expectNear(.init(want[1], -want[2]), try at(balance, node, 1), tolerance);
     }
