@@ -16,7 +16,7 @@
 //!     - `pub fn of(template: *const Template, letter: u8) *const Rows`
 //!     - `pub fn fixedOf(template: *const Template, outline: *const Outline, name: Key) ?u32`
 //!     - `pub fn spelling(template: *const Template, files: *const Files, node: u32) []const u8`
-//! - `pub fn references(letter: u8) u32`: the nodes a card of that letter names.
+//! - `pub fn references(outline: *const Outline, letter: u8) u32`: the nodes a card of that letter names.
 //! - `pub fn isForm(name: Key) bool`: whether it opens a controlled source's other forms.
 //! - `pub fn isLinear(letter: u8, name: Key) bool`: whether it is the word that says a controlled source is a linear one.
 //! - `pub fn read(arena: Allocator, scratch: Allocator, outline: *const Outline, pool: *exec.Pool, notes: *Notes, scope: u32, apart: bool) Notes.Error!Template`
@@ -137,7 +137,7 @@ const Reader = struct {
         const words = reader.outline.files.pieces.items[row.piece].words;
         var tally: Tally = .{};
         for (words.letters[row.first..row.last]) |letter| tally.cards[@min(letter -% 'a', 26)] += 1;
-        for (tally.cards[0..26], 'a'..) |cards, letter| tally.nodes += cards * references(@intCast(letter));
+        for (tally.cards[0..26], 'a'..) |cards, letter| tally.nodes += cards * references(reader.outline, @intCast(letter));
         if (tally.cards['x' - 'a'] != 0) {
             const text = reader.outline.files.rows.items[reader.outline.files.pieces.items[row.piece].file].text;
             for (row.first..row.last) |card| {
@@ -168,7 +168,7 @@ const Reader = struct {
             rows.place[own] = place;
             reader.marks[letter - 'a'][own] = names.mark(names.key(text, words.starts[first], words.ends[first]));
             rows.node[own] = next.nodes;
-            const nodes = if (letter == 'x') calledNodes(text, words, first, stop) else references(letter);
+            const nodes = if (letter == 'x') calledNodes(text, words, first, stop) else references(reader.outline, letter);
             var given = nodes;
             if (letter == 'q' and (first + 5 >= stop or reader.isModel(names.key(text, words.starts[first + 4], words.ends[first + 4])))) given = 3;
             // Three nodes and a model, then nothing, a `key=` or `off`.
@@ -266,14 +266,14 @@ const Reader = struct {
 };
 
 /// The nodes a card of `letter` names, where the letter fixes them: for Q
-/// the substrate counted; none for X and for a letter that names no element.
-pub fn references(letter: u8) u32 {
+/// the substrate counted, and as many for each N as the widest module of
+/// `outline` has; none for X and for a letter that names no element.
+pub fn references(outline: *const Outline, letter: u8) u32 {
     return switch (letter) {
         'r', 'c', 'l', 'v', 'i', 'd', 'b', 'f', 'h', 'w' => 2,
         'j', 'z', 'u' => 3,
         'm', 'q', 'e', 'g', 's', 't', 'o', 'y' => 4,
-        // As many as its model has, which is no more.
-        'n' => 5,
+        'n' => outline.widest,
         else => 0,
     };
 }

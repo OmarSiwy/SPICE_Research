@@ -166,6 +166,7 @@ pub const Topology = struct {
     /// What keeps `circuit`, as the session split it, off a card (`window.card.barOf`); null for nothing. `steps`: whether what is asked is a transient as a card walks it.
     pub fn cardBar(topology: *const Topology, circuit: *const core.circuit.Circuit, steps: bool) ?window.card.Bar {
         if (!steps) return .transient;
+        for (circuit.batches) |batch| if (device.isBrought(device.kindOf(batch))) return .{ .module = device.kindOf(batch) };
         if (topology.system.delays.len > 0) return .{ .state = .line };
         const held = if (topology.held) |*made| made else return if (topology.held_refused != null) .current else .matrix;
         const reduced = if (topology.system.reduced) |*split| split else return .matrix;

@@ -40,9 +40,11 @@ const formulas = @import("reader").formula;
 const ladder = @import("ladder.zig");
 const line = @import("line.zig");
 const models = @import("models.zig");
+const modules = @import("modules.zig");
 const names = @import("reader").names;
 const outlines = @import("reader").outline;
 const passes = @import("reader").passes;
+const settings_module = @import("settings.zig");
 const source = @import("source.zig");
 const starts_module = @import("starts.zig");
 const templates = @import("reader").template;
@@ -61,41 +63,11 @@ const Reached = @import("reached.zig").Reached;
 const Template = templates.Template;
 const Error = Notes.Error;
 
-/// The temperature nothing is below, in degrees Celsius: what kelvins count from.
-pub const absolute_zero = -273.15;
+/// The temperature nothing is below, in degrees Celsius.
+pub const absolute_zero = settings_module.absolute_zero;
 
-/// What options say of values: the scale of a transistor's sizes, whether a
-/// bin is chosen by the width of one finger, the two temperatures in degrees
-/// Celsius, and what a source's defaults rest on.
-pub const Settings = struct {
-    scale: f64 = 1,
-    /// Whether the width of a finger chooses a transistor's bin, or, where nobody says, the whole width.
-    by_finger: ?bool = null,
-    temperature: f64 = 27,
-    nominal: f64 = 27,
-    /// The least conductance of a junction, in siemens.
-    gmin: f64 = 1e-12,
-    /// The relative tolerance, which a diode's breakdown voltage is solved to.
-    reltol: f64 = 1e-3,
-    /// Siemens and farads from every node of the deck to ground.
-    shunt: f64 = 0,
-    shunt_farads: f64 = 0,
-    clock: ?source.Clock = null,
-    /// Whether an analysis asks for the circuit at rest beside its transient.
-    rests: bool = true,
-    /// Whether an analysis moves charges: a transient, a small signal, a noise, poles.
-    moves: bool = false,
-    /// Whether an analysis is a noise.
-    noise: bool = false,
-    /// Whether an analysis is a sensitivity.
-    sensitivity: bool = false,
-    /// Whether the elements need their names: for a sensitivity, a noise, or a `.save` of what is inside one.
-    names: bool = false,
-    /// What this pass puts in another value's place.
-    overrides: []const passes.Override = &.{},
-    /// Whether the transient starts from initial conditions (`uic`), which an element's `ic` is one of.
-    starts: bool = false,
-};
+/// What options say of values.
+pub const Settings = settings_module.Settings;
 
 /// A card and how many devices stand side by side in each of its elements;
 /// for F, H and W the row, in the same body, of the voltage source whose current they follow;
@@ -114,9 +86,10 @@ pub const Placed = struct {
     controls: []const u32 = &.{},
 };
 
-/// A node of the reader's own that formulas follow. Its volts are the amperes of row `row` of the elements of `letter`, `placed` an H of
-/// gain 1; or with no letter what a part of a formula comes to, for which the card of the whole had no room.
-pub const Inner = struct { letter: u8 = 0, row: u32 = 0, placed: Placed, place: Place };
+/// A node that formulas follow and no element of the body is at, for the most part the reader's own. Its volts are the amperes of row `row` of
+/// the elements of `letter`, `placed` an H of gain 1; or with no letter what a part of a formula comes to, for which the card of the whole had
+/// no room. `inside`: what stands inside a call, by its path from here: the element whose current it is, or with no letter the node itself.
+pub const Inner = struct { letter: u8 = 0, row: u32 = 0, inside: Key = 0, placed: Placed = .{ .card = outlines.none, .parallel = 1 }, place: Place };
 
 /// Row `row` of a body's capacitors (`c`) or coils (`l`) starts at `value`, volts or amperes: its `ic`.
 pub const Start = struct { letter: u8, row: u32, value: f64 };
@@ -358,7 +331,8 @@ pub const Elaborator = struct {
         const made = try elaborator.arena.alloc(Placed, rows.first.len);
         for (made, rows.first) |*into, row| {
             const place = rows.place[row];
-            const before = elaborator.evaluator.drawFor(.element, names.of(elaborator.outline.files.wordAt(place)));
+            // A deck that draws nothing does not read the name for it.
+            const before = if (elaborator.evaluator.dice == null) null else elaborator.evaluator.drawFor(.element, names.of(elaborator.outline.files.wordAt(place)));
             defer elaborator.evaluator.giveBack(before);
             const read = if (std.mem.findScalar(u8, "begfh", letter) != null) behaviour.elementAt(elaborator, template, letter, place, parallel) else elaborator.deviceAt(template, letter, place, parallel, bound);
             into.* = try unlessRefused(read, .{ .card = 0, .parallel = 1 });
@@ -369,6 +343,7 @@ pub const Elaborator = struct {
     /// `model [area] [on|off] [key=value ...]` after the nodes of the element at `place`.
     fn deviceAt(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, parallel: f64, bound: *bool) Error!Placed {
         const evaluator = &elaborator.evaluator;
+        if (letter == 'n') if (try modules.elementAt(elaborator, place, parallel, bound)) |placed| return placed;
         var cursor = elaborator.outline.files.at(place);
         _ = cursor.name();
         for (0..2) |_| _ = cursor.nodeName();
@@ -376,7 +351,7 @@ pub const Elaborator = struct {
         // A bipolar transistor may leave its substrate out, and a power transistor has none.
         const before = cursor;
         const fourth = cursor.nodeName();
-        var nodes = templates.references(letter);
+        var nodes = templates.references(elaborator.outline, letter);
         const short = switch (letter) {
             'q' => evaluator.knowsModel(fourth),
             'm' => short: {
@@ -397,7 +372,7 @@ pub const Elaborator = struct {
             cursor = elaborator.outline.files.behind(place, 1);
             var ahead = cursor;
             // Four where none of them is a model, so that the fifth is named as one that is not there.
-            nodes = for (0..templates.references(letter) + 1) |count| {
+            nodes = for (0..templates.references(elaborator.outline, letter) + 1) |count| {
                 if (evaluator.knowsModel(ahead.nodeName())) break @intCast(count);
             } else 4;
             for (0..nodes) |_| _ = cursor.nodeName();
@@ -494,22 +469,13 @@ pub const Elaborator = struct {
         if (unnamed) |at| if (std.mem.eql(u8, @tagName(kind), "mes")) try evaluator.notes.once(&elaborator.outline.files, .ignored, at, "ngspice 47 forgets the area of a MESFET of level 1 that is written without its name: with 'area=' both have it");
         for (geometry.items) |*given| given.name = models.synonymOf(@tagName(kind), given.name) orelse given.name;
         const settings = &elaborator.settings;
-        // The engine's defaults are left unsaid, so that most cards have a value less to compare.
         const degrees = own orelse settings.temperature + warmer;
         if (!(degrees > absolute_zero)) return elaborator.refuse(.value, place, "a temperature of {d} degrees Celsius", .{degrees});
         // Inside the narrowest of these bounds no transistor pays for the look.
         if (degrees < -100 or degrees > 326.85) for (models.bounded) |row| if (std.mem.eql(u8, row.model, @tagName(kind)) and (degrees < row.least or degrees > row.most)) {
             try evaluator.notes.warn(&elaborator.outline.files, .ignored, model.place, "this model holds its temperature between {d} and {d} degrees Celsius: colder or hotter, as here, it answers as at that end", .{ row.least, row.most });
         };
-        const surroundings = [_]struct { []const u8, f64, f64 }{
-            .{ "$temperature", degrees - absolute_zero, 27 - absolute_zero },
-            .{ "$tnom", settings.nominal, 27 },
-            .{ "$gmin", settings.gmin, 1e-12 },
-            .{ "$reltol", settings.reltol, 1e-3 },
-        };
-        for (surroundings) |value| {
-            if (value[1] != value[2]) try geometry.append(elaborator.arena, .{ .name = value[0], .value = value[1] });
-        }
+        try settings.tell(elaborator.arena, &geometry, degrees);
         const layout = device.layoutOf(kind);
         const is_resistor = std.mem.eql(u8, @tagName(kind), "r2_cmc"); // by its own text without a charge
         if (settings.moves and layout.site_count == 0 and !switched and !is_resistor) return elaborator.refuse(.unsupported, named, "{t} has no charges here, so it runs in .op, .dc, .tf and .sens only", .{kind});

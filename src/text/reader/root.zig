@@ -11,6 +11,7 @@
 //! - `pub const outline`, `pub const walk`, `pub const template`: the structure, the walk that finds it, a body's elements.
 //! - `pub const builtin`, `pub const dice`, `pub const range`, `pub const expression`: ngspice's functions, drawn numbers, the range of a search, the evaluator.
 //! - `pub const formula`, `pub const polynomial`: an expression that follows the circuit, written down.
+//! - `pub const measured`: an expression that computes with results, written down.
 //! - `pub const noted`: the values that a draw or a step reaches.
 //! - `pub const passes`: how often a deck runs, and with what changed.
 
@@ -44,6 +45,8 @@ pub const expression = @import("expression.zig");
 pub const formula = @import("formula.zig");
 /// The polynomial of a POLY.
 pub const polynomial = @import("polynomial.zig");
+/// What an expression over results computes.
+pub const measured = @import("measured.zig");
 /// The values that a draw or a step reaches.
 pub const noted = @import("noted.zig");
 /// How often a deck runs, and with what changed.
@@ -61,4 +64,5 @@ test {
     _ = walk;
     _ = template;
     _ = builtin;
+    _ = @import("brought.zig");
 }

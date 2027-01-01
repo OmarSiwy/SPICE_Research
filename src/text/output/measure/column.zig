@@ -124,7 +124,7 @@ const Sample = struct {
                 break :blk part.of(re, s.value(one, 1) - s.value(other, 1));
             },
             .measure => nan,
-            .neg, .add, .sub, .mul, .div, .pow => unreachable,
+            .add, .sub, .mul, .div, .call => unreachable,
         };
     }
 
@@ -160,38 +160,47 @@ pub fn columnIndex(names: []const []const u8, name: []const u8) ?usize {
 
 /// Folds measure postfix; `leaves.leaf(op, v)` values each `num`, `measure`
 /// and `vector` op, `v` counting the vector ops before it. Returns NaN on a
-/// stack overflow or underflow, or a malformed tail.
+/// stack overflow or underflow, or a malformed tail. The four operations stand
+/// here and are no calls, each a branch of its own, for a wave has a million samples.
 // comptime interface: the leaves vary (a PARAM card's earlier results, a
-// `par()` sample's columns); two cases, and a runtime pointer per op would
+// `par()` sample's columns); two cases, and a runtime pointer per leaf would
 // cost a call per sample.
 pub fn fold(ops: []const core.MeasureOp, leaves: anytype) f64 {
-    var stack: [32]f64 = undefined;
+    var stack: [core.measure_stack]f64 = undefined;
     var n: usize = 0;
     var vectors: usize = 0;
     for (ops) |op| switch (op) {
-        .num, .measure, .vector => {
+        .num => |x| {
+            if (n == stack.len) return nan;
+            stack[n] = x;
+            n += 1;
+        },
+        .measure, .vector => {
             if (n == stack.len) return nan;
             stack[n] = leaves.leaf(op, vectors);
             vectors += @intFromBool(op == .vector);
             n += 1;
         },
-        .neg => {
-            if (n == 0) return nan;
-            stack[n - 1] = -stack[n - 1];
-        },
-        .add, .sub, .mul, .div, .pow => {
+        inline .add, .sub, .mul, .div => |_, kind| {
             if (n < 2) return nan;
             n -= 1;
             const b = stack[n];
             const x = &stack[n - 1];
-            x.* = switch (op) {
+            x.* = switch (kind) {
                 .add => x.* + b,
                 .sub => x.* - b,
                 .mul => x.* * b,
                 .div => x.* / b,
-                .pow => std.math.pow(f64, x.*, b),
-                .num, .measure, .vector, .neg => unreachable,
+                else => comptime unreachable,
             };
+        },
+        .call => |call| {
+            @branchHint(.unlikely);
+            assert(call.takes > 0);
+            if (n < call.takes) return nan;
+            n -= call.takes;
+            stack[n] = call.of(stack[n..][0..call.takes]);
+            n += 1;
         },
     };
     assert(n <= stack.len);
