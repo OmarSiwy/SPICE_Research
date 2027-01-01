@@ -57,6 +57,7 @@ The core names no model (`tools/check_style.py` refuses one in a string). It ask
 | `remembers`, `remembers_by` | a model with a state is refused by the analyses that walk no path | a periodic analysis against a settled transient (M20) |
 | `bounded_by` | each of its nodes bounds the step, as ngspice does through OSDI | ngspice's own `*trunc.c`, if it holds the model itself (SC1) |
 | `stores` | where its limiter moved it, its charges stay at that point in a step solved alone | whether its card has a transit time: a diode's `tt`, a bipolar's `tf`; without it a run stops that ends with a picofarad beside the junction, and may start with the charge of 1e24 A (T20, T21) |
+| `emits_by` | a junction sharper than kT/q may be passed on its way at volts where Newton's test allows more than it comes back in an iteration, complete and wrong | the emission coefficients on its card, those of its leaks and its breakdown too (T27) |
 
 ## What must not change
 

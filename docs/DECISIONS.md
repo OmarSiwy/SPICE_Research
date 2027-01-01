@@ -1865,7 +1865,7 @@ In a loose lane a linear element counts by the volts across it, where that is le
 
 *On 475 circuits as a user types them* (1,136 runs, the set of the first search): 19 runs of 9 circuits that stopped end now, none that ended stops; 107 more moved, op-amps of +-15 V among them, whose inner gain stands at thousands of volts, and of 18 whose period a careful run gives 10 are nearer and 8 farther, by 0.6% at the most.
 *What it costs beside such volts:* 3 to 4% where nothing was wrong (the switching circuits of `research/events` at 50 and 200 V), 3.4% on the converters together, and the iterations that were missing where something was: a boost at 50 and 200 V takes 1.2 and 1.5 times, and its output is 5 and 40 times nearer.
-*Known and open.* The gate knows one slope, kT/q. A diode with a smaller emission coefficient comes back by less and is let pass at lower volts: with `n=0.1`, as ideal diodes are written, the ring behind 5 uH goes to -95 V for -18 beside 3.3 V, complete (ngspice -16; with `n=0.03` -105). The gate would have to be 26 mV times the smallest `n` of the circuit's cards, and bytes under 26 V would move.
+*Known and open then, closed by T27.* The gate knows one slope, kT/q. A diode with a smaller emission coefficient comes back by less and is let pass at lower volts: with `n=0.1`, as ideal diodes are written, the ring behind 5 uH goes to -95 V for -18 beside 3.3 V, complete (ngspice -16; with `n=0.03` -105). The gate would have to be 26 mV times the smallest `n` of the circuit's cards, and bytes under 26 V would move.
 
 **T24. A formula's nodes get the trace too, but where it does not go there by its slope.** (31 December 2026; the lines were set before the code.)
 *What went wrong* (found by `in-time`). T19 left out every node that a formula reads, for the root at 0 V. An oscillator whose active part is a `B`, an `E` or a `G` has no other nodes: three inverters `v=2.5-2.5*tanh(4*(v(i)-2.5))`, each behind 1 kohm and 1 nF, stood at 2.5 V for the whole run, called complete, for 1.03 to 3.97 V. Of 64 drawn rings and tanks 6 started, and 47 in ngspice 47.
@@ -1928,6 +1928,24 @@ It is sent at order 2 besides, whose slope at the start is the old one and halve
 *Tried and not taken:* sent again to the level itself and not to half of the way, as in SC18's second half: 5 of the 300 stay wrong for 1 and one of those that are right is lost, for the cubic comes near from one side only. To stop at a thousandth of a step and not at a hundredth: as good on these, but 1.8% dearer on four hundred switches for 0.5%, and 26% for 3% on a chain with 1 fF at each control. The step that is sent at the order of the one it replaces: 5 times nearer on that chain, no better on the 300, and one converter of 100 further.
 *Open:* a step behind a corner is judged by the long step before it, so the fall itself may be a few per cent wrong where it takes a hundredth of a step. A period shows it only where a second node follows late and the capacitor is long empty when the switch hears of it: 8 of 100 such are 1 to 4% off, for 23 before.
 *Held by* `tests/frontend/switches.zig`, three on-resistances by their closed form, in the loop and with a window asked for, and by a test of `integrate/clock.zig`.
+
+**T27. The volts beside which a step is asked for its balance go down with the sharpest junction's emission coefficient.** (1 January 2027; it closes T23's "Known and open".)
+*What went wrong.* T23's gate knew one slope, 26 mV an iteration. A diode written as nearly ideal, `n=0.1`, comes back by a tenth of that, and Newton's test lets it pass on its way beside 2.6 V: the ring behind 5 uH and such a diode into 3.3 V went to -61.5 V for -17.6, complete; with `n=0.001` to -185. Five of 31 diode cards in makers' files have an `n` under 0.9.
+*The rule.* The gate is 26 mV times the least emission coefficient of any card of the circuit, 1 at the most, less `vntol`, over `reltol`. Which parameters those are stands with the model's other promises (`Properties.emits_by`), for the core names no model's parameters; a model that names none has 1. Read once where the circuit is laid out (`Layout.emission`), so a step pays nothing and a circuit without such a card keeps its bytes.
+One number for the loop, a window and a card.
+
+| `n` | before | now | window | ngspice 47 | careful | the same as a gyrator beside a transistor: loop, card |
+|---|---|---|---|---|---|---|
+| 0.4 | -16.84 | -16.84 | -16.54 | -16.76 | -18.10 | -16.78, -16.55 |
+| 0.1 | -61.47 | -16.26 | -16.26 | -16.30 | -17.63 | -16.24, -16.28 |
+| 0.03 | -152.29 | -15.68 | -15.98 | -104.46 | -17.53 | -15.92, -15.22 |
+| 0.01 | -116.77 | -16.39 | -16.40 | -16.41 | -17.50 | -16.08, -16.41 |
+| 0.001 | -184.61 | -16.28 | -16.28 | -16.28 | -17.49 | -15.73, -15.11 |
+
+What is left to the careful run is the step's own error (`trtol`). The last column has no oracle but the careful run: a card takes no current among the unknowns, so the coil is two controlled sources there.
+*Where it sat:* in the simulator. The diode alone at a source's volts, -62 to 0.1 V, has ngspice's current with the same card, and the same model ends right at `reltol=1e-6`.
+*Not taken:* MOS transistors' body junctions (`njs`, `njd`), which a large circuit has a card each of and nobody lets conduct beside such volts; the balance for every step from 0 V on, which T23 measured.
+*Held by* `tests/frontend/hard_steps.zig` (the ring, -33.9 V without it) and `tests/card_window.zig` (a clamp at 5 V with `n=0.05`, which a card had 3.9 mV off its law, and 0.07 now).
 
 **C19. The level of an island is its charge, found without time; and what nobody feels does not move the rest.** (26 December 2026.)
 *What went wrong* (found by `rivals`). C13 took for rest the first point of its settling that balances and stands still. Its first steps are 10 ns, and in those a slow node has not moved either: 4 V through 10 megohm onto 1 uF, with 1 ohm in series, stood at 4.3e-7 V as soon as some other node of the circuit hung on capacitors alone, exit 0 and no word.

@@ -154,3 +154,20 @@ test "each lane has the bytes of its run alone, whatever steps the others leave"
         "vin in 0 pwl(0 -3 1.5u 3 3u -3)\nb1 out 0 v=5*tanh(100*(v(p)-v(in)))\nra out p 10k\nrb p 0 10k\n.model sm sw ron=0.1 roff=1meg vt=2.5 vh=0\n.model dm d is=1e-13 tt=40n\n.tran 50n 3u uic\n", Lanes{ .apart = &apart });
     try testing.expectEqual(0, try apart);
 }
+
+test "a junction with a small emission coefficient is not let pass on its way at a few volts" {
+    // Oracle: this program and ngspice 47 at reltol=1e-6 and a hundredth of the step, -17.63 V at the ring's least. The junction comes back by 2.6 mV an iteration where Newton's test allows
+    // the 3.3 V beside it that much and more: the ring went to -33.9 V, and over a coil driven for a microsecond to -61.5, complete. A card, which takes no coil, is asked in `tests/card_window.zig`.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_]asks.Way{ .loop, .window }) |way| {
+        errdefer std.debug.print("{t}\n", .{way});
+        const told = try asks.answerThis(arena.allocator(), way, &.{"sharp\nvs s 0 pulse(-4.851 4.62 20n 10n 10n 0.1u 9u)\nvout out 0 3.3\nl1 s y 5u\nd1 y out d\n.model d d is=4e-12 rs=7m cjo=112p n=0.1\n.tran 20n 0.4u\n"});
+        try testing.expectEqual(.complete, told.statuses[0]);
+        const wave = told.results[0];
+        const column = try asks.columnOf(wave, "v(y)");
+        var least: f64 = 0;
+        for (0..wave.npoints) |point| least = @min(least, wave.data[point * wave.varnames.len + column]);
+        try testing.expect(least > -18.6 and least < -15);
+    }
+}
