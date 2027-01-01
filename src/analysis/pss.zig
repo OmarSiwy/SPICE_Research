@@ -149,6 +149,12 @@ const halvings_max = 12;
 const steps_coarse = 64;
 const trtol_chosen = 1;
 
+/// The periods that a circuit runs by itself before its start is looked for, in all: first none; the rounds that are given to each but the last, for a search that
+/// goes astray does so for as many as it gets; and how much longer than `trtol` lets them the steps are on the way.
+const behind = [_]u16{ 0, 10, 30 };
+const rounds_first = 12;
+const trtol_way = 8;
+
 /// How near a period's end comes to its start, in SPICE's tolerances, for the next move to be the last; and how near for none to be left to make: rounding.
 const closing = 10;
 const closed = 1e-10;
@@ -322,7 +328,7 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
         const row = table[lanes.parameterRow(lane)];
         if (row.oscillator) |phase| starts[laneIndex(phase.entry.index(), lane, count)] = phase.level;
     }
-    try search(T, gpa, context, lanes, table, outcome, &flow, starts, periods, patient);
+    try search(T, gpa, context, lanes, table, outcome, &flow, starts, periods, patient, context.accuracy.itl1);
     try give(T, gpa, context, lanes, table, outcome, &flow, periods);
     if (serves.len > 0) try stepped.serve(gpa, context, &flow, serves);
     if (outcome.strayed.len == 0) return;
@@ -334,8 +340,8 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
 }
 
 /// Newton's rounds on the steps of `flow`: from `starts`, a plane of the batch's lanes, and `periods`, which become what was found, every active lane's
-/// update by products with the last period's map, until every lane is settled or failed or `itl1` periods have run.
-fn search(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome, flow: *periodic.Flow(T), starts: []f64, periods: []f64, patient: bool) Allocator.Error!void {
+/// update by products with the last period's map, until every lane is settled or failed or `rounds_max` periods have run.
+fn search(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome, flow: *periodic.Flow(T), starts: []f64, periods: []f64, patient: bool, rounds_max: u16) Allocator.Error!void {
     const site = context.site;
     const count = lanes.count();
     const n: usize = context.system.unknown_count;
@@ -364,7 +370,7 @@ fn search(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
 
     var active = count;
-    for (0..context.accuracy.itl1) |iteration| {
+    for (0..rounds_max) |iteration| {
         if (active == 0) break;
         try flow.period(gpa, context, starts, periods);
         // A lane that is done, or whose period failed, has nothing to solve.
@@ -425,7 +431,7 @@ fn search(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry
     const published = probe.begin(site.io, site.ledger);
     for (lanes.rows, 0..) |session_row, lane| {
         const row_index = session_row.index();
-        const runs: u32 = if (settled[lane] == 0 or settled[lane] == std.math.maxInt(u16)) context.accuracy.itl1 else settled[lane];
+        const runs: u32 = if (settled[lane] == 0 or settled[lane] == std.math.maxInt(u16)) rounds_max else settled[lane];
         outcome.converged[row_index] = settled[lane] != 0 and settled[lane] != std.math.maxInt(u16);
         outcome.iterations[row_index] = @intCast(@min(runs, std.math.maxInt(u16)));
         outcome.steps[row_index] = .{ .accepted = runs * steps, .iterations = @intFromFloat(totals[lane]), .factors = @intFromFloat(totals[lane]), .restamps = runs };
@@ -456,8 +462,8 @@ fn give(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.a
 }
 
 /// Shooting on the one lane of `lanes` on the steps that a transient takes, frozen (DECISIONS P36): from its start, or, where its period `is_known` by equal
-/// steps, from that. The start is first looked for on coarse steps, for most rounds do no more than come near, and, where that ends nowhere, behind each
-/// of `warmer`; then with the row's as the longest, chosen about the orbit that the coarse ones gave. A known period stays where these find none, and is told.
+/// steps, from that. The start is first looked for on coarse steps, for most rounds do no more than come near, and, where that ends nowhere, behind more
+/// periods (`behind`); then with the row's as the longest, chosen about the orbit that the coarse ones gave. A known period stays where these find none, and is told.
 fn onSteps(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome, is_known: bool) Allocator.Error!void {
     const n: usize = context.system.unknown_count;
     const id = lanes.rows[0].index();
@@ -469,21 +475,27 @@ fn onSteps(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
     const memory = try gpa.alloc(f64, 2 * n);
     defer gpa.free(memory);
     const starts, const trial = .{ memory[0..n], memory[n..] };
+    // Where the circuit has come by itself.
+    const walked = try gpa.alloc(f64, n);
+    defer gpa.free(walked);
+    for (walked, 0..) |*value, unknown| value.* = if (is_known) known[1 + unknown] else startValue(row, outcome, lanes, 0, unknown, n);
     var walker = try flowOf(T, gpa, context, lanes, table, 1, false, .{});
     defer walker.deinit(gpa);
     var steps: stepped.Steps = .{};
     defer steps.deinit(gpa);
+    const way: stepped.Care = .{ .longest = 1 / @as(f64, @floatFromInt(@min(row.steps, steps_coarse))), .trtol = trtol_way * context.accuracy.trtol };
     const care: [2]stepped.Care = .{
         .{ .longest = 1 / @as(f64, @floatFromInt(@min(row.steps, steps_coarse))), .trtol = context.accuracy.trtol },
         .{ .longest = 1 / @as(f64, @floatFromInt(row.steps)), .trtol = @min(context.accuracy.trtol, trtol_chosen) },
     };
     var totals = if (is_known) outcome.steps[id] else registry.analysis.Steps{};
-    for (if (is_known or context.circuit.isLinear()) &[1]u16{0} else &[3]u16{ 0, 10, 30 }) |settle| {
+    const tries: usize = if (is_known or context.circuit.isLinear()) 1 else behind.len;
+    for (behind[0..tries], 0..) |settle, turn| {
         var length = if (is_known) known[known.len - n - 1] else row.period;
-        for (starts, 0..) |*value, unknown| value.* = if (is_known) known[1 + unknown] else startValue(row, outcome, lanes, 0, unknown, n);
-        outcome.converged[id] = for (0..settle) |_| {
-            if (!try stepped.walk(gpa, context, &walker, starts, length, care[0], &steps)) break false;
+        outcome.converged[id] = for (if (turn == 0) 0 else behind[turn - 1]..settle) |_| {
+            if (!try stepped.walk(gpa, context, &walker, walked, length, way, &steps)) break false;
         } else true;
+        @memcpy(starts, walked);
         for (care[@intFromBool(is_known)..], @intFromBool(is_known)..) |own, stage| {
             @memcpy(trial, starts);
             outcome.converged[id] = outcome.converged[id] and try stepped.walk(gpa, context, &walker, trial, length, own, &steps);
@@ -492,7 +504,7 @@ fn onSteps(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
             var flow = try flowOf(T, gpa, context, lanes, table, @intCast(steps.places.items.len - 1), true, steps.grid());
             defer flow.deinit(gpa);
             flow.limit = kept.patience(context.accuracy);
-            try search(T, gpa, context, lanes, table, outcome, &flow, starts, (&length)[0..1], true);
+            try search(T, gpa, context, lanes, table, outcome, &flow, starts, (&length)[0..1], true, if (stage == 0 and turn + 1 < tries) rounds_first else context.accuracy.itl1);
             inline for (.{ "accepted", "iterations", "factors", "restamps" }) |field| @field(totals, field) += @field(outcome.steps[id], field);
             if (stage == 0 or !outcome.converged[id]) continue;
             outcome.steps[id] = totals;
