@@ -134,14 +134,12 @@ module mos9(d, g, s, b);
     // slope on evals at unlimited x: LTE probes, sweep warm starts), and the
     // diode-style cubic (3*vt/(v*e))^3 reverse expansion below -3*vt.
     analog function real jcur;
-        input v, isat, vth, gm;
-        real v, isat, vth, gm;
-        real arg, u, far;
+        input v, isat, vth, gm, vcrit;
+        real v, isat, vth, gm, vcrit;
+        real arg, u;
         begin
             if (v > -3.0 * vth) begin
-                far = 80.0;
-                if (isat > 0.0 && isat < 1.9e-22) far = min(300.0, 30.0 - ln(isat));
-                u = min(v / vth, far);
+                u = min(v / vth, min(300.0, max(80.0, vcrit / vth + 34.0)));
                 jcur = isat * (exp(u) * (1.0 + (v / vth - u)) - 1.0) + gm * v;
             end else begin
                 arg = 3.0 * vth / (v * 2.718281828459045);
@@ -293,8 +291,8 @@ module mos9(d, g, s, b);
         vbd = ty * $limit(V(b, di), "pnjlimds", vt, vcritd, ty);
 
         // ============ bulk junctions ======================================
-        ibs = jcur(vbs, isats, vt, gmin);
-        ibd = jcur(vbd, isatd, vt, gmin);
+        ibs = jcur(vbs, isats, vt, gmin, vcrits);
+        ibd = jcur(vbd, isatd, vt, gmin, vcritd);
 
         // ============ mode swap ===========================================
         mode = (vds >= 0.0) ? 1.0 : -1.0;

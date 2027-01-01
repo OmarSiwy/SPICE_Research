@@ -165,17 +165,6 @@ module diode(a, c);
     parameter real cth0 = 1e-5   from [0:inf);   // J/K  thermal capacitance
 `endif
 
-    // How many kT/q a junction's exponential goes before its tangent takes over: 80, or as many as
-    // bring a tiny saturation current to 1e13 A.
-    analog function real far;
-        input isat;
-        real isat;
-        begin
-            far = 80.0;
-            if (isat > 0.0 && isat < 1.9e-22) far = min(300.0, 30.0 - ln(isat));
-        end
-    endfunction
-
     // Operating-point variables (LRM §3.2.1) under dio.c's names (#236):
     // the junction's voltage, conductance and capacitance (gmin and the
     // diffusion charge included) and its charge, as dioask.c reports them.
@@ -183,7 +172,7 @@ module diode(a, c);
     (* desc = "Diode conductance", units = "S" *) real gd;
     (* desc = "Diode capacitance", units = "F" *) real cd;
     (* desc = "Diode capacitor charge", units = "C" *) real charge;
-    real vt, vte, vcrit, u, ulim, id, ihi, leak, wb, wlim, qj, f1, f2, f3, vfc;
+    real vt, vte, vcrit, far, u, ulim, id, ihi, leak, wb, wlim, qj, f1, f2, f3, vfc;
     real vterec, ur, urlim, genfac, irec;
     // bias-independent temperature prep (diotemp.c)
     real tk, tnomk, ratio, dtk, vtnom, egp, nbvx, vtebrk;
@@ -384,9 +373,11 @@ module diode(a, c);
         // Newton, never the answer.
         vcrit = vte_a * ln(vte_a / (1.4142135623730951 * is_a));
         vd  = $limit(V(ai, c), "pnjlim", vte_a, vcrit);
+        far = min(300.0, max(80.0, vcrit / vte_a + 34.0));
 `else
         vcrit = vte * ln(vte / (1.4142135623730951 * itot));   // diotemp.c
         vd  = $limit(V(ai, c), "pnjlim", vte, vcrit);
+        far = min(300.0, max(80.0, vcrit / vte + 34.0));
 `endif
 
         // Forward/reverse ideal current, tangent-continued past 80*vte, or
@@ -394,7 +385,7 @@ module diode(a, c);
         // Clamped in ratio space so the finiteness prover sees exp's argument
         // bounded by a literal.
         u     = vd / vte;
-        ulim  = min(u, far(is_t));
+        ulim  = min(u, far);
         // Below -3*vte dioload.c swaps the exponential for the cubic tail
         // -is*(1 + (3*vte/(e*vd))^3), continuous at -3*vte.
         if (vd >= -3.0 * vte)
@@ -411,7 +402,7 @@ module diode(a, c);
         if (isep_t > 0.0) begin
             usw = vd / vtsw;
             if (vd >= -3.0 * vtsw)
-                ihisw = isep_t * ((exp(min(usw, far(isep_t))) * (1.0 + (usw - min(usw, far(isep_t))))) - 1.0);
+                ihisw = isep_t * ((exp(min(usw, far)) * (1.0 + (usw - min(usw, far)))) - 1.0);
             else
                 ihisw = -isep_t * (1.0 + pow(3.0 * vtsw / (vd * 2.718281828459045), 3.0));
         end
@@ -422,7 +413,7 @@ module diode(a, c);
         irec = 0.0;
         if (isr > 0.0) begin
             ur     = vd / vterec;
-            urlim  = min(ur, far(isr_t));
+            urlim  = min(ur, far);
             genfac = pow((1.0 - vd / vj_t) * (1.0 - vd / vj_t) + 0.005, mt / 2.0);
             irec   = isr_t * ((exp(urlim) * (1.0 + (ur - urlim))) - 1.0) * genfac;
         end
@@ -437,7 +428,7 @@ module diode(a, c);
         // keeps Newton finite instead. Ratio-space clamp, as above.
         if (bv > 0.0 && vd < -3.0 * vte && vd < -xbv) begin
             wb   = -(xbv + vd) / vtebrk;
-            wlim = min(wb, far(is_t));
+            wlim = min(wb, far);
             id    = -is_t * exp(wlim) * (1.0 + (wb - wlim));
             ihisw = -isep_t * exp(wlim) * (1.0 + (wb - wlim));
         end

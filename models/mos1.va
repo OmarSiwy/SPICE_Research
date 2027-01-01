@@ -114,14 +114,12 @@ module mos1(d, g, s, b);
     // but LTE probes and sweep warm starts evaluate unlimited, and a flat
     // clamp there would zero the restoring slope.
     analog function real jcur;
-        input v, isat, vtx, gm;
-        real v, isat, vtx, gm;
-        real u, far;
+        input v, isat, vtx, gm, vcrit;
+        real v, isat, vtx, gm, vcrit;
+        real u;
         begin
             if (v > -3.0 * vtx) begin
-                far = 80.0;
-                if (isat > 0.0 && isat < 1.9e-22) far = min(300.0, 30.0 - ln(isat));
-                u = min(v / vtx, far);
+                u = min(v / vtx, min(300.0, max(80.0, vcrit / vtx + 34.0)));
                 jcur = isat * (exp(u) * (1.0 + (v / vtx - u)) - 1.0) + gm * v;
             end else jcur = gm * v - isat;
         end
@@ -318,8 +316,8 @@ module mos1(d, g, s, b);
         vbd = type * $limit(V(b, di), "pnjlimds", vt, vcritd, type);
 
         // ============ bulk junctions ======================================
-        ibs = jcur(vbs, isats, vt, gmin);
-        ibd = jcur(vbd, isatd, vt, gmin);
+        ibs = jcur(vbs, isats, vt, gmin, vcrits);
+        ibd = jcur(vbd, isatd, vt, gmin, vcritd);
 
         // ============ mode swap ===========================================
         // Work in the swapped frame, sign the result with mode.

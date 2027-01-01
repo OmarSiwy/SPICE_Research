@@ -82,12 +82,11 @@ module jfet(d, g, s);
     // its tangent, keeping dI/dV finite and non-zero so Newton can climb back. Under -3 N Vt it is jfetload.c's
     // -Is*(1 + (3 N Vt/(v e))^3) + gmin*v.
     analog function real gatei;
-        input v, isat, nvtx, gm0;
-        real v, isat, nvtx, gm0, arg, far;
+        input v, isat, nvtx, gm0, vcr;
+        real v, isat, nvtx, gm0, vcr, arg, far;
         begin
             arg = v / nvtx;
-            far = 80.0;
-            if (isat > 0.0 && isat < 1.9e-22) far = min(300.0, 30.0 - ln(isat));
+            far = min(300.0, max(80.0, vcr / nvtx + 34.0));
             if (arg < -3.0) begin
                 arg = 3.0 / (arg * 2.718281828459045);
                 gatei = -isat * (1.0 + arg * arg * arg) + gm0 * v;
@@ -116,7 +115,7 @@ module jfet(d, g, s);
         nvt    = n * vt;
         // pnjlim knee per gate junction; max() keeps IS = 0 (gate diodes
         // disabled) out of ln(0).
-        vcrit  = nvt * ln(nvt / (1.4142135623730951 * max(ist, 1.0e-30)));
+        vcrit  = nvt * ln(nvt / (1.4142135623730951 * max(ist, 1.0e-130)));
         // Sydney doping-tail factor, nominal potentials (jfettemp.c JFETbFac).
         // b = 1 => bfac = 0 => classic quadratic Id = betap*vgst^2.
         bfac   = (1.0 - b) / (pb - vto);
@@ -167,8 +166,8 @@ module jfet(d, g, s);
         vgd  = jtype * $limit(V(g, dp), "pnjlim", nvt, vcrit);
 
         // ---- gate junctions, both sides
-        igs = gatei(vgs, ist, nvt, gmin / area);        // gmin counts once a device, whatever its area
-        igd = gatei(vgd, ist, nvt, gmin / area);
+        igs = gatei(vgs, ist, nvt, gmin / area, vcrit);        // gmin counts once a device, whatever its area
+        igd = gatei(vgd, ist, nvt, gmin / area, vcrit);
 
         // ---- mode select on sign(vds): swap vgs <-> vgd, work with |vds|
         if (vdsc >= 0.0) begin

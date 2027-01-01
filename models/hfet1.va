@@ -407,8 +407,7 @@ module hfet1(d, g, s);
             td     = tempk + talpha * vdse * vdse / dd;
             vte_td = 1.38064852e-23 / 1.6021766208e-19 * td * m2d;
             // Where the exponentials stop: at 80, or at 1e13 A where the barrier leaves next to no current (gallium nitride in the cold).
-            far    = 80.0;
-            if (csat_th > 0.0 && csat_th < 1.9e-22) far = min(300.0, 30.0 - ln(csat_th));
+            far    = min(300.0, max(80.0, 30.0 - ln(max(csat_th, 1.0e-130))));
             hh2    = iso * td * td * exp(-phib * 1.6021766208e-19 / (1.38064852e-23 * td))
                    * exp(min((vx - vdse) / vte_td, far));
             igd    = hh2 - csat_th;

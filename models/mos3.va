@@ -132,14 +132,12 @@ module mos3(d, g, s, b);
     // tiny: a flat clamp there would zero the restoring slope on evals at
     // unlimited x (LTE probes, sweep warm starts).
     analog function real jcur;
-        input v, isat, vtx, gm;
-        real v, isat, vtx, gm;
-        real arg, u, far;
+        input v, isat, vtx, gm, vcrit;
+        real v, isat, vtx, gm, vcrit;
+        real arg, u;
         begin
             if (v > -3.0 * vtx) begin
-                far = 80.0;
-                if (isat > 0.0 && isat < 1.9e-22) far = min(300.0, 30.0 - ln(isat));
-                u = min(v / vtx, far);
+                u = min(v / vtx, min(300.0, max(80.0, vcrit / vtx + 34.0)));
                 jcur = isat * (exp(u) * (1.0 + (v / vtx - u)) - 1.0) + gm * v;
             end else begin
                 arg = 3.0 * vtx / (v * 2.718281828459045);
@@ -340,8 +338,8 @@ module mos3(d, g, s, b);
         vbsr = type * V(b, si);
 
         // ============ bulk junctions ======================================
-        ibs = jcur(vbs, isats, vt, gmin);
-        ibd = jcur(vbd, isatd, vt, gmin);
+        ibs = jcur(vbs, isats, vt, gmin, vcrits);
+        ibd = jcur(vbd, isatd, vt, gmin, vcritd);
 
         // ============ mode swap ===========================================
         // A reversed device runs the same algebra with d/s exchanged.
