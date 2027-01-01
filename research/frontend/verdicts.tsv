@@ -376,7 +376,7 @@ refused	hspice/fft_meas_ngspice.sp	a measurement is over 'tran', 'ac', 'dc' or '
 pass	hspice/fft_rect.sp	
 pass	hspice/fft_rect_ngspice.sp	
 pass	hspice/gmindc.sp	
-refused	hspice/gshunt.sp	no method is called 'bdf'
+pass	hspice/gshunt.sp	
 pass	hspice/gshunt_ngspice.sp	
 refused	hspice/hblin_mixer.sp	'.hblin' is no card this reader knows
 refused	hspice/hblin_mixer_ngspice.sp	'.hblin' is no card this reader knows
@@ -985,7 +985,7 @@ refused	tran/diode_self_heating_tran.sp	'dmod' after a model's name: more nodes 
 pass	tran/equal_current_sources.sp	
 pass	tran/finite_rise_negative.sp	
 pass	tran/finite_rise_positive.sp	
-refused	tran/gear_maxord6_ngspice.sp	an order of 6 is not built: a transient runs at order two
+wrong	tran/gear_maxord6_ngspice.sp	vmax = 3.685597e-01, not 0.3406919, 81.7977 tolerances off; kept: a swing that only the steps make, 1 V by hand: under uic our first step is 1e-11 s at most and ngspice's longer (docs/DECISIONS.md SC26, C12); behind a source in place of uic both take the same steps
 pass	tran/ic_large.sp	
 pass	tran/ic_negative.sp	
 pass	tran/ic_no_uic_op.sp	
@@ -1002,15 +1002,15 @@ pass	tran/ltra_tran_shorted_far_end.sp
 refused	tran/ltra_tran_uic_initial_conditions.sp	a line of 'r' and 'c' alone has no delay: a U with a .model of type urc is one
 refused	tran/meas_param_expr.sp	'max' takes 2 arguments, not 1
 pass	tran/mfactor_scale_rlc.sp	
-refused	tran/mos2_mos3_meyer_weak_inversion.sp	an order of 1 is not built: a transient runs at order two
+pass	tran/mos2_mos3_meyer_weak_inversion.sp	
 pass	tran/output_start_time.sp	
 pass	tran/pwl_isource_breakpoints.sp	
 pass	tran/pwl_long.sp	
 pass	tran/pwl_nonzero_start.sp	
 pass	tran/pwl_triangle.sp	
-refused	tran/rc_discharge_euler_0p001.sp	an order of 1 is not built: a transient runs at order two
-refused	tran/rc_discharge_euler_1.sp	an order of 1 is not built: a transient runs at order two
-refused	tran/rc_discharge_euler_1e-06.sp	an order of 1 is not built: a transient runs at order two
+pass	tran/rc_discharge_euler_0p001.sp	
+pass	tran/rc_discharge_euler_1.sp	
+pass	tran/rc_discharge_euler_1e-06.sp	
 pass	tran/rc_discharge_gear_0p001.sp	
 pass	tran/rc_discharge_gear_1.sp	
 pass	tran/rc_discharge_gear_1e-06.sp	
@@ -1038,8 +1038,8 @@ refused	tran/source_t0_trnoise.sp	the engine has no 'trnoise' source
 refused	tran/source_t0_trrandom.sp	the engine has no 'trrandom' source
 refused	tran/spectre_skipdc_euler.sp	the deck asks for no analysis (.op, .dc, .ac, .tran, ...; a control block is not run)
 pass	tran/switch_w_on_uic.sp	
-refused	tran/trap_maxord1_ngspice.sp	an order of 1 is not built: a transient runs at order two
-refused	tran/trap_xmu_damping.sp	a damped trapezoid is not built
+wrong	tran/trap_maxord1_ngspice.sp	vmax = 7.577069e-02, not 0.07584708, 1.00716 tolerances off; kept: a swing that only the steps make, 1 V by hand: under uic our first step is 1e-11 s at most and ngspice's longer (docs/DECISIONS.md SC26, C12); behind a source in place of uic both take the same steps
+wrong	tran/trap_xmu_damping.sp	Transient Analysis: row 106 is not at time=9.928000000000005e-07; kept: the kept answer is ngspice 44's, whose last step but one ends at 9.928e-7 s; 47's ends at 9.914e-7 as ours, the times of all 108 points alike and the currents within 2.3e-9 A
 pass	tran/tstart_tmax_ngspice.sp	
 wrong	tran/txl_tran_card_length_ignored.sp	o_8 = 4.999500e-01, not 0.5, 99.8004 tolerances off; kept: 0.5 exp(-0.01/100), by hand: the line has 0.01 ohm, which ngspice's TXL throws away
 pass	tran/txl_tran_long_run_past_2048.sp	

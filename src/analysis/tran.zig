@@ -125,8 +125,10 @@ pub const Params = struct {
     /// `.linearised` is ngspice mode (DECISIONS SC7).
     published: ?Published = null,
     /// The method: `.trapezoid` (ngspice's default) or `.gear2`, each
-    /// opening at backward Euler; `.backward_euler` throughout on a fixed grid only.
+    /// opening at backward Euler; `.backward_euler` throughout is ngspice's `maxord=1`.
     method: integrate.coefficients.Method = .trapezoid,
+    /// ngspice's `xmu`, 0 to 0.5: under 0.5 the trapezoid's ringing from step to step dies out (`integrate.coefficients.undamped`).
+    damping: f64 = integrate.coefficients.undamped,
     /// The source whose value this lane holds constant at `volts`, or `none`.
     source: SourceId = .none,
     volts: f64 = 0,
@@ -300,7 +302,7 @@ fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: regis
 
 /// What the clock is asked for by `row` on `circuit`.
 fn laneOf(row: Params, circuit: *const Circuit) clock.Lane {
-    return .{ .end = row.end, .print_step = row.print_step, .grid = .of(assembly.longestStep(circuit, row)[0]), .kind = row.grid, .method = row.method, .corner = row.corner() };
+    return .{ .end = row.end, .print_step = row.print_step, .grid = .of(assembly.longestStep(circuit, row)[0]), .kind = row.grid, .method = row.method, .damping = row.damping, .corner = row.corner() };
 }
 
 /// The source row `row` holds constant, `maxInt` for none.

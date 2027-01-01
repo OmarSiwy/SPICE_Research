@@ -851,7 +851,7 @@ is a plain cubic, not the dense-output type, so the two stay apart.
 
 **R4. Error constants are ngspice's truncated decimals; the trapezoid is ngspice's at `xmu = 0.5` only.**
 ESpice measured that the exact 1/12 and 2/9 move LTE-chosen steps off
-ngspice's grid. No caller sets `xmu`; a second value is one more weight row.
+ngspice's grid. Since SC26 `xmu` is the deck's, and the constants stay as ngspice leaves them.
 
 **R5. The dense output is the cubic Hermite interpolant from each step's end values and slopes.**
 It needs nothing but what every accepted step has, reproduces cubics and is
@@ -5855,6 +5855,13 @@ remembers the last breakpoint it passed (`State.passed`) and looks on from there
 *Counted* (`research/small/passes.py`, instructions an iteration, medians of 32 transients up to 31 unknowns): the passes 3,868 to 2,869, whole runs 0.96 of theirs, `rc` 0.80; every one of the 88 counted circuits takes fewer, those over 1,000 unknowns 0.990 to 0.9994. In cycles, a machine at work, least of 15 in turns, 0.84 to 0.985 on 26 small transients, 0.95 on
 the median, and 1.00 on `cell_corners`. *Its line, halved, is missed:* what is left is spread over 25 passes, none over a fifth of it, and a good part of the bound, the test and the charges is the circuit's by now. *Not told by a count:* two BSIM4 circuits took 5% more cycles in one build and 3% less in
 the next, by where the linker had put the model's 36 KB of code; 1 and 2.5 KB of padding turned it as well. *Rises:* `.hb` of a mixer 1.2% more instructions and no more cycles (one more `inc` in the turns of `spectral.deriveEntry`), `.trannoise` 0.4% and 3% of the cycles, 3,000 `.save` cards 0.4%.
+
+**SC26. Order one is a method, and the trapezoid's damping a number of the run.** (1 January 2027.) `.options maxord=1` runs a transient by `.backward_euler` on ngspice's grid: each step is bounded at order one and the bound at order two is not asked (`dctran.c` raises the order where `maxord` is over 1). No
+other field says it. `maxord` 3 to 6 is 2, as there and in ESpice: `dctran.c` raises the order from 1 to 2 and never on, so no order above two is missing. `xmu` is `tran.Params.damping`, 0 to 0.5: `dq/dt = (q - q0) / (h (1 - xmu)) - q0' xmu / (1 - xmu)` (`nicomcof.c`); at 0.5 the weights have the bits they
+had. Over 0.5 a ringing grows from step to step, and the deck is refused. Neither was judged with replay or on a card, which both stay out (`features.replayBarOf`).
+*Against ngspice 47* (`tests/frontend/cards.zig`), a damped tank behind a source: the same number of points and six digits at `maxord=2`, `xmu=0.45`, `0.25` and Gear's. At `maxord=1` the steps go by second differences of the charges, which bring a last digit back into the next step: both programs take the same steps to
+1e-16 at the fifteenth and to 1e-6 at the sixtieth, then 337 points there and 344 here, one answer to 2e-5. *Not met:* under `uic` the first step is at most 1e-11 s here (C12) and ngspice's longer, so an undamped tank, whose swing is only what the steps leave of it, is 0.07577 V and 0.3686 V where ngspice has 0.07585 and 0.3407; it
+is 1 V by hand. `tran/trap_maxord1_ngspice` and `tran/gear_maxord6_ngspice` keep those numbers and stay wrong by that.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 

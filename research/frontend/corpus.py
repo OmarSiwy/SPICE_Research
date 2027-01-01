@@ -354,6 +354,7 @@ TXL = ("over the whole wave, not at this first sample alone, the kept answer of 
 ROOM = "HSPICE's rule, temperatures from 25 degrees where the deck has no tnom"
 STEPPED = "ESpice's own limit, no rule: ours runs a .tran to each end that the .step gives, at 0.6319 and 0.8646 V of an RC as by hand"
 EDGE = "the kept answer is ngspice's at its own steps, further than ours from a careful run of either program"
+FIRST = "a swing that only the steps make, 1 V by hand: under uic our first step is 1e-11 s at most and ngspice's longer (docs/DECISIONS.md SC26, C12); behind a source in place of uic both take the same steps"
 OURS = {"dc/diode_area_sidewall.sp": "IBV counts per area at level 1 too, by the manual (7.2.2, IBVeff = IBV AREAeff) and ngspice's source since e828574, whose build says 2.684085039 as ours; 47 says 2.666334846, 45 the corpus' 2.356824272 (docs/DECISIONS.md M13)",
         "phasenoise/acphasenoise_rc_ngspice.sp": "the deck's answer has Boltzmann's constant of 2014, 1.38064852e-23, as ngspice; ours is the exact 1.380649e-23 of 2019, whose root is 1.74e-7 more, and so is our noise",
         "regression/bjt_rbb_irb_ac.sp": SLOPE, "regression/bjt_rbb_rbm_ac.sp": SLOPE, "regression/bjt_card_tempco.sp": SLOPE,
@@ -364,6 +365,8 @@ OURS = {"dc/diode_area_sidewall.sp": "IBV counts per area at level 1 too, by the
         "noise/contributions.sp": "ngspice's totals at 2 points a decade, 4e-4 from what both programs give at 1,000, where ours are 2e-4 from it, the parts and the whole alike (docs/DECISIONS.md NL44)",
         "noise/behavioural_resistor_noiseless.sp": "ngspice's rule, that a resistor whose value names a voltage makes no noise; ours has a resistor's (docs/DECISIONS.md NL15)",
         "tran/behavioural_capacitor.sp": "ngspice divides a capacitor by formula by its temperature factor and multiplies a plain one; ours multiplies both (docs/DECISIONS.md NL19)",
+        "tran/gear_maxord6_ngspice.sp": FIRST, "tran/trap_maxord1_ngspice.sp": FIRST,
+        "tran/trap_xmu_damping.sp": "the kept answer is ngspice 44's, whose last step but one ends at 9.928e-7 s; 47's ends at 9.914e-7 as ours, the times of all 108 points alike and the currents within 2.3e-9 A",
         "tran/bench_tline_ltra1_1_line.sp": STEPS, "tran/bench_tline_ltra2_2_line.sp": STEPS, "tran/bench_tline_txl1_1_line.sp": TXL, "tran/bench_tline_txl2_3_line.sp": TXL,
         "tran/txl_tran_card_length_ignored.sp": "0.5 exp(-0.01/100), by hand: the line has 0.01 ohm, which ngspice's TXL throws away",
         "hspice/behavioural_resistor.sp": "HSPICE's rule, temperatures from 25 degrees where the deck has no tnom; ngspice 47 counts from 27 and says -1.827257196e-03 A on this deck, as ours",
