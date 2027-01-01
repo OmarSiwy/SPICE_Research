@@ -79,12 +79,12 @@ const rest = 1e-6;
 /// The resistor at each terminal, in ohms: no two alike, so that no two currents cancel.
 const ohms = [_]f64{ 10e3, 2e3, 3e3, 4e3, 5e3, 6e3, 7e3, 8e3 };
 
-/// The first terminal of a circuit: its noise over what Nyquist gives it, and how far from rest the circuit is.
+/// A terminal of a circuit: its noise over what Nyquist gives it, and how far from rest the circuit is.
 const Seen = struct { share: f64, volts: f64 };
 
-/// How a device stands: each terminal behind a resistor, or on a source of its own with the small signal at one of them. There
+/// How a device stands: each terminal behind a resistor, or on a source of its own, and which of them is asked. On sources
 /// the volts at rest are zeros to the bit, where a slope taken at a tie is what it is and not what a rounding makes of it.
-const Stand = union(enum) { behind_resistors, on_sources: usize };
+const Stand = union(enum) { behind_resistors: usize, on_sources: usize };
 
 /// The next card of the build: every kind with its defaults, then with each of `cards`.
 const Walk = struct {
@@ -126,7 +126,9 @@ fn solved(gpa: Allocator, arena: Allocator, kind: device.Kind, parameters: []con
         b.deinit();
         return null;
     };
-    const asked = if (stand == .on_sources) stand.on_sources else 0;
+    const asked = switch (stand) {
+        inline else => |terminal| terminal,
+    };
     if (asked >= count or batch.grounded >> @intCast(asked) & 1 == 1) {
         b.deinit();
         return null;
@@ -156,7 +158,7 @@ fn solved(gpa: Allocator, arena: Allocator, kind: device.Kind, parameters: []con
     const report = try run.run(gpa, arena, testing.io, &pool, &ledger, .{
         .circuit = &circuit,
         .queries = queries[0..if (stand == .on_sources) 2 else 3],
-        .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .source = .from(0), .sweep = sweep }}, .noise = &.{.{ .output = .from(terminals[0].index()), .sweep = sweep }} },
+        .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .source = .from(0), .sweep = sweep }}, .noise = &.{.{ .output = .from(terminals[asked].index()), .sweep = sweep }} },
         .accuracy = .{ .reltol = 1e-9, .vntol = 1e-15, .abstol = 1e-18 },
         .machine = &machine,
     });
@@ -164,18 +166,20 @@ fn solved(gpa: Allocator, arena: Allocator, kind: device.Kind, parameters: []con
     return report.results;
 }
 
-/// The device behind resistors, its first terminal's noise.
-fn look(gpa: Allocator, kind: device.Kind, parameters: []const P, gate: f64) !?Seen {
+/// The device behind resistors, the noise of terminal `port` at the frequency `at`.
+fn look(gpa: Allocator, kind: device.Kind, parameters: []const P, port: usize, gate: f64, at: usize) !?Seen {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
-    const results = try solved(gpa, arena.allocator(), kind, parameters, .behind_resistors, gate, 0) orelse return null;
+    const results = try solved(gpa, arena.allocator(), kind, parameters, .{ .behind_resistors = port }, gate, 0) orelse return null;
     var seen: Seen = .{ .share = undefined, .volts = 0 };
     for (results[0].varnames, results[0].data) |name, volts| if (std.mem.startsWith(u8, name, "v(t") and !std.mem.eql(u8, name, "v(t1)")) {
         seen.volts = @max(seen.volts, @abs(volts));
     };
     // A volt behind the resistor is a current into it and the rest side by side.
-    const impedance = ohms[0] * results[1].data[2 * (try columnOf(results[1], "v(t0)"))];
-    const density = results[2].data[1];
+    var buffer: [8]u8 = undefined;
+    const volt = results[1].varnames.len * at + try columnOf(results[1], try std.fmt.bufPrint(&buffer, "v(t{d})", .{port}));
+    const impedance = ohms[port] * results[1].data[2 * volt];
+    const density = results[2].data[results[2].varnames.len * at + 1];
     seen.share = density * density / (4 * device.physics.boltzmann * 300.15 * impedance);
     return seen;
 }
@@ -242,7 +246,7 @@ test "at rest the noise is Nyquist's, but of the models whose own formula has an
         var worst: f64 = 1;
         var rests = false;
         for (gates) |gate| {
-            const seen = try look(gpa, kind, card, gate) orelse continue;
+            const seen = try look(gpa, kind, card, 0, gate, 0) orelse continue;
             if (seen.volts > rest) continue;
             rests = true;
             if (@abs(seen.share - 1) > @abs(worst - 1)) worst = seen.share;
@@ -257,4 +261,24 @@ test "at rest the noise is Nyquist's, but of the models whose own formula has an
         wrong += 1;
     }
     try testing.expectEqual(0, wrong);
+}
+
+test "a resistance of a VBIC makes its own noise, and makes it where it stands" {
+    // Oracle: 4 k T Re Z of the same circuit. At rest with junctions as weak as the default card's, resistances are all that
+    // makes noise. A parasitic base of 1 kohm that hangs on 10 pF is heard at the collector at 1 GHz; one that the card leaves out,
+    // 0.1 ohm, is heard nowhere. ngspice 47 puts either between the emitter's two nodes, where 0.1 ohm is 100 times as loud as the 10 ohm
+    // there, and heard through the emitter's own 10 pF.
+    if (!@hasField(device.Kind, "vbic13_4t")) return error.SkipZigTest;
+    const gpa = testing.allocator;
+    const plain = [_]P{ .{ .name = "re", .value = 10 }, .{ .name = "cje", .value = 1e-11 } };
+    const based = plain ++ [_]P{ .{ .name = "rbp", .value = 1e3 }, .{ .name = "cjcp", .value = 1e-11 }, .{ .name = "rcx", .value = 20 } };
+    var heard: u32 = 0;
+    for ([_][]const P{ &plain, &based }, 0..) |card, number| for ([_]usize{ 0, 2 }) |port| for (0..hertz.len) |at| {
+        const seen = (try look(gpa, .vbic13_4t, card, port, 0, at)).?;
+        try testing.expect(seen.volts <= rest);
+        if (std.math.approxEqAbs(f64, 1, seen.share, 1e-4)) continue;
+        std.debug.print("card {d}, terminal {d}, {e} Hz: {d:.4} of it\n", .{ number, port, hertz[at], seen.share });
+        heard += 1;
+    };
+    try testing.expectEqual(0, heard);
 }

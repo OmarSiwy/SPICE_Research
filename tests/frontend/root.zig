@@ -226,6 +226,31 @@ test "a deck and a dump of one circuit give one circuit" {
     }
 }
 
+test "a card that the model refuses is told by the values that are fatal, alone or together" {
+    // Oracle: ngspice 47's own cards of `tests/fixtures/ngspice_fatals.zon`, each a word or a few over one that runs: a value of those few is named,
+    // and where two are fatal only together, both.
+    const fatals: []const struct { card: []const u8, parameters: []const device.Parameter, refused: ?[]const u8 } = @import("../fixtures/ngspice_fatals.zon");
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var unnamed: u32 = 0;
+    for (fatals) |row| if (row.refused != null) {
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        // The fixture's few values of an element stand on its card.
+        const own = for ([_][]const u8{ "nf=", "sa=" }) |word| {
+            if (std.mem.find(u8, row.card, word) != null) break row.card;
+        } else "";
+        const deck = try arena.allocator().print("fatal\n.model n nmos level=54 version=4.8 toxe=1.8e-9 vth0=0.35 u0=300 {s}\nvd d 0 1\nm1 d d 0 0 n w=1u l=0.1u {s}\n.op\n", .{ if (own.len > 0) "" else row.card, own });
+        try testing.expectError(error.Refused, answerWith(arena.allocator(), &notes, deck));
+        var named: usize = 0;
+        for (row.parameters) |parameter| named += @intFromBool(std.ascii.findIgnoreCase(notes.rows.items[0].text, parameter.name) != null);
+        if (named == row.parameters.len or named > 0 and std.mem.find(u8, row.card, "igcmod=1 ") == null and std.mem.find(u8, row.card, "igbmod=1 ") == null) continue;
+        std.debug.print("{s}: {s}\n", .{ row.card, notes.rows.items[0].text });
+        unnamed += 1;
+    };
+    try testing.expectEqual(0, unnamed);
+}
+
 test "an analysis the engine refuses hands its reason to the deck's user" {
     // Oracle: Kirchhoff: two sources across one node leave their currents undetermined, whatever the values.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
