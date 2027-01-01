@@ -38,7 +38,7 @@ pass	ac/floating_ac_source.sp
 pass	ac/hfet2_zero_vds_gds.sp	
 pass	ac/hicum2_collapsed_resistors.sp	
 refused	ac/inductor_coil_geometry.sp	'nt' of a model of type l is not built
-failed	ac/kinduc_k_exact.sp	AC Analysis: NOT COMPLETE (cancelled), 0 points
+pass	ac/kinduc_k_exact.sp	
 pass	ac/kinduc_tempco.sp	
 pass	ac/lane_tail_15.sp	
 pass	ac/lane_tail_16.sp	
@@ -569,7 +569,7 @@ wrong	noise/device_bsim4_noise_ad_velocity_lc_zero.sp	Noise Spectral Density Cur
 wrong	noise/device_bsim4_noise_rsh_nrd.sp	Noise Spectral Density Curves: onoise_spectrum[0] = 2.02090098e-09, not 2.0209009628190556e-09, 7.05602 tolerances off; kept: Boltzmann's constant of 2014 in ngspice's load resistor: with the resistor quiet, or warmer by the ratio of the two, the spectra are alike to 4e-15; and ngspice's total at 3 points a decade; at 1,000 it is ours
 wrong	noise/device_bsim4_noise_tnoimod1.sp	Integrated Noise: v(onoise_total)[0] = 0.000169482565, not 0.0001689558344698984, 31.1757 tolerances off; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
 wrong	noise/device_bsim4_noise_triode.sp	Integrated Noise: v(onoise_total)[0] = 0.00012640469, not 0.00012623758615883267, 13.2373 tolerances off; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
-wrong	noise/device_vbic_noise_scale.sp	Integrated Noise: v(inoise_total)[0] = 0.000125236788, not 0.00012926517230443, 31.1637 tolerances off; kept: ngspice's total at 25 points a decade; at 1,000 it is ours
+wrong	noise/device_vbic_noise_scale.sp	Integrated Noise: v(inoise_total)[0] = 0.000125236814, not 0.00012926517230443, 31.1635 tolerances off; kept: ngspice's total at 25 points a decade; at 1,000 it is ours
 pass	noise/differential_balanced.sp	
 pass	noise/differential_unbalanced.sp	
 refused	noise/diode_self_heating_noise.sp	'dmod' after a model's name: more nodes than this element has here, or a value without its name

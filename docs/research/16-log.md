@@ -23,6 +23,10 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | fault, mended beside it: a window of steps did not see that a switch has a memory where its level is above every volt the run begins with | 520,000 points and no period; only where a window is pinned. Its walk goes to twice the highest level watched | DECISIONS T26, TW6 |
 | measured: a comparator by formula beside a switch that senses the same difference and carries nothing | steps end at its edges: its period 5e-6 off for up to 4.7%, for 1.8 to 2.7 times the points; to do it in the reader takes some 80 lines, not built | DECISIONS T26, docs/frontend/3-elements.md |
 | open: the step behind a corner is judged by the long one before it, as in ngspice | where a second node follows a fast fall late, 8 of 100 periods are 1 to 4% off, for 23 | DECISIONS T26 |
+| fault, mended (bipolar-start; found by hunt-two): a cold start closed both junctions of a bipolar, and an ideal amplifier around it ended at -1e9 V, complete | ngspice's start, in the text of two models: none of 1,200 drawn amplifiers wrong where ngspice is right, for 202 of 600 | DECISIONS C26 |
+| in (bipolar-start): a point between two states in a circuit of bipolars is left for the one that stepped sources reach | 610 of 656 drawn circuits stand where a slow rise leaves them, for 568; band gaps without a start-up part 47 for 53 of 80, told alive where the rise leaves them dead | DECISIONS C26 |
+| out: the old start back where the new point lies between two states; or the new one where the old point is absurd | 563 of 656, and 18 of 600 amplifiers wrong; 568, and 54 | DECISIONS C26 |
+| out: a raise of at most 2% in that stepping | 7 won and 3 lost on 200 new circuits: chance. It had been chosen on three circuits that it put right | DECISIONS C26 |
 
 ## 31 December 2026
 

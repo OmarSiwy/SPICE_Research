@@ -5856,6 +5856,33 @@ It is no better rule everywhere. Of 20 current references, two mirrors on each o
 The rows that nothing moves keep every digit, and stand elsewhere than the ramp, where they do, as before. `in-time`'s own sixty thyristors: 60 stand where a ramp of 10 ms leaves them, for 1. Of 1,228 decks that had an answer, of the corpus, the 475 of `in-time` and the finders', nine move, each with such a pair, and each now stands where a slow supply leaves it with every other source held, in both programs. In the other 1,219 no byte moves. The `.op` of such a pair takes 1.05 million instructions for 0.73.
 *Not covered:* a pair of MOS transistors, or of one with a bipolar; a loop through two resistors or a diode; a pair beside nodes that no direct current reaches, where the stepping finds no point; and a latch of wells in a layout whose resistances are meshes. Those are told as before.
 
+**C26. A bipolar starts as in ngspice, and a point between two states is left for the one that rising supplies reach.** (1 January 2027; found by `hunt-two`. What the table is judged by was fixed before its seeds were drawn.)
+*What went wrong.* A cold start had both junctions of a bipolar at their critical voltage, a closed switch. An ideal amplifier around such a transistor then ran the wrong way, and Newton ended where the whole current leaks through `gmin`: -1.002e9 V for 0.7742 on a base, complete. The fault sat in the text of two models: alone at the right volts the transistor has ngspice's currents to six digits.
+*The start is ngspice's now:* base to collector at 0 (`bjtload.c:253`), VBIC's `bci` and `bcp` at minus the critical voltage, `bcx` and `bep` at 0 (`vbicload.c:247`). On 1,200 drawn ideal amplifiers around transistors none is absurd, dead or stopped where ngspice is right.
+*What that alone costs,* beside C25: of 656 circuits 554 stand where a slow rise of all sources leaves them, for 568. 79 come to rest between two states (C15), each at the point that ngspice tells. So a trigger that stood right did not go to its other state, as was thought: it went to the point that holds for no time. Ten triggers and three latches were looked at by name, and it was so in each.
+*Was the old start right for a reason?* No. It closed every transistor whatever the sources did. In 30 of 42 triggers whose state hangs on what comes first, the input or all sources together, that led where all together lead, in 7 to the other state, in 5 between; the `.op` cannot know which was meant. Of 82 references that a rise leaves dead it told 19 dead, and 6 dead that a rise starts. What has a reason is the rise itself: stepped sources follow it, which C25 had for one kind of pair.
+*The rule* (`src/analysis/operating_point/risen.zig`, C25's file). Where the point found lies between two states, in a circuit with a bipolar, the sources are stepped from zero as for C25's pair, and the point is that one.
+- *A solve on the way that ends between two states counts as failed,* so that the raise is made smaller and taken again. Newton had leapt over where a latch's halves part and come to the middle.
+- *Not where the stepped sources leave every bipolar shut:* a reference that has not started. Its maker wants it on, and the point between is told as before.
+- *Two halves that are equal* part nowhere, in time either: the warning stays. Of 140 drawn latches 41 keep it, and the halves of all 41 are equal. So does it where the stepping finds no point.
+- *The deck's `.nodeset` comes after it* (C22), so that it chooses still: either side of 40 latches.
+*Weighed,* `.op` against where both programs' slow rise ends, which 656 of 680 circuits of 17 kinds have alike, on a seed drawn for it; and against ngspice's `.op`, of 600 amplifiers, those that are elsewhere than an ngspice that is right:
+| | as the rise, of 656 | amplifiers wrong, of 600 |
+|---|---|---|
+| the old start and C25 | 568 | 202 |
+| ngspice's start alone | 439 | 0 |
+| ngspice's start and C25 | 554 | 0 |
+| the same, and the old start where that lies between two states | 563 | 18 |
+| the old start and C25, and ngspice's where a node is beyond 20 times the sources | 568 | 54 |
+| **ngspice's start and C25, and stepped sources where that lies between two states** | **610** | **0** |
+| ngspice's `.op` | 440 | |
+
+A start that depends on whether an ideal source is in the loop was not built: only one of the 17 kinds has one, so it could reach 569 at the best.
+*By kind, the rule for the old start:* latches 32 for 8 of 40, flip-flops 32 for 18 of 37, triggers 80 for 73 of 80, everything else but two kinds at least as many. **Missed for two kinds:** Brokaw's band gap 23 for 27 of 40, and band gaps under a PMOS mirror 24 for 26. Over three seeds 19 such circuits were lost and 9 won. All 19 are of one kind: no start-up resistor, dead after a rise, and told alive, as ngspice tells them. Of the 101 that have one 99 are told as the rise leaves them, before and now. So a `.op` does not say whether a reference starts; the guide says how to ask.
+*Also:* 0 of 1,097 decks of the corpus worse or moved; the input of 142 triggers swept up and down by `.dc` has both programs' slow input at every point where it does not turn; C25's 600 circuits and sixty thyristors as before; `find/at-rest/judge.py` 293 of 360, as before. Ledger: 117 of 122 lines within 0.5%. `lna_sige.op` -17.4%, `gilbert_mixer.noise` -4.3, `ecl_chain_1k.tran` -1.9 and `mcnc_rca.tran` -0.9 take a shorter way to the same point. **Missed:** `bandgap.dc` +0.63%, 627 iterations for 622, its answers the same to 7e-16.
+*Out:* a raise of at most 2% of the sources. It was chosen on three flip-flops that it put right; on 200 new circuits it won 7 and lost 3, which is chance (p = 0.34).
+*Not covered:* latches of MOS transistors alone, whose points between two states are told and left (C15). The rule is asked where there is a bipolar, for no other circuit was judged with it, and none with both kinds of latch in one.
+
 **SC22. A switch that turns without rest ends the run, by its name.** (The line, written before any code, 26 December 2026.)
 A switch from a node to ground that senses that node, `vt=0.3 vh=0.2`, fed over 2 kohm: at 0.5 V it closes, closed it has 0.09 V there, under the 0.1 V at which it opens, and open 0.5 V again. No position is an answer, however
 short the step, for nothing at the node holds a charge. Each accepted point turns it (NL12), the next undoes the turn, a few steps grow until the source has moved on by the millionth of the level at which it turns early,
