@@ -98,7 +98,7 @@ pub fn compilerOf(b: *Build, asked: ?[]const u8) []const u8 {
     const found = std.Io.Dir.cwd().statFile(b.graph.io, place, .{}) catch null;
     if (found == null or found.?.kind == .directory) std.process.fatal(
         \\no model compiler at '{s}'
-        \\  It makes the production models from models/*.va: VerA, the branch vera-cpp of https://github.com/Scouren/VerA.
+        \\  It makes the production models from models/*.va: VerA, https://github.com/Scouren/VerA, at the commit that flake.nix names.
         \\  With Nix: nix build .#core-models -o core-models, or work in `nix develop`, which has linked it.
         \\  Without: build it by its README, then ln -s <its program> core-models, beside build.zig; or name it with -Dcore-models=<its program>.
     , .{place});

@@ -229,6 +229,11 @@ test "a model without a line promises nothing, and those that replay are the two
         const is_bsim4 = std.mem.eql(u8, model, "bsim4va");
         try testing.expectEqual(is_bsim4 or std.mem.eql(u8, model, "bsimcmg"), device.propertiesOf(kind).replays);
         try testing.expectEqual(is_bsim4, device.propertiesOf(kind).spares_ground);
+        // What its record says itself nobody says again: a line goes once the compiler sees as much.
+        const own = device.layoutOf(device.modelOfKernel(kind));
+        try testing.expect(!device.propertiesOf(kind).copies or !own.copies);
+        try testing.expect(!device.propertiesOf(kind).aside or own.remembers == .charge or own.remembers == .position);
+        try testing.expect(device.productionOf(kind) == null or (own.state_count == 0) == (own.remembers == .none));
     }
 }
 
@@ -754,7 +759,7 @@ test "every production model's layout passes the start check, and a record that 
     @memcpy(outputs[0..real.linearize_count], real.outputs[0..real.linearize_count]);
     var stamps: [64]abi.QStamp = undefined;
     @memcpy(stamps[0..real.q_stamp_count], real.q_stamps[0..real.q_stamp_count]);
-    const Mutation = enum { version, layout_bytes, chunk_bytes, name, output_row, stamp_site, first_output, return_row, no_return };
+    const Mutation = enum { version, older, layout_bytes, chunk_bytes, name, output_row, stamp_site, first_output, return_row, no_return };
     for (std.enums.values(Mutation)) |mutation| {
         var record = real;
         record.outputs = &outputs;
@@ -763,6 +768,7 @@ test "every production model's layout passes the start check, and a record that 
         defer @memcpy(stamps[0..real.q_stamp_count], real.q_stamps[0..real.q_stamp_count]);
         switch (mutation) {
             .version => record.version += 1,
+            .older => record.version = 14,
             .layout_bytes => record.layout_bytes -= 8,
             .chunk_bytes => record.chunk_bytes += 8,
             .name => record.name = "psp103",

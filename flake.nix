@@ -17,8 +17,9 @@
   description = "The circuit core: toolchain, benchmarks and the ngspice builds it is judged against";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-  # Release 0.30.1, by commit, with the nixpkgs of its own lock: the program that was judged, text by text (docs/DECISIONS.md ML18).
-  inputs.vera.url = "github:Scouren/VerA/92779265e289c9058772d8c8b05349bbeaa9437d";
+  # A commit of VerA's `main` that is no release yet, though its `--version` says 0.30.1: the first that is judged with version 15 of the interface, text by
+  # text (docs/DECISIONS.md ML18, ML24). With the nixpkgs of its own lock.
+  inputs.vera.url = "github:Scouren/VerA/80378b8fd98bd07804822ff7b471f601d6352d71";
 
   outputs =
     { self, nixpkgs, vera }:
