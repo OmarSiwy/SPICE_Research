@@ -185,6 +185,8 @@
         .{ .path = "frontend/search.zig" },
         // Start values of elements, held against closed forms and ngspice.
         .{ .path = "frontend/starts.zig" },
+        // Starts in volts, held against each other by every way to step a transient: the loop, a window, a card.
+        .{ .path = "frontend/given.zig" },
         // Steps of a transient that a shorter one does not make easier: junctions that store their current alone, and what has to jump.
         .{ .path = "frontend/hard_steps.zig" },
         // Every deck of the guide to the netlist language (docs/frontend/), run, and the numbers printed beside it.
