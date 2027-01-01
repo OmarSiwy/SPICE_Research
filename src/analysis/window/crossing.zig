@@ -3,7 +3,8 @@
 //! the step, out. Looked for on no other step, since only the front's end
 //! is known. The crossing is a root of the step's dense output; one device
 //! evaluation there decides whether the step ends at it or is taken again
-//! to land on it (decision 6.12). There is no joint solve for the state and
+//! to land on it (decision 6.12), or to half of the way where it had been
+//! sent there and ends past it (`integrate.clock`). There is no joint solve for the state and
 //! the crossing time (O-TI). The steps behind a moved end stand on another
 //! grid from then on and move, as after any step.
 //! Cites: build brief 4.7 and decision 6.12; docs/DECISIONS.md O-TI and TW6;
@@ -43,8 +44,7 @@ pub fn locate(window: anytype, context: anytype, lane: anytype, turn: *Turn) eve
     companion.rate(context.pool, context.width, &.{turn.weights.current}, point.updated[0..n], lane.moved, point.slope);
     const step = [1]f64{attempt.step};
     const ends: dense_output.Ends = .{ .x_old = past[0].updated[0..n], .x_new = point.updated[0..n], .rate_old = past[0].slope, .rate_new = point.slope, .step = &step };
-    const aimed = attempt.target == attempt.aimed;
-    const found = if (aimed) null else window.watch.earliest(ends, 0, window.track.lane.grid.merge / attempt.step);
+    const found = window.watch.earliest(ends, 0, window.track.lane.grid.merge / attempt.step, attempt.target == attempt.aimed);
     probe.end(located, site.io, site.ledger, site.worker, site.query, .events, @intFromBool(found != null));
     const theta = found orelse return .none;
 

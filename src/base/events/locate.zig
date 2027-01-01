@@ -31,7 +31,7 @@ pub const Decision = union(enum) {
     /// dense output's value, and the event is recorded at that time.
     cut: f64,
     /// The check failed: reject the step and take it again, clipped to end
-    /// at the located `theta`, so the solver lands on the event.
+    /// at the located `theta`, so the solver lands on the event; one that was sent there already goes half of that (`integrate.clock`).
     reject_and_clip: f64,
 };
 
