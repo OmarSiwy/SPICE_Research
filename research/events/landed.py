@@ -169,6 +169,17 @@ def sampled(rows, column, end, count=20000):
     return out
 
 
+def rises(rows, column, middle, band):
+    """The mean distance of the rises through `middle`, each after a stay `band` below it."""
+    found, armed = [], False
+    for a, b in zip(rows, rows[1:]):
+        armed = armed or a[column] < middle - band
+        if armed and a[column] < middle <= b[column]:
+            found.append(a[0] + (b[0] - a[0]) * (middle - a[column]) / (b[column] - a[column]))
+            armed = False
+    return (found[-1] - found[0]) / (len(found) - 1) if len(found) > 2 else None
+
+
 def switches(case, careful, others):
     kind, (cards, node, step, end, itself) = case
     with tempfile.TemporaryDirectory() as folder:
@@ -179,8 +190,10 @@ def switches(case, careful, others):
             column = wave[0][0].index(f"v({node})")
             if not itself:
                 return sampled(wave[0][1:], column, end)
-            late = sampled([row for row in wave[0][1:] if row[0] > end / 2], column, end)[10000:]
-            return [sum(late) / len(late), period(wave[0], node)]
+            rows = [row for row in wave[0][1:] if row[0] > end / 2]
+            late = sampled(rows, column, end)[10000:]
+            middle = sum(late) / len(late)
+            return [middle, rises(rows, column, middle, 0.1 * (max(late) - min(late)))]
 
         def apart(one, other):
             if one is None or other is None:
@@ -206,26 +219,27 @@ def main():
             errors = [[abs(one / truth - 1) if one and truth else None for one in found] for _, _, truth, _, found in told]
             print(len(told), "drawn;", sum(truth is None for _, _, truth, _, _ in told), "without a judge;",
                   "the careful runs are off the closed form, or each other, by at most", "%.1e" % max((abs(judges[0] / truth - 1) for _, _, truth, judges, _ in told if truth and judges[0]), default=0))
-            limit = 0.01
+            blurs = [max(1e-6, abs(judges[0] / truth - 1) if judges[0] and truth else 0) for _, _, truth, judges, _ in told]
         else:
             cases = [(CONVERTERS[k % len(CONVERTERS)], converter(draw, CONVERTERS[k % len(CONVERTERS)])) for k in range(int(options.get("count", 100)))]
             told = list(pool.map(lambda case: switches(case, careful, programs), cases))
             errors = [found for *_, found in told]
             print(len(told), "drawn;", sum(far is None for _, _, far, _ in told), "without a judge; the two careful runs are apart by at most", "%.1e" % max((far for _, _, far, _ in told if far), default=0))
-            limit = 0.01
+            blurs = [max(1e-6, far or 0) for _, _, far, _ in told]
+    limit = 0.01
     for at, (name, _) in enumerate(others):
         own = [row[at] for row in errors]
         seen = sorted(far for far in own if far is not None)
         print(f"{name:12s} {len(seen)} run; off by over 0.1, 1, 5, 20%: {[sum(far > q for far in seen) for q in (1e-3, 1e-2, 5e-2, 0.2)]}; the median {seen[len(seen) // 2]:.1e}, the worst {seen[-1]:.1e}", end="")
         if at:
-            pairs = [(row[0], row[at]) for row in errors]
-            print(f"; lost {sum(a is not None and b is None for a, b in pairs)}, out of 1% that were within {sum(a is not None and b is not None and a <= limit < b for a, b in pairs)},"
-                  f" further by over a tenth and 1e-6 {sum(a is not None and b is not None and b > 1.1 * a + 1e-6 for a, b in pairs)}, nearer so {sum(a is not None and b is not None and a > 1.1 * b + 1e-6 for a, b in pairs)}", end="")
+            pairs = [(row[0], row[at], blur) for row, blur in zip(errors, blurs)]
+            print(f"; lost {sum(a is not None and b is None for a, b, _ in pairs)}, out of 1% that were within {sum(a is not None and b is not None and a <= limit < b for a, b, _ in pairs)},"
+                  f" further by over a tenth and what the judge can tell {sum(a is not None and b is not None and b > 1.1 * a + blur for a, b, blur in pairs)}, nearer so {sum(a is not None and b is not None and a > 1.1 * b + blur for a, b, blur in pairs)}", end="")
         print()
     if "show" in words:
-        for (kind, text, truth, *_), row in zip(told, errors):
-            if max((far if far is not None else 9 for far in row), default=0) > limit or len(row) > 1 and None not in row and any(far > 1.1 * row[0] + 1e-6 for far in row[1:]):
-                print(f"-- {kind} {truth} {row}\n{text}", end="")
+        for (kind, text, truth, *_), row, blur in zip(told, errors, blurs):
+            if max((far if far is not None else 9 for far in row), default=0) > limit or len(row) > 1 and None not in row and any(far > 1.1 * row[0] + blur for far in row[1:]):
+                print(f"-- {kind} {truth} {blur:.1e} {row}\n{text}", end="")
 
 
 if __name__ == "__main__":

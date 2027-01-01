@@ -446,7 +446,8 @@ fn Window(comptime T: type) type {
         /// Whether some device's evaluation depends on what it committed at
         /// an earlier step. A digital primitive's does by its definition. A
         /// production model is asked: its state is walked through four
-        /// points that swing every node both ways, and after each its
+        /// points that swing every node both ways, and where levels are watched, on which
+        /// a switch turns, through four more on the other side of 0 V, all of them twice as far as the highest level; after each its
         /// evaluation at the start point `x` must be the one from its start
         /// state, but for rounding. BSIM4 passes: its path charges, `held +
         /// c (v - v_held)`, come to `c v` from any accepted point. Leaves
@@ -469,9 +470,12 @@ fn Window(comptime T: type) type {
             var high: f64 = 0;
             for (x) |value| high = @max(high, @abs(value));
             if (high == 0) high = 1;
+            const levels = window.watch.lists[0];
+            for (levels) |level| high = @max(high, 2 * (@abs(level.threshold) + level.band));
             var reads = false;
-            for (0..4) |walk| {
-                for (swung, 0..) |*value, unknown| value.* = high * @as(f64, @floatFromInt((unknown >> @intCast(walk / 2)) + walk & 1));
+            for (0..if (levels.len > 0) 8 else 4) |walk| {
+                if (walk == 4) high = -high;
+                for (swung, 0..) |*value, unknown| value.* = high * @as(f64, @floatFromInt((unknown >> @intCast(walk / 2 % 2)) + walk & 1));
                 swung[swung.len - 1] = 0;
                 assembly.acceptStep(context.circuit, context.layout, stage, swung, &.{true}, context.pool, context.width, context.site);
                 assembly.seedLimits(context.circuit, context.layout, stage, x, context.pool);

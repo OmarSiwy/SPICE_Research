@@ -11,7 +11,8 @@
 //! and moves every running lane of a batch by the same two functions. An
 //! event located inside a step its grid accepts either cuts the step there
 //! or rejects it and aims the next attempt at the event
-//! (`events.locate.Decision`).
+//! (`events.locate.Decision`); one that was sent there and ends past it
+//! goes half of the way (docs/DECISIONS.md T26).
 //! Lanes are independent: a lane's grid depends on its own values only.
 //! Cites: ngspice `dctran.c` (the order, the first step, landing on a
 //! breakpoint, the cut after a Newton failure) through the `spice-engine`
@@ -184,6 +185,8 @@ pub const State = struct {
     /// A time the next attempt must end on (an event located inside a
     /// rejected step), or NaN.
     aimed: f64 = std.math.nan(f64),
+    /// Where in itself the last step that was sent to an event and ended past it met it, as a share; 0 once a step stands.
+    missed: f64 = 0,
     /// The time of an event the last verdict completed: a step cut at it,
     /// or an aimed step that landed on it; NaN otherwise.
     event_time: f64 = std.math.nan(f64),
@@ -317,6 +320,10 @@ const first_given = 1e-11;
 /// A first step of fewer of the grid's shortest steps leaves the next one, which the error test may want shorter, no room.
 const room = 100.0;
 
+/// Two steps from one point, one under half as long as the other, that meet an event at shares of themselves this near jump over it at their start. What falls
+/// through a resistance differs by more, until the longer step is a thousand of its time constants.
+const jumps_within = 1e-3;
+
 /// The attempt `state` takes from its proposed step, and its weights. The
 /// step is at most the lane's longest, clipped onto the next of
 /// `all` breakpoints (the lane's, its end last) or onto the time it is aimed at. The weights are backward
@@ -408,10 +415,18 @@ inline fn decide(lane: *const Lane, breakpoints: []const f64, next: *State, outc
             next.lands = true;
             unclipped = step;
             next.event_time = next.target;
+            next.aimed = std.math.nan(f64);
         },
         .reject_and_clip => |theta| {
-            judged = .{ .accept = false, .next = theta * step, .order = judged.order };
-            next.aimed = state.time + theta * step;
+            // One that was sent here and is past the event was aimed by a dense output too long to go by: half of the way, and the event is
+            // looked for anew from there. Not where the longer one met it at the same share: a node that jumps is past its level after any step.
+            const sent = state.target == state.aimed;
+            const shorter = if (sent) theta * step / 2 else theta * step;
+            if (!sent or (@abs(theta - state.missed) > jumps_within and shorter > lane.grid.step_min)) {
+                judged = .{ .accept = false, .next = shorter, .order = judged.order };
+                next.aimed = if (sent) std.math.nan(f64) else state.time + shorter;
+                next.missed = if (sent) theta else state.missed;
+            }
         },
     };
     next.order = judged.order;
@@ -436,6 +451,7 @@ inline fn decide(lane: *const Lane, breakpoints: []const f64, next: *State, outc
     if (next.step >= state.unsolved) next.unsolved = 0;
     next.patient = false;
     next.accepted += 1;
+    next.missed = 0;
     next.taken_before = state.taken;
     next.taken = next.step;
     next.proposed = @min(judged.next, lane.grid.step_max);
@@ -582,6 +598,40 @@ test "a step sent back to an event lands on it: order 1 and a tenth of the step 
     try testing.expectEqual(@as(u32, 1), clock.column(.events)[0]);
     try testing.expectEqual(@as(u8, 1), clock.column(.order)[0]);
     try testing.expect(clock.column(.proposed)[0] <= 0.1);
+}
+
+test "a step sent to an event and past it goes half of the way, but not to where a node jumps nor under the shortest step" {
+    // Oracle: by hand (docs/DECISIONS.md T26). A step of 1 s finds an event at 0.8 of it. The retry of 0.8 s is past it too, at half of its way: the next takes
+    // 0.2 s and is sent nowhere. That one finds it at 0.5 and is sent 0.1 s, past it at a share of a fifth, so that 0.01 s is tried; and where the share is a half
+    // again but for a thousandth of it, the node jumps, and the step stands as one that landed. So does one of 1.5 shortest steps, for there is no half of it.
+    const lane: Lane = .{ .end = 100, .print_step = 1, .grid = .of(1), .kind = .ngspice, .method = .trapezoid };
+    const at = struct {
+        fn at(share: f64) Outcome {
+            return .{ .converged = true, .bound = 1e9, .promoted = 1e9, .event = .{ .reject_and_clip = share } };
+        }
+    }.at;
+    for ([_]bool{ false, true }) |jumps| {
+        var state: State = .init(lane, 100);
+        state.accepted = 1;
+        state.proposed = 1;
+        const shares = [_]f64{ 0.8, 0.5, 0.5, if (jumps) 0.5005 else 0.2 };
+        for (shares, [_]f64{ 1, 0.8, 0.2, 0.1 }, 0..) |share, wanted, k| {
+            state, _ = propose(lane, &.{100}, state);
+            try testing.expectApproxEqRel(wanted, state.step, 1e-12);
+            state, const result = verdict(lane, &.{100}, state, at(share));
+            try testing.expectEqual(if (jumps and k == 3) Result.accepted else Result.rejected, result);
+        }
+        try testing.expectEqual(@intFromBool(jumps), state.events);
+        if (jumps) try testing.expectEqual(0, state.missed) else try testing.expectApproxEqRel(0.01, state.proposed, 1e-12);
+    }
+    var state: State = .init(lane, 100);
+    state.accepted = 1;
+    state.proposed = 3e-11;
+    for ([_]Result{ .rejected, .accepted }) |wanted| {
+        state, _ = propose(lane, &.{100}, state);
+        state, const result = verdict(lane, &.{100}, state, at(0.5));
+        try testing.expectEqual(wanted, result);
+    }
 }
 
 test "a lane that keeps failing Newton fails under the shortest step; its neighbour is untouched" {

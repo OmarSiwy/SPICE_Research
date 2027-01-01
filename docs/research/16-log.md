@@ -3,6 +3,17 @@
 One line a trial, taken or not, with where its numbers stand; the reasons are in the verdicts. It is for the question "did we ever try that, and when", and for what has no row of its own. Newest first. Whoever ends a trial adds its line in the same commit; a decision made in a message is one too, and whoever makes it writes the line that day.
 The words: **in** (built, in `main`), **out** (measured and not taken), **fault** (something of ours or of another program was wrong), **open** (a lead with a number, not built), **measured** (a number worth finding again). A branch is named where `main` has not the thing yet.
 
+## 1 January 2027
+
+| What | Result | Where |
+|---|---|---|
+| fault, mended (switch-land): a switch that empties its capacitor within a step let go under its level, silently (T25's "open") | a step sent to a level and past it by over a hundredth of itself goes half of the way and looks anew: 892 of 900 drawn oscillators within 1% for 756, none lost; 0 of 1,097 decks moved, `typed.switches` +0.24% | DECISIONS T26, research/events/landed.py |
+| the same, sent once more to the level where its dense output has it (SC18's second half) | out: 5 of 300 stay wrong for 1, one more is lost | DECISIONS T26 |
+| the same step at the order of the one it replaces | out: without the mend 61 of 300 wrong for 45; with it no better on them, edges 5 times nearer on a chain of 1 fF, one converter of 100 further | DECISIONS T26 |
+| fault, mended beside it: a window of steps did not see that a switch has a memory where its level is above every volt the run begins with | 520,000 points and no period; only where a window is pinned. Its walk goes to twice the highest level watched | DECISIONS T26, TW6 |
+| measured: a comparator by formula beside a switch that senses the same difference and carries nothing | steps end at its edges: its period 5e-6 off for up to 4.7%, for 1.8 to 2.7 times the points; to do it in the reader takes some 80 lines, not built | DECISIONS T26, docs/frontend/3-elements.md |
+| open: the step behind a corner is judged by the long one before it, as in ngspice | where a second node follows a fast fall late, 8 of 100 periods are 1 to 4% off, for 23 | DECISIONS T26 |
+
 ## 31 December 2026
 
 | What | Result | Where |
