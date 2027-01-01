@@ -3020,6 +3020,26 @@ test "a pole-zero card gives what its form asks for" {
     }
 }
 
+test "a pole-zero finds the source between its two nodes whichever way round, and whatever follows its current" {
+    // Oracle: by hand. 1k into 1 nF has its pole at -1e6, and what a source's current drives beside it moves nothing. A port stands behind its
+    // impedance: the volts of its nodes are not its own, and ngspice 47, which drives the nodes, has the pole without the 50 ohms.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const load = "r1 a b 1k\nc1 b 0 1n\nr2 z 0 1k\n";
+    for ([_][]const u8{ "r3 z 0 1k\n", "h1 z 0 v1 10\n", "f1 z 0 v1 2\nh1 y 0 v1 3\nr3 y 0 1k\n", "b1 z 0 v=i(v1)*3\n", "w1 z 0 v1 on\n.model on csw it=1 ron=1 roff=1meg\n" }) |beside| {
+        for ([_][]const u8{ "a 0", "0 a" }) |ends| {
+            errdefer std.debug.print("{s}{s}\n", .{ beside, ends });
+            const told = try answer(arena.allocator(), try arena.allocator().print("t\nv1 a 0 1\n{s}{s}.pz {s} b 0 vol pz\n", .{ load, beside, ends }));
+            try testing.expectEqual(1, told.results[0].varnames.len);
+            try testing.expectApproxEqRel(-1e6, told.results[0].data[0], 1e-9);
+        }
+    }
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    try testing.expectError(error.Refused, answerWith(arena.allocator(), &notes, "t\nv1 a 0 1 portnum 1 z0 50\n" ++ load ++ ".pz a 0 b 0 vol pz\n"));
+    try testing.expectStringStartsWith(notes.rows.items[0].text, "the source between the input's nodes is a port and stands behind its 50 ohms");
+}
+
 test "a pole-zero of two ways through capacitors has its zero at no frequency and the one they make between them" {
     // Oracle: by hand. 10 nF and 1 nF, each behind 1k, into 10k: the currents into a node at 0 V sum to nothing at 0 and at `-(c1 + c2) / (2 r c1 c2)`.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);

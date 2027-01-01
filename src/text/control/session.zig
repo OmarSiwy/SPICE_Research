@@ -230,9 +230,11 @@ pub const Asker = struct {
         const against = try asker.nodeOrGround(cursor);
         if (against == output) return asker.refuse(.value, control.card, "both nodes of this output are one", .{});
         if (cursor.name() != comptime names.of("vol")) return asker.refuse(.unsupported, control.card, "the input is a voltage: '.pz in 0 out 0 vol pz'", .{});
-        const row = for (sources.plus, sources.minus, 0..) |plus, minus, row| {
-            if (plus == ends[0] and minus == ends[1] and !asker.built.names.sources[row].drives) break row;
+        const row = for (asker.built.names.sources, 0..) |source_of, row| {
+            // Which way round moves no root.
+            if (!source_of.drives and (std.meta.eql(source_of.ends, ends) or std.meta.eql(source_of.ends, .{ ends[1], ends[0] }))) break row;
         } else return asker.refuse(.unknown, control.card, "no voltage source stands between the input's nodes", .{});
+        for (asker.built.ports) |port| if (port.source == row) return asker.refuse(.unsupported, control.card, "the source between the input's nodes is a port and stands behind its {d} ohms, so its volts are not theirs: '.pz v(out) {s}' goes from the source itself", .{ port.ohms, asker.built.names.sources[row].name });
         try asker.pz.append(asker.arena, .{ .source = .from(row), .output = unknownOf(output), .against = unknownOf(against) });
         return switch (cursor.name()) {
             names.of("pol") => "zero(",
