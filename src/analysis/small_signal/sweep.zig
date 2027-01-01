@@ -4,11 +4,13 @@
 //! octave (`oct`) from the start. Each frequency is computed from its index
 //! alone (no running product), so a point's bits do not depend on the
 //! points before it: a lane alone and inside its sweep see one frequency.
+//! And what drives the circuit at each of them.
 //! Cites: ngspice 44 manual 11.3.1 (`.ac dec nd fstart fstop`, `oct no`,
 //! `lin np`) and `acan.c` (the stop frequency included within a tolerance).
 //!
 //! Contents:
 //! - `pub const Scale = enum(u8)`: how points are spread.
+//! - `pub const Drive = struct`: a source that carries a small signal.
 //! - `pub const Sweep = struct`: one sweep.
 //!     - `pub fn count(sweep: Sweep) u32`
 //!     - `pub fn frequency(sweep: Sweep, index: u32) f64`
@@ -16,6 +18,7 @@
 
 const std = @import("std");
 const assert = std.debug.assert;
+const core = @import("core");
 
 /// How a sweep's points are spread over its band.
 pub const Scale = enum(u8) {
@@ -26,6 +29,9 @@ pub const Scale = enum(u8) {
     /// since release 47 (`acan.c`), and of no other analysis there. Below a decade it is `decade`.
     decade_to_stop,
 };
+
+/// A source that carries a small signal, and its phasor in volts. The circuit is linear there, so all that carry one stand in one right-hand side.
+pub const Drive = struct { source: core.Handle("voltage_source"), re: f64 = 1, im: f64 = 0 };
 
 /// One frequency sweep.
 pub const Sweep = struct {

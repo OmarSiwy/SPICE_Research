@@ -73,11 +73,7 @@ const Complex = std.math.Complex(f64);
 pub fn read(evaluator: *Evaluator, arena: Allocator, row: u32) Error!Card {
     const controls = evaluator.outline.controls.items;
     const control = controls[row];
-    var over: ?u32 = null;
-    for (controls, 0..) |one, at| if (one.kind == .tran and (over == null or at < row)) {
-        over = @intCast(at);
-    };
-    var card: Card = .{ .control = row, .place = control.card, .outputs = &.{}, .is_fft = control.kind == .fft, .over = over orelse
+    var card: Card = .{ .control = row, .place = control.card, .outputs = &.{}, .is_fft = control.kind == .fft, .over = evaluator.outline.about(.tran, row) orelse
         return evaluator.refuse(.form, control.card, "a spectrum is of a transient, and the deck has no .tran", .{}) };
     var end: f64 = undefined;
     {

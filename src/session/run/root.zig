@@ -146,6 +146,8 @@ pub const Report = struct {
     /// One of them whose level can depend on the order in which the sources come on, for a device there sums its charge along the way: what is told is the level
     /// of all rising together (DECISIONS C14). Null for none, and where a single source gives volts, for then there is no order.
     adrift_by_path: ?core.UnknownId = null,
+    /// The current of a coil that closes a loop of coils and sources, where an operating point needed the loop's flux to say what goes round; or null (DECISIONS C23).
+    loop: ?operating_point.loops.Told = null,
     /// The cells of the first operating point that has some between two states: Newton's point is
     /// right and time would not hold it, so a transient falls either way (DECISIONS C15).
     undecided: nonlinear.undecided.Undecided,
@@ -411,12 +413,12 @@ const Spine = struct {
                     .clash => |clash| return .{ .held = clash },
                     .free => |free| spine.gpa.free(free),
                 };
-                // So is what walks no path where a charge is only given along one: a periodic analysis, and an alternating
-                // sensitivity, which moves a device from a point it remembers.
-                const strays = if (@hasField(A.Params, "alternating")) for (view.lanes) |lane| {
-                    if (rows[spine.row_queries[lane.index()].params].alternating != null) break true;
-                } else false else A.family == .periodic;
-                if (Refusal.ofPath(spine.gpa, spine.session.circuit, .{ .strays = strays, .sweeps = @hasDecl(A, "sweeps"), .drops_positions = @hasDecl(A, "drops_positions"), .delays = strays or std.mem.eql(u8, A.name, "pz") or std.mem.eql(u8, A.name, "tnoise") }) catch return .out_of_memory) |why| return why;
+                // So is what walks no path where a charge is only given along one: a periodic analysis but for a period by shooting, and an
+                // alternating sensitivity, which moves a device from a point it remembers.
+                const strays = for (view.lanes) |lane| {
+                    if (Refusal.strays(A, rows[spine.row_queries[lane.index()].params], placed.what.steady)) break true;
+                } else false;
+                if (Refusal.ofPath(spine.gpa, spine.session.circuit, .{ .strays = strays, .sweeps = @hasDecl(A, "sweeps"), .drops_positions = @hasDecl(A, "drops_positions"), .delays = strays or A.family == .periodic or std.mem.eql(u8, A.name, "pz") or std.mem.eql(u8, A.name, "tnoise") }) catch return .out_of_memory) |why| return why;
                 // Ifs up: a card where none opens, or a linear solver without the codes the
                 // analysis needs, is refused; then the plan picks the linear solver.
                 // Its driver takes a fifth of a second to open, which a price alone is not worth.
@@ -657,6 +659,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .strayed = try arena.alloc(?registry.analysis.Strayed, query_count),
         .held_refused = folding.asTold(folded, if (spine.topology.*) |*topology| topology.held_refused else null),
         .adrift = try operating_point.adrift.told(arena, told.circuit, pool, .{ .io = io, .ledger = ledger, .worker = 0, .query = .from(0) }, spine.rows.items(.continuation), spine.structurally_singular),
+        .loop = if (operating_point.loops.told(spine.rows.items(.continuation))) |loop| .{ .coil = folding.asTold(folded, loop.coil).?, .goes_round = loop.goes_round } else null,
         .undecided = for (spine.rows.items(.continuation)) |record| (if (record.undecided.cells > 0) break record.undecided) else .{},
         .forsaken = for (spine.rows.items(.continuation)) |record| (if (record.forsaken != std.math.maxInt(u32)) break folding.asTold(folded, .from(record.forsaken))) else null,
         .events = try arena.alloc([]const f64, query_count),
@@ -668,9 +671,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .evaluations = .of(session.circuit, (session.overrides.evaluate orelse .cpu) != .cpu),
         .folded = if (folded) |one| one.sizes else null,
     };
-    var sources_on: usize = 0;
-    for (told.circuit.voltage_sources.volts) |volts| sources_on += @intFromBool(volts != 0);
-    if (sources_on > 1) report.adrift_by_path = try operating_point.adrift.atDevice(gpa, told.circuit, report.adrift, .path);
+    report.adrift_by_path = try operating_point.adrift.byOrder(gpa, told.circuit, report.adrift);
     const failed = try held.alloc(?Unmet, row_count);
     for (failed, spine.row_queries, 0..) |*one, query, row| one.* = if (outcomes[schedule.laneOf(.from(@intCast(row)))] == .failed) .{ .query = query, .unbalanced = spine.rows.items(.continuation)[row].unbalanced, .stopped = spine.rows.items(.continuation)[row].stopped } else null;
     for (rows, 0..) |row, query| {

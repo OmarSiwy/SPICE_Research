@@ -24,7 +24,8 @@ thermal parts a tenth of the whole or more and its corner inside the band:
    pMOS with noimod 2, which takes the channel's thermal noise from its charge
    and its flicker from the oxide's traps; both in saturation and
    without overlap or junction charge, as their cards in `device_noise.zig`.
-5. `soi_dd`, `soi_fd`: BSIM3SOI's levels 56 and 55, the body floating.
+5. `soi_dd`, `soi_fd`: BSIM3SOI's levels 56 and 55, the body floating; `soi_dd_charge`, `soi_fd_charge` by noimod 4 and 2, the channel's noise from its
+   charge, behind a resistor large enough that it is most of the output's.
 6. `vdmos`: a power MOS in saturation.
 7. `resistor`: 1 kohm over another, with KF on a 10 um by 2 um body.
 
@@ -35,9 +36,9 @@ Three whose channel noise is of the current's own slopes:
    ngspice's slope by the gate is 4% off its own current's (`mos3load.c` holds
    `vdsat` still in it), and Parker and Skellern's JFET in saturation.
 
-One whose card leaves out a resistance that ngspice fills in:
+One that ngspice has with one noise in the wrong place (docs/DECISIONS.md M24):
 
-10. `vbic`: a VBIC bipolar with an emitter resistance and no RBP, whose noise ngspice puts across the emitter's.
+10. `vbic`: a VBIC bipolar with an emitter resistance, across which ngspice puts the noise of RBP: here 1 Mohm, so that it is none.
 
 Two of a real process, whose flicker is of a channel longer than the current's (`lintnoi`):
 
@@ -91,6 +92,9 @@ CIRCUITS = {
                 ".model md nmos level=56 tox=5n tsi=1e-7 tbox=1e-7 vth0=0.4 u0=400 rsh=200 noimod=3 noif=2"], "vg", "onoise.m1.1overf"),
     "soi_fd": (["vdd vdd 0 1.5", "vg g 0 dc 0.8 ac 1", "rl vdd out 2k", "m1 out g 0 0 mf w=4u l=0.4u nrd=1 nrs=1",
                 ".model mf nmos level=55 tox=5n tsi=5e-8 tbox=1e-7 vth0=0.4 u0=400 rsh=200 noimod=4 kf=1e-28 af=1.1 ef=1.05"], "vg", "onoise.m1.1overf"),
+    **{f"soi_{name}_charge": (["vdd vdd 0 1.5", "vg g 0 dc 0.8 ac 1", f"rl vdd out {load}", "m1 out g 0 0 mc w=4u l=0.4u",
+                                f".model mc nmos level={level} vth0=0.4 noimod={noimod}"], "vg", "onoise.m1.1overf")
+       for name, level, noimod, load in (("dd", 56, 4, "8k"), ("fd", 55, 2, "60k"))},
     "vdmos": (["vdd vdd 0 10", "vg g 0 dc 3.5 ac 1", "rl vdd out 50", "m1 out g 0 mv",
                ".model mv vdmos nchan vto=3 kp=0.5 lambda=0.01 rd=2 rs=1 rg=10 cgs=20p cgdmin=2p cgdmax=40p a=1 cjo=30p is=1e-14 rb=0.1 kf=1e-22 af=1.2"], "vg", "onoise_m1_1overf"),
     "resistor": (["vin in 0 dc 2 ac 1", "r1 in out rm r=1k l=10u w=2u", "r2 out 0 1k", ".model rm r kf=1e-19 af=2 ef=0.9"], "vin", "onoise_r1_1overf"),
@@ -100,7 +104,7 @@ CIRCUITS = {
     "jfet2": (["vdd vdd 0 5", "vg g 0 dc -0.5 ac 1", "rl vdd out 1k", "j1 out g 0 j2",
                ".model j2 njf level=2 vto=-2 beta=1m lambda=0.02 rd=20 rs=30 is=1e-14 kf=1e-17 af=1"], "vg", "onoise_j1_1overf"),
     "vbic": (["vdd vdd 0 2", "vg g 0 dc 0.82 ac 1", "rl vdd out 500", "q1 out g 0 0 qv",
-              ".model qv npn level=4 is=5e-18 ibei=2e-20 iben=1e-17 ibci=1e-20 cje=3e-13 cjc=8e-14 rcx=8 rbx=12 re=20 rs=20 tf=1.2p kfn=1e-9"], "vg", "onoise_q1_1overfbe"),
+              ".model qv npn level=4 is=5e-18 ibei=2e-20 iben=1e-17 ibci=1e-20 cje=3e-13 cjc=8e-14 rcx=8 rbx=12 re=20 rs=20 rbp=1meg tf=1.2p kfn=1e-9"], "vg", "onoise_q1_1overfbe"),
     **{name: (["vdd vdd 0 1.5", "vg g 0 dc 0.8 ac 1", "rl vdd out 1k", "q1 out g 0 0 qh",
                f".model qh npn level=8 flcomp=2.4 c10=2e-30 qp0=2e-14 t0=5e-12 rbx=20 rcx=5 re=200 rbi0=300 kf=1e-7 cfbe={place}"], "vg", "onoise_q1_1overfbe")
        for name, place in (("hicum_inner", -1), ("hicum_outer", -2))},

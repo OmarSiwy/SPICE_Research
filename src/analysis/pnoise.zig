@@ -17,12 +17,17 @@
 //! (`evaluate`, `stamp_linear`, `assemble`), per frequency the
 //! preconditioner and the transposed solve (`factor`, `solve`), the shares
 //! (`output`). Each lane runs on its own, so its bytes are its run alone.
+//! Where a row names an instant of the period, `c` is the output there, by the
+//! weights its trigonometric interpolant gives the samples, in place of its
+//! mean. Then what enters at the sweep's frequency is heard at all sidebands of
+//! the output at once, and a source's share is `|sum_n (y_a - y_b)_n
+//! sqrt(S(t_n))|^2`: the density whose integral is the variance at that instant.
 //! Not for an autonomous orbit: its multiplier at 1 makes the conversion
 //! matrix singular at the carrier (A09 section 4).
 //! Cites: circuit-sim-by-hand `analyses/09-periodic-small-signal-pac-pnoise.md`
 //! section 3 (PNOISE by one adjoint solve, folding over the sidebands) and
 //! `scripts/s08_sup.py` (`pnoise`); round 3 `timescales/REPORT.md` 3.4
-//! (20.9988 nV/rtHz by three routes); docs/DECISIONS.md P8.
+//! (20.9988 nV/rtHz by three routes); docs/DECISIONS.md P8, P27.
 //!
 //! Contents:
 //! - `pub const name`, `pub const requires`, `pub const family`
@@ -81,6 +86,8 @@ pub const Params = struct {
     /// The node its volts are measured against; `.none` for ground.
     against: core.UnknownId = .none,
     sweep: small_signal.Sweep,
+    /// The time of the period at which the noise is asked for, in seconds from zero on; null for its mean over the period.
+    instant: ?f64 = null,
 };
 
 /// The output's response at one sample of the orbit to a unit that enters one unknown and leaves another, ground reading zero.
@@ -108,6 +115,8 @@ const Job = struct { gpa: Allocator, lanes: registry.analysis.Lanes, table: []co
 const Shares = struct {
     sources: *const noise_sources.Sources,
     samples: u32,
+    /// Whether the answer is to the output at one instant, not to its mean.
+    is_strobed: bool,
 
     fn put(shares: Shares, _: *exec.Pool, hertz: f64, y: []const f64, _: []f64, into: []f64) void {
         const sources = shares.sources;
@@ -116,12 +125,30 @@ const Shares = struct {
         for (into[2..], 0..) |*share, source| {
             share.* = 0;
             if (sources.follows[source]) continue; // in its source's first row
-            var sum: f64 = 0;
-            for (0..samples) |sample| sum += sources.power(source, sample, Gains{ .y = .{ y[0 .. y.len / 2], y[y.len / 2 ..] }, .ground = sources.ground, .samples = samples, .sample = sample });
-            share.* = @as(f64, @floatFromInt(samples)) * sum;
+            if (shares.is_strobed) share.* = shares.strobed(source, y) else {
+                var sum: f64 = 0;
+                for (0..samples) |sample| sum += sources.power(source, sample, shares.gains(y, sample));
+                share.* = @as(f64, @floatFromInt(samples)) * sum;
+            }
             total += share.*;
         }
         into[0..2].* = .{ hertz, @sqrt(total) };
+    }
+
+    /// What `source` adds at the instant: its parts from all samples are one noise, so they add before they are squared.
+    /// A sample at a time, as `response` has a source's rows: of 10,000 sources some 10 M instructions, where the solve takes 7 G.
+    fn strobed(shares: Shares, source: usize, y: []const f64) f64 {
+        var sum = [2]f64{ 0, 0 };
+        for (0..shares.samples) |sample| {
+            const answer = shares.sources.response(source, sample, shares.gains(y, sample));
+            const factor = std.math.copysign(@sqrt(@abs(answer.density)), answer.density);
+            for (&sum, answer.gain) |*into, gain| into.* += factor * gain;
+        }
+        return sum[0] * sum[0] + sum[1] * sum[1];
+    }
+
+    fn gains(shares: Shares, y: []const f64, sample: usize) Gains {
+        return .{ .y = .{ y[0 .. y.len / 2], y[y.len / 2 ..] }, .ground = shares.sources.ground, .samples = shares.samples, .sample = sample };
     }
 };
 
@@ -163,7 +190,7 @@ pub fn excess(context: anytype, lanes: registry.analysis.Lanes, table: []const P
 }
 
 /// The result of one sweep: per frequency the output's density and each
-/// source's share, named `onoise_spectrum` and by source. Copies `points`
+/// source's share, named `onoise_spectrum` and by source, at an instant as over the period. Copies `points`
 /// into `arena`. Asserts whole points.
 pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result {
     _ = params;
@@ -201,10 +228,13 @@ fn sharesOf(job: *const Job, context: Context(technique), lane: usize) Allocator
     const rhs = try gpa.alloc(f64, 2 * n * samples);
     defer gpa.free(rhs);
     @memset(rhs, 0);
-    @memset(rhs[row.output.index() * samples ..][0..samples], 1 / @as(f64, @floatFromInt(samples)));
-    if (row.against != .none) @memset(rhs[row.against.index() * samples ..][0..samples], -1 / @as(f64, @floatFromInt(samples)));
+    const heard = rhs[row.output.index() * samples ..][0..samples];
+    if (row.instant) |instant| steady.spectral.interpolation(instant * conversion.omega_pump / (2 * std.math.pi), heard) else @memset(heard, 1 / @as(f64, @floatFromInt(samples)));
+    if (row.against != .none) for (rhs[row.against.index() * samples ..][0..samples], heard) |*other, weight| {
+        other.* = -weight;
+    };
 
-    const shares: Shares = .{ .sources = &sources, .samples = samples };
+    const shares: Shares = .{ .sources = &sources, .samples = samples, .is_strobed = row.instant != null };
     job.outcome.converged[session_row] = try periodic.sweep(technique, gpa, context, &conversion, row.sweep, .transposed, rhs, &job.outcome.waveforms[session_row].points, 2 + sources.count, shares, Shares.put);
     job.outcome.iterations[session_row] = 0;
 }

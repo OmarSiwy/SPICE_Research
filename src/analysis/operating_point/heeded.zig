@@ -8,6 +8,8 @@
 //!
 //! Contents:
 //! - `pub fn apart(gpa: Allocator, context: anytype, batch: anytype) Allocator.Error!bool`
+//! - `pub fn solveAlone(gpa: Allocator, context: anytype, batch: anytype, lane: usize, loops: []const Kept) Allocator.Error!void`
+//! - `pub fn loneOf(gpa: Allocator, context: anytype, batch: anytype, lane: usize) Allocator.Error!@TypeOf(batch.*)`
 //! - `pub fn turn(comptime T: type, gpa: Allocator, context: anytype, batch: anytype) Allocator.Error!void`
 
 const std = @import("std");
@@ -16,6 +18,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const assembly = @import("assembly");
 const homotopy = @import("nonlinear").homotopy;
+const Kept = @import("charged.zig").Kept;
 const laneIndex = core.lanes.laneIndex;
 
 /// The share of a point's volts, from the lowest to the highest, that a node may stand from its nodeset and keep it: a guess need only be near.
@@ -32,31 +35,7 @@ const climb_part = 20;
 pub fn apart(gpa: Allocator, context: anytype, batch: anytype) Allocator.Error!bool {
     const lanes = batch.lane_count;
     if (lanes == 1 or batch.names.items.len == 0 or context.initialiser != .wave_order) return false;
-    for (0..lanes) |lane| {
-        var alone = try loneOf(gpa, context, batch, lane);
-        defer alone.deinit(gpa);
-        const holds = batch.holds;
-        const own: homotopy.Holds = try .init(gpa, holds.len);
-        alone.holds.deinit(gpa);
-        alone.holds = own;
-        for (holds.rows[0..holds.len], holds.slots[0..holds.len], holds.lanes[0..holds.len], holds.volts[0..holds.len]) |row, slot, of, volts| if (of == lane) {
-            alone.holds.append(row, slot, 0, volts);
-            try alone.names.append(gpa, .{ .row = row, .volts = volts, .gives_way = true });
-        };
-        for (alone.anchors.items) |anchor| try alone.names.append(gpa, .{ .row = anchor.node.index(), .volts = anchor.volts, .gives_way = false });
-        for (alone.x, 0..) |*value, unknown| value.* = batch.x[laneIndex(unknown, lane, lanes)];
-        if (alone.holds.len > 0) {
-            alone.ladder.hold(0);
-            batch.ladder.letGo(lane);
-        }
-        assembly.seedJunctions(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
-        alone.stampStepSize(context);
-        try alone.solve(gpa, context);
-        batch.ladder.copyLane(lane, &alone.ladder, 0);
-        batch.state.verdicts[lane] = alone.state.verdicts[0];
-        for (alone.x, 0..) |value, unknown| batch.x[laneIndex(unknown, lane, lanes)] = value;
-        for (alone.stage.state.committed, 0..) |value, entry| batch.stage.state.committed[laneIndex(entry, lane, lanes)] = value;
-    }
+    for (0..lanes) |lane| try solveAlone(gpa, context, batch, lane, batch.loops);
     return true;
 }
 
@@ -80,6 +59,54 @@ pub fn turn(comptime T: type, gpa: Allocator, context: anytype, batch: anytype) 
         }
         record.forsaken = before.first;
     }
+}
+
+/// Solves `lane` of `batch` from where it stands on the whole ladder, as a batch of one that has the lane's nodesets and the loops `loops`; its point, record
+/// and memory are then the lane's. Errors: `OutOfMemory`.
+pub fn solveAlone(gpa: Allocator, context: anytype, batch: anytype, lane: usize, loops: []const Kept) Allocator.Error!void {
+    const lanes = batch.lane_count;
+    var alone = try loneOf(gpa, context, batch, lane);
+    defer alone.deinit(gpa);
+    gpa.free(alone.loops);
+    alone.loops = &.{};
+    alone.loops = try gpa.dupe(Kept, loops);
+    const holds = batch.holds;
+    const own: homotopy.Holds = try .init(gpa, holds.len);
+    alone.holds.deinit(gpa);
+    alone.holds = own;
+    for (holds.rows[0..holds.len], holds.slots[0..holds.len], holds.lanes[0..holds.len], holds.volts[0..holds.len]) |row, slot, of, volts| if (of == lane) {
+        alone.holds.append(row, slot, 0, volts);
+        try alone.names.append(gpa, .{ .row = row, .volts = volts, .gives_way = true });
+    };
+    for (alone.anchors.items) |anchor| try alone.names.append(gpa, .{ .row = anchor.node.index(), .volts = anchor.volts, .gives_way = false });
+    for (alone.x, 0..) |*value, unknown| value.* = batch.x[laneIndex(unknown, lane, lanes)];
+    if (alone.holds.len > 0) alone.ladder.hold(0);
+    if (batch.ladder.held[lane]) batch.ladder.letGo(lane);
+    assembly.seedJunctions(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
+    alone.stampStepSize(context);
+    try alone.solve(gpa, context);
+    batch.ladder.copyLane(lane, &alone.ladder, 0);
+    batch.state.verdicts[lane] = alone.state.verdicts[0];
+    for (alone.x, 0..) |value, unknown| batch.x[laneIndex(unknown, lane, lanes)] = value;
+    for (alone.stage.state.committed, 0..) |value, entry| batch.stage.state.committed[laneIndex(entry, lane, lanes)] = value;
+}
+
+/// A batch of `lane` of `batch` alone: its sources, instance fields, memory and what it holds to its end. The caller must `deinit` it with `gpa`.
+pub fn loneOf(gpa: Allocator, context: anytype, batch: anytype, lane: usize) Allocator.Error!@TypeOf(batch.*) {
+    const lanes = batch.lane_count;
+    var alone: @TypeOf(batch.*) = try .init(gpa, context, 1);
+    errdefer alone.deinit(gpa);
+    alone.own_fields[0] = batch.own_fields[lane];
+    inline for (.{ .{ alone.volts, batch.volts }, .{ alone.stage.fields, batch.stage.fields }, .{ alone.stage.state.committed, batch.stage.state.committed } }) |pair| {
+        for (pair[0], 0..) |*value, entry| value.* = pair[1][laneIndex(entry, lane, lanes)];
+    }
+    for (batch.anchors.items) |anchor| if (anchor.lane == lane) {
+        var own = anchor;
+        own.lane = 0;
+        try alone.anchors.append(gpa, own);
+    };
+    alone.loops = try gpa.dupe(Kept, batch.loops);
+    return alone;
 }
 
 // ---- private ----
@@ -126,23 +153,6 @@ fn turned(comptime T: type, gpa: Allocator, context: anytype, batch: anytype, la
     record.forsaken = after.first;
     for (alone.x, 0..) |value, unknown| batch.x[laneIndex(unknown, lane, batch.lane_count)] = value;
     return true;
-}
-
-/// A batch of `lane` of `batch` alone: its sources, instance fields, memory and what it holds to its end. The caller must `deinit` it with `gpa`.
-fn loneOf(gpa: Allocator, context: anytype, batch: anytype, lane: usize) Allocator.Error!@TypeOf(batch.*) {
-    const lanes = batch.lane_count;
-    var alone: @TypeOf(batch.*) = try .init(gpa, context, 1);
-    errdefer alone.deinit(gpa);
-    alone.own_fields[0] = batch.own_fields[lane];
-    inline for (.{ .{ alone.volts, batch.volts }, .{ alone.stage.fields, batch.stage.fields }, .{ alone.stage.state.committed, batch.stage.state.committed } }) |pair| {
-        for (pair[0], 0..) |*value, entry| value.* = pair[1][laneIndex(entry, lane, lanes)];
-    }
-    for (batch.anchors.items) |anchor| if (anchor.lane == lane) {
-        var own = anchor;
-        own.lane = 0;
-        try alone.anchors.append(gpa, own);
-    };
-    return alone;
 }
 
 /// Whether Newton, with the anchors that the one lane of `alone` has now, ends from where it stands within `left` iterations, which it takes from there; if not,

@@ -81,12 +81,12 @@ pub const Lane = struct {
     print_step: f64,
     grid: policy.Grid,
     kind: Grid,
-    /// The method: the trapezoid or Gear-2, or backward Euler on a fixed grid.
     method: coefficients.Method,
+    /// The trapezoid's (`coefficients.weights`).
+    damping: f64 = coefficients.undamped,
     /// A breakpoint of the run and of no source (`events.breakpoints.Run`); past the end for none.
     corner: f64 = std.math.inf(f64),
     /// Whether it starts from voltages no solve made: its first step is then short (`first_given`), and where that fails it begins once more (`State.patient`).
-    /// A window of steps does not say so: begun anew there, a trigger ended at false volts.
     given: bool = false,
 };
 
@@ -112,7 +112,7 @@ pub const Outcome = struct {
     converged: bool,
     /// The truncation bound at the attempt's order (`policy.bounds`).
     bound: f64,
-    /// At order 1, the bound at order 2; unread otherwise.
+    /// At order 1, the bound at order 2; unread otherwise, and where the method has none.
     promoted: f64,
     /// What an event located inside the attempt's step decided.
     event: events.locate.Decision = .none,
@@ -203,10 +203,8 @@ pub const State = struct {
     taken_before: f64,
 
     /// The start of `lane`'s run at t = 0, on its first step
-    /// (`policy.firstStep`, or the print step on a fixed grid). Asserts a
-    /// second-order method except on a fixed grid.
+    /// (`policy.firstStep`, or the print step on a fixed grid).
     pub fn init(lane: Lane, first_breakpoint: f64) State {
-        if (lane.kind != .fixed) assert(lane.method.order() == 2);
         const first = switch (lane.kind) {
             .ngspice => @min(policy.firstStep(lane.print_step, lane.end, lane.grid, first_breakpoint), if (lane.given) first_given else lane.end),
             .fixed => lane.print_step,
@@ -283,13 +281,12 @@ pub const Clock = struct {
 
     /// Each lane's bound on its attempt from the charges' past, into
     /// `out[0]`: ngspice's at the lane's order, with the bound at order 2 into
-    /// `out[1]` when some lane is at order 1. A batch of backward Euler on a fixed grid reads none.
+    /// `out[1]` when some lane is at order 1 and its method has another.
     /// Allocates nothing. Asserts one entry per lane in every column.
     pub fn bounds(clock: *const Clock, charges: *const Past, accuracy: core.Accuracy, out: [2][]f64, pool: *exec.Pool, width: exec.Width) void {
         const lanes: u32 = @intCast(clock.lanes.len);
         for (out) |each| assert(each.len == lanes);
         const method = clock.lanes[0].method;
-        if (method.order() == 1) return;
         const history: policy.History = .{
             .charges = &charges.at,
             .rates = &charges.rates,
@@ -297,7 +294,7 @@ pub const Clock = struct {
             .lane_count = lanes,
         };
         policy.bounds(method, clock.column(.order), history, accuracy, out[0], pool, width);
-        if (std.mem.findScalar(u8, clock.column(.order), 1) != null) policy.bounds(method, null, history, accuracy, out[1], pool, width);
+        if (method.order() == 2 and std.mem.findScalar(u8, clock.column(.order), 1) != null) policy.bounds(method, null, history, accuracy, out[1], pool, width);
     }
 
     /// Takes each running lane's outcome (`verdict`) and writes what it did
@@ -350,7 +347,7 @@ pub inline fn propose(lane: Lane, all: []const f64, state: State) struct { State
     assert(next.target <= lane.end + lane.grid.merge);
     assert(next.step > 0);
     const method: coefficients.Method = if (state.order == 1) .backward_euler else lane.method;
-    const w = coefficients.weights(method, next.step, state.taken);
+    const w = coefficients.weights(method, lane.damping, next.step, state.taken);
     // Before the first accepted step the point before is the start itself.
     const predict = if (state.accepted == 0 or state.unguessed) 0 else next.step / state.taken;
     return .{ next, .{ .current = w.current, .previous = w.previous, .before = w.before, .slope = w.slope, .predict = predict } };
@@ -391,15 +388,15 @@ inline fn decide(lane: *const Lane, breakpoints: []const f64, next: *State, outc
     const step = state.step;
     const first = state.accepted == 0;
     var judged: policy.Verdict = switch (lane.kind) {
-        .ngspice => if (outcome.converged) policy.judge(state.order, step, outcome.bound, outcome.promoted, first) else policy.afterFailure(step),
+        .ngspice => if (outcome.converged) policy.judge(state.order, step, outcome.bound, if (lane.method.order() == 2) outcome.promoted else std.math.nan(f64), first) else policy.afterFailure(step),
         .fixed => if (outcome.converged) .{ .accept = true, .next = lane.print_step, .order = lane.method.order() } else policy.afterFailure(step),
     };
     // What is there is shorter than the run resolves: Newton has its point, and only the error asks for a step that there is not. Not
-    // where the shortest step is lost beside the time: two points would share one. The next is of order 2, but behind a corner: a row
+    // where the shortest step is lost beside the time: two points would share one. The next is of the method's order, but behind a corner: a row
     // of backward Euler's would damp away what rings.
     const grid = if (judged.accept) lane.grid else gridAt(lane.*, breakpoints[state.passed..], state.time, !outcome.converged);
     if (!judged.accept and outcome.converged and step <= grid.step_min and state.target > state.time and !std.math.isNan(outcome.bound)) {
-        judged = .{ .accept = true, .next = step, .order = 2 };
+        judged = .{ .accept = true, .next = step, .order = lane.method.order() };
         if (next.unresolved.places == 0) next.unresolved = .{ .first = state.time, .shortest = lane.grid.step_min };
         next.unresolved.places += @intFromBool(next.unresolved.places == 0 or state.time > next.unresolved.last + 20 * lane.grid.step_min);
         next.unresolved.last = state.target;

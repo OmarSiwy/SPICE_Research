@@ -1,6 +1,6 @@
 //! Suite: spellings that ESpice's reader takes and ngspice 47 has too. A word a deck; the numbers both programs give it, and what is said
 //! of a word that neither or only one of them means.
-//! Cites: docs/DECISIONS.md NL46; ESpice `docs/learn/subcircuits.md` (names inside a call), `docs/using/reference.md` (options).
+//! Cites: docs/DECISIONS.md NL49; ESpice `docs/learn/subcircuits.md` (names inside a call), `docs/using/reference.md` (options).
 //!
 //! Contents: tests only.
 

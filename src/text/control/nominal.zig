@@ -73,9 +73,7 @@ pub const Nominal = struct {
             nominal.job = job;
         } else job.deinit();
         if (job.session.queries.len == 0) return;
-        const steady = job.session.overrides.steady;
         setup.prepare(&job.session);
-        job.session.overrides.steady = steady;
         nominal.kept.wants_points = true;
         var session = job.session;
         session.keep = &nominal.kept;

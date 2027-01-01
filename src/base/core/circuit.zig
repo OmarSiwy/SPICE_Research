@@ -38,6 +38,7 @@
 //! - `pub const VoltageSources`, `pub const Resistors`, `pub const GroundedCapacitors`,
 //!   `pub const CouplingCapacitors`: the linear tables, one array per field.
 //! - `pub const Copies`: how many equal elements each one stands for.
+//! - `pub const Alternating = struct`: a resistor of another value to small signals.
 //! - `pub const Circuit = struct`
 //!     - `pub fn deinit(circuit: *Circuit) void`
 //!     - `pub fn nodeCount(circuit: Circuit) u32`, `pub fn nodeName(circuit: Circuit, node: NodeId) []const u8`
@@ -80,6 +81,9 @@ pub const PartId = handles.Handle("part");
 /// The reference node. A terminal on it reads zero volts and its stamps
 /// land nowhere.
 pub const ground: NodeId = .none;
+
+/// A resistor, a row of `Circuit.resistors`, that conducts small signals otherwise than it does at rest and in time: ngspice's `ac=`.
+pub const Alternating = struct { resistor: u32, siemens: f64 };
 
 /// The value plane a batch stamps into.
 pub const ValuePlane = enum(u8) {
@@ -318,6 +322,8 @@ pub const Circuit = struct {
     copies: ?Copies = null,
     /// The temperature its resistors make their thermal noise at; who builds it for another than 27 degrees sets it. A device has its own on its card.
     kelvin: f64 = 300.15,
+    /// Empty but for who sets it, who keeps it as long. No two of one resistor.
+    alternating: []const Alternating = &.{},
 
     /// Frees everything the circuit owns. Invalidates every slice and batch view.
     pub fn deinit(circuit: *Circuit) void {

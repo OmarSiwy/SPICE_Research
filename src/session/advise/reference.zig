@@ -76,7 +76,7 @@ const reference_rows: run.Parameters = .{
     .op = &.{.{}},
     .dc = &.{.{ .swept = .{ .source = .from(1) }, .start = 0, .stop = 1.2, .step = 1.2 / 63.0 }},
     .tran = &.{.{ .end = 0.5e-9, .print_step = 10e-12 }},
-    .ac = &.{.{ .source = .from(1), .sweep = .{ .points = 50, .start = 1e6, .stop = 1e11 } }},
+    .ac = &.{.{ .drives = &.{.{ .source = .from(1) }}, .sweep = .{ .points = 50, .start = 1e6, .stop = 1e11 } }},
 };
 
 /// One size, one analysis and one thread count: the least nanoseconds of a

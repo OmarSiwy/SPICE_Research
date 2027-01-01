@@ -10,6 +10,7 @@
 //! - `pub const Asker = struct`: turns analysis cards into rows and queries.
 //!     - `pub fn last(asker: *Asker) *Ask`, `pub fn query(asker: *Asker, comptime analysis: []const u8, row: usize) Allocator.Error!void`
 //!     - `pub fn sweepOf(asker: *Asker, control: Control, cursor: *Cursor)`, `pub fn source(asker: *Asker, cursor: *Cursor)`, `pub fn quantity(asker: *Asker, cursor: *Cursor)`
+//!     - `pub fn node(asker: *Asker, cursor: *Cursor)`, `pub fn nodeOrGround(asker: *Asker, cursor: *Cursor)`
 //! - `pub const Ask = struct`: a query's card.
 //! - `pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, machine: *const plan.machine.Machine, pass: Pass, shown_from: u32) Error!struct { run.Session, []const Ask, []const Nodeset }`
 //! - `pub fn asksAny(evaluator: *Evaluator) Error!void`
@@ -35,6 +36,9 @@ const place = @import("netlist").place;
 const ports_module = @import("netlist").ports;
 const search = @import("search.zig");
 const spectra = @import("spectra.zig");
+const moments = @import("moments.zig");
+const plots = @import("plots.zig");
+const poles = @import("poles.zig");
 const starts = @import("netlist").starts;
 const varied = @import("varied.zig");
 const Built = place.Built;
@@ -51,13 +55,13 @@ const Control = outlines.Control;
 
 /// A query's card, a row of `Outline.controls`; the first time a transient
 /// prints; how far a small signal is turned, in degrees; what the axis of a
-/// sweep is called; what the names of columns nobody asked for start with;
+/// sweep is called;
 /// whether every point of its result is one the circuit was solved at; and of
 /// a run that drives one port the circuit's ports, in the order of their runs;
 /// what the core's result becomes; whether its period was an unknown;
 /// whether a transient starts from given volts and not from rest;
 /// and which parts of a noise are given, null for all.
-pub const Ask = struct { control: u32, solves: bool, from: f64 = 0, phase: f64 = 0, scale: []const u8 = "", without: []const u8 = "", ports: []const ports_module.Port = &.{}, shape: periodic.Shape = .as_it_is, oscillates: bool = false, starts_given: bool = false, parts: ?naming.Asked = null };
+pub const Ask = struct { control: u32, solves: bool, from: f64 = 0, phase: f64 = 0, scale: []const u8 = "", ports: []const ports_module.Port = &.{}, shape: periodic.Shape = .as_it_is, oscillates: bool = false, starts_given: bool = false, parts: ?naming.Asked = null };
 
 /// Turns analysis cards into rows and queries.
 pub const Asker = struct {
@@ -95,9 +99,9 @@ pub const Asker = struct {
     pac: std.ArrayList(Row("pac")) = .empty,
     pnoise: std.ArrayList(Row("pnoise")) = .empty,
     tnoise: std.ArrayList(Row("tnoise")) = .empty,
-    /// The solver of the periods, once a card asked for one, and the last `.hb`.
-    steady: ?plan.Steady = null,
+    /// The period of the last `.hb`, and what all periods so far have in common.
     balance: ?periodic.Orbit = null,
+    above: periodic.Above = .nothing,
 
     fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
         const evaluator = asker.evaluator;
@@ -119,25 +123,23 @@ pub const Asker = struct {
             .ac => {
                 var sweep = try asker.sweepOf(control, cursor);
                 if (sweep.scale == .decade) sweep.scale = .decade_to_stop;
-                const before = asker.ac.items.len;
-                // Small signals add: each source is asked alone, and `Answers` turns and sums them.
-                for (asker.built.signals, 0..) |signal, row| if (signal.magnitude != 0) {
-                    try asker.ac.append(arena, .{ .source = .from(row), .magnitude = signal.magnitude, .sweep = sweep });
-                    try asker.query("ac", asker.ac.items.len - 1);
-                    asker.last().phase = signal.phase;
-                };
-                if (asker.ac.items.len == before) {
-                    if (asker.built.signals.len == 0) return asker.refuse(.form, control.card, "no source has a small signal ('ac 1')", .{});
-                    try evaluator.notes.warn(&evaluator.outline.files, .ignored, control.card, "no source has a small signal ('ac 1'): every value is zero", .{});
-                    try asker.ac.append(arena, .{ .source = .from(0), .magnitude = 0, .sweep = sweep });
-                    try asker.query("ac", asker.ac.items.len - 1);
-                }
+                if (asker.built.signals.len == 0) return asker.refuse(.form, control.card, "no source has a small signal ('ac 1')", .{});
+                const drives, const phase = try asker.drivesOf();
+                if (drives.len == 0) try evaluator.notes.warn(&evaluator.outline.files, .ignored, control.card, "no source has a small signal ('ac 1'): every value is zero", .{});
+                try asker.ac.append(arena, .{ .drives = drives, .sweep = sweep });
+                try asker.query("ac", asker.ac.items.len - 1);
+                asker.last().phase = phase;
             },
             .tran => try asker.transient(control, cursor),
             .noise => {
                 const output, const against = try asker.quantity(cursor);
                 const from = try asker.source(cursor);
-                const sweep = try asker.sweepOf(control, cursor);
+                // HSPICE's, without one of its own: that of the `.ac`.
+                const sweep = if (std.ascii.isAlphabetic(cursor.peek())) try asker.sweepOf(control, cursor) else sweep: {
+                    const other = evaluator.outline.about(.ac, asker.control) orelse return asker.refuse(.form, control.card, "a '.noise' without a sweep goes by the '.ac' of the deck, and there is none: '.noise v(out) source dec 20 1 1g'", .{});
+                    var there = evaluator.outline.files.at(evaluator.outline.controls.items[other].rest);
+                    break :sweep try asker.sweepOf(control, &there);
+                };
                 // ngspice's points a summary, whose own rule this is: with a number there every part is given, here at every frequency.
                 const all = std.ascii.isDigit(cursor.peek()) and try evaluator.value(cursor) != 0;
                 const parts = try @import("saved.zig").parts(evaluator, arena);
@@ -161,10 +163,8 @@ pub const Asker = struct {
                 try asker.query("sens", asker.sens.items.len - 1);
             },
             .pz => {
-                const without = try asker.poles(control, cursor);
-                asker.pz.items[asker.pz.items.len - 1].nearest = try asker.nearestOf(cursor);
+                try asker.pz.append(arena, try poles.read(asker, control, cursor));
                 try asker.query("pz", asker.pz.items.len - 1);
-                asker.last().without = without;
             },
             .sp => {
                 const ports = try asker.portsOf(control);
@@ -172,22 +172,23 @@ pub const Asker = struct {
                 const at = cursor.place();
                 if (cursor.peek() != 0 and try evaluator.value(cursor) != 0) return asker.refuse(.unsupported, at, "the noise of ports is not built", .{});
                 for (ports) |port| {
-                    try asker.ac.append(arena, .{ .source = .from(port.source), .sweep = sweep });
+                    try asker.ac.append(arena, .{ .drives = try arena.dupe(small_signal.Drive, &.{.{ .source = .from(port.source) }}), .sweep = sweep });
                     try asker.query("ac", asker.ac.items.len - 1);
                     asker.last().ports = ports;
                 }
             },
-            .pss, .hb, .pac, .hbac, .pnoise, .hbnoise => try periodic.ask(asker, control, cursor),
+            .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .ptdnoise, .pxf, .hbxf => try periodic.ask(asker, control, cursor),
             .trannoise => try asker.noiseInTime(control, cursor),
             // `Answers` works them out; what is wrong with one is said before anything runs.
             .four, .fft => _ = try spectra.read(evaluator, arena, asker.control),
+            .moments => _ = try moments.read(evaluator, arena, asker.control),
             .optimize => _ = try search.read(evaluator, arena, asker.control),
             .option, .temperature, .initial, .nodeset, .save, .probe, .print, .measure, .step, .scatter => {},
         }
         const reads_all = switch (control.kind) {
-            .op, .ac, .noise, .tf, .pz, .sp, .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .trannoise => false,
+            .op, .ac, .noise, .tf, .pz, .sp, .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .ptdnoise, .pxf, .hbxf, .trannoise => false,
             // They look at the rest of their card themselves, or in a place of their own.
-            .dc, .tran, .sens, .option, .temperature, .initial, .nodeset, .save, .probe, .print, .measure, .step, .four, .fft, .scatter, .optimize => true,
+            .dc, .tran, .sens, .option, .temperature, .initial, .nodeset, .save, .probe, .print, .measure, .step, .four, .fft, .moments, .scatter, .optimize => true,
         };
         if (reads_all or cursor.peek() == 0) return;
         return asker.refuse(.unsupported, cursor.place(), "what stands from here on this card is not read", .{});
@@ -207,52 +208,17 @@ pub const Asker = struct {
         return ports;
     }
 
-    /// `.pz in+ in- out 0 vol pol|zer|pz`; `.pz v(out) source`; or `.pz`
-    /// alone, the circuit's poles. What the names of the columns not asked
-    /// for start with, out.
-    fn poles(asker: *Asker, control: Control, cursor: *Cursor) Error![]const u8 {
-        const sources = asker.built.circuit.voltage_sources;
-        const unknownOf = core.circuit.Circuit.unknownOf;
-        var ahead = cursor.*;
-        if (if (ahead.item()) |item| item.key != 0 else true) {
-            if (sources.plus.len == 0) return asker.refuse(.unsupported, control.card, "the poles of a circuit without a source are not built", .{});
-            // No input and no output has a say in them: what the first source drives stands for both.
-            const driven = if (sources.plus[0] != core.circuit.ground) sources.plus[0] else sources.minus[0];
-            try asker.pz.append(asker.arena, .{ .source = .from(0), .output = unknownOf(driven) });
-            return "zero(";
-        }
-        _ = ahead.word();
-        if (ahead.take('(')) {
-            const output, const against = try asker.quantity(cursor);
-            try asker.pz.append(asker.arena, .{ .output = output, .against = against, .source = try asker.source(cursor) });
-            return "";
-        }
-        const ends = [2]core.circuit.NodeId{ try asker.nodeOrGround(cursor), try asker.nodeOrGround(cursor) };
-        const output = try asker.node(cursor);
-        const against = try asker.nodeOrGround(cursor);
-        if (against == output) return asker.refuse(.value, control.card, "both nodes of this output are one", .{});
-        if (cursor.name() != comptime names.of("vol")) return asker.refuse(.unsupported, control.card, "the input is a voltage: '.pz in 0 out 0 vol pz'", .{});
-        const row = for (asker.built.names.sources, 0..) |source_of, row| {
-            // Which way round moves no root.
-            if (!source_of.drives and (std.meta.eql(source_of.ends, ends) or std.meta.eql(source_of.ends, .{ ends[1], ends[0] }))) break row;
-        } else return asker.refuse(.unknown, control.card, "no voltage source stands between the input's nodes", .{});
-        for (asker.built.ports) |port| if (port.source == row) return asker.refuse(.unsupported, control.card, "the source between the input's nodes is a port and stands behind its {d} ohms, so its volts are not theirs: '.pz v(out) {s}' goes from the source itself", .{ port.ohms, asker.built.names.sources[row].name });
-        try asker.pz.append(asker.arena, .{ .source = .from(row), .output = unknownOf(output), .against = unknownOf(against) });
-        return switch (cursor.name()) {
-            names.of("pol") => "zero(",
-            names.of("zer") => "pole(",
-            names.of("pz") => "",
-            else => asker.refuse(.form, control.card, "what is asked for is 'pol', 'zer' or 'pz'", .{}),
+    /// The sources that carry a small signal, each turned by what its phase is over that of the first, and that one, in degrees, by which the answer is turned
+    /// once it is there: alone a source is real, and the matrix's own entries make the whole of its answer.
+    fn drivesOf(asker: *const Asker) Allocator.Error!struct { []const small_signal.Drive, f64 } {
+        var drives: std.ArrayList(small_signal.Drive) = .empty;
+        var first: f64 = 0;
+        for (asker.built.signals, 0..) |signal, row| if (signal.magnitude != 0) {
+            if (drives.items.len == 0) first = signal.phase;
+            const angle = (signal.phase - first) * (std.math.pi / 180.0);
+            try drives.append(asker.arena, .{ .source = .from(row), .re = signal.magnitude * @cos(angle), .im = signal.magnitude * @sin(angle) });
         };
-    }
-
-    /// `nearest=40` at a card's end: so many poles and so many zeros, the slowest; null for all of them.
-    fn nearestOf(asker: *Asker, cursor: *Cursor) Error!?u32 {
-        const item = cursor.item() orelse return null;
-        if (item.key != comptime names.of("nearest")) return asker.refuse(.form, item.place, "behind what a '.pz' asks for stands 'nearest=' and a number, or nothing", .{});
-        const count = try asker.evaluator.value(cursor);
-        if (!(count >= 1 and count <= 1e9 and count == @round(count))) return asker.refuse(.value, item.place, "'nearest' is a whole number from one on", .{});
-        return @intFromFloat(count);
+        return .{ drives.items, first };
     }
 
     /// `.tran step end [from [longest]] [uic]`.
@@ -279,7 +245,7 @@ pub const Asker = struct {
         if (!(from >= 0) or !(from < end) or !(longest >= 0)) return asker.refuse(.value, control.card, "a transient from {e} to {e} by {e} at most", .{ from, end, longest });
         // Only what the card itself says: an `.option delmax` may be for another.
         if (rest[1] > end) try evaluator.notes.warn(&evaluator.outline.files, .ignored, control.card, "the longest step is longer than the run and bounds nothing: the card is '.tran step end [from [longest step]]', and a second pair of step and end, as in HSPICE, is not read", .{});
-        var row: Row("tran") = .{ .end = end, .print_step = step, .step_max = longest, .method = asker.asked.method };
+        var row: Row("tran") = .{ .end = end, .print_step = step, .step_max = longest, .method = asker.asked.method, .damping = asker.asked.damping };
         // ngspice's own bound rests on what is printed, the core's on the whole run.
         if (from > 0 and longest == 0) row.step_max = @min(step, (end - from) / 50);
         if (given) {
@@ -303,6 +269,10 @@ pub const Asker = struct {
         row.crossings = crossings;
         try asker.tran.append(asker.arena, row);
         try asker.query("tran", asker.tran.items.len - 1);
+        if (std.ascii.eqlIgnoreCase(evaluator.outline.files.wordAt(control.card), ".matex")) {
+            asker.last().shape = .{ .named = plots.exponential_plot };
+            try evaluator.notes.once(&evaluator.outline.files, .ignored, control.card, "'.matex' runs as the '.tran' of its step and end, by steps and not by a matrix exponential");
+        }
         asker.last().from = from;
         asker.last().starts_given = given;
     }
@@ -320,6 +290,7 @@ pub const Asker = struct {
         for (saved) |one| if (!try wants(&asked, arena, one.column)) return &.{};
         for (evaluator.outline.controls.items, 0..) |control, row| switch (control.kind) {
             .trannoise => return &.{}, // it goes by the whole circuit at every point
+            .moments => if (all) return &.{}, // it gives out what there is
             .four, .fft => for ((try spectra.read(evaluator, arena, @intCast(row))).outputs) |output| for (output.columns) |column| {
                 if (!try wants(&asked, arena, column)) return &.{};
             },
@@ -413,11 +384,11 @@ pub const Asker = struct {
     }
 
     /// The row of the source called next: a current source's is the voltage that drives it.
-    pub fn source(asker: *Asker, cursor: *Cursor) Error!@FieldType(Row("ac"), "source") {
+    pub fn source(asker: *Asker, cursor: *Cursor) Error!core.Handle("voltage_source") {
         return asker.sourceCalled(cursor.called());
     }
 
-    fn sourceCalled(asker: *Asker, called: @import("reader").cursor.Called) Error!@FieldType(Row("ac"), "source") {
+    fn sourceCalled(asker: *Asker, called: @import("reader").cursor.Called) Error!core.Handle("voltage_source") {
         // By the whole name first: a flattened deck has a `v.x1.v2` of its own.
         for ([_][]const u8{ called.word, naming.unlettered(called.word) }) |name| {
             for (asker.built.names.sources, 0..) |named, row| if (std.ascii.eqlIgnoreCase(named.name, name)) return .from(row);
@@ -430,7 +401,7 @@ pub const Asker = struct {
         const at = cursor.nextPlace();
         const word = cursor.word();
         const letter = if (word.len == 1) std.ascii.toLower(word[0]) else 0;
-        const one, const other = try @import("plots.zig").outputNames(asker.evaluator, cursor, at, letter);
+        const one, const other = try plots.outputNames(asker.evaluator, cursor, at, letter);
         if (letter == 'i') {
             if (other.word.len != 0) return asker.refuse(.form, at, "an output 'i(source)' names one source", .{});
             const row = (try asker.sourceCalled(one)).index();
@@ -445,7 +416,7 @@ pub const Asker = struct {
     }
 
     /// The node called next, or ground.
-    fn nodeOrGround(asker: *Asker, cursor: *Cursor) Error!core.circuit.NodeId {
+    pub fn nodeOrGround(asker: *Asker, cursor: *Cursor) Error!core.circuit.NodeId {
         const before = cursor.*;
         const name = cursor.name();
         if (names.isGround(name)) return core.circuit.ground;
@@ -454,7 +425,7 @@ pub const Asker = struct {
     }
 
     /// The node called next; ground is refused.
-    fn node(asker: *Asker, cursor: *Cursor) Error!core.circuit.NodeId {
+    pub fn node(asker: *Asker, cursor: *Cursor) Error!core.circuit.NodeId {
         const at = cursor.nextPlace();
         return asker.nodeCalled(cursor.word(), at);
     }
@@ -548,7 +519,7 @@ pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, 
     inline for (@typeInfo(run.Parameters).@"struct".field_names) |field| {
         @field(parameters, field) = if (@hasField(Asker, field)) @field(asker, field).items else &.{};
     }
-    return .{ .{ .circuit = &built.circuit, .queries = asker.queries.items, .parameters = parameters, .accuracy = asked.accuracy, .machine = machine, .overrides = .{ .steady = asker.steady, .evaluate = asked.evaluate, .linear = if ((asked.evaluate orelse .cpu) != .cpu) .held_factor else null }, .title = evaluator.outline.title, .folds = asked.folds, .shows_currents = !asked.saves or asked.currents }, asker.asks.items, asker.initial.items };
+    return .{ .{ .circuit = &built.circuit, .queries = asker.queries.items, .parameters = parameters, .accuracy = asked.accuracy, .machine = machine, .overrides = .{ .evaluate = asked.evaluate, .linear = if ((asked.evaluate orelse .cpu) != .cpu) .held_factor else null }, .title = evaluator.outline.title, .folds = asked.folds, .shows_currents = !asked.saves or asked.currents }, asker.asks.items, asker.initial.items };
 }
 
 /// Whether any card asks for an analysis; refused where none does.
@@ -593,7 +564,7 @@ fn isOf(batch: core.circuit.Batch, model: []const u8) bool {
 /// Whether a card of this kind asks for an analysis; one of a Monte Carlo's scatter asks of its runs alone.
 fn asks(kind: Control.Kind) bool {
     return switch (kind) {
-        .op, .dc, .ac, .tran, .noise, .tf, .sens, .pz, .sp, .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .trannoise => true,
+        .op, .dc, .ac, .tran, .noise, .tf, .sens, .pz, .sp, .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .ptdnoise, .pxf, .hbxf, .trannoise, .moments => true,
         .option, .temperature, .initial, .nodeset, .save, .probe, .print, .measure, .step, .four, .fft, .scatter, .optimize => false,
     };
 }

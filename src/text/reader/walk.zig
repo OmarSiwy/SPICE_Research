@@ -78,7 +78,9 @@ const meanings: std.StaticStringMap(Meaning) = .initComptime(.{
     .{ ".hb", Meaning{ .ask = .hb } },                       .{ ".pac", Meaning{ .ask = .pac } },
     .{ ".hbac", Meaning{ .ask = .hbac } },                   .{ ".pnoise", Meaning{ .ask = .pnoise } },
     .{ ".hbnoise", Meaning{ .ask = .hbnoise } },             .{ ".trannoise", Meaning{ .ask = .trannoise } },
-    .{ ".mc", Meaning{ .ask = .scatter } },
+    .{ ".mc", Meaning{ .ask = .scatter } },                  .{ ".ptdnoise", Meaning{ .ask = .ptdnoise } },
+    .{ ".pxf", Meaning{ .ask = .pxf } },                     .{ ".hbxf", Meaning{ .ask = .hbxf } },
+    .{ ".matex", Meaning{ .ask = .tran } },
 });
 
 /// One `.if` still open: whether its branch at hand is read, and whether one was.
@@ -184,7 +186,8 @@ const Walker = struct {
                 if (!reading.* or !walker.isReading()) return;
                 // `.temp=27` is `.temp 27`, in ESpice and in ngspice.
                 _ = cursor.take('=');
-                const control: Control = .{ .kind = kind, .card = card, .rest = cursor.place() };
+                // An `.op` with something behind it is of moments of a transient.
+                const control: Control = .{ .kind = if (kind == .op and cursor.peek() != 0) .moments else kind, .card = card, .rest = cursor.place() };
                 if (walker.scope == 0) {
                     try walker.outline.controls.append(walker.arena, control);
                     return if (kind == .dc or kind == .ac or kind == .tran) walker.search(control, &cursor);
