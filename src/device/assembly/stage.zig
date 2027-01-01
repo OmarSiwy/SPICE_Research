@@ -30,6 +30,7 @@
 //!     - `pub fn field(stage: Stage, offsets: Offsets, index: u8) []f64`
 //!     - `pub fn setField(stage: *Stage, offsets: Offsets, index: u8, element: usize, value: f64) void`
 //!     - `pub fn leaveRest(stage: *Stage, circuit: *const Circuit, layout: Layout) void`
+//!     - `pub fn stand(stage: *Stage, circuit: *const Circuit, layout: Layout, still: f64) bool`
 //!     - `pub fn tellTime(stage: *Stage, layout: Layout, times: []const f64) void`
 //!     - `pub fn stateColumn(stage: Stage, plane: []f64, offsets: Offsets, index: u32) []f64`
 //! - `pub const Bypass = enum`: whether a lane batch's `linearize` evaluates every instance.
@@ -505,12 +506,21 @@ pub const Stage = struct {
     /// From the next evaluation on time moves for the models that ask whether it does (a field `$static`, 1 from the start): an `idt(x, ic)`
     /// of theirs is `ic` at rest, and integrates `x` in a transient, a small signal and a period. The other models have no such field.
     pub fn leaveRest(stage: *Stage, circuit: *const Circuit, layout: Layout) void {
+        _ = stage.stand(circuit, layout, 0);
+    }
+
+    /// From the next evaluation on those models stand at rest, for `still` at 1, or move, at 0; whether there is one.
+    pub fn stand(stage: *Stage, circuit: *const Circuit, layout: Layout, still: f64) bool {
+        var asks = false;
         for (circuit.batches, layout.offsets) |batch, offsets| {
             const record = device.layoutOf(device.kindOf(batch));
             for (record.field_names[0..record.field_count], 0..) |name, index| {
-                if (std.mem.eql(u8, std.mem.span(name), "$static")) @memset(stage.field(offsets, @intCast(index)), 0);
+                if (!std.mem.eql(u8, std.mem.span(name), "$static")) continue;
+                @memset(stage.field(offsets, @intCast(index)), still);
+                asks = true;
             }
         }
+        return asks;
     }
 
     /// From the next evaluation on lane `k` stands at `times[k]` for the modules that ask for the time.

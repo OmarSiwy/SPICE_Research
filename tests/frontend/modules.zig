@@ -183,6 +183,31 @@ test "a module is told the time, the temperature and the tolerances of the deck"
     try testing.expectApproxEqRel(373.15, try only(warm.results[0], "v(b)"), 1e-9);
 }
 
+test "an integral of a module begins at its ic where a transient is given its start" {
+    // Oracle: closed form (LRM 4.5.4): the integral of 1 V from `ic` on is `ic + t`, of a voltage of 2 V that `ic` follows too, and behind a resistor whose capacitor
+    // begins empty the same. With an operating point it begins there and nothing changes.
+    var bench: Bench = try .init();
+    defer bench.deinit();
+    const arena = bench.arena.allocator();
+    const linear = try bench.module("sums", "i, o", "parameter real ic = 0.5;", "V(o) <+ idt(V(i), ic);");
+    const other = try bench.module("phase", "i, o, c", "", "V(o) <+ sin(idt(V(i), V(c)));");
+    for ([_][]const u8{ "", " uic" }) |how| {
+        const told = try asks.answer(arena, try arena.print("bench\n{s}{s}.param x=0.5\n.step param x list 0.5 2 -1\nv1 in 0 1\nn1 in out sums ic={{x}}\nr1 out a 1k\nc1 a 0 1u\nv2 0 c -2\nn2 in turned c phase\nr2 turned 0 1k\n.tran 0.01 1{s}\n", .{ linear, other, how }));
+        for (told.results, [_]f64{ 0.5, 2, -1 }) |wave, from| for (0..wave.npoints) |point| {
+            const row = wave.data[point * wave.varnames.len ..][0..wave.varnames.len];
+            try testing.expectApproxEqAbs(from + row[0], row[try columnOf(wave, "v(out)")], 1e-9);
+            // Its sine within what Newton leaves.
+            try testing.expectApproxEqAbs(@sin(2 + row[0]), row[try columnOf(wave, "v(turned)")], 1e-6);
+        };
+    }
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    // Lanes side by side and one alone have the same bytes.
+    const deck = try arena.print("bench\n{s}.param x=0.5\n.step param x list 0.5 2 -1 7\nv1 in 0 1\nn1 in out sums ic={{x}}\nr1 out 0 1k\n.tran 0.1 1 uic\n", .{linear});
+    const one, const several = .{ try answerBy(arena, &notes, 1, deck), try answerBy(arena, &notes, 4, deck) };
+    for (one.results, several.results) |a, b| try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(a.data), std.mem.sliceAsBytes(b.data));
+}
+
 test "a module has the same answers at one worker and at several, in every analysis" {
     // Oracle: closed forms for the small signal (1 / (1 + j w R C)) and the noise (4 k T R behind a divider that halves it); and the run on one worker for
     // every byte of the others.
@@ -268,6 +293,7 @@ test "what a device of a module would leave out or be told wrongly is refused by
     try bench.refused(try arena.print("bench\n{s}{s}n1 b asked\n.op\n", .{ ports, rest }), &.{ "this program refuses it", "$port_connected" });
     const pair = try bench.module("pair", "p, n", "parameter real r = 1k from (0:inf);", "I(p, n) <+ V(p, n) / r;");
     try bench.refused(try arena.print("bench\n{s}{s}n1 b 0 a pair\n.op\n", .{ pair, rest }), &.{"module pair has 2 nodes and this element names 3"});
+    try bench.refused(try arena.print("bench\n{s}{s}n1 b 0 a c d e f pair\n.op\n", .{ pair, rest }), &.{"module pair has 2 nodes and this element names 7"});
     try bench.refused(try arena.print("bench\n{s}{s}n1 b 0 pair rr=1\n.op\n", .{ pair, rest }), &.{"'rr' is no parameter of module pair"});
     try bench.refused(try arena.print("bench\n{s}{s}n1 b 0 pair r=-1\n.op\n", .{ pair, rest }), &.{ "module pair refuses this element's card", "r=-1" });
     try bench.refused(try arena.print("bench\n{s}{s}n1 b 0 pair 5\n.op\n", .{ pair, rest }), &.{"a value without a name behind 'module pair'"});

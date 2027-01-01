@@ -8,6 +8,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | What | Result | Where |
 |---|---|---|
 | in (own-verilog): `.hdl "x.va"`, a module of the deck's own, written by VerA, made a library by Zig, opened | one more model behind those of the build: bodies, `.step`, `.mc` and every analysis take it as it is | DECISIONS NL45, [verdict](verdicts/10d-device-contract.md#own-module-a-module-of-the-decks-own-compiled-and-opened-while-the-program-runs-taken) |
+| fault, mended before it was in: `idt(x, ic)` under `uic` began at 0 | its row at rest says where it begins, at the given volts: 0.5 + t to 1e-9 for t; no model of the build has one | DECISIONS NL45 |
 | in (own-verilog): a module of up to 64 ports, those at the end left out | an `N` had five places; the widest module of the deck says how many now, and a deck without one pays nothing | DECISIONS NL45 |
 | fault, mended before it was in: a module that joins two of its terminals by a wire, `V(a, b) <+ 0`, or one with ground | the merge holds within a device, and the wire was lost in silence, 1 V for 0.5: refused by name; to build it takes a wire whose count hangs on where a call puts its ports | DECISIONS NL45 |
 | out: a lock a library for two first uses at once, the plan's word | not needed: `zig cc` of one text hung because two shared a cache, and each has one of its own; the last name is given by a rename | DECISIONS NL45 |

@@ -4,15 +4,19 @@
 //! inside a device, and at zero volts inside one that stands at the supply it would hold a junction on by all of it.
 //! ngspice takes a device's volts from its outer nodes there, without a drop on its resistances. A node that
 //! no resistance ties, a floating body or a heat node, starts at zero there and here.
+//! An integral, `idt(x, ic)` of a module, starts at its `ic`: an unknown of its own, whose row says so at rest and nowhere in time.
 //! Which terminal is a node's own is read from the conductances with every volt at zero, where junctions are off, from the terminals inward.
 //! Cites: ngspice 47 `mos1ic.c`, `bjtgetic.c`, `diogetic.c`, `b3soiddgetic.c`; docs/DECISIONS.md DN5.
 //!
 //! Contents:
 //! - `pub fn ask(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) bool`
 //! - `pub fn seed(circuit: *const Circuit, layout: Layout, stage: *const Stage, x: []f64) void`
+//! - `pub const Begin = struct`: an integral and where it starts.
+//! - `pub fn integrals(arena: Allocator, circuit: *const Circuit, layout: Layout, stage: *Stage, start: []const f64, given: []const bool, pool: *exec.Pool, width: exec.Width, site: Site) Allocator.Error![]const Begin`
 
 const std = @import("std");
 const assert = std.debug.assert;
+const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
 const device = @import("device");
@@ -23,6 +27,10 @@ const Layout = root.Layout;
 const Stage = root.Stage;
 
 const unknowns_max = device.contract.unknowns_max;
+
+/// Entry `at` of the unknowns of all lanes, an integral, starts at `value`.
+pub const Begin = struct { at: usize, value: f64 };
+
 const absent = std.math.maxInt(u8);
 /// Under this many siemens a node is tied to nothing: a junction at zero volts, a floating body's or a leak.
 const tie_least = 1e-9;
@@ -65,7 +73,63 @@ pub fn seed(circuit: *const Circuit, layout: Layout, stage: *const Stage, x: []f
     }
 }
 
+/// The integrals of the lanes that are `given` their `start`, and where each begins: at what its own row makes of it at rest, where the model is told
+/// that time stands still, and which holds it nowhere else. Its `ic` may follow a node, and one that an ideal source holds stands at the
+/// source's volts at time zero whatever the start says. `start` is laid out as `linearize`'s `x`. Evaluates every device three times where a model
+/// has an integral, and none where none has. Before anything is read of the stage: its cells are others then. In `arena`.
+// ponytail: an `ic` that follows another integral of its module has that one at 0; a second turn where somebody writes one.
+pub fn integrals(arena: Allocator, circuit: *const Circuit, layout: Layout, stage: *Stage, start: []const f64, given: []const bool, pool: *exec.Pool, width: exec.Width, site: root.Site) Allocator.Error![]const Begin {
+    var list: std.ArrayList(Begin) = .empty;
+    const lanes: usize = stage.lane_count;
+    assert(start.len == @as(usize, layout.entry_count) * lanes and given.len == lanes);
+    if (std.mem.findScalar(bool, given, true) == null or !stage.stand(circuit, layout, 0)) return list.items;
+    const x = try arena.dupe(f64, start);
+    const sources = circuit.voltage_sources;
+    for (sources.plus, sources.minus, sources.volts) |plus, minus, volts| for (0..lanes) |lane| {
+        const from = core.lanes.laneIndex(entryOf(layout, minus), lane, lanes);
+        if (plus == core.circuit.ground) x[from] = -volts else x[core.lanes.laneIndex(entryOf(layout, plus), lane, lanes)] = x[from] + volts;
+    };
+    evaluate(circuit, layout, stage, x, pool, width, site);
+    const moving = try arena.dupe(f64, stage.cells);
+    _ = stage.stand(circuit, layout, 1);
+    evaluate(circuit, layout, stage, x, pool, width, site);
+    _ = stage.stand(circuit, layout, 0);
+    for (circuit.batches, layout.offsets, layout.staged) |batch, offsets, staging| {
+        if (batch.first_internal == .none) continue;
+        const count = offsets.instance_count;
+        // Where the current of each row is staged, and its slope by its own unknown.
+        var current: [unknowns_max]?usize = @splat(null);
+        var slope: [unknowns_max]?usize = @splat(null);
+        for (staging.outputs, 0..) |output, number| {
+            const first = (offsets.first_cell + number * count) * lanes;
+            if (output.plane == .f) current[output.row] = first;
+            if (output.plane == .g and output.column == output.row) slope[output.row] = first;
+        }
+        for (batch.terminal_count..batch.terminal_count + batch.internal_count) |unknown| {
+            if (!batch.ownsInternal(@intCast(unknown - batch.terminal_count))) continue;
+            const f, const g = .{ current[unknown] orelse continue, slope[unknown] orelse continue };
+            for (0..@as(usize, count) * lanes) |element| {
+                if (!given[element % lanes] or stage.cells[g + element] == 0 or moving[g + element] != 0) continue;
+                const at = core.lanes.laneIndex(layout.entries[offsets.first_unknown + unknown * count + element / lanes], element % lanes, lanes);
+                try list.append(arena, .{ .at = at, .value = x[at] - stage.cells[f + element] / stage.cells[g + element] });
+            }
+        }
+    }
+    return list.items;
+}
+
 // ---- private ----
+
+/// The entry of `node` in a plane of the unknowns, ground's the last.
+fn entryOf(layout: Layout, node: core.circuit.NodeId) u32 {
+    return if (node == core.circuit.ground) layout.entry_count - 1 else node.index();
+}
+
+/// Every device at `x`, of both planes.
+fn evaluate(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: root.Site) void {
+    root.seedLimits(circuit, layout, stage, x, pool);
+    for ([_]core.circuit.ValuePlane{ .step_size, .iteration }) |plane| root.linearize(plane, circuit, layout, stage, x, pool, width, site);
+}
 
 /// Per unknown of the devices of `part` the terminal whose volts it starts at, `absent` for one that nothing ties: from
 /// the partials `stage` holds of the first of them at zero volts. A resistance conducts both ways; what goes one way is a

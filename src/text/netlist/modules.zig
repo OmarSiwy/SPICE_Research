@@ -13,7 +13,6 @@ const Allocator = std.mem.Allocator;
 const device = @import("device");
 const cards_module = @import("cards.zig");
 const names = @import("reader").names;
-const references = @import("reader").template.references;
 const absolute_zero = @import("settings.zig").absolute_zero;
 const Cards = cards_module.Cards;
 const Found = cards_module.Found;
@@ -69,9 +68,12 @@ pub fn elementAt(elaborator: *Elaborator, place: Place, parallel: f64, bound: *b
     var cursor = outline.files.behind(place, 1);
     var ahead = cursor;
     // Its nodes are those before its model's name.
-    const nodes = for (0..references(outline, 'n') + 1) |count| {
-        if (evaluator.knowsModel(ahead.nodeName())) break count;
-    } else return elaborator.refuse(.unknown, place, "no word of this element is a .model, nor a module: '.hdl \"file.va\"' brings one in Verilog-A", .{});
+    var nodes: usize = 0;
+    while (true) : (nodes += 1) {
+        const word = ahead.nodeName();
+        if (evaluator.knowsModel(word)) break;
+        if (word == 0) return elaborator.refuse(.unknown, place, "no word of this element is a .model, nor a module: '.hdl \"file.va\"' brings one in Verilog-A", .{});
+    }
     if (outline.modules.count() == 0) return null;
     for (0..nodes) |_| _ = cursor.nodeName();
     while (cursor.take(')')) {}
@@ -83,7 +85,7 @@ pub fn elementAt(elaborator: *Elaborator, place: Place, parallel: f64, bound: *b
     bound.* = bound.* or (found.frame != evaluator.watched and found.frame.scope != 0);
 
     const from = evaluator.notedCount();
-    var placed: Placed = .{ .card = 0, .parallel = parallel, .nodes = @intCast(nodes) };
+    var placed: Placed = .{ .card = 0, .parallel = parallel };
     var own_degrees: ?f64 = null;
     var warmer: f64 = 0;
     var geometry: std.ArrayList(device.Parameter) = .empty;
@@ -114,6 +116,7 @@ pub fn elementAt(elaborator: *Elaborator, place: Place, parallel: f64, bound: *b
     if (elaborator.settings.noise and module.noiseless.len > 0) return elaborator.refuse(.unsupported, named, "this program refuses it, for VerA leaves a noise of {s} out of its device, and the whole would come out too low: {s}", .{ device.nameOf(kind), module.noiseless });
     if (nodes < ports and module.asks_ports)
         return elaborator.refuse(.unsupported, named, "this program refuses it: {s} asks which of its {d} nodes are connected ('$port_connected'), the device that VerA writes is told that all are, and this element names {d}", .{ device.nameOf(kind), ports, nodes });
+    placed.nodes = @intCast(nodes);
     placed.card = try cards.add(model, geometry.items, place);
     if (Reached.behind(evaluator)) |reached| reached.toCard(from, placed.card, geometry.items);
     return placed;
