@@ -159,6 +159,32 @@ fn struckBy(gpa: std.mem.Allocator, pulse: anytype) !core.circuit.Circuit {
     return b.finish();
 }
 
+/// Two inverters, and beside them a diode that clamps a pulse of 300 V, behind 1 kOhm and with 1 fF at its node, to 100 V. Its node is the last.
+fn clampedBeside(gpa: std.mem.Allocator, saturation: f64) !core.circuit.Circuit {
+    const ground = core.circuit.ground;
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 7, .name_bytes = 16, .voltage_sources = 4, .waveform_values = 14, .resistors = 1, .capacitors = 1, .batches = 3 });
+    errdefer b.deinit();
+    const vdd, const input, const high, const rail = .{ b.node("vdd"), b.node("in"), b.node("h"), b.node("r") };
+    const outputs = [2]core.circuit.NodeId{ b.node("a"), b.node("b") };
+    const node = b.node("y");
+    b.voltageSource(vdd, ground, 1.2);
+    b.voltageWaveform(input, ground, .{ .pulse = .{ .low = 0, .high = 1.2, .delay = 0.1e-9, .rise = 50e-12, .fall = 50e-12, .width = 0.45e-9, .period = 1e-9 } });
+    b.voltageWaveform(high, ground, .{ .pulse = .{ .low = 0, .high = 300, .delay = 0.1e-9, .rise = 50e-12, .fall = 50e-12, .width = 1, .period = 2 } });
+    b.voltageSource(rail, ground, 100);
+    b.resistor(high, node, 1e3);
+    b.capacitor(node, ground, 1e-15);
+    for ([_][]const device.Parameter{ shape.n, shape.p }, [_]f64{ 0.4e-6, 0.8e-6 }, [_]core.circuit.NodeId{ ground, vdd }) |parameters, width, bulk| {
+        const words = try device.prepare(gpa, .bsim4va, parameters, &.{ .{ .name = "w", .value = width }, .{ .name = "l", .value = 0.1e-6 } });
+        defer gpa.free(words);
+        const both = try device.productionCard(&b, .bsim4va, words, 2);
+        for ([_]core.circuit.NodeId{ input, outputs[0] }, outputs) |gate, drain| both.instance(&b, &.{ drain, gate, bulk, bulk }, &.{}) catch unreachable;
+    }
+    const words = try device.prepare(gpa, .diode, &.{.{ .name = "is", .value = saturation }}, &.{});
+    defer gpa.free(words);
+    try (try device.productionCard(&b, .diode, words, 1)).instance(&b, &.{ node, rail }, &.{});
+    return b.finish();
+}
+
 /// A run that no strike of 1e200 V lets end has the points of `want` before it, or none and its cause.
 fn expectStruck(want: []const f64, report: run.Report, row: usize) !void {
     try testing.expect(report.statuses[0] != .complete);
@@ -316,6 +342,47 @@ test "beside a card the host evaluates what has no image, and the steps stay the
         if (!exec.capability(.cuda).available()) continue;
         const there = try ranWith(memory, &circuit, params, .{ .linear = .held_factor, .evaluate = .cuda }, 1);
         try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(got.data), std.mem.sliceAsBytes(there.data));
+    }
+}
+
+test "a junction beside a hundred volts is not let pass on its way, in the loop, in a window or on a card" {
+    // Oracle: the diode's law with the resistor's, once the pulse is flat, by bisection; and all take the loop's steps. Newton's test allows 100 V a tenth of a volt, four times what a junction comes down in an
+    // iteration: a window of twelve had it 0.8 V off, and complete, and a card 49 mV. A row may miss a thirtieth of the 0.4 A that meet there, 3.3 mV by that law where it is a card's, and 1.7 mV here.
+    if (comptime !@import("fixtures/models/circuits.zig").has_images) return error.SkipZigTest;
+    const saturation = 1e-14;
+    var circuit = try clampedBeside(testing.allocator, saturation);
+    defer circuit.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const memory = arena.allocator();
+    var low: f64 = 0;
+    var high: f64 = 1;
+    for (0..60) |_| {
+        const middle = (low + high) / 2;
+        if (saturation * (@exp(middle * 1.602176634e-19 / (1.380649e-23 * 300.15)) - 1) > (200 - middle) / 1e3) high = middle else low = middle;
+    }
+    const row = circuit.unknown_count + 1;
+    var params = paramsOf(null);
+    params.end = 0.25e-9;
+    params.published = .updated;
+    const pins = [_]plan.Overrides{ .{ .window = 1, .bypass = .none }, as_a_card, as_a_card, .{ .linear = .held_factor, .evaluate = .cuda } };
+    var steps: u32 = 0;
+    for (pins, 0..) |pinned, way| {
+        if (way == 3 and !exec.capability(.cuda).available()) continue;
+        windowed.card_on_host = if (way == 2) std.math.maxInt(u32) else null;
+        defer windowed.card_on_host = null;
+        const got = try ranWith(memory, &circuit, params, pinned, 1);
+        if (way == 0) steps = got.steps.accepted;
+        try testing.expectEqual(steps, got.steps.accepted);
+        var flat: u32 = 0;
+        for (0..got.data.len / row) |at| {
+            const values = got.data[at * row ..][0..row];
+            if (values[0] < 0.16e-9) continue;
+            flat += 1;
+            errdefer std.debug.print("way {d}, {e} s: {d} for {d}\n", .{ way, values[0], values[7] - 100, low });
+            try testing.expectApproxEqAbs(100 + low, values[7], 3.3e-3);
+        }
+        try testing.expect(flat > 5);
     }
 }
 

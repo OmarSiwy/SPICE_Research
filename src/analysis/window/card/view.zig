@@ -61,10 +61,12 @@ pub const Round = extern struct {
     band: [2]f64,
     /// The most a node moves in one iteration, infinite where every device limits itself (`Window.stride`).
     stride: f64,
-    /// The card's: Newton's worst ratio to its tolerance, raised; the step bounds at order 1 and 2, the second squared, lowered; whether a transistor was limited.
+    /// The card's: Newton's worst ratio to its tolerance, raised; the step bounds at order 1 and 2, the second squared, lowered; whether a transistor was limited; whether
+    /// a node stands over `View.loose_over`.
     worst: [lanes_max]f64,
     bound: [2][lanes_max]f64,
     limited: [lanes_max]u32,
+    loose: [lanes_max]u32,
     /// The largest residual of a step or of one before it, in tolerances, at least 1: what the solve weighs the step's rows by.
     size: [lanes_max]f32,
 };
@@ -150,6 +152,8 @@ pub const View = extern struct {
     slots: u32,
     reltol: f64,
     vntol: f64,
+    /// The volts beside which a step is asked for its balance (`nonlinear.balance.looseOver`).
+    loose_over: f64,
     abstol: f64,
     chgtol: f64,
     trtol: f64,

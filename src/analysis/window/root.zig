@@ -299,8 +299,9 @@ fn Window(comptime T: type) type {
         origin_point: Point,
         /// Each unknown's `vntol` or `abstol`.
         floors: []f64,
-        /// Where the start is given: the first step's residual, then the
-        /// scratch its balance works in; else empty.
+        /// Whether the caller gave the start.
+        given: bool,
+        /// A step's residual, then the scratch its balance works in; empty where no step is asked for it.
         room: []f64,
         /// The volts a guess is held to (`enter.zig`).
         band: [2]f64,
@@ -346,7 +347,8 @@ fn Window(comptime T: type) type {
             window.floors = try gpa.alloc(f64, n);
             errdefer gpa.free(window.floors);
             for (window.floors, context.system.voltage) |*floor, is_voltage| floor.* = if (is_voltage) context.accuracy.vntol else context.accuracy.abstol;
-            window.room = try gpa.alloc(f64, if (problem.given) n + nonlinear.balance.roomOf(context) else 0);
+            window.given = problem.given;
+            window.room = try gpa.alloc(f64, if (problem.given or !context.circuit.isLinear()) n + nonlinear.balance.roomOf(context) else 0);
             errdefer gpa.free(window.room);
             window.band = bandOf(&context.circuit.voltage_sources, problem.held_volts);
             window.stride = strideOf(context.circuit, window.band);

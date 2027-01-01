@@ -332,7 +332,7 @@ fn Batch(comptime T: type) type {
         /// Newton iterations each lane has run.
         iterations: []u32,
         /// Lanes that start from voltages the caller gave, and the scratch
-        /// their first step's balance works in; empty where there are none.
+        /// a step's balance works in; empty where no step is asked for it.
         given: []bool,
         room: []f64,
         /// The key of the batch's factor, which stands while no lane's step
@@ -422,7 +422,7 @@ fn Batch(comptime T: type) type {
             self.cache = try .init(own, count);
             // Last, and from `gpa`: a factor may allocate as the loop runs.
             self.numeric = try .init(gpa, context.linear, count);
-            self.room = if (std.mem.findScalar(bool, self.given, true) == null) &.{} else try own.alloc(f64, nonlinear.balance.roomOf(context));
+            self.room = if (context.circuit.isLinear() and std.mem.findScalar(bool, self.given, true) == null) &.{} else try own.alloc(f64, nonlinear.balance.roomOf(context));
             @memset(self.iterations, 0);
             @memset(self.stamped, std.math.nan(f64));
             @memset(unknown_planes[0 .. 2 * (plane + count)], 0);
@@ -572,28 +572,28 @@ fn Batch(comptime T: type) type {
                 if (iteration + 1 == context.accuracy.itl4) for (self.state.verdicts, self.state.limited, 0..) |*verdict, limited, lane| {
                     if (verdict.* != .active or limited or !self.stage.foretold.holds(context.circuit, context.layout, &self.stage, self.x, context.system.voltage, context.accuracy, lane) or !T.isRounding(context.system, &self.planes, self.stage.padded(), unknowns, step, context.accuracy.vntol, lane, self.interpolated[0..context.system.unknown_count])) continue;
                     verdict.* = .converged;
+                    self.flags[1][lane] = false;
                     self.state.iterations[lane] += 1;
                 };
                 nonlinear.newton.accept(&self.state, unknowns, self.dx, context.system.voltage, options, context.pool, context.width);
-                if (self.room.len > 0) self.refuseUnbalanced(context, @intCast(iteration + 1));
+                if (self.room.len > 0) for (self.state.verdicts, self.state.iterations, 0..) |verdict, taken, lane| if (verdict == .converged and taken == iteration + 1) self.refuseUnbalanced(context, lane);
                 probe.end(converged, site.io, site.ledger, site.worker, site.query, .converge, iterating);
             }
             if (renewed) self.cache.confirmed = std.mem.max(u16, self.state.iterations) <= 2 and std.mem.findScalar(nonlinear.newton.Verdict, self.state.verdicts, .failed) == null;
             for (self.iterations, self.state.iterations, self.clock.column(.status)) |*total, taken, status| total.* += if (status == .running) taken else 0;
         }
 
-        /// Takes back what converged in iteration `iteration` without
-        /// balancing, in a lane's first step from given voltages (DECISIONS
-        /// C12): the devices are limited from those there, and no solve made
-        /// them. Every later step starts from a point that balanced. Such a
-        /// lane passed ngspice's test and may go on to `itl1`: a shorter step
-        /// would start from the same voltages.
-        fn refuseUnbalanced(self: *Self, context: Context(T), iteration: u16) void {
-            for (self.state.verdicts, self.state.iterations, self.given, self.clock.column(.accepted), 0..) |verdict, taken, given, accepted, lane| {
-                if (!given or accepted > 0 or verdict != .converged or taken != iteration) continue;
+        /// Takes back `lane`, which has just converged, where its currents do not
+        /// balance: in its first step from given voltages (DECISIONS
+        /// C12), for the devices are limited from those there, and no solve made
+        /// them; and wherever some node stands so high that Newton's test lets a junction
+        /// pass on its way (T20), but for a lane whose devices were asked already (SC18: `flags[1]` is down). The first passed
+        /// ngspice's test and may go on to `itl1`: a shorter step would start from the same voltages.
+        noinline fn refuseUnbalanced(self: *Self, context: Context(T), lane: usize) void {
+            if (self.given[lane] and self.clock.column(.accepted)[lane] == 0) {
                 self.state.limits[lane] = @max(context.accuracy.itl1, context.accuracy.itl4);
-                nonlinear.balance.refuse(self.room, context, .{ .lanes = self.lane_count, .x = self.x, .planes = &self.planes, .cells = self.stage.padded(), .residual = self.planes.residual }, &self.state, self.dx, lane);
-            }
+            } else if (!self.flags[1][lane] or !nonlinear.balance.isLoose(context, self.x, lane, self.lane_count)) return;
+            nonlinear.balance.refuse(self.room, context, .{ .lanes = self.lane_count, .x = self.x, .planes = &self.planes, .cells = self.stage.padded(), .residual = self.planes.residual }, &self.state, self.dx, lane);
         }
 
         /// The new point's charges and rates, the devices' own and theirs, and each lane's bound,
