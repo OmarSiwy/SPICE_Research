@@ -31,15 +31,15 @@ pub const Path = enum {
     card,
 };
 
-/// The instances of each device kind of one circuit. Plain data, no allocation.
+/// The instances of each device kind of one circuit, and behind those of the build one number for all modules that its deck brought. Plain data, no allocation.
 pub const Evaluations = struct {
-    instances: [device.kinds_max]u64,
+    instances: [tags + 1]u64,
     on_card: bool = false,
 
     /// Counts the instances of every device batch of `circuit`, which ran on a card where `on_card`.
     pub fn of(circuit: *const Circuit, on_card: bool) Evaluations {
         var evaluations: Evaluations = .{ .instances = @splat(0), .on_card = on_card };
-        for (circuit.batches) |batch| evaluations.instances[batch.kind] += batch.instance_count;
+        for (circuit.batches) |batch| evaluations.instances[@min(batch.kind, tags)] += batch.instance_count;
         return evaluations;
     }
 
@@ -48,12 +48,19 @@ pub const Evaluations = struct {
     pub fn print(evaluations: Evaluations, writer: *std.Io.Writer, prefix: []const u8) std.Io.Writer.Error!void {
         for (evaluations.instances, 0..) |instances, tag| {
             if (instances == 0) continue;
+            if (tag == tags) {
+                try writer.print("{s}evaluation module {t} {d} module\n", .{ prefix, Path.vera, instances });
+                continue;
+            }
             const kind: device.Kind = @fromBackingInt(@intCast(tag));
             const path: Path = if (evaluations.on_card and window.card.hasImage(kind)) .card else pathOf(kind);
-            try writer.print("{s}evaluation {s} {t} {d} {s}\n", .{ prefix, device.nameOf(device.modelOfKernel(kind)), path, instances, device.nameOf(kind) });
+            try writer.print("{s}evaluation {t} {t} {d} {t}\n", .{ prefix, device.modelOfKernel(kind), path, instances, kind });
         }
     }
 };
+
+/// The device kinds of the build.
+const tags = std.enums.values(device.Kind).len;
 
 /// The path device kind `kind` takes on the host.
 pub fn pathOf(kind: device.Kind) Path {

@@ -33,6 +33,8 @@ const how = "a module of Verilog-A is compiled by two programs: VerA (github.com
 
 /// The first line of a record: another one is another program's, or an older one's, and is made anew.
 const opening = "circuit-spice module 1";
+/// The most of VerA's messages that are passed on: a file that is missing makes one of every line behind it.
+const told_most = 8;
 /// The largest source, include or record that is read.
 const bytes_max = 64 << 20;
 
@@ -299,15 +301,18 @@ const Task = struct {
         return if (lines.len > 0) task.arena.print("VerA refuses it: {s}", .{lines}) else task.arena.print("VerA ends without a device for '{s}': {s}", .{ path, std.mem.trim(u8, errors, " \n") });
     }
 
-    /// The lines of `errors`, VerA's messages, a line each, that have `mark` and none of the codes `but`, as one.
+    /// The lines of `errors`, VerA's messages, a line each, that have `mark` and none of the codes `but`, as one; of more than `told_most` how many more.
     fn linesOf(task: Task, errors: []const u8, mark: []const u8, but: []const []const u8) Allocator.Error![]const u8 {
         var all: std.ArrayList(u8) = .empty;
+        var count: usize = 0;
         var lines = std.mem.splitScalar(u8, errors, '\n');
         next: while (lines.next()) |line| {
             if (std.mem.find(u8, line, mark) == null) continue;
             for (but) |code| if (std.mem.find(u8, line, code) != null) continue :next;
-            try all.print(task.arena, "{s}{s}", .{ if (all.items.len > 0) "; " else "", line });
+            count += 1;
+            if (count <= told_most) try all.print(task.arena, "{s}{s}", .{ if (count > 1) "; " else "", line });
         }
+        if (count > told_most) try all.print(task.arena, "; and {d} more", .{count - told_most});
         return all.items;
     }
 

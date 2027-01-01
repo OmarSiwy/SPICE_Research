@@ -291,6 +291,9 @@ test "what a device of a module would leave out or be told wrongly is refused by
     const quiet = try asks.answer(arena, try arena.print("bench\n.hdl \"{s}/knots.va\"\n{s}n1 b 0 knots\n.op\n", .{ bench.path, rest }));
     try testing.expectApproxEqRel(0.5, try only(quiet.results[0], "v(b)"), 1e-9);
     try bench.refused(try arena.print("bench\n.hdl \"{s}/nothing.va\"\n.op\n", .{bench.path}), &.{ "VerA refuses it", "nothing.va" });
+    try bench.refused(try arena.print("bench\n.hdl \"{s}/knots.va\" r=3\n.op\n", .{bench.path}), &.{"what stands from here on this card is not read"});
+    _ = try bench.module("loads", "p, n", "", "a; b; c; d; e; f; g; h; i; j; k; l; I(p, n) <+ V(p, n);");
+    try bench.refused(try arena.print("bench\n.hdl \"{s}/loads.va\"\n.op\n", .{bench.path}), &.{ "loads.va:6:", " more" });
     try bench.refused("bench\n.include gate.v\n.op\n", &.{ "this program refuses it", "Verilog design" });
     try bench.refused("bench\n.osdi_include \"x.osdi\"\nv1 b 0 1\n.op\n", &.{"'.osdi_include' is no card this reader knows: bring the source"});
     try bench.refused("bench\nn1 b 0 nobody r=5\nv1 b 0 1\n.op\n", &.{"no word of this element is a .model, nor a module"});
@@ -354,7 +357,7 @@ test "a call of a task that nobody has defined does nothing and is said, and a f
 }
 
 test "a module that stops a run is named with its element" {
-    // Oracle: the module, which calls $fatal above 0.5 V, where the divider has it.
+    // Oracle: the modules: one calls $fatal above 0.5 V, where the divider has it, the other divides by zero at every voltage.
     var bench: Bench = try .init();
     defer bench.deinit();
     const arena = bench.arena.allocator();
@@ -371,6 +374,12 @@ test "a module that stops a run is named with its element" {
             return error.Unnamed;
         }
     }
+    const none = try bench.module("none", "p, n", "parameter real r = 1k;", "I(p, n) <+ V(p, n) / r;");
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const told = try answerWith(arena, &notes, try arena.print("bench\n{s}v1 a 0 2\nr1 a b 1k\nn1 b 0 none\nn2 b 0 none r=0\n.op\n", .{none}));
+    try testing.expect(told.statuses[0] != .complete);
+    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "the model of n2, module none, calls '$fatal' or has no value") != null);
 }
 
 test "a compiled module is used again until its source changes, and is opened only where nobody else may write it" {

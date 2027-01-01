@@ -255,10 +255,11 @@ const Walker = struct {
                 if (name == names.ground) try walker.notes.once(&walker.outline.files, .ignored, card, names.ground_note);
                 try walker.outline.globals.append(arena, name);
             },
-            .source => return walker.bring(card, cursor.string()),
-            .include => {
+            .source, .include => {
                 const path = cursor.string();
-                return if (brought.isSource(path)) walker.bring(card, path) else walker.include(card, path, 0);
+                if (what == .include and !brought.isSource(path)) return walker.include(card, path, 0);
+                if (cursor.peek() != 0) return walker.refuse(.form, cursor.place(), "what stands from here on this card is not read: a module has its parameters at its elements, or on a .model", .{});
+                return walker.bring(card, path);
             },
             .control => {
                 walker.in_control = true;

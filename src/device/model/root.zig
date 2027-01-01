@@ -16,7 +16,7 @@
 //! Contents:
 //! - namespaces: `contract` (the contract, `validate`, `Family`), `physics`,
 //!   `staging` (staging cells and the pull map), `abi` (the model library's ABI)
-//! - models (`models.zig`): `Kind`, `kinds_max`, `HandWritten`, `Device`, `nameOf`, `Brought`, `bring`, `isBrought`, `timeField`, `handWrittenOf`,
+//! - models (`models.zig`): `Kind`, `HandWritten`, `Device`, `nameOf`, `Brought`, `bring`, `isBrought`, `timeField`, `handWrittenOf`,
 //!   `productionOf`, `inLanes`, `modelOfKernel`, `layoutOf`, `propertiesOf`, `Properties`, `Sites`, `entriesOf`; from the model library
 //!   (`library.zig`): `Parameter`, `CardError`, `checkLayout`
 //! - batches (`batch.zig`): `Card`, `card`, `prepare`, `cardWords`, `begin`, `finish`, `example`, `withoutKernel`, `parameterOf`, `changeCard`, `changeCardAll`, `setGmin`, `sameCard`, `ProductionCard`,
@@ -48,7 +48,6 @@ pub const HandWritten = models.HandWritten;
 pub const Device = models.Device;
 /// What a model is called: in place of `@tagName`, which a model that a deck brought has not.
 pub const nameOf = models.nameOf;
-pub const kinds_max = models.kinds_max;
 /// A model that a deck brings, and the door for it.
 pub const Brought = library.Brought;
 pub const bring = models.bring;
