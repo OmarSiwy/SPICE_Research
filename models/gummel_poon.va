@@ -17,6 +17,9 @@
 // as in diode.va; the junction exponent is also clamped so a wild iterate
 // cannot return inf. Excess phase is the xf1/xf2 filter network.
 //
+// 1 January 2027: a junction's exponential goes on to 1e13 A where its saturation current is tiny (silicon carbide; any in the cold),
+// not to 80 kT/q alone, where such a one carries nothing yet; C has no limit there (docs/DECISIONS.md M26).
+//
 // A cold start has the base-emitter junction at its critical voltage and the
 // base-collector one at 0 V (bjtload.c:253), since 1 January 2027; both were at
 // it, a closed switch that an ideal amplifier drove the wrong way.
@@ -189,12 +192,13 @@ module gummel_poon(c, b, e, s);
         real v, isat, vtn;
         real u, e;
         begin
-            // Exponent tangent-continued above 80, not flat-clamped: pnjlim
-            // can still admit a step past 80*vtn, and a flat clamp has
+            // Exponent tangent-continued above 80, or above the volts at 1e13 A
+            // where isat is tiny (silicon carbide, or the cold), not flat-clamped:
+            // pnjlim can still admit a step past it, and a flat clamp has
             // dI/dV = 0, which leaves stacked junctions without a restoring
             // force. The tangent keeps the slope.
             if (v >= -3.0 * vtn) begin
-                u = min(v / vtn, 80.0);
+                u = min(v / vtn, min(300.0, max(80.0, 30.0 - ln(max(isat, 1.0e-130)))));
                 e = exp(u);
                 pnj = isat * (e * (1.0 + (v / vtn - u)) - 1.0);
             end else begin
@@ -205,13 +209,13 @@ module gummel_poon(c, b, e, s);
     endfunction
 
     // K(v) = sqrt(1 + gamma*exp(v/vt)) of the epitaxial layer, the exponent
-    // tangent-continued above 80 as in pnj.
+    // tangent-continued as in pnj.
     analog function real kull;
         input v, g, vtk;
         real v, g, vtk;
         real u;
         begin
-            u = min(v / vtk, 80.0);
+            u = min(v / vtk, min(300.0, max(80.0, 30.0 - ln(max(g, 1.0e-130)))));
             kull = sqrt(1.0 + g * exp(u) * (1.0 + (v / vtk - u)));
         end
     endfunction

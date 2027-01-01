@@ -12,6 +12,8 @@
 // NSUB sets nothing without TOX, PHI neither; a CBD or CBS of 0 that is given is none, whatever CJ says.
 //
 // Changed in circuit-core on 24 December 2026, not VerA's or ESpice's bytes any more: docs/PROVENANCE.md.
+// 1 January 2027: a junction's exponential goes on to 1e13 A where its saturation current is tiny (silicon carbide; any in the cold),
+// not to 80 kT/q alone, where such a one carries nothing yet; C has no limit there (docs/DECISIONS.md M26).
 //
 // Order: bias-independent defaulting, temperature and geometry first, then the
 // V()-dependent chain. gm/gds/gmbs and the junction/Meyer conductances are not
@@ -106,7 +108,8 @@ module mos1(d, g, s, b);
     real qmgs, qmgd, qmgb, vgsf, vgdf, vgbf, started;
 
     // Bulk junction diode (both junctions, same law). The exponent is
-    // tangent-continued above 80*vtx: pnjlim keeps Newton iterates below it,
+    // tangent-continued above 80*vtx, or above the volts at 1e13 A where the
+    // saturation current is tiny: pnjlim keeps Newton iterates below it,
     // but LTE probes and sweep warm starts evaluate unlimited, and a flat
     // clamp there would zero the restoring slope.
     analog function real jcur;
@@ -115,7 +118,7 @@ module mos1(d, g, s, b);
         real u;
         begin
             if (v > -3.0 * vtx) begin
-                u = min(v / vtx, 80.0);
+                u = min(v / vtx, min(300.0, max(80.0, 30.0 - ln(max(isat, 1.0e-130)))));
                 jcur = isat * (exp(u) * (1.0 + (v / vtx - u)) - 1.0) + gm * v;
             end else jcur = gm * v - isat;
         end

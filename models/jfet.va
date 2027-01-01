@@ -9,6 +9,8 @@
 //   modified BSD license.
 // Changed here, 25 December 2026, against jfetload.c:226 to 248: the gate's current under -3 N Vt, and its gmin, which does
 // not grow with AREA.
+// 1 January 2027: a junction's exponential goes on to 1e13 A where its saturation current is tiny (silicon carbide; any in the cold),
+// not to 80 kT/q alone, where such a one carries nothing yet; C has no limit there (docs/DECISIONS.md M26).
 //
 // Topology (jfetload.c): D--RD--dp, S--RS--sp, gate junction diodes g--dp and
 // g--sp, channel current dp--sp, normal/inverse mode swap on sign(vds).
@@ -74,20 +76,21 @@ module jfet(d, g, s);
     real vgs, vgd, vgsc, vgdc, vdsc, mode, vgse, vdse, vgst, betap, apart;
     real ich, gm, id, igs, igd, qgs, qgd, pnch, alpha;
 
-    // Gate junction: I = IS(T)(e^(v/NVt)-1) + gmin*v. Above arg = 80 the
-    // exponential is continued by its tangent, keeping dI/dV finite and
-    // non-zero so Newton can climb back. Under -3 N Vt it is jfetload.c's
+    // Gate junction: I = IS(T)(e^(v/NVt)-1) + gmin*v. Above arg = 80, or above
+    // the volts at 1e13 A where IS(T) is tiny, the exponential is continued by
+    // its tangent, keeping dI/dV finite and non-zero so Newton can climb back. Under -3 N Vt it is jfetload.c's
     // -Is*(1 + (3 N Vt/(v e))^3) + gmin*v.
     analog function real gatei;
         input v, isat, nvtx, gm0;
-        real v, isat, nvtx, gm0, arg;
+        real v, isat, nvtx, gm0, arg, far;
         begin
             arg = v / nvtx;
+            far = min(300.0, max(80.0, 30.0 - ln(max(isat, 1.0e-130))));
             if (arg < -3.0) begin
                 arg = 3.0 / (arg * 2.718281828459045);
                 gatei = -isat * (1.0 + arg * arg * arg) + gm0 * v;
-            end else if (arg < 80.0) gatei = isat * (exp(arg) - 1.0) + gm0 * v;
-            else gatei = isat * (exp(80.0) * (arg - 79.0) - 1.0) + gm0 * v;
+            end else if (arg < far) gatei = isat * (exp(arg) - 1.0) + gm0 * v;
+            else gatei = isat * (exp(far) * (arg - far + 1.0) - 1.0) + gm0 * v;
         end
     endfunction
 

@@ -14,6 +14,8 @@
 // Changed in circuit-core on 24 December 2026, not VerA's or ESpice's bytes any more: docs/PROVENANCE.md. On 31 December 2026 the overlaps'
 // charge went into the gate's three sums, as in mos1.va: the currents are the same, and what the model keeps is what bounds the time step.
 // The same day: the flicker noise of M devices is that of as many side by side (mos9noi.c:97).
+// 1 January 2027: a junction's exponential goes on to 1e13 A where its saturation current is tiny (silicon carbide; any in the cold),
+// not to 80 kT/q alone, where such a one carries nothing yet; C has no limit there (docs/DECISIONS.md M26).
 //
 // Laid out section for section like mos1.va; the drain-current block is the
 // mos3.va channel chain with the mos9load.c deltas.
@@ -126,7 +128,8 @@ module mos9(d, g, s, b);
     real qmgs, qmgd, qmgb, vgsf, vgdf, vgbf, started;
 
     // Bulk junction current, mos9load.c:416-435 form: forward exponential
-    // tangent-continued above 80*vth (a flat clamp would zero the restoring
+    // tangent-continued above 80*vth, or above the volts at 1e13 A where the
+    // saturation current is tiny (a flat clamp would zero the restoring
     // slope on evals at unlimited x: LTE probes, sweep warm starts), and the
     // diode-style cubic (3*vt/(v*e))^3 reverse expansion below -3*vt.
     analog function real jcur;
@@ -135,7 +138,7 @@ module mos9(d, g, s, b);
         real arg, u;
         begin
             if (v > -3.0 * vth) begin
-                u = min(v / vth, 80.0);
+                u = min(v / vth, min(300.0, max(80.0, 30.0 - ln(max(isat, 1.0e-130)))));
                 jcur = isat * (exp(u) * (1.0 + (v / vth - u)) - 1.0) + gm * v;
             end else begin
                 arg = 3.0 * vth / (v * 2.718281828459045);

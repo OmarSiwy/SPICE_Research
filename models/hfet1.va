@@ -9,6 +9,8 @@
 //   modified BSD license.
 // Changed here, 24 December 2026: a PHFET has VTO, MU, VS and ETA of its own where not given (hfetsetup.c:36 to 87);
 // it had the NHFET's.
+// 1 January 2027: a junction's exponential goes on to 1e13 A where its saturation current is tiny (silicon carbide; any in the cold),
+// not to 80 kT/q alone, where such a one carries nothing yet; C has no limit there (docs/DECISIONS.md M26).
 //
 // Structure: §1 (topology + normal/inverse swap), §1.4
 // (DIBL V_T,eff, exponential subthreshold with unified n_s, knee shaping,
@@ -186,8 +188,8 @@ module hfet1(d, g, s);
                     // bare exp(); min() keeps it from overflowing to inf (where
                     // the harmonic sum would go NaN).  Default rgs/rgd = 90 takes
                     // the diode_i() path anyway.
-                    i1 = is1   * (exp(min(v / vtt1,  80.0)) - 1.0);
-                    i2 = iseff * (exp(min(v / vteff, 80.0)) - 1.0);
+                    i1 = is1   * (exp(min(v / vtt1,  min(300.0, max(80.0, 30.0 - ln(max(is1, 1.0e-130)))))) - 1.0);
+                    i2 = iseff * (exp(min(v / vteff, min(300.0, max(80.0, 30.0 - ln(max(iseff, 1.0e-130)))))) - 1.0);
                 end
                 if (i1 * i2 != 0.0) ia = 1.0 / (1.0 / i1 + 1.0 / i2);
                 else                ia = 0.5 * (i1 + i2);
@@ -210,7 +212,7 @@ module hfet1(d, g, s);
     real is1s_a, is2s_a, is1d_a, is2d_a, deltasqr, csat_th;
     real iseff_s, ln1_s, lne_s, iseff_d, ln1_d, lne_d;
     // bias-dependent
-    real vgs, vgd, vds, vx, vdsx, inv, igs, igd, arg, earg;
+    real vgs, vgd, vds, vx, vdsx, inv, igs, igd, arg, earg, far;
     real sfac, sigma, vgt0, vgt, uu, tt, vgte, xb, rb, nsm, nsc, nsn;
     real delnsmvgt, delnsnsm, delvgtvgs, cc, ns, gchi, gch, gchim, hh, pp;
     real isatm, gg, isat, vsate, ratio, dd, ee, idrain;
@@ -404,13 +406,15 @@ module hfet1(d, g, s);
             dd     = pow(1.0 + cc, 1.0 / mt1);
             td     = tempk + talpha * vdse * vdse / dd;
             vte_td = 1.38064852e-23 / 1.6021766208e-19 * td * m2d;
+            // Where the exponentials stop: at 80, or at 1e13 A where the barrier leaves next to no current (gallium nitride in the cold).
+            far    = min(300.0, max(80.0, 30.0 - ln(max(csat_th, 1.0e-130))));
             hh2    = iso * td * td * exp(-phib * 1.6021766208e-19 / (1.38064852e-23 * td))
-                   * exp(min((vx - vdse) / vte_td, 80.0));
+                   * exp(min((vx - vdse) / vte_td, far));
             igd    = hh2 - csat_th;
 
             vtn = vth * m2s;
             if (vx <= -5.0 * vth) igs = gmin * vx - csat_th;
-            else igs = csat_th * (exp(min(vx / vtn, 80.0)) - 1.0) + gmin * vx;
+            else igs = csat_th * (exp(min(vx / vtn, far)) - 1.0) + gmin * vx;
 
             // A1/A2 correction currents fold into the channel (:748-765),
             // still in the mode frame.

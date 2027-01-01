@@ -9,6 +9,8 @@
 // Changed here, 25 December 2026, against mesload.c:236: gmin counts once a device and does not grow with AREA. And with mesload.c:350: the
 // gate's charge is C's, taken from point to point; the file had its capacitances times the voltages' rates, and a gate took 622 fC and
 // gave back 544 where both are 579.5. 31 December 2026: the flicker noise of M devices is that of as many side by side (mesnoise.c:97).
+// 1 January 2027: a junction's exponential goes on to 1e13 A where its saturation current is tiny (silicon carbide; any in the cold),
+// not to 80 kT/q alone, where such a one carries nothing yet; C has no limit there (docs/DECISIONS.md M26).
 //
 // Topology as in mesload.c: D--RD--di, S--RS--si, gate junctions g--di and
 // g--si, channel current di--si with the normal/inverse swap on sign(vds).
@@ -52,7 +54,7 @@ module mes(d, g, s);
     parameter real gmin   = $simparam("gmin") from [0:inf);   // shunt across each junction
 
     real vtc, scale, fourkt;
-    real vgs, vgd, vds, mode, vx, vdx, arg, igs, igd;
+    real vgs, vgd, vds, mode, vx, vdx, arg, far, igs, igd;
     real vgst, denom, betap, afac, knee, ids, gm;
     real here, old_vgs, old_vgd, qgs, qgd, started;
 
@@ -87,18 +89,20 @@ module mes(d, g, s);
         // ---- gate junctions, both sides (mesload.c) ---------------------------
         // Reverse arm keeps the cubic term that jfetload.c drops:
         // arg = 3*vtc/(v*e), I = -Is*(1+arg^3) + gmin*v below -3*vtc.
-        // The exp-argument clamp at 80 keeps unlimited evaluations finite.
+        // The exp-argument's clamp, at 80 or at the volts of 1e13 A where IS is
+        // tiny, keeps unlimited evaluations finite.
+        far = min(300.0, max(80.0, 30.0 - ln(max(is, 1.0e-130))));
         if (vgs <= -3.0 * vtc) begin
             arg = 3.0 * vtc / (vgs * 2.718281828459045);
             igs = -is * (1.0 + arg * arg * arg) + gmin / area * vgs;
         end else begin
-            igs = is * (exp(min(vgs / vtc, 80.0)) - 1.0) + gmin / area * vgs;
+            igs = is * (exp(min(vgs / vtc, far)) - 1.0) + gmin / area * vgs;
         end
         if (vgd <= -3.0 * vtc) begin
             arg = 3.0 * vtc / (vgd * 2.718281828459045);
             igd = -is * (1.0 + arg * arg * arg) + gmin / area * vgd;
         end else begin
-            igd = is * (exp(min(vgd / vtc, 80.0)) - 1.0) + gmin / area * vgd;
+            igd = is * (exp(min(vgd / vtc, far)) - 1.0) + gmin / area * vgd;
         end
 
         // ---- mode select: sign(vds), swap vgs <-> vgd ------------------------

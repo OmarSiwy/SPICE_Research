@@ -12,8 +12,8 @@
 //
 // Junction limiting is $limit pnjlim with ngspice's
 // vcrit = vte*ln(vte/(sqrt(2)*is)). The exponent is additionally
-// tangent-continued past 80*vte, not at vcrit: vcrit is a step-limiting
-// threshold and converged operating points sit above it. The 80*vte guard only
+// tangent-continued past 80*vte or 1e13 A, not at vcrit: vcrit is a step-limiting
+// threshold and converged operating points sit above it. The guard only
 // keeps unlimited evaluations (LTE probes, sweeps) finite and monotone.
 //
 // Temperature (diotemp.c) is bias-independent and an exact no-op at
@@ -38,6 +38,8 @@
 // (diosetup.c:296 takes its default of 1e4 Angstrom as metres), in both.
 // RS under a nano-ohm counts; it was raised to one.
 // 25 December 2026, against dioload.c:578: gmin counts once a device, whatever its M; it was there M times.
+// 1 January 2027: a junction's exponential goes on to 1e13 A where its saturation current is tiny (silicon carbide; any in the cold),
+// not to 80 kT/q alone, where such a one carries nothing yet; C has no limit there (docs/DECISIONS.md M26).
 //
 // Self-heating is the variant diode_t (ports a, c, tj), this file with the
 // SELFHEATING macro defined (build.zig model_variants), which the netlist reader
@@ -161,6 +163,14 @@ module diode(a, c);
     parameter real rth0 = 1.0    from (0:inf);   // K/W  thermal resistance, tj to ambient
     parameter real cth0 = 1e-5   from [0:inf);   // J/K  thermal capacitance
 `endif
+
+    // How many kT/q a junction's exponential goes before its tangent takes over: 80, or as many as
+    // bring a tiny saturation current to 1e13 A.
+    analog function real far;
+        input isat;
+        real isat;
+        far = min(300.0, max(80.0, 30.0 - ln(max(isat, 1.0e-130))));
+    endfunction
 
     // Operating-point variables (LRM §3.2.1) under dio.c's names (#236):
     // the junction's voltage, conductance and capacitance (gmin and the
@@ -375,11 +385,12 @@ module diode(a, c);
         vd  = $limit(V(ai, c), "pnjlim", vte, vcrit);
 `endif
 
-        // Forward/reverse ideal current, tangent-continued past 80*vte.
+        // Forward/reverse ideal current, tangent-continued past 80*vte, or
+        // past the volts at 1e13 A where IS(T) is tiny, as it is in the cold.
         // Clamped in ratio space so the finiteness prover sees exp's argument
-        // bounded by the literal 80.
+        // bounded by a literal.
         u     = vd / vte;
-        ulim  = min(u, 80.0);
+        ulim  = min(u, far(is_t));
         // Below -3*vte dioload.c swaps the exponential for the cubic tail
         // -is*(1 + (3*vte/(e*vd))^3), continuous at -3*vte.
         if (vd >= -3.0 * vte)
@@ -396,18 +407,18 @@ module diode(a, c);
         if (isep_t > 0.0) begin
             usw = vd / vtsw;
             if (vd >= -3.0 * vtsw)
-                ihisw = isep_t * ((exp(min(usw, 80.0)) * (1.0 + (usw - min(usw, 80.0)))) - 1.0);
+                ihisw = isep_t * ((exp(min(usw, far(isep_t))) * (1.0 + (usw - min(usw, far(isep_t))))) - 1.0);
             else
                 ihisw = -isep_t * (1.0 + pow(3.0 * vtsw / (vd * 2.718281828459045), 3.0));
         end
 
         // ISR/NR recombination current (dioload.c): isr(T)*(e^{vd/(nr*vt)}-1)
         // times the depletion generation factor ((1-vd/vj(T))^2+0.005)^(M(T)/2).
-        // NR multiplies the raw vt, not vte. Same tangent continuation past 80.
+        // NR multiplies the raw vt, not vte. The same tangent continuation.
         irec = 0.0;
         if (isr > 0.0) begin
             ur     = vd / vterec;
-            urlim  = min(ur, 80.0);
+            urlim  = min(ur, far(isr_t));
             genfac = pow((1.0 - vd / vj_t) * (1.0 - vd / vj_t) + 0.005, mt / 2.0);
             irec   = isr_t * ((exp(urlim) * (1.0 + (ur - urlim))) - 1.0) * genfac;
         end
@@ -418,11 +429,11 @@ module diode(a, c);
         // none there (its `vdsw` is only set for a separate sidewall diode). Armed off the raw bv, as
         // ngspice's DIObreakdownVoltageGiven, and only below -3*vte, where
         // ngspice's forward branch ends. ngspice runs a mirrored pnjlim here,
-        // which $limit cannot spell; the tangent continuation past
-        // 80*vtebrk keeps Newton finite instead. Ratio-space clamp, as above.
+        // which $limit cannot spell; the tangent continuation
+        // keeps Newton finite instead. Ratio-space clamp, as above.
         if (bv > 0.0 && vd < -3.0 * vte && vd < -xbv) begin
             wb   = -(xbv + vd) / vtebrk;
-            wlim = min(wb, 80.0);
+            wlim = min(wb, far(is_t));
             id    = -is_t * exp(wlim) * (1.0 + (wb - wlim));
             ihisw = -isep_t * exp(wlim) * (1.0 + (wb - wlim));
         end
