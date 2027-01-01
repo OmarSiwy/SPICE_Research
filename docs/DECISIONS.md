@@ -4453,7 +4453,16 @@ All four have it now, in 7 to 26 s where main failed after 3 to 4. The first sea
 
 *Held.* The 89 that main finds keep their bytes. Of the 68 new ones 15 are within 1% of a settled transient over the swing, a converter's ripple for the most part, 26 within 10%, and 27 further off: too few even steps for an edge of 2 to 20 ns in a microsecond or ten, as with the 89, of which 33 are over 1% off. That is another work (steps of their own lengths); so what the second search finds is held against a run of finer steps from its own start, as a
 balance is (P15), and told where it is not kept: 19 of the 27 and 2 of the 26. The slow mean of an output is what such a look does not see.
-*Circuits of some hundreds,* no two parts alike, 256 steps: a synchronous buck with its drivers and 200 transistors of logic on its output, sixteen dividers of 258 transistors, sixty boost converters, a hundred charge pumps of 300 diodes: main had none of them, all have their period now. The pumps take 18 s in a program with its safety on, where the others take one or two: 300 slow charges of their own are as many products a round.
+*Circuits of some hundreds,* no two parts alike, instructions in G, one thread. Five that main has keep their bytes at 256 and 1,024 steps and take 1.003 of its instructions at the most.
+
+| | 256 steps, main | now | 1,024, main | now |
+|---|---|---|---|---|
+| a synchronous buck, its drivers, 200 transistors of logic on its output | none, 0.5 | found, told as off, 11.7 | none, 1.2 | found, 27.7 |
+| sixteen dividers, 258 transistors | none, 1.2 | found, 6.7 | found, 7.7 | the same |
+| a hundred charge pumps, 300 diodes | none, 0.2 | found, 4.5 | not run | found |
+| sixty boost converters | none, 0.4 | found, 5.1 | none, 0.8 | **none, 77** |
+
+The sixty overshoot by turns at 1,024 steps, and a move is halved for all of them at once; one alone has its period there. A circuit that fails pays up to three searches more than it did.
 *Not taken.* A line search on the mismatch: a stiff coil's row reads kilovolts for milliamperes, so its size says little. Multiple shooting (`cA08-ms`): more code, and the warm-up stays. A period on the steps that a transient took is held.
 *In parallel:* lanes that find their period go through it together as before; one that searches again does so alone, for it is rare.
 
