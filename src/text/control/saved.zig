@@ -90,18 +90,24 @@ pub fn read(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, boo
     return .{ list.items, all };
 }
 
-/// The parts of a noise that the cards name, `onoise_m1`, in small letters: a noise gives no other, unless it is asked for all.
+/// The parts of a noise that the cards name, `onoise_m1`, or by its total, `inoise_total_m1`, in small letters: a noise gives no other, unless it is
+/// asked for all.
 pub fn parts(evaluator: *Evaluator, arena: Allocator) Allocator.Error!Asked {
     var asked: Asked = .{};
     for (evaluator.outline.controls.items) |control| if (control.kind == .save or control.kind == .probe or control.kind == .print or control.kind == .measure) {
         var cursor = evaluator.outline.files.at(control.rest);
         while (cursor.peek() != 0) : (cursor.at += 1) {
-            if (!std.ascii.startsWithIgnoreCase(cursor.text[cursor.at..cursor.end], "onoise")) continue;
+            const left = cursor.text[cursor.at..cursor.end];
+            if (!std.ascii.startsWithIgnoreCase(left, "onoise") and !std.ascii.startsWithIgnoreCase(left, "inoise_total")) continue;
             var ahead = cursor;
-            const word = try std.ascii.allocLowerString(arena, ahead.word());
-            for ([_][]const u8{ "onoise_spectrum", "onoise_total", "onoise_integral" }) |whole| {
-                if (std.mem.eql(u8, word, whole)) break;
-            } else _ = try asked.put(arena, word, 0);
+            var word = try std.ascii.allocLowerString(arena, ahead.word());
+            const own = word["onoise".len..];
+            for ([_][]const u8{ "_spectrum", "_total", "_integral" }) |whole| {
+                if (std.mem.eql(u8, own, whole)) break;
+            } else {
+                if (std.mem.cutPrefix(u8, own, "_total")) |part| word = try arena.print("onoise{s}", .{part});
+                _ = try asked.put(arena, word, 0);
+            }
         }
     };
     return asked;

@@ -123,6 +123,7 @@ Read and ignored: `.end .title .print .plot .graph .width .protect .unprotect .c
 | `v(v-sweep)`, `i(i-sweep)`, `temp-sweep`, `res-sweep`, the parameter's name | the axis of a `.dc` |
 | `onoise_spectrum`, `inoise_spectrum`; `onoise_total`, `inoise_total` | `.noise` |
 | `onoise_r1`, `onoise_r1_thermal` | the part of an element and of one of its sources, where a card names it or the `.noise` ends in a number |
+| `onoise_total_r1`, `inoise_total_r1_thermal` | the same over the whole band, at the output and at the input |
 | `transfer_function`, `output_impedance_at_v(out)`, `v1#input_impedance` | `.tf` |
 | `r1`, `v1`, `x1.r3`, `e1_gain` | `.sens` |
 | `pole(1)`, `zero(1)` | `.pz` |

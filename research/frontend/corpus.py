@@ -327,6 +327,7 @@ OURS = {"dc/diode_area_sidewall.sp": "IBV counts per area at level 1 too, by the
         "noise/device_vbic_noise_scale.sp": "ngspice's total at 25 points a decade; at 1,000 it is ours", **{f"noise/device_bsim4_noise{deck}.sp": TOTAL for deck in ("", "_triode", "_tnoimod1", "_ad_body_bias", "_ad_multiplicity3", "_ad_n_forward", "_ad_n_reverse",
                                                                     "_ad_near_zero_forward", "_ad_near_zero_reverse", "_ad_nf4", "_ad_p_forward", "_ad_p_reverse", "_ad_tnoimod0")},
         **{f"noise/device_bsim4_noise_ad_velocity{deck}.sp": f"{VTL}; and {TOTAL}" for deck in ("", "_lc_explicit", "_lc_zero")},
+        "noise/contributions.sp": "ngspice's totals at 2 points a decade, 4e-4 from what both programs give at 1,000, where ours are 2e-4 from it, the parts and the whole alike (docs/DECISIONS.md NL44)",
         "noise/behavioural_resistor_noiseless.sp": "ngspice's rule, that a resistor whose value names a voltage makes no noise; ours has a resistor's (docs/DECISIONS.md NL15)",
         "tran/behavioural_capacitor.sp": "ngspice divides a capacitor by formula by its temperature factor and multiplies a plain one; ours multiplies both (docs/DECISIONS.md NL19)",
         "tran/bench_tline_ltra1_1_line.sp": STEPS, "tran/bench_tline_ltra2_2_line.sp": STEPS, "tran/bench_tline_txl1_1_line.sp": TXL, "tran/bench_tline_txl2_3_line.sp": TXL,

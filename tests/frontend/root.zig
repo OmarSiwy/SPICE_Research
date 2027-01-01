@@ -1725,6 +1725,61 @@ test "a noise holds the part of an element where the deck names it, of all where
     for ([_]f64{ 1e3, 3e3 }, [_][]const u8{ "onoise_r1", "onoise_r2_thermal" }) |ohms, name| try testing.expectApproxEqRel(@sqrt(4 * 1.380649e-23 * 300.15 / ohms) * 750, try last(all, name), 1e-6);
 }
 
+test "the parts of an integrated noise have their totals, which add up to the whole" {
+    // Oracle: by hand. A divider of 1k and 3k with a quiet input: each resistor sends `4 k T / R` through the 750 ohm of both, flat over 99 kHz, the input's are
+    // those by 4/3. The first has `kf I^af / f` besides, whose integral is a logarithm. Then a capacitor, and the squares of the parts add up
+    // to the whole's. Last ngspice 47 at 1,000 points a decade on a diode's stage.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "parts\nv1 a 0 dc 4 ac 1\nr1 a b rm 1k\nr2 b 0 3k\n.model rm r kf=1e-12 af=2\n.noise v(b) v1 dec 3 1k 100k 1\n";
+    const told = (try answer(arena.allocator(), deck)).results[1];
+    try testing.expectEqualStrings("Integrated Noise", told.plotname);
+    try testing.expectEqualStrings("onoise_total", told.varnames[0]);
+    try testing.expectEqualStrings("inoise_total", told.varnames[1]);
+    const white = 4 * 1.380649e-23 * 300.15 * 750 * 750 * 99e3;
+    const flicker = 1e-12 * 1e-6 * 750 * 750 * @log(100.0);
+    for ([_][]const u8{ "r1_thermal", "r1_1overf", "r1", "r2" }, [_]f64{ white / 1e3, flicker, white / 1e3 + flicker, white / 3e3 }) |name, square| {
+        errdefer std.debug.print("{s}\n", .{name});
+        for ([_][]const u8{ "onoise_total_", "inoise_total_" }, [_]f64{ 1, 4.0 / 3.0 }) |side, times| try testing.expectApproxEqRel(@sqrt(square) * times, try last(told, try std.mem.concat(arena.allocator(), u8, &.{ side, name })), 1e-5);
+    }
+    const filtered = (try answer(arena.allocator(), "parts\nv1 a 0 dc 4 ac 1\nr1 a b rm 1k\nr2 b c 3k\nc1 b 0 1n\nc2 c 0 1n\n.model rm r kf=1e-12 af=2\n.noise v(c) v1 dec 3 1k 100meg 1\n")).results[1];
+    for ([_][]const u8{ "onoise_total", "inoise_total" }) |side| {
+        var sum: f64 = 0;
+        for ([_][]const u8{ "_r1", "_r2" }) |name| {
+            const part = try last(filtered, try std.mem.concat(arena.allocator(), u8, &.{ side, name }));
+            sum += part * part;
+        }
+        try testing.expectApproxEqRel(try last(filtered, side), @sqrt(sum), 1e-12);
+    }
+    // An output that hears nothing of the source, and a part that the output does not hear.
+    const deaf = (try answer(arena.allocator(), "deaf\nv1 a 0 dc 0 ac 1\nr1 a 0 1k\nr2 b 0 1k\n.noise v(b) v1 dec 3 1k 100k 1\n")).results[1];
+    for ([_][]const u8{ "onoise_total_r1", "onoise_total_r2", "inoise_total", "inoise_total_r2" }, [_]f64{ 0, try last(deaf, "onoise_total"), std.math.inf(f64), std.math.inf(f64) }) |name, value| try testing.expectEqual(value, try last(deaf, name));
+    const stage = (try answer(arena.allocator(), "stage\nvin in 0 dc 1 ac 1\nr1 in out 1k\nr2 out 0 3k\nc1 out 0 1n\nd1 out 0 dmod\n.model dmod d is=1e-14 rs=10\n.noise v(out) vin dec 1000 1k 100k 1\n")).results[1];
+    for ([_][]const u8{ "onoise_total_d1_rs", "onoise_total_d1_id", "onoise_total_d1", "onoise_total_r1", "onoise_total_r2", "inoise_total_d1", "inoise_total_r1_thermal" }, [_]f64{ 1.064539e-7, 2.832274e-7, 3.025726e-7, 1.613543e-7, 9.315795e-8, 2.402196e-6, 1.28103e-6 }) |name, value| {
+        errdefer std.debug.print("{s}\n", .{name});
+        try testing.expectApproxEqRel(value, try last(stage, name), 1e-5);
+    }
+}
+
+test "the total of one part of a noise is given where a card names it" {
+    // Oracle: the same deck that asks for every part; ngspice 47's names, which for a part of a BSIM3 or BSIM4 have points.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "one\nv1 a 0 dc 4 ac 1\nr1 a b 1k\nr2 b 0 3k\n.noise v(b) v1 dec 3 1k 100k";
+    const all = (try answer(arena.allocator(), deck ++ " 1\n")).results[1];
+    for ([_]struct { []const u8, []const []const u8 }{
+        .{ "\n", &.{ "onoise_total", "inoise_total" } },
+        .{ "\n.print noise inoise_total_r2\n", &.{ "onoise_total", "inoise_total", "onoise_total_r2", "inoise_total_r2" } },
+        .{ "\n.save onoise_r1\n", &.{ "onoise_total", "inoise_total", "onoise_total_r1", "inoise_total_r1" } },
+        .{ "\n.save onoise_total_r1_thermal inoise_total\n", &.{ "onoise_total", "onoise_total_r1_thermal", "inoise_total" } },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        const told = (try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ deck, case[0] }))).results[1];
+        try testing.expectEqual(case[1].len, told.varnames.len);
+        for (case[1]) |name| try testing.expectEqual(try last(all, name), try last(told, name));
+    }
+}
+
 test "a resistor has the 1/f noise of its model, by its current, its size and how many of it there are" {
     // Oracle: by hand, ngspice 47's `resnoise.c` and `ressetup.c`: m kf |I/m|^af / (L^lf W^wf f^ef), L and W without
     // twice `short` and `narrow`, and an area of 1 where the element names no size; beside it 4 k T / R. Both go through

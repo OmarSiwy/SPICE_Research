@@ -141,7 +141,12 @@ pub const Answers = struct {
         for (report.results, report.statuses, job.asks, 0..) |result, status, ask, query| {
             // The runs of one card's ports follow each other, and the last has them all behind it.
             if (ask.ports.len > 0 and query + 1 < job.asks.len and job.asks[query + 1].control == ask.control) continue;
-            var named = try shown(arena, &job.built.names, result, ask.without, ask.parts);
+            const is_noise = std.mem.eql(u8, result.plotname, noise_plot);
+            var named = try shown(arena, &job.built.names, if (is_noise) try plots.withShares(arena, result) else result, ask.without, ask.parts);
+            const sums = if (is_noise) sums: {
+                named, const sums = try plots.totals(arena, named);
+                break :sums sums;
+            } else null;
             if (ask.ports.len > 0) {
                 const parameters = try ports.withParameters(arena, ask.ports, report.results[query + 1 - ask.ports.len ..][0..ask.ports.len], named);
                 const ohms = try arena.alloc(f64, ask.ports.len);
@@ -174,9 +179,7 @@ pub const Answers = struct {
             if (ask.from > 0) row.result = plots.printed(named, ask.from);
             try answers.rows.append(arena, row);
             if (ask.oscillates and status == .complete) try answers.rows.append(arena, .{ .step = row.step, .control = row.control, .label = row.label, .status = status, .result = try periodic.oscillation(arena, result) });
-            if (std.mem.eql(u8, result.plotname, noise_plot)) if (try plots.totals(arena, named)) |sums| {
-                try answers.rows.append(arena, .{ .step = row.step, .control = row.control, .label = row.label, .status = status, .result = sums });
-            };
+            if (sums) |whole| try answers.rows.append(arena, .{ .step = row.step, .control = row.control, .label = row.label, .status = status, .result = whole });
         }
     }
 
