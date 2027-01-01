@@ -10,6 +10,7 @@
 //! - `pub const Type = struct`: what a `.model`'s type says.
 //! - `pub const saturation_least`: the least saturation current of a diode.
 //! - `pub const of_release`: what a silent card is worth in ngspice's release of a model, by model.
+//! - `pub const nominal`: the models that do not ask for `.options tnom` themselves.
 //! - `pub const carriers`: the words that say an n-channel from a p-channel.
 //! - `pub const cold_readers`: the models that read their temperature's node when cold.
 //! - `pub const unread`: what ngspice's models do not read of a card, by model.
@@ -52,6 +53,10 @@ pub const of_release = [_]struct { model: []const u8, name: []const u8, value: f
     // Whatever `.option tnom` says.
     .{ .model = "hisim2_va", .name = "tnom", .value = 27 },
 };
+
+/// The models whose text has 27 degrees for a card that says no `tnom`, where the deck's `.options tnom` is meant, as by every other
+/// of a level (of HICUM ngspice's C has it, `hicum2setup.c:42`).
+pub const nominal = [_][]const u8{ "hicumL2_va", "bsimcmg" };
 
 /// The words by which a card, not its type, may say an n-channel from a p-channel: ngspice's flags, which turn a transistor
 /// whatever their value, and those of modules.

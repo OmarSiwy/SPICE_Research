@@ -3166,6 +3166,49 @@ test "a VBIC transistor stays as cold as ngspice's with four nodes, whatever its
     try testing.expectError(error.Refused, buildAll(testing.allocator, &five, &pool, &notes));
 }
 
+test "every level whose card may say tnom hears the option where it does not" {
+    // Oracle: the same card with the option's number on it: a model measured at 50 degrees, at 100. Not there: level 68, whose silence is 27 in ngspice's
+    // C; 5 and 6 of a HEMT and 2 to 4 of a MESFET, whose cards ngspice reads no `tnom` of; what has a reference of another name, `tr` of PSP103 and
+    // JUNCAP200, `tref` of MEXTRAM. HICUM and BSIM-CMG had 27.
+    const mos = "vd d 0 2\nvg g 0 1.5\nvb b 0 -0.3\nm1 d g 0 b q l=1u w=10u\n";
+    const soi = "vd d 0 1\nvg g 0 1.5\nm1 d g 0 0 q l=1u w=10u\n";
+    const bipolar = "vd d 0 3\nvb b 0 0.7\nq1 d b 0 0 q\n";
+    const junction = "vd d 0 0.6\nd1 d 0 q\n";
+    var heard: usize = 0;
+    for ([_]struct { []const u8, []const u8, []const u8 }{
+        .{ "mos1", mos, "nmos level=1 vto=0.7 kp=1e-4" },             .{ "mos2", mos, "nmos level=2 vto=0.7 kp=1e-4" },
+        .{ "mos3", mos, "nmos level=3 vto=0.7 kp=1e-4" },             .{ "mos6", mos, "nmos level=6 vto=0.7 kc=5e-5 nc=1.2 kv=0.9 nv=0.6" },
+        .{ "bsim3", mos, "nmos level=8 version=3.3.0 vth0=0.5" },     .{ "bsim3", mos, "nmos level=49 version=3.2.4 vth0=0.5" },
+        .{ "mos9", mos, "nmos level=9 vto=0.7 kp=1e-4" },             .{ "bsim4va", mos, "nmos level=14 vth0=0.5" },
+        .{ "bsim4va", mos, "nmos level=54 vth0=0.5 version=4.5" },    .{ "b3soifd", soi, "nmos level=55 vth0=0.5" },
+        .{ "b3soidd", soi, "nmos level=56 vth0=0.5" },                .{ "bsimcmg", "vd d 0 1\nvg g 0 0.8\nm1 d g 0 0 q l=30n nfin=10\n", "nmos level=72" },
+        .{ "vdmos", "vd d 0 2\nvg g 0 1.5\nm1 d g 0 q\n", "vdmos nchan vto=0.7 kp=1" }, .{ "gummel_poon", bipolar, "npn bf=100 is=1e-16" },
+        .{ "vbic13_4t", bipolar, "npn level=4" },                     .{ "hicumL2_va", bipolar, "npn level=8 flcomp=2.4" },
+        .{ "diode", junction, "d is=1e-14" },                         .{ "diode", junction, "d level=3 is=1e-14" },
+        .{ "jfet", "vd d 0 3\nvg g 0 0.6\nvx g y 0\nj1 y y 0 q\n", "njf is=1e-14" },
+        .{ "jfet2", "vd d 0 3\nvg g 0 0.6\nj1 d g 0 q\n", "njf level=2 is=1e-14" },
+        .{ "resistor", "vd d 0 1\nr1 d 0 q 1k\n", "r tc1=1e-3" },
+    }) |case| {
+        const known = for (@typeInfo(device.Kind).@"enum".field_names) |name| {
+            if (std.mem.eql(u8, name, case[0])) break true;
+        } else false;
+        if (!known) continue; // `-Dmodels=all` has it
+        errdefer std.debug.print("{s}\n", .{case[2]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var currents: [4]f64 = undefined;
+        for (&currents, [_][2][]const u8{ .{ "", "" }, .{ ".options tnom=50\n", "" }, .{ "", " tnom=50" }, .{ ".options tnom=10\n", " tnom=50" } }) |*current, words| {
+            const told = try answer(arena.allocator(), try arena.allocator().print("t\n{s}.model q {s}{s}\n.temp 100\n{s}.op\n", .{ case[1], case[2], words[1], words[0] }));
+            current.* = try last(told.results[0], if (std.mem.eql(u8, case[0], "jfet")) "i(vx)" else if (std.mem.eql(u8, case[0], "jfet2")) "i(vg)" else "i(vd)");
+        }
+        try testing.expect(@abs(currents[0] / currents[2] - 1) > 1e-4);
+        try testing.expectApproxEqRel(currents[2], currents[1], 1e-12);
+        try testing.expectApproxEqRel(currents[2], currents[3], 1e-12);
+        heard += 1;
+    }
+    try testing.expect(heard >= 5);
+}
+
 test "a HICUM transistor names its three nodes or four, and its temperature is its own" {
     // Oracle: VACASK with openvaf-r's build of the same HICUM/L2 3.2.0, the temperature's node at ground: the gain of a
     // stage with 1 kohm. ngspice 47 has release 2.4.0. With self-heating the gain is another.

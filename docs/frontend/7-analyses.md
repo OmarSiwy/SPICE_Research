@@ -336,7 +336,7 @@ Transient Noise Analysis: 1 point
 | `itl1`, `itl2`, `itl4` | 100, 50, 10 | iterations for an operating point, a sweep's point, a time step |
 | `trtol`, `chgtol` | 7, 1e-14 | how the time step is chosen |
 | `temp` | 27 | the circuit's temperature; `.temp 85` is the same, and `.temp -40 27 85` runs the deck at each |
-| `tnom` | 27 | the temperature the models were measured at |
+| `tnom` | 27 | the temperature the models were measured at, for every card that does not say its own `tnom`. Four go by themselves: HiSIM2, 27 as in ngspice; PSP103 and JUNCAP, `tr` and `trj`, 21; MEXTRAM, `tref`, 25; and so does a model called by its author's name, `hicuml2va` or `bsimcmg_va` |
 | `scale` | 1 | multiplies transistor sizes |
 | `rshunt`, `gshunt`, `cshunt` | none | a resistance, conductance or capacitance from every node to ground. They load the circuit in every analysis, make no noise and stand in no list. ngspice reads `gshunt` and does nothing with it, and one built without XSPICE passes `rshunt` over |
 | `delmax` | none | the longest step of a transient that names none |
