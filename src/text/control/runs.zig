@@ -445,7 +445,7 @@ fn sayRough(deck: *const Deck, notes: *Notes, job: *const Job, report: *const ru
         if (needed.query.analysis == comptime run.tagOf("op")) {
             if (!looped) try notes.warn(files, .unsettled, control.card, "it starts from the circuit at rest, and no operating point was found{s}{s}", .{ try refused.missedAt(notes.arena.allocator(), job, needed), if (control.kind == .tran) ". With 'uic' on this card it starts without one, from the volts of the .ic cards and 0 V elsewhere" else "" });
         } else if (needed.query.analysis == comptime run.tagOf("pss")) switch (control.kind) {
-            .pac, .pnoise, .ptdnoise => try notes.warn(files, .unsettled, control.card, "the period this is about was not found, with up to {d} harmonics, the most there are", .{periodic.harmonics_max}),
+            .pac, .pxf, .pnoise, .ptdnoise => try notes.warn(files, .unsettled, control.card, "the period this is about was not found, with up to {d} harmonics, the most there are", .{periodic.harmonics_max}),
             else => try notes.warn(files, .unsettled, control.card, "the period of the '.hb' this stands on was not found", .{}),
         };
     }
@@ -457,7 +457,7 @@ fn sayUnsolved(deck: *const Deck, notes: *Notes, job: *const Job, report: *const
         if (status != .failed or refusal != null) continue;
         const control = deck.outline.controls.items[asked.control];
         const sweep, const rows = switch (control.kind) {
-            .pac, .hbac => .{ job.session.parameters.pac[query.params].sweep, 2 * @as(usize, asked.shape.sidebands.count) + 1 },
+            .pac, .hbac, .pxf, .hbxf => .{ job.session.parameters.pac[query.params].sweep, 2 * @as(usize, asked.shape.sidebands.count) + 1 },
             .pnoise, .hbnoise, .ptdnoise => .{ job.session.parameters.pnoise[query.params].sweep, 1 },
             .trannoise => {
                 const moment = job.session.parameters.tnoise[query.params].instants[result.npoints];

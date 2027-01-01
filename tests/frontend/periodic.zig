@@ -676,6 +676,66 @@ test "two shooting cards of one deck take each its own steps" {
     try testing.expectEqualSlices(f64, alone.results[0].data, both.results[1].data);
 }
 
+test "what reaches an output from each node and source, by hand, and which columns a name keeps" {
+    // Oracle: by hand. At the corner of 1 kilohm and 1 uF an ampere into the output makes 1000 / (1 + j) volts, one into the input's node nothing,
+    // for a source holds it, and a volt more in that source 1 / (1 + j). Nothing bends, so no other sideband hears any.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "rc\nvin in 0 ac 1 sin(0 1 1k)\nr1 in out 1k\nc1 out 0 1u\n";
+    const corner = " lin 1 159.1549430918953 159.1549430918953";
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const told = try answerWith(arena.allocator(), &notes, deck ++ ".pxf 1k" ++ corner ++ "\n.hb 1k 2\n.hbxf v(out)" ++ corner ++ "\n.pxf i(vin) 1k" ++ corner ++ "\n");
+    try testing.expectEqual(1, notes.rows.items.len);
+    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "it is v(out)") != null);
+    try testing.expectEqualStrings("Periodic Transfer Function Analysis", told.results[0].plotname);
+    try testing.expectEqualStrings("Harmonic Balance Transfer Function Analysis", told.results[2].plotname);
+    for ([_]core.Result{ told.results[0], told.results[2] }) |result| {
+        try expectNear(.init(500, -500), try at(result, "pxf_h0(out)", 0), 1e-8);
+        try expectNear(.init(0, 0), try at(result, "pxf_h0(in)", 0), 1e-9);
+        try expectNear(.init(0.5, -0.5), try at(result, "pxf_h0(vin#branch)", 0), 1e-11);
+        for ([_][]const u8{ "pxf_h-2(out)", "pxf_h-1(out)", "pxf_h1(vin#branch)", "pxf_h2(out)" }) |name| try expectNear(.init(0, 0), try at(result, name, 0), 1e-9);
+    }
+    // Into the source's own current: an ampere at the output drives 1 / (1 + j) of it back through the source.
+    try expectNear(.init(0.5, -0.5), try at(told.results[3], "pxf_h0(out)", 0), 1e-11);
+    // An inner node of a subcircuit comes behind them all and is none of the deck's own.
+    const called = try answerWith(arena.allocator(), &notes, deck ++ "x1 out 0 s\n.subckt s p q\nr1 p m 1meg\nr2 m q 1meg\n.ends\n.pxf 1k" ++ corner ++ "\n");
+    try testing.expectApproxEqRel(500 * @sqrt(2.0), (try at(called.results[0], "pxf_h0(out)", 0)).magnitude(), 1e-3);
+    const kept = (try answer(arena.allocator(), deck ++ ".pxf v(out) 1k" ++ corner ++ "\n.save v(out) i(vin)\n")).results[0];
+    // The frequency, and seven sidebands from two places.
+    try testing.expectEqual(1 + 2 * 7, kept.varnames.len);
+    for ([_][]const u8{ "frequency", "pxf_h-3(out)", "pxf_h3(vin#branch)" }) |name| _ = try at(kept, name, 0);
+}
+
+test "each transfer of a mixer is what a small signal there alone makes of its output" {
+    // Oracle: the other way round, `.hbac` with one source at a time at the frequency the transfer comes from. From below it is the one from the clock less
+    // the output's frequency, which comes out at minus that, so its conjugate. The same period, and 1e-9 of the largest: both solves end at 1e-12.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const mixer = "mixer\n.model d d is=1e-14 cjo=2p tt=10p\nvlo lo 0 sin(0.3 0.6 100meg)\nvs s 0 0{s}\nrs s x 1k\nd1 lo x d\nd2 x out d\nrl out 0 2k\ncl out 0 3p\n{s}.hb 100meg 24\n";
+    const into = (try answer(arena.allocator(), try arena.allocator().print(mixer ++ ".hbxf v(out) lin 1 7meg 7meg\n", .{ "", "" }))).results[1];
+    for ([_][3][]const u8{
+        .{ "x", "", "ix 0 x ac 1\n" }, .{ "out", "", "ix 0 out ac 1\n" }, .{ "vs#branch", " ac 1", "" },
+    }) |case| {
+        const alone = try answer(arena.allocator(), try arena.allocator().print(mixer ++ ".hbac lin 3 7meg 207meg\n.hbac lin 2 93meg 193meg\n", .{ case[1], case[2] }));
+        var made: [5]Complex = undefined;
+        var largest: f64 = 0;
+        for (&made, 0..) |*volts, band| {
+            const k = @as(i32, @intCast(band)) - 2;
+            const name = try arena.allocator().print("v(out)_h{d}", .{-@as(i32, @intCast(@abs(k)))});
+            volts.* = if (k >= 0) try at(alone.results[1], name, @intCast(k)) else (try at(alone.results[2], name, @intCast(-k - 1))).conjugate();
+            largest = @max(largest, volts.magnitude());
+        }
+        for (made, 0..) |volts, band| {
+            const name = try arena.allocator().print("pxf_h{d}({s})", .{ @as(i32, @intCast(band)) - 2, case[0] });
+            errdefer std.debug.print("{s}\n", .{name});
+            // A mixer: no sideband of these is small.
+            try testing.expect(volts.magnitude() > 1e-3 * largest);
+            try expectNear(volts, try at(into, name, 0), 1e-9 * largest);
+        }
+    }
+}
+
 test "the noise of a pumped diode at a moment is that of its current then" {
     // Oracle: by hand. Shot noise 2 q I through the diode's own V_t / I: 2 q V_t^2 / I(t), at every frequency far below its picofarad's;
     // halfway, where the current changes fastest, that is felt by 2e-4. The moments of a sweep are those of cards of their own, and a period on is the same.

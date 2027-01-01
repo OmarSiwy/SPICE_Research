@@ -82,6 +82,8 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 | `.hbac dec\|oct\|lin points from to [frequency [harmonics [sidebands]]]` | of the `.hb` above, or its own tone |
 | `.hbnoise v(out) source dec\|oct\|lin points from to [frequency [harmonics]]` | the same |
 | `.pac frequency dec\|oct\|lin points from to [sidebands]` | |
+| `.hbxf v(out) dec\|oct\|lin points from to [frequency [harmonics]]` | the same |
+| `.pxf [v(out)] frequency dec\|oct\|lin points from to` | without an output the last node of the deck |
 | `.pnoise v(out) source dec\|oct\|lin points from to frequency` | |
 | `.ptdnoise v(out) time=<moment> dec\|oct\|lin points from to` | at the tone of the `.pss` or `.hb` above; `time=lin 3 250n 750n` for several moments |
 | `.trannoise v(out) [points=20] [time=]` | of the `.tran` above |
@@ -131,6 +133,7 @@ Read and ignored: `.end .title .print .plot .graph .width .protect .unprotect .c
 | `s_2_1`, `y_2_1`, `z_2_1`; `v(v1#res)` | `.sp`: into port 2 from port 1; the source behind a port's impedance |
 | `harmonic`, `frequency`, `magnitude`, `phase_deg`, `normalized_magnitude`, `normalized_phase_deg` | `.four` |
 | `v(out)_h0`, `v(out)_h1`, `v(out)_h-1` | `.pac`, `.hbac`: at the signal's frequency, one tone above, one below |
+| `pxf_h0(a)`, `pxf_h-1(v1#branch)` | `.pxf`, `.hbxf`: the output's volts for an ampere into node `a`, for a volt in `v1` one tone below |
 | `frequency`, `period` of `Oscillation Frequency` | an oscillator's `.pss` or `.hb` |
 | `onoise` | `.trannoise`, in volts |
 | `ptdnoise_density` | `.ptdnoise`, in V²/Hz |

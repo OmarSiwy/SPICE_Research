@@ -380,6 +380,8 @@ fn isAsked(session: Session) bool {
     for (session.parameters.op) |row| if (row.field != null) return false;
     for (session.parameters.dc) |row| if (row.swept == .field) return false;
     for (session.parameters.noise) |row| if (row.silent.len != 0) return false;
+    // What enters at one of equal nodes does not enter at the others.
+    for (session.parameters.pac) |row| if (row.output != .none) return false;
     return moves;
 }
 

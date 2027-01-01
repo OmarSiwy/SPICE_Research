@@ -4425,6 +4425,12 @@ The solver was a pin of the whole session, so a deck could not hold a `.pss` bes
 *The card.* The reader takes the tone of the `.pss` or `.hb` above, and a period by harmonics whose number is found as under a `.pnoise` (NL35); where the periods above have two tones it does not choose. `tdelta` is read and changes nothing. The plot is ESpice's, two columns, V^2/Hz. 1/f noise is not in it yet, and a warning says so where a model has any (NO1).
 *Held by* a pumped diode, `2 q V_t^2 / I(t)` within 5e-4 at three moments and three frequencies, and a capacitor behind a clocked conductance that makes its own noise: kT/C within 1e-4 at five moments in a fine sweep, and within 1e-7 while it is held (`tests/frontend/periodic.zig`); the weights against waves (`spectral.zig`).
 
+**P28. What reaches an output from every node and sideband is `pac`'s own matrix transposed.** (1 January 2027.)
+Supply ripple into a mixer took a `.pac` a source. `pac.Params.output` in place of its `source` asks for all at once: the right side is the output's mean over the samples, as in `pnoise` (P8), one transposed solve a frequency, and the transfer from equation `i` at `f + k f0` to the output at `f` is `sum_n y_(i,n) exp(jk w0 t_n)`. The rows are as P7's, so what compares the answers of two numbers of harmonics reads them as it stands. An equation is a node's current, an ampere into it, or a branch's volts.
+*No analysis of its own:* it would differ from `pac` in its right side and in one transform. *Not folded:* equal nodes have equal transfers, but what enters at one of them does not enter at the others, so a deck with such a row runs whole.
+*The cards:* `.pxf` and `.hbxf`, with ESpice's plots and columns; a source's column is `pxf_h0(v1#branch)`, where ESpice has the number of its row. Its `.pxf` names no output and takes the last node of the deck; so does ours, says which, and reads `v(out)` in front as well. `.save v(a) i(v1)` keeps what comes from there.
+*Held by* an RC by hand, a source's column and the output's among them, and a mixer of two diodes, 15 transfers from five sidebands against `.hbac` with that source alone, within 1e-9 of the largest (`tests/frontend/periodic.zig`).
+
 ## The bottleneck research's remaining fixes (items 3, 4, 5 and 11)
 
 **K22. When no lane holds the planes, the next fallback re-keys them; the planes replay and solve only groups that hold one of their lanes.**
