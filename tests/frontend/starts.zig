@@ -1,8 +1,8 @@
 //! Suite: where a capacitor and a coil start by their own `ic` when a transient has `uic`: alone, in chains, coupled, in a
-//! call, beside an `.ic`; and what cannot start so. And oscillators that nobody pushes.
-//! Cites: ngspice 47 `spicelib/devices/cap/capload.c`, `ind/indload.c`; docs/DECISIONS.md NL32, T19.
+//! call, beside an `.ic`; and what cannot start so. And oscillators that nobody pushes, and formulas that rest at the edge of where they have a value.
+//! Cites: ngspice 47 `spicelib/devices/cap/capload.c`, `ind/indload.c`; docs/DECISIONS.md NL32, T19, T24.
 //!
-//! Contents: tests only.
+//! Contents: tests, and `prepare`, by which a session says how many steps a transient takes at a time.
 
 const std = @import("std");
 const testing = std.testing;
@@ -10,13 +10,49 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const frontend = @import("frontend");
 const asks = @import("asked.zig");
+const run = @import("run");
+const windowed = @import("window");
 const at = asks.valueAt;
+
+/// Has every transient go `steps` steps at a time; over a card's kernels where `as_card`.
+const Together = struct {
+    steps: u16,
+    as_card: bool = false,
+
+    pub fn prepare(together: Together, session: *run.Session) void {
+        session.overrides = .{ .window = together.steps, .bypass = .none, .linear = if (together.as_card) .held_factor else null };
+    }
+};
 
 // ---- private ----
 
 /// The first plot of the deck `text`, run on one worker; in `arena`.
 fn answer(arena: Allocator, notes: *frontend.Notes, text: []const u8) !core.Result {
     return (try asks.answerWith(arena, notes, text)).results[0];
+}
+
+/// Between which volts `name` swings in the last 40% of `wave`'s points, and the period between the first and the last rise through the middle there. Errors where it rises ten times or less.
+fn swingOf(wave: core.Result, name: []const u8) !struct { least: f64, most: f64, period: f64 } {
+    const column, const width = .{ try asks.columnOf(wave, name), wave.varnames.len };
+    const late = wave.data[wave.npoints * 3 / 5 * width ..];
+    var least = std.math.inf(f64);
+    var most = -std.math.inf(f64);
+    var at_row = column;
+    while (at_row < late.len) : (at_row += width) least, most = .{ @min(least, late[at_row]), @max(most, late[at_row]) };
+    const middle = (least + most) / 2;
+    var rises: u32 = 0;
+    var first: f64 = 0;
+    var last: f64 = 0;
+    at_row = width;
+    while (at_row < late.len) : (at_row += width) {
+        const before, const here = .{ late[at_row - width ..][0..width], late[at_row..][0..width] };
+        if (before[column] >= middle or here[column] < middle) continue;
+        last = before[0] + (here[0] - before[0]) * (middle - before[column]) / (here[column] - before[column]);
+        if (rises == 0) first = last;
+        rises += 1;
+    }
+    if (rises <= 10) return error.StandsStill;
+    return .{ .least = least, .most = most, .period = (last - first) / @as(f64, @floatFromInt(rises - 1)) };
 }
 
 // ---- tests ----
@@ -271,27 +307,9 @@ test "an oscillator that nobody pushes leaves its balance point, on one step at 
         defer notes.deinit();
         const text = try std.mem.concat(arena.allocator(), u8, &.{ "unpushed\n", square_law, case[0], case[1], ".option reltol=1e-4\n.print tran v(n0)\n.end\n" });
         const wave = (try asks.answerBy(arena.allocator(), &notes, workers, text)).results[0];
-        const column, const width = .{ try asks.columnOf(wave, "v(n0)"), wave.varnames.len };
-        const late = wave.data[wave.npoints * 3 / 5 * width ..];
-        var least = std.math.inf(f64);
-        var most = -std.math.inf(f64);
-        var at_row = column;
-        while (at_row < late.len) : (at_row += width) least, most = .{ @min(least, late[at_row]), @max(most, late[at_row]) };
-        try testing.expectApproxEqRel(case[3], most - least, 1e-2);
-        const middle = (least + most) / 2;
-        var rises: u32 = 0;
-        var first: f64 = 0;
-        var last: f64 = 0;
-        at_row = width;
-        while (at_row < late.len) : (at_row += width) {
-            const before, const here = .{ late[at_row - width ..][0..width], late[at_row..][0..width] };
-            if (before[column] >= middle or here[column] < middle) continue;
-            last = before[0] + (here[0] - before[0]) * (middle - before[column]) / (here[column] - before[column]);
-            if (rises == 0) first = last;
-            rises += 1;
-        }
-        try testing.expect(rises > 10);
-        try testing.expectApproxEqRel(case[2], (last - first) / @as(f64, @floatFromInt(rises - 1)), 1e-3);
+        const swing = try swingOf(wave, "v(n0)");
+        try testing.expectApproxEqRel(case[3], swing.most - swing.least, 1e-2);
+        try testing.expectApproxEqRel(case[2], swing.period, 1e-3);
     };
 }
 
@@ -327,4 +345,53 @@ test "a formula at exactly no volts, where its root ends, is asked nowhere else"
     for ([_][]const u8{ "v(a)", "v(b)" }) |name| for (0..wave.npoints) |point| try testing.expectEqual(0, wave.data[point * width + try asks.columnOf(wave, name)]);
     const swings = try asks.columnOf(wave, "v(n0)");
     try testing.expect(@abs(wave.data[(wave.npoints - 1) * width + swings] - wave.data[swings]) > 0.1);
+}
+
+test "an oscillator of formulas leaves its balance point, one step at a time, in a window and by a card's rounds" {
+    // Oracle: ngspice 47 with reltol=1e-6 and a tenth of the step, let go 50 mV beside that point: the period and both ends of the swing. By hand a stage has a gain of 10 there, and a ring of three needs 2.
+    // Every node of it is read by a formula, and stood still for the whole run. The transistor beside it is off: a card takes no circuit without one.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_]Together{ .{ .steps = 1 }, .{ .steps = 4 }, .{ .steps = 12, .as_card = true } }) |together| {
+        if (together.as_card and comptime !@import("../fixtures/models/circuits.zig").has_images) continue;
+        errdefer std.debug.print("{}\n", .{together});
+        windowed.card_on_host = if (together.as_card) std.math.maxInt(u32) else null;
+        defer windowed.card_on_host = null;
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const wave = (try asks.answerAs(arena.allocator(), &notes, 2, "formulas\nx1 a b not\nx2 b c not\nx3 c a not\n.subckt not i o\nb1 0 o i=(2.5-2.5*tanh(4*(v(i)-2.5)))/1k\nr1 o 0 1k\nc1 o 0 1n\n.ends\n" ++
+            "v1 v 0 1\nr1 v d 1k\nc1 d 0 1p\nm1 d 0 0 0 n w=1u l=0.1u\n.model n nmos level=14 version=4.8\n.tran 50n 100u\n.print tran v(a)\n.end\n", together)).results[0];
+        const swing = try swingOf(wave, "v(a)");
+        try testing.expectApproxEqRel(3.001617e-6, swing.period, 5e-3);
+        try testing.expectApproxEqAbs(1.03086, swing.least, 2e-2);
+        try testing.expectApproxEqAbs(3.96914, swing.most, 2e-2);
+    }
+}
+
+test "what stands at the edge of a formula stands there: alone, beside another or behind a resistor" {
+    // Oracle: by hand. Nothing moves in any of them, so every point is the first. A trace beside it each formula has no value, or another one: 5 V for 0 where two volts are compared. The last three read a
+    // node behind a resistor, which goes where that leads: they had no first step, or none once the trace had crossed the edge. At 0 V, for anywhere else a step's own rounding crosses it.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_][]const u8{
+        "b1 q 0 v=sqrt(v(a))\n",
+        "b1 q 0 v=acos(1+v(b))\n",
+        "b1 q 0 v={v(a) > v(b) ? 5 : 0}\n",
+        "b1 q 0 v={v(a) == v(b) ? 5 : 0}\n",
+        "r3 a c 1k\nb1 q 0 v=sqrt(v(c))\n",
+        "r3 b c 1k\nb1 q 0 v=sqrt(-v(c))\n",
+        "r3 a b 100\nr4 a c 1k\nr5 b d 1k\nb1 q 0 v=sqrt(v(c))+sqrt(v(d))\n",
+    }) |cards| for ([_]Together{ .{ .steps = 1 }, .{ .steps = 4 } }) |together| {
+        errdefer std.debug.print("{s}{}\n", .{ cards, together });
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = try asks.answerAs(arena.allocator(), &notes, 1, try std.mem.concat(arena.allocator(), u8, &.{
+            "edges\nr1 a 0 1k\nc1 a 0 1n\nr2 b 0 1k\nc2 b 0 3n\n", cards, "rq q o 1k\ncq o 0 1p\nrl o 0 1k\n.tran 50n 20u\n.end\n",
+        }), together);
+        try testing.expectEqual(.complete, told.statuses[0]);
+        const wave = told.results[0];
+        const width = wave.varnames.len;
+        try testing.expect(wave.npoints > 50);
+        for (1..wave.npoints) |point| for (wave.data[1..width], wave.data[point * width + 1 ..][0 .. width - 1]) |first, later| try testing.expectApproxEqAbs(first, later, 1e-9);
+    };
 }

@@ -197,18 +197,35 @@ pub fn Context(comptime T: type) type {
 /// converge is cancelled by the scheduler before this runs. Allocates its
 /// working planes from `gpa` and frees them before it returns. Errors:
 /// `OutOfMemory`. Asserts that `outcome` holds waveforms and step counts.
-pub fn run(
-    gpa: Allocator,
-    context: Context(technique),
-    lanes: registry.analysis.Lanes,
-    table: []const Params,
-    outcome: registry.analysis.Outcome,
-) Allocator.Error!void {
-    const T = technique;
-    const site, const count = .{ context.site, lanes.count() };
-    const n: usize = context.system.unknown_count;
+pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void {
     assert(outcome.waveforms.len == outcome.converged.len and outcome.steps.len == outcome.converged.len);
     for (lanes.rows, 0..) |row, lane| outcome.waveforms[row.index()].kept = table[lanes.parameterRow(lane)].kept;
+    try once(technique, gpa, context, lanes, table, outcome);
+    if (context.circuit.isLinear()) return; // has no trace (`loosen`)
+    // What the trace moved may bring a node that only resistors tie to it where a formula has no value, and no step leads on from there: a run that ends
+    // before anything has left its start begins once more at that start itself.
+    for (lanes.rows, 0..) |*row, lane| {
+        const index, const id, const n: usize = .{ lanes.parameterRow(lane), row.index(), context.system.unknown_count };
+        if (outcome.converged[id] or table[index].trace == 0 or outcome.waveforms[id].points.items.len == 0) continue;
+        for (outcome.values[id * n ..][0..context.circuit.nodeCount()], startOf(n, lanes, lane, table[index], outcome)[0..context.circuit.nodeCount()]) |ended, began| {
+            if (!(@abs(ended - began) <= context.accuracy.vntol)) break;
+        } else {
+            const again = try gpa.dupe(Params, table);
+            defer gpa.free(again);
+            again[index].trace = 0;
+            outcome.waveforms[id].points.clearRetainingCapacity();
+            var alone = lanes;
+            alone.rows = row[0..1];
+            try once(technique, gpa, context, alone, again, outcome);
+        }
+    }
+}
+
+// ---- private ----
+
+/// `run`, each row from where its `trace` lets it begin.
+fn once(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void {
+    const site, const count, const n: usize = .{ context.site, lanes.count(), context.system.unknown_count };
     if (try runWindow(T, gpa, context, lanes, table, outcome) or context.backend != .cpu) return;
 
     const gathered = probe.begin(site.io, site.ledger);
@@ -216,7 +233,7 @@ pub fn run(
     defer batch.deinit(gpa);
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
 
-    batch.start(context, lanes, table, outcome);
+    try batch.start(context, lanes, table, outcome);
     try batch.lines.start(batch.arena.allocator(), batch.x, batch.given);
     try batch.record(gpa, lanes, outcome, &.{}, site);
     // Every attempt moves a lane forward or shrinks its step; ngspice's
@@ -251,8 +268,6 @@ pub fn run(
     }
     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, count) * n * @sizeOf(f64));
 }
-
-// ---- private ----
 
 /// Runs a batch of one transient with `context.window` steps iterated
 /// together, if it is over one or a card's, and says whether it did: a window takes ngspice's grid and no
@@ -444,8 +459,8 @@ fn Batch(comptime T: type) type {
         /// operating point's row, or its initial values), the charges there
         /// (`evaluate`), the past of both quantities at rest there, and the
         /// side of each watched node.
-        fn start(self: *Self, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) void {
-            const n: usize, const count, const site, const unknowns = .{ context.system.unknown_count, self.lane_count, context.site, self.x[0..self.dx.len] };
+        fn start(self: *Self, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void {
+            const n: usize, const count, const site = .{ context.system.unknown_count, self.lane_count, context.site };
             @memset(self.volts, 0);
             if (std.debug.runtime_safety) assert(std.mem.allEqual(f64, self.x, 0));
             assembly.linearize(.step_size, context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
@@ -459,20 +474,21 @@ fn Batch(comptime T: type) type {
             for (0..count) |lane| if (table[lanes.parameterRow(lane)].start != .initial) outcome.remind(&self.stage, lane, lanes.prerequisite(lane, 0));
             if (given) assembly.seed_inner.seed(context.circuit, context.layout, &self.stage, self.x);
             // The run begins a trace beside its start, which is what it publishes.
-            for (0..count) |lane| assembly.loosen.loosen(context.circuit, startOf(n, lanes, lane, table[lanes.parameterRow(lane)], outcome), self.x, lane, count, table[lanes.parameterRow(lane)].trace);
-            defer for (0..count) |lane| assembly.loosen.loosen(context.circuit, startOf(n, lanes, lane, table[lanes.parameterRow(lane)], outcome), self.x, lane, count, 0);
-            for (0..count) |lane| _ = self.watch.settle(lane, self.x, 0, self.lanes[lane].grid.step_max);
-            assembly.seedLimits(context.circuit, context.layout, &self.stage, self.x, context.pool);
+            const begun = self.interpolated;
+            for (self.theta, 0..) |*most, lane| most.* = table[lanes.parameterRow(lane)].trace;
+            try assembly.loosen.loosen(self.arena.allocator(), context.circuit, context.layout, &self.stage, self.x, self.theta, begun, context.pool, context.width, site);
+            for (0..count) |lane| _ = self.watch.settle(lane, begun, 0, self.lanes[lane].grid.step_max);
+            assembly.seedLimits(context.circuit, context.layout, &self.stage, begun, context.pool);
             // The start point is accepted: device state is committed there before its charges are read.
             @memset(self.flags[0], true);
-            assembly.acceptStep(context.circuit, context.layout, &self.stage, self.x, self.flags[0], context.pool, context.width, site);
-            assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
+            assembly.acceptStep(context.circuit, context.layout, &self.stage, begun, self.flags[0], context.pool, context.width, site);
+            assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, begun, context.pool, context.width, site);
             for (self.flags[0], 0..) |*charged, lane| charged.* = table[lanes.parameterRow(lane)].charged;
             assembly.startCharges(context.circuit, context.layout, &self.stage, self.flags[0], context.pool, context.width);
-            T.charges(context.system, &self.stage, &self.planes, unknowns, self.dx, context.pool, context.width);
+            T.charges(context.system, &self.stage, &self.planes, begun[0..self.dx.len], self.dx, context.pool, context.width);
             self.charges.start(self.dx);
-            self.unknowns.start(unknowns);
-            self.bounding.start(context.circuit, &self.stage, self.x, context.pool, context.width);
+            self.unknowns.start(begun[0..self.dx.len]);
+            self.bounding.start(context.circuit, &self.stage, begun, context.pool, context.width);
             if (self.stage.kept) |*kept| @memset(kept.evaluations, 0);
         }
 

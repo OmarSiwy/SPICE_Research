@@ -106,6 +106,8 @@ Each capacitor starts with the charge of its own `ic`, 0 V where its card says n
 
 `.op`, `.dc` and `.ac` do not use an `.ic`.
 
+**An oscillator needs no push.** Its operating point is a balance that does not hold, and a run begins a ten-trillionth of a volt beside it, in transistors and formulas alike: it swings once that has grown, after some thirty of its time constants. An `.ic` on one node spares you the wait. A formula that stands at the edge of where it has a value, a root at 0 V or a comparison of two equal volts, is left where it is.
+
 ## .noise
 
 `.noise v(out) vin dec 20 1 1g` gives two plots. The first holds, per frequency, `onoise_spectrum`, the noise at the output, and `inoise_spectrum`, the same divided by the gain from `vin`, both in volts per root hertz. The second, `Integrated Noise`, holds the totals over the band in volts: `onoise_total` and `inoise_total`.
