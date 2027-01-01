@@ -778,7 +778,8 @@ test "every production model's layout passes the start check, and a record that 
             .return_row => record.return_row = real.unknown_count,
             // ngspice bounds BSIM4's step by every node but the one its charges return to: which that is has to be said, never guessed.
             .no_return => record.return_row = abi.no_row,
-            .unsaid_state => record.state_count, record.remembers = .{ 1, .none },
+            // It has five numbers of state.
+            .unsaid_state => record.remembers = .none,
             .jumped => record.jumped = real.state_count,
         }
         testing.expectError(error.LibraryMismatch, device.checkLayout(index, &record)) catch |failure| {
