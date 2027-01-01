@@ -22,6 +22,9 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 - **A diode with a transit time that an `.ic` puts far forward under `uic`** (31 December): it starts with the charge of its current there. 10 V over `tt=40n` beside a coil say 7.91 V for 9.39 after 0.2 us, complete; ngspice stops. With `ic=10` on the capacitor in place of the `.ic` it is right since T21, which leaves
   named nodes alone for the sake of latches that are given on. A warning names the device since T29.
 
+- **An `nhfet` of level 5 with `gatemod=1`, run backwards:** the currents of its two gate diodes stay at the ends they have forwards, in ngspice's C too (`hfetload.c:303` turns the channel and the capacitances round and not these). 1 mA of gate is then drawn
+  at the drain for the source. In `hfet1.va`: exchange `igs` and `igd` under `inv`. Found 1 January 2027 by the test that exchanges drain and source.
+
 ## Ours: no answer, and said so
 
 - **Hard circuits beside two bare capacitors** find no operating point: 74 of 192 drawn.
