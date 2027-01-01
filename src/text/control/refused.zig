@@ -8,6 +8,7 @@
 //! - `pub fn sayDelay(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void`
 //! - `pub fn saySteps(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Error!void`
 //! - `pub fn stopOf(arena: Allocator, job: *const Job, at: u32) Allocator.Error!?[]const u8`
+//! - `pub fn missedAt(arena: Allocator, job: *const Job, climb: anytype) Allocator.Error![]const u8`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -83,4 +84,14 @@ pub fn stopOf(arena: Allocator, job: *const Job, at: u32) Allocator.Error!?[]con
         }
     }
     return try arena.print("the model of {s}, {t}, calls '$fatal' or has no value", .{ who.items, device.modelOfKernel(device.kindOf(batch)) });
+}
+
+/// Where a climb that found no operating point gave up (its `stopped` and `unbalanced`), for the end of a sentence; empty where every row balances there.
+pub fn missedAt(arena: Allocator, job: *const Job, climb: anytype) Allocator.Error![]const u8 {
+    if (try stopOf(arena, job, climb.stopped)) |stop| return arena.print(": {s} at a point on the way", .{stop});
+    const missing = climb.unbalanced orelse return "";
+    if (missing.unknown >= job.built.circuit.nodeCount()) return ": the last point tried does not balance inside a device or at a source";
+    const name = job.built.circuit.nodeName(.from(missing.unknown));
+    if (!std.math.isFinite(missing.amount)) return std.fmt.allocPrint(arena, ": the last point tried has no number at {s}", .{name});
+    return std.fmt.allocPrint(arena, ": at the last point tried {e:.2} A at {s} have nowhere to go", .{ @abs(missing.amount), name });
 }

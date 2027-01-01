@@ -24,6 +24,7 @@
 //! - `pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void`
 //! - `pub fn oscillation(arena: Allocator, orbit: core.Result) Allocator.Error!core.Result`
 //! - `pub fn findStarts(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, asked: *run.Session, initial: []const Nodeset, folded: *?run.Sizes) (Allocator.Error || run.Error)!?u32`
+//! - `pub fn runAlone(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, asked: *run.Session, comptime name: []const u8, folded: *?run.Sizes) (Allocator.Error || run.Error)!?Result`
 //! - `pub fn shaped(arena: Allocator, shape: Shape, result: core.Result) Allocator.Error!core.Result`
 //! - `pub const harmonics_max: u16`: the most a period can give out.
 //! - `pub fn solvedWith(given: u16) u16`: the harmonics behind those given out.
@@ -263,6 +264,14 @@ pub fn findStarts(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool
     return null;
 }
 
+/// The first row of `name` alone, of the session `asked`; null where it did not get to its end. In `arena`.
+pub fn runAlone(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, asked: *run.Session, comptime name: []const u8, folded: *?run.Sizes) (Allocator.Error || run.Error)!?Result {
+    asked.queries = &.{.{ .analysis = run.tagOf(name), .params = 0 }};
+    const report = try run.run(gpa, arena, io, pool, null, asked.*);
+    folded.* = folded.* orelse report.folded;
+    return if (report.refusals[0] == null and report.statuses[0] == .complete) report.results[0] else null;
+}
+
 /// `result` as `shape` has it, its first column the time or the frequency. In `arena`.
 pub fn shaped(arena: Allocator, shape: Shape, result: Result) Allocator.Error!Result {
     var made = result;
@@ -406,14 +415,6 @@ fn sayUnseen(asker: *Asker, control: Control, tone: f64, points: u32, name: []co
     const harmonics = @ceil((needed - 1) / 4);
     const wanted, const of = if (is_steps) .{ @ceil(4 * needed), "steps" } else if (harmonics <= harmonics_max) .{ harmonics, "harmonics" } else .{ @ceil(4 * needed), "steps of a '.pss'" };
     try evaluator.notes.warn(files, .unsettled, control.card, "'{s}' has a pulse of {e:.1} s that falls between the {d} points of the period this is solved at: they see {d:.0}% of its swing. Ask for {d} {s} or more", .{ name, flat + (rise + fall) / 2, points, seen, wanted, of });
-}
-
-/// The first row of `name` alone, of the session `asked`; null where it did not get to its end. In `arena`.
-fn runAlone(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, asked: *run.Session, comptime name: []const u8, folded: *?run.Sizes) (Allocator.Error || run.Error)!?Result {
-    asked.queries = &.{.{ .analysis = run.tagOf(name), .params = 0 }};
-    const report = try run.run(gpa, arena, io, pool, null, asked.*);
-    folded.* = folded.* orelse report.folded;
-    return if (report.refusals[0] == null and report.statuses[0] == .complete) report.results[0] else null;
 }
 
 /// The harmonics of a period's samples: the mean, and per harmonic the
