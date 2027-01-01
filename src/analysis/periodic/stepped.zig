@@ -12,8 +12,11 @@
 //! Contents:
 //! - `pub const Steps = struct`: the steps of a period, as they are taken.
 //!     - `pub fn grid(steps: *const Steps) Grid`, `pub fn deinit(steps: *Steps, gpa: Allocator) void`
-//! - `pub fn cornersOf(gpa: Allocator, circuit: *const Circuit, held: u32, length: f64) Allocator.Error![]f64`
-//! - `pub fn walk(gpa: Allocator, context: anytype, flow: anytype, start: []f64, length: f64, longest: f64, corners: []const f64, steps: *Steps) Allocator.Error!bool`
+//!     - `pub fn land(steps: *Steps, gpa: Allocator, count: u32) Allocator.Error!void`, `pub fn halved(steps: *const Steps, gpa: Allocator) Allocator.Error!Steps`
+//! - `pub fn hasCorners(circuit: *const core.circuit.Circuit, held: usize) bool`
+//! - `pub const Care = struct`: how finely a period is walked.
+//! - `pub fn walk(gpa: Allocator, context: anytype, flow: anytype, start: []f64, length: f64, care: Care, steps: *Steps) Allocator.Error!bool`
+//! - `pub fn serve(gpa: Allocator, context: anytype, flow: anytype, serves: []bool) Allocator.Error!void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -23,7 +26,6 @@ const probe = @import("probe");
 const integrate = @import("integrate");
 const events = @import("events");
 const clock = integrate.clock;
-const Circuit = core.circuit.Circuit;
 const Grid = @import("flow.zig").Grid;
 
 /// The steps of a period, as they are taken.
@@ -84,24 +86,33 @@ pub const Steps = struct {
     }
 };
 
-/// The times in (0, `length`] where a source of `circuit`, but for the row `held`, has a corner once it repeats, and `length` last. Caller frees.
-pub fn cornersOf(gpa: Allocator, circuit: *const Circuit, held: u32, length: f64) Allocator.Error![]f64 {
-    var starts: [2]u32 = undefined;
-    const list = try events.breakpoints.gather(gpa, circuit, &.{.{ .end = length, .merge = 1e-10 * length, .held = held, .steady = true }}, &starts);
-    return gpa.realloc(list, starts[1]);
+/// Whether a source of `circuit`, but for the row `held`, has a corner in a period that it repeats.
+pub fn hasCorners(circuit: *const core.circuit.Circuit, held: usize) bool {
+    const sources = circuit.voltage_sources;
+    return for (sources.shapes, sources.parameter_starts, 0..) |shape, first, row| {
+        const least, const most = core.circuit.waveform.span(shape, sources.parameters[first..]);
+        if (row != held and (shape == .pulse or shape == .pwl) and least < most) break true;
+    } else false;
 }
 
-/// Runs one period of `length` seconds from `start`, which becomes its end, on `flow`, whose own steps and grid are not asked: the steps are at most `longest`,
-/// land on the `corners` (the last of them `length`), and are left in `steps`. False where a step could be no shorter and had no answer.
+/// How finely a period is walked: its longest step, as a share of it, and the `trtol` its steps are tested with (`policy.bounds`).
+pub const Care = struct { longest: f64, trtol: f64 };
+
+/// Runs one period of `length` seconds from `start`, which becomes its end, on `flow`, whose own steps and grid are not asked, with `care`. What steps it
+/// took is left in `steps`. False where a step could be no shorter and had no answer.
 /// Errors: `OutOfMemory`. Asserts a flow of one lane without a map.
-pub fn walk(gpa: Allocator, context: anytype, flow: anytype, start: []f64, length: f64, longest: f64, corners: []const f64, steps: *Steps) Allocator.Error!bool {
+pub fn walk(gpa: Allocator, context: anytype, flow: anytype, start: []f64, length: f64, care: Care, steps: *Steps) Allocator.Error!bool {
     const site = context.site;
     const n = start.len;
     assert(flow.lane_count == 1 and flow.map == null);
     var accuracy = context.accuracy;
-    accuracy.trtol = @min(accuracy.trtol, 1);
+    accuracy.trtol = care.trtol;
+    const longest = care.longest * length;
     const lane: clock.Lane = .{ .end = length, .print_step = longest, .grid = .of(longest), .kind = .ngspice, .method = .trapezoid };
-    var timed: clock.Clock = try .init(gpa, (&lane)[0..1], corners, &.{ 0, @intCast(corners.len) });
+    var starts: [2]u32 = undefined;
+    const corners = try events.breakpoints.gather(gpa, context.circuit, &.{.{ .end = length, .merge = lane.grid.merge, .held = flow.held[0], .steady = true }}, &starts);
+    defer gpa.free(corners);
+    var timed: clock.Clock = try .init(gpa, (&lane)[0..1], corners[0..starts[1]], &starts);
     defer timed.deinit(gpa);
     var past: integrate.past.Past = try .init(gpa, @intCast(n), 1);
     defer past.deinit(gpa);
@@ -111,8 +122,8 @@ pub fn walk(gpa: Allocator, context: anytype, flow: anytype, start: []f64, lengt
     try steps.opening.append(gpa, false);
     flow.begin(context, start);
     // Nothing is known of the time before the start: the charges are taken to have come on the line that they leave on.
-    for (past.at[1], past.at[2], past.at[3], past.rates[1], flow.charges[0], flow.rate) |*q, *before, *older, *rate, charge, slope| {
-        q.*, before.*, older.*, rate.* = .{ charge, charge - longest * slope, charge - 2 * longest * slope, slope };
+    for (past.at[1], past.at[2], past.at[3], past.rates[1], flow.charges[0], flow.rate) |*last, *before, *older, *rate, charge, slope| {
+        last.*, before.*, older.*, rate.* = .{ charge, charge - longest * slope, charge - 2 * longest * slope, slope };
     }
     var columns: [5][1]f64 = undefined;
     const weights: clock.Weights = .{ .current = &columns[0], .previous = &columns[1], .before = &columns[2], .slope = &columns[3], .predict = &columns[4] };
@@ -144,4 +155,37 @@ pub fn walk(gpa: Allocator, context: anytype, flow: anytype, start: []f64, lengt
     }
     steps.places.items[steps.places.items.len - 1] = 1;
     return timed.column(.status)[0] == .done;
+}
+
+/// Whether the equal steps of each lane's last period on `flow` would stand in a transient: its own test of the charges (`policy.bounds`),
+/// from the third step on, into `serves`. Errors: `OutOfMemory`. Asserts a flow of equal steps with its map.
+pub fn serve(gpa: Allocator, context: anytype, flow: anytype, serves: []bool) Allocator.Error!void {
+    const map = &flow.map.?;
+    const plane = flow.rate.len;
+    const lanes = flow.lane_count;
+    assert(flow.grid.isEven() and serves.len == lanes);
+    const site = context.site;
+    const judged = probe.begin(site.io, site.ledger);
+    defer probe.end(judged, site.io, site.ledger, site.worker, site.query, .step_control, flow.steps);
+    const memory = try gpa.alloc(f64, 4 * plane + 2 * lanes);
+    defer gpa.free(memory);
+    var charges: [4][]f64 = undefined;
+    for (&charges, 0..) |*one, back| one.* = memory[back * plane ..][0..plane];
+    const step, const bound = .{ memory[4 * plane ..][0..lanes], memory[4 * plane + lanes ..] };
+    for (step, flow.lengths) |*one, length| one.* = length / @as(f64, @floatFromInt(flow.steps));
+    @memset(serves, true);
+    @memcpy(charges[0], map.started);
+    for (0..@as(usize, flow.steps) + 1) |at| {
+        // The first step has two solves, the end of the second being its own.
+        if (at != 1) std.mem.rotate([]f64, &charges, 3);
+        for (charges[0], charges[if (at == 1) 0 else 1], map.changes[at * plane ..][0..plane]) |*charge, last, change| charge.* = last + change;
+        if (at < 3) continue;
+        integrate.policy.bounds(.trapezoid, null, .{ .charges = &charges, .rates = null, .steps = .{ step, step, step }, .lane_count = lanes }, context.accuracy, bound, context.pool, context.width);
+        var some = false;
+        for (serves, bound, step) |*one, allowed, taken| {
+            one.* = one.* and allowed > 0.9 * taken;
+            some = some or one.*;
+        }
+        if (!some) return;
+    }
 }

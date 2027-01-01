@@ -26,6 +26,8 @@ pub const Flow = @import("flow.zig").Flow;
 pub const Grid = @import("flow.zig").Grid;
 /// One period on steps that the transient's own control chooses.
 pub const stepped = @import("stepped.zig");
+/// Whether a period that was found is the circuit's.
+pub const kept = @import("kept.zig");
 /// The next point of a run by its last ones.
 pub const ahead = @import("ahead.zig");
 /// Harmonic balance of one query.

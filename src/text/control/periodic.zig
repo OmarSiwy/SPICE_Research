@@ -158,7 +158,7 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
     const tone = try toneOf(evaluator, control);
     switch (control.kind) {
         .pss, .hb => {
-            var row: Row("pss") = .{ .period = 1 / tone.?, .solver = if (control.kind == .pss) .shooting else .harmonic_balance, .steps = steps_default, .harmonics = harmonics_default };
+            var row: Row("pss") = .{ .period = 1 / tone.?, .solver = if (control.kind == .pss) .shooting else .harmonic_balance, .steps = steps_default, .stepping = .chosen, .harmonics = harmonics_default };
             var ahead = cursor.*;
             _ = ahead.word();
             if (ahead.peek() == '(') {

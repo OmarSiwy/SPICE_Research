@@ -41,9 +41,9 @@
 //!     - `pub fn deinit(flow: *Self, gpa: Allocator) void`
 //!     - `pub fn hold(flow: *Self, lane: usize, source: u32, volts: f64) void`
 //!     - `pub fn period(flow: *Self, gpa: Allocator, context: anytype, starts: []const f64, periods: []const f64) Allocator.Error!void`
-//!     - `pub fn carry(flow: *Self, context: anytype, periods: []const f64, by: []const f64, stretch: []const f64, moves: bool) []const f64`
+//!     - `pub fn carry(flow: *Self, context: anytype, by: []const f64, stretch: []const f64, moves: bool) []const f64`
 //!     - `pub fn point(flow: *const Self, step: usize) []const f64`
-//!     - `pub fn growing(flow: *Self, gpa: Allocator, context: anytype, lane: usize, length: f64, runs: usize, autonomous: bool) Allocator.Error!registry.analysis.Push`
+//!     - `pub fn growing(flow: *Self, gpa: Allocator, context: anytype, lane: usize, runs: usize, autonomous: bool) Allocator.Error!registry.analysis.Push`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -117,6 +117,8 @@ pub fn Flow(comptime T: type) type {
         update: []f64,
         moved: []f64,
         weights: []f64,
+        /// How long each lane's last period was, in seconds.
+        lengths: []f64,
         times: []f64,
         held_volts: []f64,
         held: []u32,
@@ -160,7 +162,8 @@ pub fn Flow(comptime T: type) type {
             numeric: sparse_lu.Numeric,
             /// A right-hand side beside the others', as a lane's solve reads it.
             sides: []f64,
-            /// `G` at the start, `C` there and then at each matrix, one plane after the other.
+            /// The charge at the start, `G` there, `C` there and then at each matrix, one plane after the other.
+            started: []f64,
             conductance: []f64,
             capacitances: []f64,
             /// The charge each solve moved, a plane a solve.
@@ -195,7 +198,7 @@ pub fn Flow(comptime T: type) type {
             flow.walks = for (context.circuit.batches) |batch| {
                 if (try device.chargeOfPath(gpa, batch)) break true;
             } else false;
-            const memory = try gpa.alloc(f64, 2 * (plane + lane_count) + (@as(usize, steps) + 1) * plane + 7 * plane + 3 * @as(usize, lane_count));
+            const memory = try gpa.alloc(f64, 2 * (plane + lane_count) + (@as(usize, steps) + 1) * plane + 7 * plane + 4 * @as(usize, lane_count));
             errdefer gpa.free(memory);
             var rest = memory;
             flow.x = take(&rest, plane + lane_count);
@@ -203,7 +206,7 @@ pub fn Flow(comptime T: type) type {
             flow.orbit = take(&rest, (@as(usize, steps) + 1) * plane);
             for (&flow.charges) |*charges| charges.* = take(&rest, plane);
             inline for (.{ "rate", "history", "rhs", "base", "moved" }) |field| @field(flow, field) = take(&rest, plane);
-            inline for (.{ "weights", "times", "held_volts" }) |field| @field(flow, field) = take(&rest, lane_count);
+            inline for (.{ "weights", "lengths", "times", "held_volts" }) |field| @field(flow, field) = take(&rest, lane_count);
             assert(rest.len == 0);
             const counters = try gpa.alloc(u32, 2 * @as(usize, lane_count));
             errdefer gpa.free(counters);
@@ -264,7 +267,7 @@ pub fn Flow(comptime T: type) type {
             gpa.free(flow.volts);
             gpa.free(flow.failed.ptr[0 .. 2 * @as(usize, lanes) + flow.charge_rows.len]);
             gpa.free(flow.held.ptr[0 .. 2 * @as(usize, lanes)]);
-            gpa.free(flow.x.ptr[0 .. 2 * flow.x.len + flow.orbit.len + 7 * flow.rate.len + 3 * @as(usize, lanes)]);
+            gpa.free(flow.x.ptr[0 .. 2 * flow.x.len + flow.orbit.len + 7 * flow.rate.len + 4 * @as(usize, lanes)]);
             flow.* = undefined;
         }
 
@@ -292,13 +295,14 @@ pub fn Flow(comptime T: type) type {
             assert(!flow.foretells or lanes == 1);
             if (std.debug.runtime_safety) for (periods) |length| assert(length > 0);
             const site = context.site;
-            flow.weigh(context, periods, 0);
+            @memcpy(flow.lengths, periods);
+            flow.weigh(context, 0);
             @memset(flow.iterations, 0);
             @memset(flow.failed, false);
             flow.begin(context, starts);
             for (0..@as(usize, flow.steps) + 1) |at| {
-                if (flow.isWeighedAnew(at)) flow.weigh(context, periods, at);
-                try flow.advance(gpa, context, periods, at);
+                if (flow.isWeighedAnew(at)) flow.weigh(context, at);
+                try flow.advance(gpa, context, at);
                 if (at == 0) continue;
                 const kept = probe.begin(site.io, site.ledger);
                 @memcpy(flow.orbit[at * plane ..][0..plane], flow.x[0..plane]);
@@ -334,6 +338,7 @@ pub fn Flow(comptime T: type) type {
                 flow.rate[at] = if (flow.charge_rows[row]) -flow.planes.residual[at] else 0;
             };
             if (flow.map) |*map| {
+                @memcpy(map.started, flow.charges[0]);
                 @memcpy(map.conductance, flow.planes.jacobian);
                 @memcpy(map.capacitances[0..flow.planes.capacitance.len], flow.planes.capacitance);
             }
@@ -367,14 +372,14 @@ pub fn Flow(comptime T: type) type {
         /// `M by + T dx(T)/dT stretch`, to first order. One sweep through the period, a
         /// solve a step. With `moves` every point of the orbit goes along.
         /// The result is the flow's until its next call. Allocates nothing.
-        /// Asserts a mapped flow, the periods of its last `period` and the sizes.
-        pub fn carry(flow: *Self, context: anytype, periods: []const f64, by: []const f64, stretch: []const f64, moves: bool) []const f64 {
+        /// Asserts a mapped flow and the sizes.
+        pub fn carry(flow: *Self, context: anytype, by: []const f64, stretch: []const f64, moves: bool) []const f64 {
             const capacitance = context.system.capacitance.pattern;
             const map = &flow.map.?;
             const lanes = flow.lane_count;
             const plane = flow.x.len - lanes;
             const c_plane = flow.planes.capacitance.len;
-            assert(by.len == plane and stretch.len == lanes and periods.len == lanes);
+            assert(by.len == plane and stretch.len == lanes);
             const site = context.site;
             const carried = probe.begin(site.io, site.ledger);
             // The start: the charge `C by` and the rate `-G by` on the charge rows.
@@ -386,7 +391,7 @@ pub fn Flow(comptime T: type) type {
             if (moves) add(flow.orbit[0..plane], by);
             for (0..@as(usize, flow.steps) + 1) |at| {
                 if (at == 0 or flow.isWeighedAnew(at)) {
-                    for (periods, stretch, flow.weights, map.pulls[0], map.pulls[1]) |length, share, *weight, *of_charge, *of_change| {
+                    for (flow.lengths, stretch, flow.weights, map.pulls[0], map.pulls[1]) |length, share, *weight, *of_charge, *of_change| {
                         weight.* = flow.weightOf(length, at);
                         of_charge.* = -weight.*;
                         of_change.* = -weight.* * share;
@@ -415,14 +420,18 @@ pub fn Flow(comptime T: type) type {
             return flow.orbit[step * plane ..][0..plane];
         }
 
-        /// The push that grows about lane `lane`'s last `period`, `length` seconds long and found by so many `runs`, if one is seen to grow (`lasting.zig`): by the
+        /// The push that grows about lane `lane`'s last `period`, found by so many `runs`, if one is seen to grow (`lasting.zig`): by the
         /// matrices that `carry` goes by, all but those of the opening step, and in the place of their factors: no `carry` may follow. Errors: `OutOfMemory`. Asserts a mapped flow.
-        pub fn growing(flow: *Self, gpa: Allocator, context: anytype, lane: usize, length: f64, runs: usize, autonomous: bool) Allocator.Error!registry.analysis.Push {
+        pub fn growing(flow: *Self, gpa: Allocator, context: anytype, lane: usize, runs: usize, autonomous: bool) Allocator.Error!registry.analysis.Push {
             const map = &flow.map.?;
             const lanes: usize = flow.lane_count;
             assert(lane < lanes);
+            const length = flow.lengths[lane];
             const place = map.placeOf(2);
             const next: usize = if (map.linear) 0 else 1;
+            const unlike = try gpa.alloc([2]f64, if (flow.grid.isEven()) 0 else flow.steps - 1);
+            defer gpa.free(unlike);
+            for (unlike, 2..) |*sample, at| sample.* = .{ flow.grid.places[at] * length, flow.weightOf(length, at) };
             return lasting.growing(gpa, context, .{
                 .samples = flow.steps - 1,
                 .points = flow.steps * runs / 10,
@@ -431,6 +440,8 @@ pub fn Flow(comptime T: type) type {
                 .conductance = .{ .values = map.matrices[place * lanes + lane ..], .entry_stride = map.numeric.lane_count, .sample_stride = next * lanes },
                 .held = flow.weightOf(length, 2),
                 .capacitance = .{ .values = map.capacitances[(place + 1) * flow.planes.capacitance.len + lane ..], .entry_stride = lanes, .sample_stride = next * flow.planes.capacitance.len },
+                .unlike = unlike,
+                .length = length,
                 .free = &.{ map.numeric.work, map.numeric.diagonal, map.changes, map.numeric.upper, map.numeric.lower },
             }, autonomous);
         }
@@ -445,7 +456,7 @@ pub fn Flow(comptime T: type) type {
             const lanes = (if (linear) @min(2, solves) else solves) * lane_count;
             const g: usize = context.system.conductance.pattern.slotCount();
             const c: usize = context.system.capacitance.pattern.slotCount();
-            const memory = try gpa.alloc(f64, (g + n + c) * lanes + (g + c + solves * n + 3) * lane_count);
+            const memory = try gpa.alloc(f64, (g + n + c) * lanes + (n + g + c + solves * n + 3) * lane_count);
             errdefer gpa.free(memory);
             var rest = memory;
             var map: Map = .{
@@ -453,6 +464,7 @@ pub fn Flow(comptime T: type) type {
                 .memory = memory,
                 .matrices = take(&rest, g * lanes),
                 .sides = take(&rest, n * lanes),
+                .started = take(&rest, n * lane_count),
                 .conductance = take(&rest, g * lane_count),
                 .capacitances = take(&rest, c * (lanes + lane_count)),
                 .changes = take(&rest, solves * n * lane_count),
@@ -491,8 +503,8 @@ pub fn Flow(comptime T: type) type {
         }
 
         /// Sets every lane's weight at the solve `at` and stamps the step-size plane with it.
-        fn weigh(flow: *Self, context: anytype, periods: []const f64, at: usize) void {
-            for (periods, flow.weights) |length, *weight| weight.* = flow.weightOf(length, at);
+        fn weigh(flow: *Self, context: anytype, at: usize) void {
+            for (flow.lengths, flow.weights) |length, *weight| weight.* = flow.weightOf(length, at);
             flow.weighAs(context, flow.weights);
         }
 
@@ -508,12 +520,12 @@ pub fn Flow(comptime T: type) type {
         /// Solves for the point `at` steps into the period, or, for zero, for the
         /// trapezoid stage that opens the first one, after which Gear-2 ends it, and
         /// moves the charges and the rate there. A flow with its map keeps the solve.
-        fn advance(flow: *Self, gpa: Allocator, context: anytype, periods: []const f64, at: usize) Allocator.Error!void {
+        fn advance(flow: *Self, gpa: Allocator, context: anytype, at: usize) Allocator.Error!void {
             const site = context.site;
             const lanes = flow.lane_count;
             const plane = flow.x.len - lanes;
             const position = if (at == 0) gamma else @as(f64, @floatFromInt(at));
-            for (flow.times, periods) |*time, length| time.* = if (flow.grid.isEven())
+            for (flow.times, flow.lengths) |*time, length| time.* = if (flow.grid.isEven())
                 position * length / @as(f64, @floatFromInt(flow.steps))
             else if (at == 0) gamma * flow.grid.places[1] * length else flow.grid.places[at] * length;
             flow.stampSources(context, site);

@@ -28,6 +28,7 @@
 //! - `pub const Steady = enum(u8)`: the two solvers.
 //! - `pub const Start = union(enum)`: where a lane's first guess comes from.
 //! - `pub const Oscillator = struct`: the phase condition of an autonomous circuit.
+//! - `pub const Stepping = enum(u8)`: the steps that shooting takes.
 //! - `pub const Params = struct`: one periodic steady state.
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
 //! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
@@ -49,6 +50,8 @@ const assembly = @import("assembly");
 const technique = @import("technique");
 const registry = @import("registry");
 const periodic = @import("periodic");
+const kept = periodic.kept;
+const stepped = periodic.stepped;
 const laneIndex = core.lanes.laneIndex;
 const linear = @import("linear");
 const shooting = @import("steady").shooting;
@@ -93,6 +96,15 @@ pub const Start = union(enum) {
 /// `level` at t = 0, which fixes the orbit's time origin.
 pub const Oscillator = struct { entry: core.UnknownId, level: f64 };
 
+/// The steps that shooting takes through the period.
+pub const Stepping = enum(u8) {
+    /// As many equal ones as the row says.
+    equal,
+    /// As many where they serve: where no source has a corner in the period and a transient's own test of its steps passes every one. Else those that a transient
+    /// takes, its longest an equal one, with a point at the end of each equal one, which are published; and a period that twice as many move is told (DECISIONS P36).
+    chosen,
+};
+
 /// One periodic steady state.
 pub const Params = struct {
     /// The period in seconds: the drive's, or an oscillator's first guess.
@@ -101,6 +113,7 @@ pub const Params = struct {
     solver: ?Steady = null,
     /// Steps of the shooting flow's fixed grid per period.
     steps: u32 = 100,
+    stepping: Stepping = .equal,
     /// Harmonics `K` of harmonic balance; its period has `2K + 1` samples.
     harmonics: u16 = 8,
     /// Whether a period found by harmonics is held against its own transient (DECISIONS P15): not where it is a trial.
@@ -118,9 +131,6 @@ pub const Params = struct {
     volts: f64 = 0,
 };
 
-/// The least steps of the period in time that decides whether a found one stands.
-const steps_checked = 1024;
-
 /// Where the first search for a period comes to no end it is begun again, with patience, each time behind so many periods that the circuit runs by itself;
 /// at last from the cold start once more, for a converter that rings has less far to go from rest than from the middle of its rise.
 const warmer = [_]u16{ 10, 30, 0 };
@@ -131,37 +141,14 @@ const turn_span = 1.25;
 /// How often a move of the start is halved that led to a period with a step unsolved, where there is patience.
 const halvings_max = 12;
 
+/// The equal parts that the steps of a period are no longer than while its start is looked for, and the `trtol` that those it is found on are tested with:
+/// ngspice's 7 lets 4% of a charge pass a step, and behind an edge that stands in the ripple.
+const steps_coarse = 64;
+const trtol_chosen = 1;
+
 /// How near a period's end comes to its start, in SPICE's tolerances, for the next move to be the last; and how near for none to be left to make: rounding.
 const closing = 10;
 const closed = 1e-10;
-
-/// How far a coarse look may be off for the found one to stand: a third of what is told.
-const looked_max = registry.analysis.Strayed.told / 3.0;
-
-/// The mean of a wave over its period, twice its first harmonic, and between what it swings.
-const Wave = struct {
-    mean: f64 = 0,
-    first: [2]f64 = @splat(0),
-    low: f64 = std.math.inf(f64),
-    high: f64 = -std.math.inf(f64),
-
-    /// Point `at` of the period's `count`.
-    fn add(wave: *Wave, at: usize, count: usize, value: f64) void {
-        const share = value / @as(f64, @floatFromInt(count));
-        const angle = 2 * std.math.pi * @as(f64, @floatFromInt(at)) / @as(f64, @floatFromInt(count));
-        wave.mean += share;
-        wave.first[0] += 2 * share * @cos(angle);
-        wave.first[1] += 2 * share * @sin(angle);
-        wave.low = @min(wave.low, value);
-        wave.high = @max(wave.high, value);
-    }
-
-    /// How far `other`'s mean or first harmonic is from `wave`'s, over the larger swing; zero up to `floor`.
-    fn apart(wave: Wave, other: Wave, floor: f64) f64 {
-        const off = @max(@abs(wave.mean - other.mean), std.math.hypot(wave.first[0] - other.first[0], wave.first[1] - other.first[1]));
-        return if (off > floor) off / (@max(wave.high, other.high) - @min(wave.low, other.low)) else 0;
-    }
-};
 
 /// A start from an operating point needs that point first.
 pub fn depends(params: Params) registry.analysis.Prerequisites {
@@ -219,19 +206,27 @@ pub fn run(
             // Lanes that go through a period together take the same steps: those that ask for others go by themselves,
             // and so does one that found no period, when it searches again.
             .shooting => {
-                while (end < lanes.count()) : (end += 1) {
-                    const other = table[lanes.parameterRow(end)];
-                    if ((other.solver orelse context.steady) != .shooting or other.steps != row.steps) break;
+                // A period with corners has steps of its own, and goes alone: a deck has one of them. Where they find none the equal ones may.
+                const cornered = row.stepping == .chosen and stepped.hasCorners(context.circuit, row.source.index());
+                if (cornered) try onSteps(T, gpa, context, aloneOf(lanes, first), table, outcome, false);
+                if (!cornered or !outcome.converged[lanes.rows[first].index()]) {
+                    while (!cornered and end < lanes.count()) : (end += 1) {
+                        const other = table[lanes.parameterRow(end)];
+                        if ((other.solver orelse context.steady) != .shooting or other.steps != row.steps or other.stepping != row.stepping) break;
+                    }
+                    var together = lanes;
+                    together.rows = lanes.rows[first..end];
+                    const serves = try gpa.alloc(bool, if (row.stepping == .chosen) end - first else 0);
+                    defer gpa.free(serves);
+                    try shoot(T, gpa, context, together, table, outcome, 0, false, serves);
+                    for (first..end) |lane| {
+                        const one = aloneOf(lanes, lane);
+                        const id = one.rows[0].index();
+                        const lost = !outcome.converged[id];
+                        if (lost and !context.circuit.isLinear()) try searchAgain(T, gpa, context, one, table, outcome);
+                        if (outcome.converged[id] and serves.len > 0 and (lost or !serves[lane - first])) try onSteps(T, gpa, context, one, table, outcome, true);
+                    }
                 }
-                var together = lanes;
-                together.rows = lanes.rows[first..end];
-                if (context.accuracy.itl2 >= 1000) {
-                    for (first..end) |lane| try onSteps(T, gpa, context, aloneOf(lanes, lane), table, outcome);
-                    first = end;
-                    continue;
-                }
-                try shoot(T, gpa, context, together, table, outcome, 0, false);
-                for (first..end) |lane| if (!outcome.converged[lanes.rows[lane].index()] and !context.circuit.isLinear()) try searchAgain(T, gpa, context, aloneOf(lanes, lane), table, outcome);
             },
             .harmonic_balance => try balance(T, gpa, context, lanes, first, table, outcome),
         }
@@ -262,60 +257,6 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
 
 // ---- private ----
 
-/// The unknown whose wave a period in time from `start` does not keep, and how far it is off by its mean or its first harmonic, over its
-/// swing (DECISIONS P15), or that a step of it fails. `found[unknown * samples + sample]` is the period of `length` that was found, on the one lane of `lanes`.
-/// A step takes `itl4` iterations at the most, or as many as an operating point with patience, which a period that was hard to find asks for.
-/// A run of one step more than there are samples serves where it keeps them all and no source has more between the samples than in them; else a run of `steps_checked` or more decides.
-fn strayedFrom(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, start: []const f64, length: f64, found: []const f64, samples: usize, patient: bool) Allocator.Error!registry.analysis.Strayed {
-    assert(lanes.count() == 1 and found.len == start.len * samples);
-    // Not on the samples' own grid: what folds onto the first harmonic there would fold alike.
-    for ([_]usize{ samples + 1, @max(steps_checked, 2 * samples) }, [_]bool{ false, true }) |steps, decides| {
-        var flow = try flowOf(T, gpa, context, lanes, table, @intCast(steps), false, .{});
-        defer flow.deinit(gpa);
-        // By its own points alone. Begun at `found`, a step with several solutions would take the one that is to be judged (DECISIONS P24).
-        flow.foretells = true;
-        if (patient) flow.limit = patience(context.accuracy);
-        try flow.period(gpa, context, start, &.{length});
-        if (flow.failed[0]) continue;
-        var furthest: registry.analysis.Strayed = .{};
-        for (0..start.len) |unknown| {
-            var ran: Wave = .{};
-            for (0..steps) |step| ran.add(step, steps, flow.point(step)[unknown]);
-            var had: Wave = .{};
-            for (found[unknown * samples ..][0..samples], 0..) |value, sample| had.add(sample, samples, value);
-            // What Newton may leave of a level is no matter of the samples.
-            const floor = context.accuracy.reltol * @max(@abs(ran.low), @abs(ran.high)) + if (context.system.voltage[unknown]) context.accuracy.vntol else context.accuracy.abstol;
-            const share = ran.apart(had, floor);
-            if (share > furthest.share) furthest = .{ .unknown = .from(@intCast(unknown)), .share = share };
-        }
-        if (decides or furthest.share < looked_max and !sourcesStray(context.circuit, samples, length, looked_max)) return furthest;
-    }
-    return .{ .unsolved = true };
-}
-
-/// Whether `samples` points of the period miss a source: a sine above the harmonics they hold, or corners whose mean or first harmonic
-/// is another on a fine grid by more than `share` of the swing.
-// ponytail: a pulse shorter than a thousandth of the period is missed; take the mean between its corners if one ever is that short.
-fn sourcesStray(circuit: *const Circuit, samples: usize, length: f64, share: f64) bool {
-    const waveform = core.circuit.waveform;
-    const sources = circuit.voltage_sources;
-    return for (sources.shapes, sources.parameter_starts) |shape, first| {
-        const parameters = sources.parameters[first..];
-        const strays = switch (shape) {
-            .constant, .step, .exponential => false, // these repeat only where they stand still (`waveform.repeats`)
-            .sine => 2 * parameters[2] * length > @as(f64, @floatFromInt(samples)),
-            .pulse, .pwl => corners: {
-                var waves: [2]Wave = @splat(.{});
-                for (&waves, [_]usize{ steps_checked, samples }) |*wave, count| for (0..count) |at| {
-                    wave.add(at, count, waveform.steadyValue(shape, parameters, length * @as(f64, @floatFromInt(at)) / @as(f64, @floatFromInt(count))));
-                };
-                break :corners waves[0].apart(waves[1], 0) > share;
-            },
-        };
-        if (strays) break true;
-    } else false;
-}
-
 /// Shooting on the one lane of `lanes`, whose first search found nothing: with patience, behind each of `warmer` until one finds its period.
 /// Such a circuit has edges that its steps may fall beside, so what is found is held against a run of finer steps, as a balance's is (DECISIONS P33).
 fn searchAgain(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void {
@@ -325,23 +266,18 @@ fn searchAgain(comptime T: type, gpa: Allocator, context: Context(T), lanes: reg
     const points = &outcome.waveforms[row_index].points;
     for (warmer) |settle| {
         points.clearRetainingCapacity();
-        try shoot(T, gpa, context, lanes, table, outcome, settle, true);
+        try shoot(T, gpa, context, lanes, table, outcome, settle, true, &.{});
         if (outcome.converged[row_index]) break;
     } else return;
-    if (!row.checked or outcome.strayed.len == 0) return;
+    if (!row.checked or outcome.strayed.len == 0 or row.stepping == .chosen) return;
     const wave = try gpa.alloc(f64, n * row.steps);
     defer gpa.free(wave);
     for (0..row.steps) |step| for (points.items[step * (n + 1) ..][1..][0..n], 0..) |value, unknown| {
         wave[unknown * row.steps + step] = value;
     };
-    var strayed = try strayedFrom(T, gpa, context, lanes, table, outcome.values[row_index * n ..][0..n], points.items[row.steps * (n + 1)], wave, row.steps, true);
+    var strayed = try kept.strayedFrom(T, gpa, context, holdOf(row), outcome.values[row_index * n ..][0..n], points.items[row.steps * (n + 1)], wave, row.steps, true);
     strayed.push = outcome.strayed[row_index].?.push;
     outcome.strayed[row_index] = strayed;
-}
-
-/// The iterations a step gets where there is patience.
-fn patience(accuracy: core.Accuracy) u16 {
-    return @max(accuracy.itl1, accuracy.itl4);
 }
 
 /// Lane `lane` of `lanes`, a batch of its own.
@@ -353,7 +289,7 @@ fn aloneOf(lanes: registry.analysis.Lanes, lane: usize) registry.analysis.Lanes 
 /// active lane's Newton update by products with the period's map, until every
 /// lane is settled or failed or `itl1` periods have run (DECISIONS P2, P17). With patience a step takes up to `itl1` iterations for `itl4`,
 /// and a move that led to a period with a step unsolved is taken back by halves (P33).
-fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome, settle: u16, patient: bool) Allocator.Error!void {
+fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome, settle: u16, patient: bool, serves: []bool) Allocator.Error!void {
     const site = context.site;
     const count = lanes.count();
     const n: usize = context.system.unknown_count;
@@ -374,7 +310,7 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
     // The flow's step-size planes open their own regions.
     var flow = try flowOf(T, gpa, context, lanes, table, steps, true, .{});
     defer flow.deinit(gpa);
-    if (patient) flow.limit = patience(context.accuracy);
+    if (patient) flow.limit = kept.patience(context.accuracy);
     const first = table[lanes.parameterRow(0)];
     if (patient and first.oscillator != null) try runOn(T, gpa, context, lanes, table, starts, &periods[0], first.oscillator.?, settle) else try warmUp(T, gpa, context, lanes, table, starts, periods, steps, settle);
     for (0..count) |lane| {
@@ -382,9 +318,18 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
         if (row.oscillator) |phase| starts[laneIndex(phase.entry.index(), lane, count)] = phase.level;
     }
     try search(T, gpa, context, lanes, table, outcome, &flow, starts, periods, patient);
+    if (serves.len > 0) try stepped.serve(gpa, context, &flow, serves);
+    if (outcome.strayed.len == 0) return;
+    for (lanes.rows, 0..) |session_row, lane| {
+        const row, const id = .{ table[lanes.parameterRow(lane)], session_row.index() };
+        if (!outcome.converged[id] or !row.checked or (serves.len > 0 and !serves[lane])) continue;
+        outcome.strayed[id] = .{ .push = try flow.growing(gpa, context, lane, outcome.iterations[id], row.oscillator != null) };
+    }
 }
 
-/// Newton on the start of every lane, `starts`, and the length of its period, `periods`, which become what was found, on the steps of `flow`.
+/// Newton's rounds on the steps of `flow`: from `starts`, a plane of the batch's lanes, and `periods`, which become what was found, every active lane's
+/// update by products with the last period's map, until every lane is settled or failed or `itl1` periods have run. What was found is published, of unlike steps the
+/// points at the ends of the equal ones.
 fn search(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome, flow: *periodic.Flow(T), starts: []f64, periods: []f64, patient: bool) Allocator.Error!void {
     const site = context.site;
     const count = lanes.count();
@@ -408,7 +353,7 @@ fn search(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry
     const halvings = counts[count..];
     const pinned = try gpa.alloc(u32, count);
     defer gpa.free(pinned);
-    for (pinned, 0..) |*entry, lane| entry.* = if (table[lanes.parameterRow(lane)].oscillator) |phase| @intCast(phase.entry.index()) else shooting.driven;
+    for (pinned, 0..) |*entry, lane| entry.* = pinOf(table[lanes.parameterRow(lane)]);
     var update: shooting.Update = try .init(gpa, @intCast(n), pinned);
     defer update.deinit(gpa);
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
@@ -420,7 +365,7 @@ fn search(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry
         // A lane that is done, or whose period failed, has nothing to solve.
         for (mismatch, flow.point(steps), starts, 0..) |*miss, end, start, at| miss.* = if (settled[at % count] != 0 or flow.failed[at % count]) 0 else end - start;
         update.start(mismatch, context.pool, context.width);
-        while (update.running()) update.take(flow.carry(context, periods, update.by, update.stretch, false), context.pool, context.width);
+        while (update.running()) update.take(flow.carry(context, update.by, update.stretch, false), context.pool, context.width);
         const converging = probe.begin(site.io, site.ledger);
         for (0..count) |lane| {
             if (settled[lane] != 0) continue;
@@ -467,13 +412,7 @@ fn search(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry
         for (0..n) |i| last[laneIndex(i, lane, count)] = 0;
     };
     // The orbit after the last step of its start and period (DECISIONS SC10).
-    _ = flow.carry(context, periods, last, last_stretch, true);
-    // By the matrices of the last run, so with its periods, which the last step still moves.
-    if (outcome.strayed.len != 0) for (lanes.rows, settled, 0..) |session_row, runs, lane| {
-        const row = table[lanes.parameterRow(lane)];
-        if (runs == 0 or runs == std.math.maxInt(u16) or !row.checked) continue;
-        outcome.strayed[session_row.index()] = .{ .push = try flow.growing(gpa, context, lane, periods[lane], runs, row.oscillator != null) };
-    };
+    _ = flow.carry(context, last, last_stretch, true);
     const moving = probe.begin(site.io, site.ledger);
     for (starts, last) |*value, change| value.* += change;
     for (periods, last_stretch) |*length, share| length.* += share * length.*;
@@ -487,103 +426,73 @@ fn search(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry
         outcome.steps[row_index] = .{ .accepted = runs * steps, .iterations = @intFromFloat(totals[lane]), .factors = @intFromFloat(totals[lane]), .restamps = runs };
         for (0..n) |unknown| outcome.values[row_index * n + unknown] = starts[laneIndex(unknown, lane, count)];
         const waveform = &outcome.waveforms[row_index];
+        const parts: f64 = @floatFromInt(table[lanes.parameterRow(lane)].steps);
+        var part: f64 = 0;
         for (0..steps + 1) |step| {
-            const time = periods[lane] * if (flow.grid.isEven()) @as(f64, @floatFromInt(step)) / @as(f64, @floatFromInt(steps)) else flow.grid.places[step];
-            try waveform.append(gpa, time, flow.point(step), lane, count);
+            if (!flow.grid.isEven() and flow.grid.places[step] != part / parts) continue;
+            try waveform.append(gpa, periods[lane] * part / parts, flow.point(step), lane, count);
+            part += 1;
         }
     }
     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, count) * (steps + 1) * (n + 1) * @sizeOf(f64));
 }
 
-/// TRIAL: itl2 = 1000 a (settle 10 b) + 100 (grids) + 10 c: longest of the warm-up is a (1/64 for 1).
-fn onSteps(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void {
+/// Shooting on the one lane of `lanes` on the steps that a transient takes, frozen (DECISIONS P36): from its start, or, where its period `is_known` by equal
+/// steps, from that. The start is first looked for on coarse steps, for most rounds do no more than come near, and, where that ends nowhere, behind each
+/// of `warmer`; then with the row's as the longest, chosen about the orbit that the coarse ones gave. A known period stays where these find none, and is told.
+fn onSteps(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome, is_known: bool) Allocator.Error!void {
     const n: usize = context.system.unknown_count;
+    const id = lanes.rows[0].index();
     const row = table[lanes.parameterRow(0)];
-    const code = context.accuracy.itl2;
-    const settle = 10 * (code / 10 % 10);
-    const grids = code / 100 % 10;
-    const start = try gpa.alloc(f64, 2 * n);
-    defer gpa.free(start);
-    var periods = [1]f64{row.period};
-    for (start[0..n], 0..) |*value, unknown| value.* = startValue(row, outcome, lanes, 0, unknown, n);
+    const points = &outcome.waveforms[id].points;
+    const values = outcome.values[id * n ..][0..n];
+    const known = try gpa.dupe(f64, if (is_known) points.items else &.{});
+    defer gpa.free(known);
+    const memory = try gpa.alloc(f64, 2 * n);
+    defer gpa.free(memory);
+    const starts, const trial = .{ memory[0..n], memory[n..] };
     var walker = try flowOf(T, gpa, context, lanes, table, 1, false, .{});
     defer walker.deinit(gpa);
-    var steps: periodic.stepped.Steps = .{};
+    var steps: stepped.Steps = .{};
     defer steps.deinit(gpa);
-    const corners = try periodic.stepped.cornersOf(gpa, context.circuit, if (row.source == .none) std.math.maxInt(u32) else @intCast(row.source.index()), periods[0]);
-    defer gpa.free(corners);
-    for (0..settle) |_| {
-        const done = try periodic.stepped.walk(gpa, context, &walker, start[0..n], periods[0], periods[0] / 64, corners, &steps);
-        if (!done) std.debug.print("warm-up failed\n", .{});
-    }
-    for (0..grids) |grid| {
-        @memcpy(start[n..], start[0..n]);
-        walker.iterations[0] = 0;
-        const done = try periodic.stepped.walk(gpa, context, &walker, start[n..], periods[0], periods[0] / @as(f64, @floatFromInt(row.steps)), corners, &steps);
-        if (context.accuracy.itl2 >= 2000) try steps.land(gpa, row.steps);
-        const count = steps.places.items.len - 1;
-        var opening: usize = 0;
-        for (steps.opening.items) |opens| opening += @intFromBool(opens);
-        std.debug.print("grid {d}: {} {d} steps, {d} of order one, {d} iterations\n", .{ grid, done, count, opening, walker.iterations[0] });
-        var flow = try flowOf(T, gpa, context, lanes, table, @intCast(count), true, steps.grid());
-        defer flow.deinit(gpa);
-        flow.limit = patience(context.accuracy);
-        const id = lanes.rows[0].index();
-        outcome.waveforms[id].points.clearRetainingCapacity();
-        try search(T, gpa, context, lanes, table, outcome, &flow, start[0..n], &periods, true);
-        std.debug.print("  {} in {d} rounds, {d} iterations\n", .{ outcome.converged[id], outcome.iterations[id], outcome.steps[id].iterations });
-        if (!outcome.converged[id]) continue;
-        // The second look.
-        var half = try steps.halved(gpa);
-        defer half.deinit(gpa);
-        var fine = try flowOf(T, gpa, context, lanes, table, 2 * @as(u32, @intCast(count)), false, half.grid());
-        defer fine.deinit(gpa);
-        fine.limit = patience(context.accuracy);
-        try fine.period(gpa, context, start[0..n], &periods);
-        if (fine.failed[0]) {
-            std.debug.print("  look failed\n", .{});
-            continue;
+    const care: [2]stepped.Care = .{
+        .{ .longest = 1 / @as(f64, @floatFromInt(@min(row.steps, steps_coarse))), .trtol = context.accuracy.trtol },
+        .{ .longest = 1 / @as(f64, @floatFromInt(row.steps)), .trtol = @min(context.accuracy.trtol, trtol_chosen) },
+    };
+    var totals = if (is_known) outcome.steps[id] else registry.analysis.Steps{};
+    for (if (is_known or context.circuit.isLinear()) &[1]u16{0} else &[3]u16{ 0, 10, 30 }) |settle| {
+        var length = if (is_known) known[known.len - n - 1] else row.period;
+        for (starts, 0..) |*value, unknown| value.* = if (is_known) known[1 + unknown] else startValue(row, outcome, lanes, 0, unknown, n);
+        outcome.converged[id] = for (0..settle) |_| {
+            if (!try stepped.walk(gpa, context, &walker, starts, length, care[0], &steps)) break false;
+        } else true;
+        for (care[@intFromBool(is_known)..], @intFromBool(is_known)..) |own, stage| {
+            @memcpy(trial, starts);
+            outcome.converged[id] = outcome.converged[id] and try stepped.walk(gpa, context, &walker, trial, length, own, &steps);
+            if (!outcome.converged[id]) break;
+            if (stage == 1) try steps.land(gpa, row.steps);
+            var flow = try flowOf(T, gpa, context, lanes, table, @intCast(steps.places.items.len - 1), true, steps.grid());
+            defer flow.deinit(gpa);
+            flow.limit = kept.patience(context.accuracy);
+            points.clearRetainingCapacity();
+            try search(T, gpa, context, lanes, table, outcome, &flow, starts, (&length)[0..1], true);
+            inline for (.{ "accepted", "iterations", "factors", "restamps" }) |field| @field(totals, field) += @field(outcome.steps[id], field);
+            if (stage == 0 or !outcome.converged[id]) continue;
+            outcome.steps[id] = totals;
+            if (!row.checked or outcome.strayed.len == 0) return;
+            var strayed = try kept.finer(T, gpa, context, holdOf(row), &flow, &steps, starts, &length, pinOf(row));
+            strayed.push = try flow.growing(gpa, context, 0, outcome.iterations[id], row.oscillator != null);
+            outcome.strayed[id] = strayed;
+            return;
         }
-        var pinned = [1]u32{if (row.oscillator) |phase| @intCast(phase.entry.index()) else shooting.driven};
-        var update: shooting.Update = try .init(gpa, @intCast(n), &pinned);
-        defer update.deinit(gpa);
-        const mismatch = start[n..];
-        for (mismatch, fine.point(2 * count), start[0..n]) |*miss, end, begun| miss.* = end - begun;
-        update.start(mismatch, context.pool, context.width);
-        while (update.running()) update.take(flow.carry(context, &periods, update.by, update.stretch, false), context.pool, context.width);
-        _ = flow.carry(context, &periods, update.by, update.stretch, true);
-        const points = outcome.waveforms[id].points.items;
-        var worst: f64 = 0;
-        var worst_at: usize = 0;
-        var worst_raw: f64 = 0;
-        for (0..n) |unknown| {
-            var d: [2][3]f64 = @splat(@splat(0));
-            var low: f64 = std.math.inf(f64);
-            var high: f64 = -std.math.inf(f64);
-            for (0..count + 1) |k| {
-                const had = points[k * (n + 1) + 1 + unknown];
-                const grd = steps.grid();
-                const weight = ((if (k < count) grd.shareOf(k + 1) else 0) + (if (k > 0) grd.shareOf(k) else 0)) / 2;
-                const raw = fine.point(2 * k)[unknown] - had;
-                const all = raw + flow.point(k)[unknown] - had;
-                const angle = 2 * std.math.pi * grd.places[k];
-                for (&d, [_]f64{ raw, all }) |*sums, value| for (sums, [_]f64{ 1, 2 * @cos(angle), 2 * @sin(angle) }) |*sum, by| {
-                    sum.* += weight * by * value;
-                };
-                low = @min(low, had);
-                high = @max(high, had);
-                points[k * (n + 1) + 1 + unknown] = if (context.accuracy.itl2 % 10 == 1) had + all else had;
-            }
-            if (high - low < @as(f64, if (context.system.voltage[unknown]) 1e-5 else 1e-9)) continue;
-            const share = @max(@abs(d[1][0]), std.math.hypot(d[1][1], d[1][2])) / (high - low);
-            worst_raw = @max(worst_raw, @max(@abs(d[0][0]), std.math.hypot(d[0][1], d[0][2])) / (high - low));
-            if (share > worst) {
-                worst = share;
-                worst_at = unknown;
-            }
-        }
-        std.debug.print("  look: {e:.1} (raw {e:.1}) at unknown {d}, {d} iterations, {d} products\n", .{ worst, worst_raw, worst_at, fine.iterations[0], update.taken });
     }
+    outcome.steps[id] = totals;
+    if (!is_known) return;
+    outcome.converged[id] = true;
+    points.clearRetainingCapacity();
+    try points.appendSlice(gpa, known);
+    @memcpy(values, known[1..][0..n]);
+    if (outcome.strayed.len != 0) outcome.strayed[id] = .{ .unsolved = true };
 }
 
 /// The flow of `lanes`, `steps` a period, each row's source held at its volts; `mapped` where its map is asked for. Caller owns it.
@@ -594,6 +503,11 @@ fn flowOf(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry
         if (row.source != .none) flow.hold(lane, @intCast(row.source.index()), row.volts);
     }
     return flow;
+}
+
+/// The source that `row` holds.
+fn holdOf(row: Params) periodic.Hold {
+    return if (row.source == .none) .{} else .{ .source = @intCast(row.source.index()), .volts = row.volts };
 }
 
 /// One period of the flow from `starts` over `periods`, without its map. Caller owns the flow.
@@ -624,7 +538,7 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
     for (start, 0..) |*value, unknown| value.* = startValue(row, outcome, lanes, lane, unknown, n);
     if (row.oscillator) |phase| start[phase.entry.index()] = phase.level;
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, samples);
-    const hold: periodic.Hold = if (row.source == .none) .{} else .{ .source = @intCast(row.source.index()), .volts = row.volts };
+    const hold = holdOf(row);
     if (row.oscillator == null) {
         for (0..n) |unknown| @memset(guess[unknown * samples ..][0..samples], start[unknown]);
     } else {
@@ -648,9 +562,9 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
     outcome.iterations[row_index] = result.iterations;
     for (0..n) |unknown| outcome.values[row_index * n + unknown] = values[unknown * samples];
     // A linear circuit has no harmonic but its sources': where the samples hold those, the balance is the answer.
-    const exact = context.circuit.isLinear() and !sourcesStray(context.circuit, samples, result.period, 0);
+    const exact = context.circuit.isLinear() and !kept.sourcesStray(context.circuit, samples, result.period, 0);
     if (result.converged and row.checked and outcome.strayed.len != 0) {
-        var strayed: registry.analysis.Strayed = if (exact) .{} else try strayedFrom(T, gpa, context, one, table, outcome.values[row_index * n ..][0..n], result.period, values, samples, result.parted);
+        var strayed: registry.analysis.Strayed = if (exact) .{} else try kept.strayedFrom(T, gpa, context, hold, outcome.values[row_index * n ..][0..n], result.period, values, samples, result.parted);
         // Of a period that is told already, or that nothing was compared with, the samples say no more.
         if (!strayed.unsolved and strayed.share < @TypeOf(strayed).told) strayed.push = try solve.growing(gpa, context, result);
         outcome.strayed[row_index] = strayed;
@@ -662,6 +576,11 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
         try waveform.append(gpa, time, values, sample % samples, samples);
     }
     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, (samples + 1) * (n + 1) * @sizeOf(f64));
+}
+
+/// The unknown that the phase condition of `row` pins.
+fn pinOf(row: Params) u32 {
+    return if (row.oscillator) |phase| @intCast(phase.entry.index()) else shooting.driven;
 }
 
 /// Each lane's `settle` periods of the plain flow, or `least`, from `starts` (one plane
@@ -677,7 +596,7 @@ fn warmUp(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry
     if (most == 0) return;
     var flow = try flowOf(T, gpa, context, lanes, table, steps, false, .{});
     defer flow.deinit(gpa);
-    if (least > 0) flow.limit = patience(context.accuracy);
+    if (least > 0) flow.limit = kept.patience(context.accuracy);
     for (0..most) |period| {
         try flow.period(gpa, context, starts, periods);
         for (0..count) |lane| {
@@ -705,7 +624,7 @@ fn runOn(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
     const entry = phase.entry.index();
     var flow = try flowOf(T, gpa, context, lanes, table, steps, false, .{});
     defer flow.deinit(gpa);
-    flow.limit = patience(context.accuracy);
+    flow.limit = kept.patience(context.accuracy);
     for (0..many) |_| {
         const span = turn_span * length.*;
         try flow.period(gpa, context, start, &.{span});
