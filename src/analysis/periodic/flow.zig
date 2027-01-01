@@ -26,7 +26,10 @@
 //! `M - I` has no inverse. Gear-2's rate reads the charges alone, so the
 //! opening step forgets such a start; its error is the trapezoid's order.
 //! Every lane steps with its own period and its own Newton solve, so its
-//! bytes are its run alone.
+//! bytes are its run alone. The steps are equal, or, for a flow of one lane, of the
+//! lengths its caller names (`Grid`, chosen in `stepped.zig`), held through
+//! all rounds: each then has its own weight, and one of order one, behind a
+//! corner, is backward Euler's, `w = 1/h` and no rate in its history (P36).
 //! Cites: circuit-sim-by-hand `analyses/08-shooting-pss-and-oscillators.md`
 //! section 1 (M as the product of the step maps; "the factorisations are
 //! those already computed during the transient") and `scripts/models.py`
@@ -40,6 +43,8 @@
 //!     - `pub fn init(gpa: Allocator, context: anytype, lane_count: u32, steps: u32, mapped: bool, grid: Grid) Allocator.Error!Self`
 //!     - `pub fn deinit(flow: *Self, gpa: Allocator) void`
 //!     - `pub fn hold(flow: *Self, lane: usize, source: u32, volts: f64) void`
+//!     - `pub fn begin(flow: *Self, context: anytype, starts: []const f64) void`, `pub fn arrive(flow: *Self, gpa: Allocator, context: anytype, is_foretold: bool) Allocator.Error!probe.Scope`
+//!     - `pub fn weighAs(flow: *Self, context: anytype, own: []const f64) void`, `pub fn stampSources(flow: *Self, context: anytype, site: assembly.Site) void`, `pub fn commit(flow: *Self, context: anytype) void`: a step's parts, for a caller who chooses its length.
 //!     - `pub fn period(flow: *Self, gpa: Allocator, context: anytype, starts: []const f64, periods: []const f64) Allocator.Error!void`
 //!     - `pub fn carry(flow: *Self, context: anytype, by: []const f64, stretch: []const f64, moves: bool) []const f64`
 //!     - `pub fn point(flow: *const Self, step: usize) []const f64`
@@ -65,14 +70,6 @@ const waveform = core.circuit.waveform;
 const ahead = @import("ahead.zig");
 const lasting = @import("lasting.zig");
 const registry = @import("registry");
-
-/// TR-BDF2's stage point, as a share of the step: with it both stages weigh `C` alike.
-const gamma: f64 = 2.0 - std.math.sqrt2;
-
-/// The share of `w (q_g - q_0)` that stands for the old rate in Gear-2's
-/// history. With it Gear-2 over `(0, gamma h, h)` is the trapezoid's own
-/// formula, `q'_1 = w (q_1 - q_g) - share w (q_g - q_0)`.
-const opening_share: f64 = (1 - gamma) / 2;
 
 /// Where the points of a period stand: nowhere named for equal steps of order two, else a place for each, as a share of the period, 0 first and 1 last,
 /// and whether the step to it is of order one.
@@ -100,6 +97,14 @@ pub const Grid = struct {
         return at > 1 and !grid.isEven() and grid.opening[at];
     }
 };
+
+/// TR-BDF2's stage point, as a share of the step: with it both stages weigh `C` alike.
+const gamma: f64 = 2.0 - std.math.sqrt2;
+
+/// The share of `w (q_g - q_0)` that stands for the old rate in Gear-2's
+/// history. With it Gear-2 over `(0, gamma h, h)` is the trapezoid's own
+/// formula, `q'_1 = w (q_1 - q_g) - share w (q_g - q_0)`.
+const opening_share: f64 = (1 - gamma) / 2;
 
 /// One lane batch's shooting flow on technique `T`. `context` names the
 /// circuit, its layout, the technique's system, the linear solver's

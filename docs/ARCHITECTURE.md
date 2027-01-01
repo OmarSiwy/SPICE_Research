@@ -975,7 +975,9 @@ solved on its own and its bytes are its run alone.
 
 | Piece | File | What it does |
 |---|---|---|
-| `Flow` | `src/analysis/periodic/flow.zig` | one period of `steps` equal trapezoid steps, the first opened with TR-BDF2 (DECISIONS BA1), on the transient's pieces (companion, device stage, Newton's acceptance, the direct factor), every lane at once; carries the sensitivity of the end to the start, and to the period, column by column on each step's own factor (P2, P3) |
+| `Flow` | `src/analysis/periodic/flow.zig` | one period of `steps` equal trapezoid steps, the first opened with TR-BDF2 (DECISIONS BA1), or on one lane of steps of their own lengths and orders (`Grid`, P36), on the transient's pieces (companion, device stage, Newton's acceptance, the direct factor), every lane at once; carries the sensitivity of the end to the start, and to the period, column by column on each step's own factor (P2, P3) |
+| `stepped` | `src/analysis/periodic/stepped.zig` | one period on the steps that the transient's clock (`integrate.clock`) chooses, landing on the sources' corners; the points of equal parts put among them; and whether equal steps would stand in a transient (P36) |
+| `kept` | `src/analysis/periodic/kept.zig` | whether a found period is the circuit's: a balance against its own run in time (P15), a shot one against steps half as long, whose mismatch its map carries into the slow nodes (P36) |
 | `steady.shooting` | `src/solver/steady/shooting.zig` | the dense update `(M - I) dx = -(x(T) - x(0))`, bordered for an oscillator with the period's column and the phase row |
 | `Balance` | `src/analysis/periodic/balance.zig` | Newton on `f(x_n) - b(t_n) + sum_m D_nm q(x_m)` at `S = 2K + 1` samples, flexible GMRES (`matrix.gmres`) preconditioned by the mean `G + jkwC` per harmonic, one complex factor with `K + 1` lanes; the oscillator's `w` bordered (P4) |
 | `steady.spectral` | `src/solver/steady/spectral.zig` | the real and complex transforms on the samples and the spectral differentiation matrix (odd and even `S`) |
@@ -983,7 +985,7 @@ solved on its own and its bytes are its run alone.
 
 | Analysis | Params | Publishes | Oracle |
 |---|---|---|---|
-| `pss` | period (or a guess), steps, harmonics, start, oscillator (entry, level), settle | "Periodic Steady State": the period's points with their times, the state at t = 0 | `s06_pss.py`'s orbit and multipliers, the core's own transient settled over 20 periods, `s06_pss.py`'s Van der Pol oscillator, `s05_hb.py` and `s05b.py` |
+| `pss` | period (or a guess), steps and whether they may be chosen, harmonics, start, oscillator (entry, level), settle | "Periodic Steady State": the period's points with their times, the state at t = 0 | `s06_pss.py`'s orbit and multipliers, the core's own transient settled over 20 periods, `s06_pss.py`'s Van der Pol oscillator, `s05_hb.py` and `s05b.py` |
 | `pac` | the `pss` row, source, magnitude, sweep, sidebands | one row per frequency and sideband, every unknown complex | `s05b.py`'s PAC sidebands and its two-tone transient |
 | `pnoise` | the `pss` row, output node, sweep | the output density per root hertz and each source's share | `s08_sup.py`'s cyclostationary diode noise, 20.9988 nV per root hertz; its stationary limit against `noise` |
 

@@ -27,9 +27,6 @@ const clock = integrate.clock;
 const laneIndex = @import("core").lanes.laneIndex;
 const Grid = @import("flow.zig").Grid;
 
-/// The points behind a step's end that its test reads.
-const reach = 3;
-
 /// The steps of a period, as they are taken.
 pub const Steps = struct {
     places: std.ArrayList(f64) = .empty,
@@ -90,6 +87,9 @@ pub const Steps = struct {
 
 /// How finely a period is walked: its longest step, as a share of it, and the `trtol` its steps are tested with (`policy.bounds`).
 pub const Care = struct { longest: f64, trtol: f64 };
+
+/// The points behind a step's end that its test reads.
+const reach = 3;
 
 /// Runs one period of `length` seconds from `start`, which becomes its end, on `flow`, whose own steps and grid are not asked, with `care`. What steps it
 /// took is left in `steps`. False where a step could be no shorter and had no answer.

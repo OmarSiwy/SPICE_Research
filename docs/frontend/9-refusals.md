@@ -47,7 +47,8 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 | PSpice's words: `if`, `limit` of three values, `pwrs`, `stp`, `vt`, `t_abs`, `ako:`, `vswitch`, `iswitch` | `sprack translate --from pspice --to espice` writes such a file in this language ([language](2-language.md)) |
 | `.dc` over a switch with `vh` | a slow ramp and `.tran` |
 | `P`, coupled lines | one `O` or `T` a line, without what they couple |
-| a switch under `.pss`, `.hb`, what rests on them, and `.trannoise` | `.tran` until it repeats, and `.four` or `.fft` |
+| a switch under `.hb`, `.hbac`, `.hbnoise` and `.hbxf` | `.pss`, `.pac`, `.pnoise` and `.pxf` |
+| a switch with `vh` under `.pss`, what rests on a period, and `.trannoise` | `vh=0`, where its control goes through the band fast; else `.tran` until it repeats, and `.four` or `.fft` |
 | `sffm`, `am`, `trnoise` sources; `pwl` that repeats; `pulse` with a count | `pwl` |
 | the noise of ports (`.sp ... 1`) | `.noise` with the port as its source |
 | `.meas fft` | the figures `.fft` gives by itself |

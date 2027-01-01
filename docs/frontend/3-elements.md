@@ -316,7 +316,7 @@ ngspice 47 has every closed switch open in its small signals: 300 ohm into a clo
 
 PSpice's `vswitch` goes smoothly from `roff` to `ron` and remembers nothing. It is not read; SPRack writes it as an `R` by formula ([language](2-language.md)).
 
-Give a switch that moves its own control some `vh`: without it there is no answer to find. `.dc` over a switch with `vh` is refused, for the points of a sweep do not know where the one before left it.
+Give a switch that moves its own control some `vh`: without it there is no answer to find. `.dc` over a switch with `vh` is refused, for the points of a sweep do not know where the one before left it; so is `.pss`, and a switch without `vh` has its period there, and its small signals by `.pac` and noise by `.pnoise`.
 
 ## D, Q, M, J, Z
 

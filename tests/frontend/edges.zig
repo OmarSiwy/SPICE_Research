@@ -14,8 +14,6 @@ const frontend = @import("frontend");
 const asks = @import("asked.zig");
 const at = asks.at;
 
-// ---- private ----
-
 /// A nanofarad that a switch of 1 kilohm charges from 1 V for a quarter of each microsecond, and 4 kilohm empty. The switch has no band and turns in the middle of its
 /// edges of 1 ns.
 const sampler = "sampler\nva a 0 1 ac 1\nvg g 0 pulse(0 1 0 1n 1n 249n 1u)\ns1 a x g 0 sm\nr1 x 0 4k\nc1 x 0 1n\n.model sm sw(vt=0.5 ron=1k roff=1e15)\n";
@@ -30,6 +28,8 @@ const sampled: struct { low: f64, high: f64, mean: f64 } = blk: {
 
 /// Three volts pumped up by two clocks.
 const pump = "pump\n.model d d is=1e-12 n=1.05 rs=0.2 cjo=0.1p\nvd v 0 3 ac 1\nva a 0 pulse(0 3 0 5n 5n 490n 1u)\nvb b 0 pulse(3 0 0 5n 5n 490n 1u)\nd0 v x1 d\nd1 x1 x2 d\nd2 x2 out d\nc1 x1 a 1n\nc2 x2 b 1n\nco out 0 10n\nro out 0 100k\n";
+
+// ---- private ----
 
 /// Everything the deck `text` asks for on `workers` workers; in `arena`. Fails where something has no answer.
 fn answer(arena: Allocator, notes: *frontend.Notes, workers: u32, text: []const u8) !frontend.Simulated {
@@ -107,26 +107,38 @@ test "a switch without a band has its period, one with a band is refused by its 
 test "small signals and noise about a period with edges" {
     // Oracle: by hand. The circuit is linear in its supply, so a volt more of it that stays adds `sampled.mean`, and that is what a slow one gives. A conductance with the noise that
     // belongs to it leaves k T / C on a capacitor whatever it does in time: at any moment the integral of the density over the frequency, by trapezoids in its logarithm.
-    // The switch goes from a kilohm to 1e15 ohm between two samples of 201, which leaves the noise 4% off.
+    // The second capacitor is small: one that remembered the period before would hear the clock's harmonics as peaks that no such sum sees.
     if (!@hasField(device.Kind, "ideal_switch")) return error.SkipZigTest;
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     var notes: frontend.Notes = .init(testing.allocator);
     defer notes.deinit();
-    const told = try answer(arena.allocator(), &notes, 1, sampler ++ ".pac 1meg lin 1 1 1\n.pxf v(x) 1meg lin 1 1 1\n.pss 1meg 256\n.ptdnoise v(x) time=600n dec 10 1k 1g\n");
+    const told = try answer(arena.allocator(), &notes, 1, sampler ++ ".pac 1meg lin 1 1 1\n.pxf v(x) 1meg lin 1 1 1\n");
     try testing.expectApproxEqAbs(sampled.mean, (try at(told.results[0], "v(x)_h0", 0)).re, 3e-3 * sampled.mean);
     try testing.expectApproxEqAbs(sampled.mean, (try at(told.results[1], "pxf_h0(va#branch)", 0)).re, 3e-3 * sampled.mean);
-    for (told.results[3..]) |one| {
-        var sum: f64 = 0;
-        var before: [2]f64 = undefined;
-        for (0..one.npoints) |point| {
-            const hertz, const density = .{ (try at(one, "frequency", point)).re, (try at(one, "ptdnoise_density", point)).re };
-            sum += if (point == 0) hertz * density else (hertz * density + before[0] * before[1]) / 2 * @log(hertz / before[0]);
-            before = .{ hertz, density };
-        }
-        errdefer std.debug.print("{s}: {e}\n", .{ one.plotname, sum });
-        try testing.expectApproxEqRel(1.380649e-23 * 300.15 / 1e-9, sum, 5e-2);
+    const noise = (try answer(arena.allocator(), &notes, 1, "forgets\nva a 0 1\nvg g 0 pulse(0 1 0 1n 1n 499n 1u)\ns1 a x g 0 sm\nr1 x 0 4k\nc1 x 0 20p\n.model sm sw(vt=0.5 ron=1k roff=1e15)\n.pss 1meg 256\n.ptdnoise v(x) time=800n dec 10 10k 3g\n")).results[1];
+    var sum: f64 = 0;
+    var before: [2]f64 = undefined;
+    for (0..noise.npoints) |point| {
+        const hertz, const density = .{ (try at(noise, "frequency", point)).re, (try at(noise, "ptdnoise_density", point)).re };
+        sum += if (point == 0) hertz * density else (hertz * density + before[0] * before[1]) / 2 * @log(hertz / before[0]);
+        before = .{ hertz, density };
     }
+    errdefer std.debug.print("{e}\n", .{sum});
+    try testing.expectApproxEqRel(1.380649e-23 * 300.15 / 20e-12, sum, 2e-2);
+}
+
+test "the noise of a transient behind a switch without a band" {
+    // Oracle: by hand. What conductances of their own noise put on a capacitor from none is (k T / C) (1 - exp(-2 q)), `q` the integral of their sum over C: in 2.6 us the switch
+    // is closed for three quarters of a microsecond, at 0.8 us, and open for 1.85, at 4 us.
+    if (!@hasField(device.Kind, "ideal_switch")) return error.SkipZigTest;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const told = try answer(arena.allocator(), &notes, 1, sampler ++ ".tran 2n 3u\n.trannoise v(x) time=2.6u\n");
+    const want = @sqrt(1.380649e-23 * 300.15 / 1e-9 * (1.0 - @exp(-2.0 * (0.75 / 0.8 + 1.85 / 4.0))));
+    try testing.expectApproxEqRel(want, (try at(told.results[1], "onoise", 0)).re, 2e-3);
 }
 
 test "a period whose steps do not hold it says so, by no less than it is off" {
