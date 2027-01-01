@@ -29,6 +29,7 @@
 //! - `pub fn shaped(arena: Allocator, shape: Shape, result: core.Result) Allocator.Error!core.Result`
 //! - `pub const harmonics_max: u16`: the most a period can give out.
 //! - `pub fn solvedWith(given: u16) u16`: the harmonics behind those given out.
+//! - `pub fn solveWith(row: *Row("pss"), harmonics: u16) void`: a period with so many.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -321,7 +322,24 @@ pub fn solvedWith(given: u16) u16 {
     return @max(32, 2 * given);
 }
 
+/// Gives the period `row` so many harmonics: harmonic balance is solved with them; of one by shooting as many samples are published, and its steps are no fewer
+/// than a `.pss` has.
+pub fn solveWith(row: *Row("pss"), harmonics: u16) void {
+    row.harmonics = harmonics;
+    if (row.solver != .shooting) return;
+    row.samples = 2 * @as(u32, harmonics) + 1;
+    row.steps = row.samples * @divCeil(@as(u32, steps_default), row.samples);
+}
+
 // ---- private ----
+
+/// Whether the circuit has edges that no number of harmonics holds: a source with corners, or a switch.
+fn hasEdges(asker: *const Asker) bool {
+    const sources = asker.built.circuit.voltage_sources;
+    return core.circuit.waveform.haveCorners(sources.shapes, sources.parameter_starts, sources.parameters, std.math.maxInt(u32)) or for (asker.built.circuit.batches) |batch| {
+        if (device.holdsPosition(batch)) break true;
+    } else false;
+}
 
 /// Lets the oscillator of `row` go from what `initial` holds, or from rest with its node pushed aside where that is nothing. Whether it swings: its start,
 /// its level and its period stand in `row` then.
@@ -485,7 +503,9 @@ fn orbitOf(asker: *Asker, control: Control, tone: ?f64, cursor: *Cursor) Error!O
     if (is_balanced and cursor.peek() != 0) harmonics = try count(u16, asker.evaluator, cursor, "harmonics", 1, harmonics_max);
     // The others have no word for a number of their own.
     try mustRepeat(asker, control, own, if (is_balanced) 2 * @as(u32, solvedWith(harmonics)) + 1 else null);
-    try asker.pss.append(asker.arena, .{ .period = 1 / own, .solver = .harmonic_balance, .harmonics = solvedWith(harmonics) });
+    var row: Row("pss") = .{ .period = 1 / own, .solver = if (!is_balanced and hasEdges(asker)) .shooting else .harmonic_balance, .stepping = .chosen };
+    solveWith(&row, solvedWith(harmonics));
+    try asker.pss.append(asker.arena, row);
     return .{ .row = @intCast(asker.pss.items.len - 1), .given = harmonics };
 }
 

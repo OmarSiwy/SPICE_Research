@@ -18,7 +18,7 @@
 //! - `pub fn value(kind: Kind, parameters: []const f64, time: f64) f64`
 //! - `pub fn steadyValue(kind: Kind, parameters: []const f64, time: f64) f64`, `pub fn repeats(kind: Kind, parameters: []const f64, period: f64) bool`
 //! - `pub fn breakpoints(kind: Kind, parameters: []const f64, end: f64, out: ?[]f64) u32`, `pub fn steadyBreakpoints`, alike
-//! - `pub fn span(kind: Kind, parameters: []const f64) [2]f64`
+//! - `pub fn span(kind: Kind, parameters: []const f64) [2]f64`, `pub fn haveCorners(kinds: []const Kind, starts: []const u32, parameters: []const f64, held: u32) bool`
 //! - `pub fn valuesAt(kinds: []const Kind, starts: []const u32, parameters: []const f64, times: []const f64, held: []const u32, held_volts: []const f64, out: []f64) void`, `pub fn steadyValuesAt`, alike
 
 const std = @import("std");
@@ -247,6 +247,15 @@ pub fn span(kind: Kind, parameters: []const f64) [2]f64 {
         // Two terms, each between nothing and the whole way, one up and one down.
         .exponential => .{ parameters[0] - @abs(parameters[1] - parameters[0]), parameters[0] + @abs(parameters[1] - parameters[0]) },
     };
+}
+
+/// Whether a source, but for the row `held` (`maxInt` for none), moves by corners: a pulse or a wave by points.
+pub fn haveCorners(kinds: []const Kind, starts: []const u32, parameters: []const f64, held: u32) bool {
+    return for (kinds, starts[0..kinds.len], 0..) |kind, first, source| {
+        if (source == held or (kind != .pulse and kind != .pwl)) continue;
+        const least, const greatest = span(kind, parameters[first..]);
+        if (least < greatest) break true;
+    } else false;
 }
 
 /// Every source's value on every lane at the lane's own time, into

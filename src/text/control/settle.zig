@@ -110,7 +110,7 @@ const Trial = struct {
     fn with(trial: Trial, harmonics: u16, kept: bool) (Allocator.Error || run.Error)!?[]const core.Result {
         var session = trial.session;
         var orbit = session.parameters.pss[0];
-        orbit.harmonics = harmonics;
+        periodic.solveWith(&orbit, harmonics);
         orbit.checked = kept;
         session.parameters.pss = &.{orbit};
         const report = try run.run(trial.gpa, trial.arena, trial.io, trial.pool, null, session);
@@ -214,11 +214,11 @@ pub fn settle(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, j
             pair = .{ here, there };
             open = try trial.moves(here, there, share);
             if (largestOf(open) < settled or !is_free) break;
-            orbit.harmonics = next;
+            periodic.solveWith(orbit, next);
             here = there;
         }
         if (here == null) {
-            orbit.harmonics = first;
+            periodic.solveWith(orbit, first);
             continue;
         }
         try addWords(deck, job, &known, trial, open, orbit.harmonics, first, without, is_free);

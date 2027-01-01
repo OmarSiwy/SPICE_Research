@@ -13,7 +13,6 @@
 //! - `pub const Steps = struct`: the steps of a period, as they are taken.
 //!     - `pub fn grid(steps: *const Steps) Grid`, `pub fn deinit(steps: *Steps, gpa: Allocator) void`
 //!     - `pub fn land(steps: *Steps, gpa: Allocator, count: u32) Allocator.Error!void`, `pub fn halved(steps: *const Steps, gpa: Allocator) Allocator.Error!Steps`
-//! - `pub fn hasCorners(circuit: *const core.circuit.Circuit, held: usize) bool`
 //! - `pub const Care = struct`: how finely a period is walked.
 //! - `pub fn walk(gpa: Allocator, context: anytype, flow: anytype, start: []f64, length: f64, care: Care, steps: *Steps) Allocator.Error!bool`
 //! - `pub fn serve(gpa: Allocator, context: anytype, flow: anytype, serves: []bool) Allocator.Error!void`
@@ -21,7 +20,6 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
-const core = @import("core");
 const probe = @import("probe");
 const integrate = @import("integrate");
 const events = @import("events");
@@ -85,15 +83,6 @@ pub const Steps = struct {
         steps.* = undefined;
     }
 };
-
-/// Whether a source of `circuit`, but for the row `held`, has a corner in a period that it repeats.
-pub fn hasCorners(circuit: *const core.circuit.Circuit, held: usize) bool {
-    const sources = circuit.voltage_sources;
-    return for (sources.shapes, sources.parameter_starts, 0..) |shape, first, row| {
-        const least, const most = core.circuit.waveform.span(shape, sources.parameters[first..]);
-        if (row != held and (shape == .pulse or shape == .pwl) and least < most) break true;
-    } else false;
-}
 
 /// How finely a period is walked: its longest step, as a share of it, and the `trtol` its steps are tested with (`policy.bounds`).
 pub const Care = struct { longest: f64, trtol: f64 };

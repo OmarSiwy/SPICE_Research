@@ -56,6 +56,7 @@ const laneIndex = core.lanes.laneIndex;
 const linear = @import("linear");
 const shooting = @import("steady").shooting;
 const Circuit = core.circuit.Circuit;
+const waveform = core.circuit.waveform;
 
 /// The name a user asks for.
 pub const name = "pss";
@@ -114,6 +115,8 @@ pub const Params = struct {
     /// Steps of the shooting flow's fixed grid per period.
     steps: u32 = 100,
     stepping: Stepping = .equal,
+    /// The equal parts of the period whose ends shooting publishes, a divisor of `steps`; 0 for as many.
+    samples: u32 = 0,
     /// Harmonics `K` of harmonic balance; its period has `2K + 1` samples.
     harmonics: u16 = 8,
     /// Whether a period found by harmonics is held against its own transient (DECISIONS P15): not where it is a trial.
@@ -197,7 +200,9 @@ pub fn run(
         assert(row.period > 0);
         if (row.oscillator) |phase| assert(phase.entry.index() < n);
         if (row.start == .initial) assert(row.start.initial.len == n);
+        assert(row.samples == 0 or row.steps % row.samples == 0);
     }
+    const sources = context.circuit.voltage_sources;
     var first: usize = 0;
     while (first < lanes.count()) {
         const row = table[lanes.parameterRow(first)];
@@ -207,7 +212,7 @@ pub fn run(
             // and so does one that found no period, when it searches again.
             .shooting => {
                 // A period with corners has steps of its own, and goes alone: a deck has one of them. Where they find none the equal ones may.
-                const cornered = row.stepping == .chosen and stepped.hasCorners(context.circuit, row.source.index());
+                const cornered = row.stepping == .chosen and waveform.haveCorners(sources.shapes, sources.parameter_starts, sources.parameters, holdOf(row).source);
                 if (cornered) try onSteps(T, gpa, context, aloneOf(lanes, first), table, outcome, false);
                 if (!cornered or !outcome.converged[lanes.rows[first].index()]) {
                     while (!cornered and end < lanes.count()) : (end += 1) {
@@ -425,12 +430,13 @@ fn search(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry
         outcome.iterations[row_index] = @intCast(@min(runs, std.math.maxInt(u16)));
         outcome.steps[row_index] = .{ .accepted = runs * steps, .iterations = @intFromFloat(totals[lane]), .factors = @intFromFloat(totals[lane]), .restamps = runs };
         for (0..n) |unknown| outcome.values[row_index * n + unknown] = starts[laneIndex(unknown, lane, count)];
-        const waveform = &outcome.waveforms[row_index];
-        const parts: f64 = @floatFromInt(table[lanes.parameterRow(lane)].steps);
+        const row = table[lanes.parameterRow(lane)];
+        const parts: f64 = @floatFromInt(if (row.samples == 0) row.steps else row.samples);
         var part: f64 = 0;
         for (0..steps + 1) |step| {
-            if (!flow.grid.isEven() and flow.grid.places[step] != part / parts) continue;
-            try waveform.append(gpa, periods[lane] * part / parts, flow.point(step), lane, count);
+            const place = if (flow.grid.isEven()) @as(f64, @floatFromInt(step)) / @as(f64, @floatFromInt(steps)) else flow.grid.places[step];
+            if (place != part / parts) continue;
+            try outcome.waveforms[row_index].append(gpa, periods[lane] * part / parts, flow.point(step), lane, count);
             part += 1;
         }
     }
@@ -570,10 +576,9 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
         outcome.strayed[row_index] = strayed;
     }
     outcome.steps[row_index] = .{ .iterations = result.krylov, .factors = result.iterations };
-    const waveform = &outcome.waveforms[row_index];
     for (0..samples + 1) |sample| {
         const time = result.period * @as(f64, @floatFromInt(sample)) / @as(f64, @floatFromInt(samples));
-        try waveform.append(gpa, time, values, sample % samples, samples);
+        try outcome.waveforms[row_index].append(gpa, time, values, sample % samples, samples);
     }
     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, (samples + 1) * (n + 1) * @sizeOf(f64));
 }
