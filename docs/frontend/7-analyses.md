@@ -88,7 +88,7 @@ Results are complex. In `.meas`, `vm(x)` is the magnitude, `vdb(x)` the magnitud
 - `step`: how fine you want to see it. The simulator never takes a longer step than this, nor longer than a fiftieth of the run.
 - `stop`: the end.
 - `start`: results before this time are not kept. The run still begins at 0.
-- `longest`: a limit of your own on the step. Lower it when a waveform looks angular.
+- `longest`: a limit of your own on the step. Lower it when a waveform looks angular. One longer than the run is told as of no use: HSPICE reads a second pair as the next stretch, `.tran 0.1n 10n 1n 40n` as on to 40 ns, and here, as in ngspice, that run ends at 10 ns.
 - `uic`: start from initial conditions instead of an operating point. Each node starts where an `.ic` card puts it, and every other at 0 V. A source that is not at 0 V then steps there at time zero, and the capacitors behind it feel that step; name its node in the `.ic` if they should not. The row at time zero is the circuit just after it: every capacitor at its `ic`, its node's `.ic` or 0 V, every coil at its current, the sources at the value they have at time zero, and all else what follows from those, so that 2 V through 100 ohms into an empty capacitor say `v(b)` 0 and 20 mA. Where a source jumps onto capacitors the charge is shared out already, and the infinite current that does it is not in the row: a node that an `.ic` puts at 1 V and a supply pulls along through a gate stands at 1.4 V there, as in the run behind it. ngspice prints no such row. A node inside a device, behind a series resistance, starts at the volts of its terminal.
 
 To start from volts of your own you have three ways:

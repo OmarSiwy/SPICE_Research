@@ -1939,6 +1939,21 @@ test "a source that rests elsewhere than it starts has each analysis at its own 
     try testing.expectEqual(@as(f64, 3), try last(told.results[1], "v(a)"));
 }
 
+test "a longest step beyond the run is told once, for HSPICE means something else by it" {
+    // Oracle: HSPICE's `.tran 0.1n 10n 1n 40n` goes on to 40 ns in steps of 1 ns; ngspice 47 and this reader start to print at 1 ns and end at 10.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_]struct { []const u8, usize }{ .{ ".tran 0.1n 10n 1n 40n\n", 1 }, .{ ".tran 0.1n 10n 1n 40n\n.step param ohms 1k 3k 1k\n", 1 }, .{ ".tran 0.1n 10n 0 10n\n", 0 }, .{ ".tran 0.1n 10n\n.options delmax=40n\n", 0 } }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = try answerWith(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ "stretches\n.param ohms=1k\nv1 a 0 1\nr1 a b {ohms}\nc1 b 0 1p\n", case[0] }));
+        try testing.expectApproxEqRel(10e-9, told.results[0].data[told.results[0].data.len - told.results[0].varnames.len], 1e-12);
+        try testing.expectEqual(case[1], notes.rows.items.len);
+        if (case[1] > 0) try testing.expectStringStartsWith(notes.rows.items[0].text, "the longest step is longer than the run and bounds nothing");
+    }
+}
+
 test "two transients with uic, and a word behind one, come to an end" {
     // Oracle: by hand. A loop that skipped the word it had no more use for ran for ever.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
