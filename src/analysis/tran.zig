@@ -114,6 +114,8 @@ pub const Params = struct {
     /// The longest step; 0 takes ngspice's `min(print_step, end / 50)`.
     step_max: f64 = 0,
     start: Start = .{ .operating_point = 0 },
+    /// Whether some of `start`'s volts are what capacitors alone were given, by an `ic` of their own (DECISIONS NL32): a junction beside them was given none.
+    charged: bool = false,
     /// How far beside its start the run begins, so that it leaves a point that does not hold (`assembly.loosen`); 0 for a caller who has pushed the circuit.
     trace: f64 = assembly.loosen.trace,
     grid: clock.Grid = .ngspice,
@@ -237,7 +239,7 @@ pub fn run(
             .rejected = batch.clock.column(.rejected)[lane],
             .unresolved = batch.clock.column(.unresolved)[lane],
             .restless = if (batch.clock.column(.status)[lane] == .failed) batch.watch.restless(lane) else null,
-            .moved = if (batch.clock.column(.status)[lane] == .failed) batch.mover(context.circuit, lane) else null,
+            .moved = if (batch.clock.column(.status)[lane] == .failed) batch.unknowns.mover(context.circuit, lane) else null,
             .stopped = if (batch.clock.column(.status)[lane] == .failed) assembly.stopped(context.circuit, context.layout, &batch.stage, lane) else std.math.maxInt(u32),
             .iterations = batch.iterations[lane],
             .rounds = batch.iterations[lane],
@@ -267,6 +269,7 @@ fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: regis
         .held_volts = row.volts,
         .start = startOf(context.system.unknown_count, lanes, 0, row, outcome),
         .given = row.start == .initial,
+        .charged = row.charged,
         .trace = row.trace,
         .crossings = row.crossings,
         .lanes = context.window,
@@ -442,8 +445,7 @@ fn Batch(comptime T: type) type {
         /// (`evaluate`), the past of both quantities at rest there, and the
         /// side of each watched node.
         fn start(self: *Self, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) void {
-            const n: usize = context.system.unknown_count;
-            const count, const site, const unknowns = .{ self.lane_count, context.site, self.x[0 .. n * self.lane_count] };
+            const n: usize, const count, const site, const unknowns = .{ context.system.unknown_count, self.lane_count, context.site, self.x[0..self.dx.len] };
             @memset(self.volts, 0);
             if (std.debug.runtime_safety) assert(std.mem.allEqual(f64, self.x, 0));
             assembly.linearize(.step_size, context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
@@ -465,6 +467,8 @@ fn Batch(comptime T: type) type {
             @memset(self.flags[0], true);
             assembly.acceptStep(context.circuit, context.layout, &self.stage, self.x, self.flags[0], context.pool, context.width, site);
             assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
+            for (self.flags[0], 0..) |*charged, lane| charged.* = table[lanes.parameterRow(lane)].charged;
+            assembly.startCharges(context.circuit, context.layout, &self.stage, self.flags[0], context.pool, context.width);
             T.charges(context.system, &self.stage, &self.planes, unknowns, self.dx, context.pool, context.width);
             self.charges.start(self.dx);
             self.unknowns.start(unknowns);
@@ -483,9 +487,9 @@ fn Batch(comptime T: type) type {
             self.clock.attempt(weights);
             const attempting: u64 = std.mem.countScalar(clock.Status, self.clock.column(.status), .running);
             assembly.seedLimits(context.circuit, context.layout, &self.stage, self.x, context.pool);
-            // A run from given voltages whose first steps failed begins anew (`State.anew`) with its devices limited from zero volts, and not from where those
+            // A run from given voltages whose first steps failed begins anew (`State.patient`) with its devices limited from zero volts, and not from where those
             // put them, a junction far forward. The iterate keeps the given volts, and with them the state of a latch.
-            for (self.clock.column(.anew), self.clock.column(.accepted), 0..) |anew, accepted, lane| if (anew and accepted == 0) assembly.zeroLimits(&self.stage, lane);
+            for (self.clock.column(.patient), self.clock.column(.accepted), self.given, 0..) |patient, accepted, given, lane| if (patient and given and accepted == 0) assembly.zeroLimits(&self.stage, lane);
             for (self.flags[0], self.clock.column(.status)) |*running, status| running.* = status == .running;
             self.unknowns.predict(self.weights[4], self.flags[0], self.x, context.pool, context.width);
             probe.end(controlled, site.io, site.ledger, site.worker, site.query, .step_control, attempting);
@@ -529,27 +533,27 @@ fn Batch(comptime T: type) type {
         }
 
         /// Newton on every running lane of the attempt, each limited to
-        /// `itl4`. In a linear circuit a step is one linear solve: a second
+        /// `clock.iterations`. In a linear circuit a step is one linear solve: a second
         /// iteration then only tests the factor, and runs on a new exact one; a
         /// held one's answers are each tested on the matrix by the solve itself.
         fn solve(self: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void {
             const unknowns = self.x[0 .. @as(usize, context.system.unknown_count) * self.lane_count];
             const site = context.site;
-            for (self.state.verdicts, self.clock.column(.status), 0..) |*verdict, status, lane| {
-                verdict.* = .converged;
-                if (status == .running) self.state.restart(lane, if (self.clock.column(.anew)[lane] and self.clock.column(.accepted)[lane] == 0) @max(context.accuracy.itl1, context.accuracy.itl4) else context.accuracy.itl4);
-            }
+            @memset(self.state.verdicts, .converged);
+            for (self.clock.column(.status), self.clock.column(.patient), 0..) |status, patient, lane| if (status == .running) self.state.restart(lane, clock.iterations(patient, context.accuracy));
             const step: T.Companion = .{ .weights = self.weights[0], .jacobian_step = self.jacobian_step, .history = self.history[0] };
             const linearised: T.Linearised = .{ .circuit = context.circuit, .layout = context.layout, .system = context.system, .stage = &self.stage, .planes = &self.planes };
             const linear = context.circuit.isLinear();
+            if (!linear) for (self.flags[0], self.clock.column(.step), self.clock.column(.unsolved)) |*carries, taken, unsolved| { carries.* = taken <= unsolved; };
             const renewed = !linear or self.cache.stale(.{ .epoch = 0, .block = 0, .steps = self.weights[0] });
             // The updated point is moved by the last iteration, so both run where it is published. And in the first step from given
             // voltages, whose balance is read from the residual of an iteration's start (`refuseUnbalanced`): alone it is those voltages'.
             const options: nonlinear.newton.Options = if ((self.room.len == 0 or std.mem.min(u32, self.clock.column(.accepted)) > 0) and (if (renewed) linear and self.numeric.member == .held_factor else self.cache.confirmed) and std.mem.findScalar(Published, self.published, .updated) == null) .linear else .of(context.accuracy);
-            for (0..if (self.room.len > 0) @max(context.accuracy.itl1, context.accuracy.itl4) else context.accuracy.itl4) |iteration| {
+            for (0..@max(context.accuracy.itl1, context.accuracy.itl4)) |iteration| {
                 if (!self.state.running()) break;
                 for (self.flags[1], self.state.verdicts) |*running, verdict| running.* = verdict == .active;
                 assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
+                if (!linear and std.mem.findScalar(bool, self.flags[0], true) != null) assembly.carryCharges(context.circuit, context.layout, &self.stage, .stored, self.flags[0]);
                 T.assembleTransient(context.system, &self.stage, &self.planes, unknowns, step, context.pool, context.width, site);
 
                 // The matrix of a linear circuit is `G + w C`: its factor stands while
@@ -722,23 +726,6 @@ fn Batch(comptime T: type) type {
             for (self.results) |result| moved += result.planesMoved();
             probe.end(committed, site.io, site.ledger, site.worker, site.query, .commit_snapshot, moved * context.system.unknown_count * @sizeOf(f64));
             assembly.acceptStep(context.circuit, context.layout, &self.stage, self.x, self.flags[0], context.pool, context.width, site);
-        }
-
-        /// The node that moved most from one to the next of the three points lane `lane`'s past still has; not one that a source ties to ground, which moves and has its value.
-        fn mover(self: *const Self, circuit: *const Circuit, lane: usize) ?core.UnknownId {
-            const at, const sources = .{ self.unknowns.at, circuit.voltage_sources };
-            var most: f64 = 0;
-            var found: ?core.UnknownId = null;
-            for (0..circuit.nodeCount()) |node| {
-                const own = laneIndex(node, lane, self.lane_count);
-                const step = @max(@abs(at[1][own] - at[2][own]), @abs(at[2][own] - at[3][own]));
-                if (step <= most) continue;
-                const is_given = for (sources.plus, sources.minus) |plus, minus| {
-                    if ((if (minus == core.circuit.ground) plus else if (plus == core.circuit.ground) minus else continue) == core.circuit.NodeId.from(node)) break true;
-                } else false;
-                if (!is_given) most, found = .{ step, .from(node) };
-            }
-            return found;
         }
 
         /// Appends each lane flagged accepted in `results` (every lane when

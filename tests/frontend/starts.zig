@@ -10,25 +10,13 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const frontend = @import("frontend");
 const asks = @import("asked.zig");
+const at = asks.valueAt;
 
 // ---- private ----
 
 /// The first plot of the deck `text`, run on one worker; in `arena`.
 fn answer(arena: Allocator, notes: *frontend.Notes, text: []const u8) !core.Result {
     return (try asks.answerWith(arena, notes, text)).results[0];
-}
-
-/// `name` at `time`, on the straight line between the points around it.
-fn at(wave: core.Result, name: []const u8, time: f64) !f64 {
-    const width = wave.varnames.len;
-    const column = for (wave.varnames, 0..) |one, row| {
-        if (std.mem.eql(u8, one, name)) break row;
-    } else return error.NoColumn;
-    for (1..wave.npoints) |point| {
-        const before, const here = .{ wave.data[(point - 1) * width ..][0..width], wave.data[point * width ..][0..width] };
-        if (here[0] >= time) return before[column] + (here[column] - before[column]) * (time - before[0]) / (here[0] - before[0]);
-    }
-    return error.TooShort;
 }
 
 // ---- tests ----

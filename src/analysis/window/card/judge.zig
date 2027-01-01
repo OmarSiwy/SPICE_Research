@@ -72,7 +72,7 @@ pub fn judge(loop: anytype) !?clock.State {
         if (!leads) continue;
         const passed = worst <= 1 and loop.round.limited[k] == 0 and step.iterates >= 2;
         const converged = passed and (loop.window.room.len == 0 or turn.attempt.accepted > 0 or try loop.balances(step, k));
-        const limit = if (passed) @max(accuracy.itl1, accuracy.itl4) else accuracy.itl4;
+        const limit = if (passed) @max(accuracy.itl1, accuracy.itl4) else clock.iterations(turn.attempt.patient, accuracy);
         if (!converged and !turn.lost and step.led < limit) continue;
         turn.over = !converged and step.iterates > step.led;
         if (turn.over) continue;
