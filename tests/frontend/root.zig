@@ -1376,9 +1376,10 @@ test "a BSIM4 card under 4.8 is told once what its version takes otherwise, and 
     defer arena.deinit();
     const body = "t\n.model n nmos level=54 {s}\nv1 d 0 1\nv2 g 0 0.8\nm1 d g 0 0 n l=1e-7 w=1e-6\nm2 d g 0 0 n l=1e-7 w=2e-6\n.op\n";
     for ([_]struct { []const u8, ?[]const u8 }{
-        .{ "version=4.6 igcmod=1", "'igcmod'" },
-        .{ "version=4.7 igcmod=1", null },
-        .{ "igcmod=1", null },
+        .{ "version=4.6 igcmod=1 pigcd=1", "'igcmod'" },
+        .{ "version=4.7 igcmod=1 pigcd=1", null },
+        .{ "igcmod=1 pigcd=1", null },
+        .{ "igcmod=1", "'pigcd'" },
         .{ "version=4.5 epsrox=3.7", "'epsrox'" },
         .{ "version=4.5 epsrox=3.9 igcmod=0 mobmod=0 toxe=2e-9 toxp=2e-9", null },
         .{ "version=4.7 toxp=2e-9", "'toxp'" },
@@ -1399,6 +1400,28 @@ test "a BSIM4 card under 4.8 is told once what its version takes otherwise, and 
         _ = try answerWith(arena.allocator(), &notes, deck);
     }
     try testing.expectEqual(0, notes.rows.items.len);
+}
+
+test "the gate inside a BSIM4 that leaks stands at its terminal, whatever kind of resistance lies before it" {
+    // Oracle: ngspice 47 by `numdgt=14`, tight options. Without `pigcd` the equations have a second rest for the first four, the inner gate near 0.3 V, where
+    // 0.2 to 2.3 mA run from gate to drain, and so for the last two (docs/DECISIONS.md ST17). Of those one has a resistance outside that is 3,000 times the
+    // inner one, and the other a gate that tunnels to its body at 0 V by a thousandth of what ties it to its terminal.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_]struct { card: []const u8, size: []const u8 = "w=1u l=0.5u", volts: [3]f64, drain: f64, gate: f64 }{
+        .{ .card = "nmos vth0=0.35 toxe=1.2n rgatemod=2 rshg=0.4", .volts = .{ 1, 0.93, 0 }, .drain = -1.9764239768653e-04, .gate = -2.3503208016959e-09 },
+        .{ .card = "nmos vth0=0.35 toxe=1.3n rgatemod=3 rshg=0.4", .volts = .{ 1, 0.93, 0 }, .drain = -1.8881320672375e-04, .gate = -6.4468519411776e-10 },
+        .{ .card = "nmos vth0=0.35 toxe=1.2n rgatemod=1 rshg=400", .volts = .{ 1, 0.93, 0 }, .drain = -1.9764228407372e-04, .gate = -2.3503181163440e-09 },
+        .{ .card = "nmos vth0=0.35 toxe=1.2n rgatemod=3 rshg=0.4 rdsmod=1 rbodymod=1", .volts = .{ 1, 0.8, 0 }, .drain = -1.3028480650580e-04, .gate = -1.0109952874870e-09 },
+        .{ .card = "pmos vth0=-0.28 toxe=0.95n rgatemod=3 rshg=855", .size = "w=19u l=0.1u", .volts = .{ -1.2, -1.2, 0 }, .drain = 1.44129174957208e-02, .gate = 1.32938923830542e-07 },
+        .{ .card = "pmos vth0=-0.23 toxe=1.5n rgatemod=3 rshg=28 igbmod=1 ndep=9.86e17", .size = "w=10u l=0.7u nf=4", .volts = .{ -1.28, -1.8, 0.49 }, .drain = 1.04397672432727e-03, .gate = 1.31915695644358e-04 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case.card});
+        const text = try arena.allocator().print("t\nvd d 0 {d}\nvg g 0 {d}\nvb b 0 {d}\nm1 d g 0 b n {s}\n.model n {s} level=54 version=4.8 igcmod=1\n.options reltol=1e-9 abstol=1e-18 vntol=1e-12\n.op\n", .{ case.volts[0], case.volts[1], case.volts[2], case.size, case.card });
+        const told = try answer(arena.allocator(), text);
+        try testing.expectApproxEqRel(case.drain, try last(told.results[0], "i(vd)"), 1e-9);
+        try testing.expectApproxEqRel(case.gate, try last(told.results[0], "i(vg)"), 1e-6);
+    }
 }
 
 test "a transistor's dtemp warms it, and the reader says once that ngspice leaves a BSIM4 cold" {
