@@ -5860,9 +5860,18 @@ by hand (`research/stranger/transient/corners_near.py`) 384 are right for 364; t
 - *Missed: the instructions.* A deck of a thousand clocks, their resistors and nothing else takes 1.07% more where 0.5 were allowed, four instructions a clock and attempt; a thousand gates 0.003%.
 - *One of `remembered.py` is wrong without a word that was wrong with one:* a sampler whose third pulse, at 79 s, has edges of 13 fs, 0.134 V for 0.044. Fifteen digits do not tell the ends of that edge apart, so it is one corner, and the switch sees its
 control fall over the whole next step. Not told: a jump is written the same way, as two times a rounding apart, and is right.
-- *Open, silent, a lead:* what arrives through a transmission line. Its far end has corners of its own, the source's and the delay, on which no step lands, and its history is read by interpolation. Of 40 packets behind a line 16 are wrong without a word. The
+- *Open then, silent, a lead (closed by SC26):* what arrives through a transmission line. Its far end has corners of its own, the source's and the delay, on which no step lands, and its history is read by interpolation. Of 40 packets behind a line 16 are wrong without a word. The
 eight that are lost whole are all narrower than ten shortest steps, 0.4 to 8.2, and no two points of a line's history lie nearer than that (`device/assembly/lines.zig`, `accept`); of the eight others, 16 to 152 wide, the amount is wrong, up to 688 V and
 16,590 V for 1 at delays of 0.1 and 0.03 s. By reading, not tried.
+
+**SC26. A line remembers its points as near as its sources have corners, and what arrives one rounding past a corner is the corner.** (1 January 2027; it closes SC24's "Open, silent, a lead".)
+*What went wrong.* Of 40 packets of charge behind an ideal line, picoseconds long in runs of milliseconds to 100 s (`research/stranger/transient/corners_near.py 40 line`), 16 were wrong without a word, 688 V and 16,588 V for 1 among them. Two causes.
+*Lost or cut short, 14 of them:* a line's record kept no two points nearer than ten of the run's shortest steps, the limit that SC23 took from the sources' corners. It is two to four spacings of numbers of the time now, the trial's: nearer no step fits.
+*Hundreds of volts, two:* what reaches an end is read at the step's time less the delay, and that subtraction may leave one rounding past the packet's foot, 1e-16 s up an edge of 20 ps. Microvolts stand there for the whole step that ends at the foot, 11 ms long, and count as 688 V. It is SC24's fault of the pulse come back in the line: one rounding past a point of the record is the point (`Lines.arriving`).
+The plan's suspect, the parabola over points whose distances differ by ten orders, was not it.
+*Where:* in the simulator; the line is an element of its own, with no model's text behind it.
+*Counted:* 38 of the 40 are right for 24, and the two left, 1.49 and 2.05 V, are told that something was faster than the run resolves; ngspice 47 has all 40 wrong.
+*Held by* `tests/frontend/line.zig`, three of the forty.
 
 **SC25. What a step pays over a small circuit is calls and copies, so the passes give up theirs.** (In, 28 December 2026, in place of the flat list, which the lead put to the owner.) A small circuit's step goes through some 25 passes over 3 to 30 values, and most of what they cost was no
 arithmetic: a context built, copied into another and read through a pointer, an indirect call, a search. *What went:* (1) a run of one chunk is a call where it stands (`Pool.run`), so the compiler sees the caller's own numbers in the body; (2) a pass reads a copy of its context that nothing else
