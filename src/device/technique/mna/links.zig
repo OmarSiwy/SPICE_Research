@@ -191,16 +191,17 @@ const Device = struct {
     }
 
     /// Fills the cuts between its nodes. A set's sums are those of the set without its lowest node, and that node's: what rounding leaves does not add up.
-    fn cut(own: *Device) void {
+    fn cut(own: *Device, probes: usize) void {
         const nodes = own.node_count - 1;
-        for (&own.cuts) |*all| for (all[0..own.node_count]) |*line| @memset(line[0..own.node_count], std.math.inf(f64));
+        const tables: usize = if (own.count > own.node_count) 2 else 1;
+        for (&own.cuts, 0..) |*all, table| for (all[0..own.node_count]) |*line| @memset(line[0..own.node_count], if (table < tables) std.math.inf(f64) else 0);
         if (nodes == 0) return;
-        for (1..own.node_count) |node| for (1..own.count) |line| for (0..probes_max) |probe| {
-            own.values[node][line * probes_max + probe] = own.partials[node][line][probe];
-            own.values[node][(lines_max + line) * probes_max + probe] = own.partials[line][node][probe];
+        for (1..own.node_count) |node| for (1..own.count) |line| for (0..probes) |probe| {
+            own.values[node][line * probes + probe] = own.partials[node][line][probe];
+            own.values[node][(lines_max + line) * probes + probe] = own.partials[line][node][probe];
         };
         // By the columns up to the last it has, and by the rows behind them.
-        const ends = [2][2]usize{ .{ probes_max, own.count * probes_max }, .{ (lines_max + 1) * probes_max, (lines_max + own.count) * probes_max } };
+        const ends = [2][2]usize{ .{ probes, own.count * probes }, .{ (lines_max + 1) * probes, (lines_max + own.count) * probes } };
         var sums: [nodes_searched][sums_len]f64 align(64) = undefined;
         var sizes: [nodes_searched][sums_len]f64 align(64) = undefined;
         const last = if (nodes <= nodes_searched) (@as(u64, 1) << @intCast(nodes)) - 1 else @as(u64, 1) << @intCast(nodes - 1);
@@ -221,11 +222,11 @@ const Device = struct {
                 }
             }
             // What the set passes by the volts of nodes and by the currents of branches, and who feels it.
-            const currents = own.node_count * probes_max;
+            const currents = own.node_count * probes;
             const by_branches = largestOf(sum, size, currents, ends[0][1]);
             const passes = @max(by_branches, largestOf(sum, size, ends[0][0], currents));
             const feels = @max(by_branches, largestOf(sum, size, ends[1][0], ends[1][1]));
-            for ([_]f64{ @min(passes, feels), by_branches }, &own.cuts) |least, *all| {
+            for (([_]f64{ @min(passes, feels), by_branches })[0..tables], own.cuts[0..tables]) |least, *all| {
                 var on = set;
                 while (on != 0) : (on &= on - 1) {
                     const one = @ctz(on) + 1;
@@ -241,8 +242,13 @@ const Device = struct {
 
     /// The largest sum from `first` to `end`, without those that are the rounding of their terms.
     fn largestOf(sum: *const [sums_len]f64, size: *const [sums_len]f64, first: usize, end: usize) f64 {
+        var at = first;
         var largest: f64 = 0;
-        for (sum[first..end], size[first..end]) |value, of| if (@abs(value) > nothing * of) {
+        while (at + width_of_sums <= end) : (at += width_of_sums) {
+            const value = @abs(F.load(sum, at));
+            largest = @max(largest, @reduce(.Max, F.select(F.cmp(.gt, value, F.splat(nothing) * F.load(size, at)), value, F.splat(0))));
+        }
+        for (sum[at..end], size[at..end]) |value, of| if (@abs(value) > nothing * of) {
             largest = @max(largest, @abs(value));
         };
         return largest;
@@ -324,7 +330,7 @@ pub fn look(arena: Allocator, circuit: *const Circuit, layout: assembly.Layout, 
                 looked.own[own.unknowns[line]] += own.slopeOf(line);
                 looked.farads[own.unknowns[line]] += own.farads[line];
             }
-            own.cut();
+            own.cut(probes);
             try own.link(arena, &links, batch.plane == .iteration and asked.at == null);
         }
     }

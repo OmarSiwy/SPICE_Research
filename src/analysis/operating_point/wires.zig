@@ -7,6 +7,7 @@
 //! Cites: docs/DECISIONS.md C27 and C14.
 //!
 //! Contents:
+//! - `pub fn mayFloat(gpa: Allocator, context: anytype, batch: anytype, lane: usize) Allocator.Error!bool`
 //! - `pub fn solve(comptime T: type, gpa: Allocator, context: anytype, batch: anytype, lane: usize, nodes: []const core.UnknownId) Allocator.Error!void`
 
 const std = @import("std");
@@ -15,14 +16,38 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const assembly = @import("assembly");
 const newton = @import("nonlinear").newton;
+const linear = @import("linear");
 const sparse_lu = @import("sparse_lu");
 const adrift = @import("adrift.zig");
 const heeded = @import("heeded.zig");
 const late = @import("late.zig");
 const laneIndex = core.lanes.laneIndex;
 
+/// How far a current into every node moves one of them, over what it moves it by through its strongest link alone, where some wire may be too weakly held: a
+/// hundredth of what it does where one is, for that is the lesser of 1e8 and what rounding leaves.
+const far = 1e6;
+
 /// How often a point may show other wires than it was found with.
 const turns_max = 4;
+
+/// Whether `lane`, which stands at a point of `batch`'s own factor with a pivot of rounding, can have a wire that is too weakly held: what a current into every
+/// node does there, for one solve in place of a look at every device. Most such pivots are a transistor's. Errors: `OutOfMemory`.
+pub fn mayFloat(gpa: Allocator, context: anytype, batch: anytype, lane: usize) Allocator.Error!bool {
+    const lanes = batch.lane_count;
+    const n: usize = context.circuit.unknown_count;
+    const volts = try gpa.alloc(f64, n * lanes + n);
+    defer gpa.free(volts);
+    const moved, const strongest = .{ volts[0 .. n * lanes], volts[n * lanes ..] };
+    for (moved, 0..) |*value, at| value.* = @floatFromInt(@intFromBool(context.system.voltage[at / lanes]));
+    try linear.solve(context.linear, &batch.numeric, moved, gpa, context.pool, context.width);
+    @memset(strongest, 0);
+    const pattern = context.system.conductance.pattern;
+    for (pattern.row_of, 0..) |row, slot| strongest[row.index()] = @max(strongest[row.index()], @abs(batch.planes.jacobian[laneIndex(slot, lane, lanes)]));
+    return for (strongest, 0..) |siemens, unknown| {
+        // False is for no number as well.
+        if (context.system.voltage[unknown] and !(@abs(moved[laneIndex(unknown, lane, lanes)]) * siemens < far)) break true;
+    } else false;
+}
 
 /// Solves `lane` of `batch` (`operating_point.Batch`), whose climb has ended, with a row of each wire that is too weakly held for the matrix there, and gives it
 /// that point; nothing is done where no wire is, nor where a node of `nodes`, those that no direct current reaches, has a charge that is summed along the path of

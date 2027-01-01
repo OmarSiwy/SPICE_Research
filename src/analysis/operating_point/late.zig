@@ -171,7 +171,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
         // Beside a loop of coils and sources the matrix is singular on every rung: nothing is tried without the loop's flux.
         if (!converged and !is_step and !is_summed and try climbRound(gpa, context, batch, lane, false)) continue;
         if (converged and (nodes.len == 0 or !isRounded(batch, lane))) {
-            if (batch.loops.len > 0) try goRound(T, gpa, context, batch, lane) else if (!is_step and !is_summed and batch.numeric.isRounded(lane)) try wires.solve(T, gpa, context, batch, lane, nodes);
+            if (batch.loops.len > 0) try goRound(T, gpa, context, batch, lane) else if (!is_step and !is_summed and batch.numeric.isRounded(lane) and try wires.mayFloat(gpa, context, batch, lane)) try wires.solve(T, gpa, context, batch, lane, nodes);
             continue;
         }
         var alone: @TypeOf(batch.*) = try .init(gpa, context, 1);
