@@ -242,10 +242,14 @@ test "a card that the model refuses is told by the values that are fatal, alone 
         } else "";
         const deck = try arena.allocator().print("fatal\n.model n nmos level=54 version=4.8 toxe=1.8e-9 vth0=0.35 u0=300 {s}\nvd d 0 1\nm1 d d 0 0 n w=1u l=0.1u {s}\n.op\n", .{ if (own.len > 0) "" else row.card, own });
         try testing.expectError(error.Refused, answerWith(arena.allocator(), &notes, deck));
+        // The refusal, which a warning about the same card may stand before.
+        const said = for (notes.rows.items) |note| {
+            if (note.refused) break note.text;
+        } else "no refusal";
         var named: usize = 0;
-        for (row.parameters) |parameter| named += @intFromBool(std.ascii.findIgnoreCase(notes.rows.items[0].text, parameter.name) != null);
+        for (row.parameters) |parameter| named += @intFromBool(std.ascii.findIgnoreCase(said, parameter.name) != null);
         if (named == row.parameters.len or named > 0 and std.mem.find(u8, row.card, "igcmod=1 ") == null and std.mem.find(u8, row.card, "igbmod=1 ") == null) continue;
-        std.debug.print("{s}: {s}\n", .{ row.card, notes.rows.items[0].text });
+        std.debug.print("{s}: {s}\n", .{ row.card, said });
         unnamed += 1;
     };
     try testing.expectEqual(0, unnamed);
@@ -1376,9 +1380,10 @@ test "a BSIM4 card under 4.8 is told once what its version takes otherwise, and 
     defer arena.deinit();
     const body = "t\n.model n nmos level=54 {s}\nv1 d 0 1\nv2 g 0 0.8\nm1 d g 0 0 n l=1e-7 w=1e-6\nm2 d g 0 0 n l=1e-7 w=2e-6\n.op\n";
     for ([_]struct { []const u8, ?[]const u8 }{
-        .{ "version=4.6 igcmod=1", "'igcmod'" },
-        .{ "version=4.7 igcmod=1", null },
-        .{ "igcmod=1", null },
+        .{ "version=4.6 igcmod=1 pigcd=1", "'igcmod'" },
+        .{ "version=4.7 igcmod=1 pigcd=1", null },
+        .{ "igcmod=1 pigcd=1", null },
+        .{ "igcmod=1", "'pigcd'" },
         .{ "version=4.5 epsrox=3.7", "'epsrox'" },
         .{ "version=4.5 epsrox=3.9 igcmod=0 mobmod=0 toxe=2e-9 toxp=2e-9", null },
         .{ "version=4.7 toxp=2e-9", "'toxp'" },
@@ -1399,6 +1404,28 @@ test "a BSIM4 card under 4.8 is told once what its version takes otherwise, and 
         _ = try answerWith(arena.allocator(), &notes, deck);
     }
     try testing.expectEqual(0, notes.rows.items.len);
+}
+
+test "the gate inside a BSIM4 that leaks stands at its terminal, whatever kind of resistance lies before it" {
+    // Oracle: ngspice 47 by `numdgt=14`, tight options. Without `pigcd` the equations have a second rest for the first four, the inner gate near 0.3 V, where
+    // 0.2 to 2.3 mA run from gate to drain, and so for the last two (docs/DECISIONS.md ST17). Of those one has a resistance outside that is 3,000 times the
+    // inner one, and the other a gate that tunnels to its body at 0 V by a thousandth of what ties it to its terminal.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_]struct { card: []const u8, size: []const u8 = "w=1u l=0.5u", volts: [3]f64, drain: f64, gate: f64 }{
+        .{ .card = "nmos vth0=0.35 toxe=1.2n rgatemod=2 rshg=0.4", .volts = .{ 1, 0.93, 0 }, .drain = -1.9764239768653e-04, .gate = -2.3503208016959e-09 },
+        .{ .card = "nmos vth0=0.35 toxe=1.3n rgatemod=3 rshg=0.4", .volts = .{ 1, 0.93, 0 }, .drain = -1.8881320672375e-04, .gate = -6.4468519411776e-10 },
+        .{ .card = "nmos vth0=0.35 toxe=1.2n rgatemod=1 rshg=400", .volts = .{ 1, 0.93, 0 }, .drain = -1.9764228407372e-04, .gate = -2.3503181163440e-09 },
+        .{ .card = "nmos vth0=0.35 toxe=1.2n rgatemod=3 rshg=0.4 rdsmod=1 rbodymod=1", .volts = .{ 1, 0.8, 0 }, .drain = -1.3028480650580e-04, .gate = -1.0109952874870e-09 },
+        .{ .card = "pmos vth0=-0.28 toxe=0.95n rgatemod=3 rshg=855", .size = "w=19u l=0.1u", .volts = .{ -1.2, -1.2, 0 }, .drain = 1.44129174957208e-02, .gate = 1.32938923830542e-07 },
+        .{ .card = "pmos vth0=-0.23 toxe=1.5n rgatemod=3 rshg=28 igbmod=1 ndep=9.86e17", .size = "w=10u l=0.7u nf=4", .volts = .{ -1.28, -1.8, 0.49 }, .drain = 1.04397672432727e-03, .gate = 1.31915695644358e-04 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case.card});
+        const text = try arena.allocator().print("t\nvd d 0 {d}\nvg g 0 {d}\nvb b 0 {d}\nm1 d g 0 b n {s}\n.model n {s} level=54 version=4.8 igcmod=1\n.options reltol=1e-9 abstol=1e-18 vntol=1e-12\n.op\n", .{ case.volts[0], case.volts[1], case.volts[2], case.size, case.card });
+        const told = try answer(arena.allocator(), text);
+        try testing.expectApproxEqRel(case.drain, try last(told.results[0], "i(vd)"), 1e-9);
+        try testing.expectApproxEqRel(case.gate, try last(told.results[0], "i(vg)"), 1e-6);
+    }
 }
 
 test "a transistor's dtemp warms it, and the reader says once that ngspice leaves a BSIM4 cold" {
@@ -3095,7 +3122,7 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 1\n.option reltol=-1\n.op\n", .value, 3 },
         .{ "t\nv1 a 0 1\nd1 a 0 d temp=-300\n.model d d\n.op\n", .value, 3 },
         .{ "t\nv1 a 0 1\n.temp -300\n.op\n", .value, 1 },
-        .{ "t\nv1 a 0 1\n.op 1n\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\n.op 1n\n", .form, 3 },
         .{ "t\nv1 a 0 1\nr1 a 0 10 %3\n.op\n", .expression, 3 },
         .{ "t\nv1 a 0 1 ac 1\n.ac dec 1 1 10 sweep x 1 2 1\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nd1 a 0 d\n.model d d rsw=1\n.op\n", .unsupported, 4 },
@@ -3208,9 +3235,9 @@ test "poles fifteen decades apart are all given, and the plot names one that rou
     try testing.expectEqual(2, told.results[0].varnames.len);
     for ([_]f64{ -1.00000002e11, -1e3 }, 0..) |pole, k| try testing.expectApproxEqRel(pole, told.results[0].data[2 * k], 1e-7);
     // The one of them nearest to zero, asked for in each of the three ways a `.pz` is written.
-    for ([_][]const u8{ "a 0 c 0 vol pol", "v(c) v1", "" }) |asked| {
-        const near = try answer(arena.allocator(), try arena.allocator().print("t\nv1 a 0 1\nr1 a b 1k\nc1 b 0 1u\nr2 b c 1k\nc2 c 0 10f\n.pz {s} nearest=1\n", .{asked}));
-        try testing.expectStringStartsWith(near.results[0].plotname, "Pole-Zero Analysis (the 1 poles and ");
+    for ([_][2][]const u8{ .{ "a 0 c 0 vol pol", "the 1 poles nearest 0 rad/s" }, .{ "v(c) v1", "the 1 poles and 0 zeros nearest" }, .{ "", "the 1 poles nearest" } }) |case| {
+        const near = try answer(arena.allocator(), try arena.allocator().print("t\nv1 a 0 1\nr1 a b 1k\nc1 b 0 1u\nr2 b c 1k\nc2 c 0 10f\n.pz {s} nearest=1\n", .{case[0]}));
+        try testing.expectStringStartsWith(near.results[0].plotname["Pole-Zero Analysis (".len..], case[1]);
         try testing.expectEqual(1, near.results[0].varnames.len);
         try testing.expectApproxEqRel(-1e3, near.results[0].data[0], 1e-7);
     }

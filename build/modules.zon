@@ -171,6 +171,8 @@
         .{ .path = "frontend/edges.zig" },
         // A period that no circuit keeps is told.
         .{ .path = "frontend/lasting.zig" },
+        // Options and cards that say a thing ngspice's or ESpice's way, against closed forms.
+        .{ .path = "frontend/cards.zig" },
         // Coupled coils of a netlist.
         .{ .path = "frontend/coils.zig" },
         // Lines without loss of a netlist.

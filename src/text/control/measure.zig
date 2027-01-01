@@ -388,7 +388,7 @@ const Reader = struct {
 
 /// The analysis whose measurements `result` answers, by the name of its plot; null for none.
 pub fn analysisOf(result: core.Result) ?Analysis {
-    for ([_]struct { []const u8, Analysis }{ .{ "Transient Analysis", .tran }, .{ "AC Analysis", .ac }, .{ "DC transfer characteristic", .dc }, .{ "Noise Spectral Density Curves", .noise } }) |known| {
+    for ([_]struct { []const u8, Analysis }{ .{ "Transient Analysis", .tran }, .{ plots.exponential_plot, .tran }, .{ "AC Analysis", .ac }, .{ "DC transfer characteristic", .dc }, .{ "Noise Spectral Density Curves", .noise } }) |known| {
         if (std.mem.startsWith(u8, result.plotname, known[0])) return known[1];
     }
     return null;

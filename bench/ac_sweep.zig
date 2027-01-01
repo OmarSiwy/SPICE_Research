@@ -49,5 +49,5 @@ pub fn build(gpa: Allocator, at: Size) Allocator.Error!core.circuit.Circuit {
 
 /// One sweep of the supply's ripple, at the operating point of the ring as built.
 pub fn points(arena: Allocator, at: Size) Allocator.Error![]const ac.Params {
-    return arena.dupe(ac.Params, &.{.{ .source = .from(circuits.ring_supply), .sweep = .{ .scale = .decade, .points = at.per_decade, .start = 1e6, .stop = 1e11 } }});
+    return arena.dupe(ac.Params, &.{.{ .drives = &.{.{ .source = .from(circuits.ring_supply) }}, .sweep = .{ .scale = .decade, .points = at.per_decade, .start = 1e6, .stop = 1e11 } }});
 }
