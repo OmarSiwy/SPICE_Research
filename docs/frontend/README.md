@@ -8,9 +8,9 @@ Every deck on these pages is complete. Copy it into a file and run it. The test 
 |---|---|
 | [1. Your first netlists](1-first-netlists.md) | a divider, an RC step, an RC corner: the shape every deck has |
 | [2. The language](2-language.md) | lines, comments, numbers, names, parameters, expressions, functions |
-| [3. Elements](3-elements.md) | R, C, L, V, I, E, G, F, H, D, Q, M, J, Z, X: one section each |
+| [3. Elements](3-elements.md) | R, C, L, V, I, E, G, F, H, D, Q, M, J, Z, N, X: one section each |
 | [4. Sources](4-sources.md) | constants, pulses, sines, piecewise lines, small signals |
-| [5. Models](5-models.md) | `.model`, transistor levels, bins, process kits |
+| [5. Models](5-models.md) | `.model`, transistor levels, bins, process kits, your own Verilog-A |
 | [6. Building with blocks](6-blocks.md) | subcircuits, libraries, includes, conditions |
 | [7. Analyses](7-analyses.md) | operating point, sweeps, small signal, transient, noise, and their options |
 | [8. Test benches](8-test-benches.md) | measuring, saving, stepping; eight benches to copy |

@@ -341,19 +341,19 @@ pub const Placer = struct {
                 continue;
             }
             // A card's nodes past the terminals of its model are ground; a terminal past those of its card is a temperature,
-            // ground too where the card does not heat itself.
+            // ground too where the card does not heat itself, or a port of a deck's own module that nothing else is at.
             const count = extents_of.terminalsOf(placer.elaborator, placed);
-            var terminals: [5]NodeId = undefined;
-            const written = @min(count, extents_of.writtenOf(letter, placed));
+            var terminals: [engine.contract.unknowns_max]NodeId = undefined;
+            const written = @min(count, extents_of.writtenOf(placer.elaborator, letter, placed));
             for (terminals[0..written], 0..) |*terminal, node| terminal.* = nodes.of(@intCast(at + node));
             if (letter == 'e') terminals[1] = try placer.metered(variant, letter, row, terminals[1]);
-            if (count > written) terminals[written] = if (placer.cards[placed.card].grounded >> @intCast(written) & 1 == 1) core.circuit.ground else try placer.own(place);
+            for (terminals[written..count], written..) |*terminal, nth| terminal.* = if (placer.cards[placed.card].grounded >> @intCast(nth) & 1 == 1) core.circuit.ground else if (nth == written) try placer.own(place) else try placer.marked(place, nth);
             // An N may name it all the same: ngspice leaves such a node to the others on it.
             if (letter == 'n') {
-                const card = &placer.cards[placed.card];
+                try @import("modules.zig").refuseTied(placer, placed, terminals[0..count], place);
                 const is_named = terminals[count - 1] != core.circuit.ground;
-                card.tie(terminals[0..count]);
-                if (is_named and terminals[count - 1] == core.circuit.ground) for (models.cold_readers) |kind| if (std.mem.eql(u8, kind, @tagName(card.kind)))
+                placer.cards[placed.card].tie(terminals[0..count]);
+                if (is_named and terminals[count - 1] == core.circuit.ground) for (models.cold_readers) |kind| if (std.mem.eql(u8, kind, engine.nameOf(placer.cards[placed.card].kind)))
                     try placer.fault(.unsupported, place, "a card of {s} without self-heating takes its temperature from the node it names in ngspice, and here it cannot: write 0 for that node, or heat the card by 'shmod' and 'rth0'", .{kind});
             }
             if (letter == 's') try placer.putSwitch(placed, terminals[0..2].*, terminals[2..4].*, place) else try placer.device(placed, terminals[0..count], place, letter == 'e');
@@ -439,7 +439,8 @@ pub const Placer = struct {
 
     /// One element of a card; `named`: a result names a current of it.
     pub fn device(placer: *Placer, placed: elaborate.Placed, terminals: []const NodeId, place: Place, named: bool) Error!void {
-        if (named or placer.elaborator.settings.names) try placer.lists[placed.card].append(placer.elaborator.kept, try placer.nameAt(place));
+        // A module of the deck's own that stops a run is told by its element.
+        if (named or placer.elaborator.settings.names or engine.isBrought(placer.cards[placed.card].kind)) try placer.lists[placed.card].append(placer.elaborator.kept, try placer.nameAt(place));
         // The number of devices is the one value an element has beside its card.
         const several = [1]engine.Parameter{.{ .name = "mfactor", .value = placed.parallel }};
         placer.cards[placed.card].instance(placer.builder, terminals, several[0..@intFromBool(placed.parallel != 1)]) catch |err|

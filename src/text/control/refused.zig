@@ -94,7 +94,7 @@ pub fn sayForward(deck: *const Deck, notes: *Notes, job: *const Job, report: *co
 /// past the last one.
 pub fn stopOf(arena: Allocator, job: *const Job, at: u32) Allocator.Error!?[]const u8 {
     const batch, const instance = deviceAt(&job.built.circuit, at) orelse return null;
-    return try arena.print("the model of {s}, {t}, calls '$fatal' or has no value", .{ try nameOf(arena, job, batch, instance), device.modelOfKernel(device.kindOf(job.built.circuit.batches[batch])) });
+    return try arena.print("the model of {s}, {s}, calls '$fatal' or has no value", .{ try nameOf(arena, job, batch, instance), device.nameOf(device.modelOfKernel(device.kindOf(job.built.circuit.batches[batch]))) });
 }
 
 /// The coil that is left with volts across it at rest, where that is why an analysis of `job` has no operating point: it closes a loop of coils and sources. Another

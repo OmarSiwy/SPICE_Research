@@ -64,4 +64,5 @@ test {
     _ = walk;
     _ = template;
     _ = builtin;
+    _ = @import("brought.zig");
 }

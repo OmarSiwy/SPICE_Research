@@ -195,6 +195,8 @@
         .{ .path = "frontend/measured.zig" },
         // Words of a deck that ESpice and ngspice both read, a deck each, and what is said of those that one of them has.
         .{ .path = "frontend/words.zig" },
+        // A module of Verilog-A that the deck brings: compiled, kept, opened, run, refused.
+        .{ .path = "frontend/modules.zig" },
         // Every deck of the guide to the netlist language (docs/frontend/), run, and the numbers printed beside it.
         .{ .path = "frontend/guide.zig" },
         // FinFETs: a published card in a user's deck, against ngspice with another compiler's build of the model.

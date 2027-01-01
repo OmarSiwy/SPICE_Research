@@ -79,6 +79,8 @@ pub fn read(evaluator: *Evaluator) Error!Asked {
     if (asked.first_order) asked.method = .backward_euler;
     asked.settings.gmin = asked.accuracy.gmin;
     asked.settings.reltol = asked.accuracy.reltol;
+    asked.settings.abstol = asked.accuracy.abstol;
+    asked.settings.vntol = asked.accuracy.vntol;
     if (core.accuracy.invalidOption(asked.accuracy)) |name| {
         for (evaluator.outline.controls.items) |control| if (control.kind == .option) {
             try evaluator.notes.fault(&evaluator.outline.files, .value, control.card, "'{t}' is out of its range", .{name});

@@ -53,7 +53,7 @@ pub fn leftOut(arena: Allocator, built: *const Built) Allocator.Error!?[]const u
 
 /// Whether `batch` is of one of `models`.
 fn isAmong(batch: core.circuit.Batch, models: []const []const u8) bool {
-    const own = @tagName(device.modelOfKernel(device.kindOf(batch)));
+    const own = device.nameOf(device.modelOfKernel(device.kindOf(batch)));
     return for (models) |model| {
         if (std.mem.eql(u8, own, model)) break true;
     } else false;

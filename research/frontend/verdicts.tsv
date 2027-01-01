@@ -312,41 +312,41 @@ refused	hbnoise/multitone_multiplier.sp	a circuit driven by more than one tone i
 refused	hbxf/multitone_rc.sp	a circuit driven by more than one tone is not built
 pass	hbxf/rc.sp	
 pass	hbxf/two_poles_hspice.sp	
-refused	hdl/a09_absdelay_accepted_only.sp	'.hdl' is no card this reader knows
-refused	hdl/a09_abstime_per_attempt.sp	'.hdl' is no card this reader knows
-refused	hdl/a09_analog_initial_once.sp	'.hdl' is no card this reader knows
-refused	hdl/a09_analog_initial_once_lanes.sp	'.hdl' is no card this reader knows
-refused	hdl/a09_cross_count_revert.sp	'.hdl' is no card this reader knows
-refused	hdl/a09_idt_bystander_reject.sp	'.hdl' is no card this reader knows
-refused	hdl/a09_idt_lte_reject.sp	'.hdl' is no card this reader knows
-refused	hdl/a09_idt_ramp_clean.sp	'.hdl' is no card this reader knows
-refused	hdl/a09_idt_self_reject.sp	'.hdl' is no card this reader knows
-refused	hdl/a09_limit_root_transient.sp	'.hdl' is no card this reader knows
-refused	hdl/verilog_adder_op.sp	'.hdl' is no card this reader knows
-refused	hdl/verilog_d2a_rc.sp	'.hdl' is no card this reader knows
-refused	hdl/verilog_inverter.sp	'.hdl' is no card this reader knows
-refused	hdl/verilog_tff_hysteresis.sp	'.hdl' is no card this reader knows
-refused	hdl/veriloga_diode_clamp.sp	'.hdl' is no card this reader knows
-refused	hdl/veriloga_idt_ac.sp	'.hdl' is no card this reader knows
-refused	hdl/veriloga_idt_uic.sp	'.hdl' is no card this reader knows
-refused	hdl/veriloga_internal_node.sp	'.hdl' is no card this reader knows
-refused	hdl/veriloga_limit.sp	'.hdl' is no card this reader knows
-refused	hdl/veriloga_optran_timer.sp	'.hdl' is no card this reader knows
-refused	hdl/veriloga_parallel.sp	'.hdl' is no card this reader knows
-pass	hdl/veriloga_pre_osdi_va.sp	a value without its name; an area may go without, right behind the model
-refused	hdl/veriloga_res_divider.sp	'.hdl' is no card this reader knows
-refused	hdl/veriloga_simparam.sp	'.hdl' is no card this reader knows
-refused	hdl/veriloga_simparam_homotopy.sp	'.hdl' is no card this reader knows
-refused	hdl/veriloga_strobe.sp	'.hdl' is no card this reader knows
-refused	hdl/veriloga_systf_task.sp	'.hdl' is no card this reader knows
-refused	hdl/veriloga_timer_rearm.sp	'.hdl' is no card this reader knows
-refused	hdl/veriloga_trailing_port_floats.sp	'.hdl' is no card this reader knows
-refused	hdl/veriloga_transition_reject.sp	'.hdl' is no card this reader knows
-pass	hdl/veriloga_unknown_param.sp	'.hdl' is no card this reader knows
-refused	hdl/veriloga_vpi_app.sp	'.hdl' is no card this reader knows
-refused	hdl/veriloga_vpi_callbacks.sp	'.hdl' is no card this reader knows
-refused	hdl/veriloga_wide_ladder.sp	'.hdl' is no card this reader knows
-pass	hdl/veriloga_wrong_node_count.sp	'.hdl' is no card this reader knows
+refused	hdl/a09_absdelay_accepted_only.sp	'a09_absdelay_accepted_only.assets/a09_delayed_ramp.va' is not brought in: VerA refuses it: a09_absdelay_accepted_only.assets/a09_delayed_ramp.va:20:20: error[VA0908]: module `a09_delayed_ramp` cannot
+refused	hdl/a09_abstime_per_attempt.sp	'a09_abstime_per_attempt.assets/a09_cross_rejector.va' is not brought in: VerA refuses it: a09_abstime_per_attempt.assets/a09_cross_rejector.va:22:11: error[VA0908]: module `a09_cross_rejector` cannot
+refused	hdl/a09_analog_initial_once.sp	'a09_analog_initial_once.assets/a09_initial_once.va' is not brought in: VerA refuses it: a09_analog_initial_once.assets/a09_initial_once.va:16:5: error[VA0908]: module `a09_initial_once` cannot be a d
+refused	hdl/a09_analog_initial_once_lanes.sp	'a09_analog_initial_once.assets/a09_initial_once.va' is not brought in: VerA refuses it: a09_analog_initial_once.assets/a09_initial_once.va:16:5: error[VA0908]: module `a09_initial_once` cannot be a d
+refused	hdl/a09_cross_count_revert.sp	'a09_cross_count_revert.assets/a09_cross_rejector.va' is not brought in: VerA refuses it: a09_cross_count_revert.assets/a09_cross_rejector.va:22:11: error[VA0908]: module `a09_cross_rejector` cannot b
+refused	hdl/a09_idt_bystander_reject.sp	'a09_idt_bystander_reject.assets/a09_cross_rejector.va' is not brought in: VerA refuses it: a09_idt_bystander_reject.assets/a09_cross_rejector.va:22:11: error[VA0908]: module `a09_cross_rejector` cann
+pass	hdl/a09_idt_lte_reject.sp	
+pass	hdl/a09_idt_ramp_clean.sp	
+refused	hdl/a09_idt_self_reject.sp	'a09_idt_self_reject.assets/a09_idt_latched.va' is not brought in: VerA refuses it: a09_idt_self_reject.assets/a09_idt_latched.va:22:11: error[VA0908]: module `a09_idt_latched` cannot be a device of -
+pass	hdl/a09_limit_root_transient.sp	
+refused	hdl/verilog_adder_op.sp	'verilog_adder_op.assets/v_add.v' is not brought in: this program refuses it: a Verilog design beside a circuit is not built, a module of Verilog-A is ('.va')
+refused	hdl/verilog_d2a_rc.sp	'verilog_d2a_rc.assets/v_pulse.v' is not brought in: this program refuses it: a Verilog design beside a circuit is not built, a module of Verilog-A is ('.va')
+refused	hdl/verilog_inverter.sp	'verilog_inverter.assets/v_inv.v' is not brought in: this program refuses it: a Verilog design beside a circuit is not built, a module of Verilog-A is ('.va')
+refused	hdl/verilog_tff_hysteresis.sp	'verilog_tff_hysteresis.assets/v_tff.v' is not brought in: this program refuses it: a Verilog design beside a circuit is not built, a module of Verilog-A is ('.va')
+pass	hdl/veriloga_diode_clamp.sp	
+pass	hdl/veriloga_idt_ac.sp	
+pass	hdl/veriloga_idt_uic.sp	
+wrong	hdl/veriloga_internal_node.sp	Operating Point: no column v(n1#mid)
+pass	hdl/veriloga_limit.sp	
+refused	hdl/veriloga_optran_timer.sp	'veriloga_timer_rearm.assets/va_tick.va' is not brought in: VerA refuses it: veriloga_timer_rearm.assets/va_tick.va:12:11: error[VA0908]: module `va_tick` cannot be a device of --emit=core: it uses `i
+pass	hdl/veriloga_parallel.sp	
+pass	hdl/veriloga_pre_osdi_va.sp	no word of this element is a .model, nor a module: '.hdl "file.va"' brings one in Verilog-A
+pass	hdl/veriloga_res_divider.sp	
+pass	hdl/veriloga_simparam.sp	
+pass	hdl/veriloga_simparam_homotopy.sp	
+unjudged	hdl/veriloga_strobe.sp	display
+pass	hdl/veriloga_systf_task.sp	
+refused	hdl/veriloga_timer_rearm.sp	'veriloga_timer_rearm.assets/va_tick.va' is not brought in: VerA refuses it: veriloga_timer_rearm.assets/va_tick.va:12:11: error[VA0908]: module `va_tick` cannot be a device of --emit=core: it uses `i
+pass	hdl/veriloga_trailing_port_floats.sp	
+refused	hdl/veriloga_transition_reject.sp	'veriloga_transition_reject.assets/va_cmp.va' is not brought in: VerA refuses it: veriloga_transition_reject.assets/va_cmp.va:11:11: error[VA0908]: module `va_cmp` cannot be a device of --emit=core: i
+pass	hdl/veriloga_unknown_param.sp	'RR' is no parameter of module va_rh
+refused	hdl/veriloga_vpi_app.sp	'veriloga_vpi_app.assets/va_vpi_gain.va' is not brought in: VerA refuses it: veriloga_vpi_app.assets/va_vpi_gain.va:7:23: error[VA0636]: no VPI application registered the analog system function `$espi
+refused	hdl/veriloga_vpi_callbacks.sp	'veriloga_vpi_callbacks.assets/va_vpi_scaled.va' is not brought in: VerA refuses it: veriloga_vpi_callbacks.assets/va_vpi_scaled.va:8:23: error[VA0636]: no VPI application registered the analog system
+refused	hdl/veriloga_wide_ladder.sp	'veriloga_wide_ladder.assets/ladder70.va' is not brought in: VerA refuses it: error[VA0908]: module `ladder70` cannot be a device of --emit=core: it has more than 63 unknowns, or a card of more than 6
+pass	hdl/veriloga_wrong_node_count.sp	module va_rh has 2 nodes and this element names 3
 refused	hspice/ac_poi.sp	a sweep is 'dec', 'oct' or 'lin', its points, and two frequencies
 refused	hspice/ac_poi_ngspice.sp	a sweep is 'dec', 'oct' or 'lin', its points, and two frequencies
 refused	hspice/behavioural_capacitor_ctype0.sp	'ctype' of an C is not read
@@ -501,7 +501,7 @@ pass	invalid/tran_negative_stop.sp	a transient's step and end are positive
 pass	invalid/tran_zero_step.sp	a transient's step and end are positive
 pass	invalid/unknown_instance_parameter.sp	'ww' is no parameter of mos1
 pass	invalid/unresolved_parameter.sp	no parameter is called 'rv'
-pass	invalid/veriloga_systf_value_refused.sp	'.hdl' is no card this reader knows
+pass	invalid/veriloga_systf_value_refused.sp	'veriloga_systf.assets/va_systf_value.va' is not brought in: VerA refuses it: veriloga_systf.assets/va_systf_value.va:9:44: error[VA0636]: no VPI application registered the analog system function `$es
 pass	layout/capacitive_divider_tran.sp	
 pass	layout/coupled_ac.sp	
 pass	layout/fanout_tran.sp	
@@ -581,15 +581,15 @@ wrong	noise/ngspice_mos3_cs.sp	Integrated Noise: v(inoise_total)[0] = 6.98142987
 pass	noise/ngspice_mos3_mos9_channel.sp	
 wrong	noise/ngspice_vdmos_cs.sp	Integrated Noise: v(onoise_total)[0] = 7.57293399e-06, not 7.161593949439569e-06, 574.369 tolerances off; kept: 3 points a decade: at 2,000 both programs have one total; at 3 the output's is 4.5% off here and 1.2% there, the input's 0.4% and 29%
 wrong	noise/ngspice_vdmos_theta.sp	Integrated Noise: v(onoise_total)[0] = 7.30071029e-06, not 6.904661395811812e-06, 573.596 tolerances off; kept: 3 points a decade: at 2,000 both programs have one total; at 3 the output's is 4.5% off here and 1.2% there, the input's 0.4% and 29%
-refused	noise/noise_table_card_knots.sp	'.hdl' is no card this reader knows
-refused	noise/noise_table_lin_clamp.sp	'.hdl' is no card this reader knows
-refused	noise/noise_table_lin_interior.sp	'.hdl' is no card this reader knows
-refused	noise/noise_table_log_clamp.sp	'.hdl' is no card this reader knows
-refused	noise/noise_table_log_interior.sp	'.hdl' is no card this reader knows
-refused	noise/noise_va_coeff.sp	'.hdl' is no card this reader knows
-refused	noise/noise_va_correlated.sp	'.hdl' is no card this reader knows
-refused	noise/noise_va_ground.sp	'.hdl' is no card this reader knows
-refused	noise/noise_va_vbranch.sp	'.hdl' is no card this reader knows
+refused	noise/noise_table_card_knots.sp	this program refuses it, for VerA leaves a noise of module ntab_card out of its device, and the whole would come out too low: va_noise.assets/ntab_card.va:12:34: warning[VA0911]: the device has no noi
+refused	noise/noise_table_lin_clamp.sp	this program refuses it, for VerA leaves a noise of module ntab_lin out of its device, and the whole would come out too low: va_noise.assets/ntab_lin.va:12:34: warning[VA0911]: the device has no noise
+refused	noise/noise_table_lin_interior.sp	this program refuses it, for VerA leaves a noise of module ntab_lin out of its device, and the whole would come out too low: va_noise.assets/ntab_lin.va:12:34: warning[VA0911]: the device has no noise
+refused	noise/noise_table_log_clamp.sp	this program refuses it, for VerA leaves a noise of module ntab_log out of its device, and the whole would come out too low: va_noise.assets/ntab_log.va:12:34: warning[VA0911]: the device has no noise
+refused	noise/noise_table_log_interior.sp	this program refuses it, for VerA leaves a noise of module ntab_log out of its device, and the whole would come out too low: va_noise.assets/ntab_log.va:12:34: warning[VA0911]: the device has no noise
+pass	noise/noise_va_coeff.sp	
+pass	noise/noise_va_correlated.sp	
+pass	noise/noise_va_ground.sp	
+pass	noise/noise_va_vbranch.sp	
 pass	noise/rc_1e-06.sp	
 pass	noise/rc_1e-09.sp	
 other	noise/single_frequency.sp	no plot 'Integrated Noise'; ngspice 47 answers this deck as we do
@@ -765,7 +765,7 @@ pass	pz/two_equal_uncoupled.sp
 pass	pz/unbuffered_ladder.sp	
 pass	pz/unstable_negative_conductance.sp	
 pass	pz/widely_separated_modes.sp	
-refused	qpss/idt_lowpass_two_tone.sp	'.hdl' is no card this reader knows
+refused	qpss/idt_lowpass_two_tone.sp	'.qpss' is no card this reader knows
 refused	qpss/linear_two_tone_1_1.sp	'.qpss' is no card this reader knows
 refused	qpss/linear_two_tone_2_2.sp	'.qpss' is no card this reader knows
 refused	qpss/linear_two_tone_3_2.sp	'.qpss' is no card this reader knows

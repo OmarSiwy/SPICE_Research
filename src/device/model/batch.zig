@@ -64,7 +64,8 @@ const ValuePlane = circuit.ValuePlane;
 
 /// Points of a solved circuit, as a result holds them: each point `stride`
 /// values, the circuit's unknowns in their order from the `first` on.
-pub const Points = struct { data: []const f64, stride: usize, first: usize = 0 };
+/// `timed`: the first value of each is its time.
+pub const Points = struct { data: []const f64, stride: usize, first: usize = 0, timed: bool = false };
 
 /// A batch of a production model in a builder: the handle instances are added through.
 pub const ProductionCard = struct {
@@ -282,7 +283,7 @@ pub fn productionCardAmong(builder: *Builder, kind: Kind, model_card: []const f6
         .terminal_count = record.terminal_count,
         .internal_count = record.unknown_count - record.terminal_count,
         .field_count = record.field_count,
-        .plane = if (record.constant) .step_size else .iteration,
+        .plane = if (record.constant and models.timeField(evaluated) == null) .step_size else .iteration,
         .card = model_card[0..library.keptWords(model, model_card)],
         .merges = merges.roots,
         .grounded = merges.grounded,
@@ -307,7 +308,7 @@ pub fn joins(kind: Kind, model_card: []const f64) ?Kind {
 /// The model of `batch`.
 /// Asserts that the batch's tag is a tag of `Kind`.
 pub fn kindOf(batch: Batch) Kind {
-    assert(batch.kind < std.enums.values(Kind).len);
+    assert(batch.kind < models.kinds_max);
     return @fromBackingInt(batch.kind);
 }
 
@@ -458,6 +459,9 @@ pub fn inside(gpa: Allocator, batch: Batch, instance: u32, points: Points, out: 
         for (column, 0..) |*value, point| value.* = if (at == .none) 0 else points.data[point * points.stride + points.first + at.index()];
     }
     for (0..record.field_count) |field| @memset(columns[(unknowns + field) * count ..][0..count], batch.field(@intCast(field))[instance]);
+    if (points.timed) if (models.timeField(kindOf(batch))) |field| for (columns[(unknowns + field) * count ..][0..count], 0..) |*value, point| {
+        value.* = points.data[point * points.stride];
+    };
     for (record.state_defaults[0..record.state_count], unknowns + record.field_count..) |value, at| @memset(columns[at * count ..][0..count], value);
     library.inside(model, card_of, inputs, outputs, count);
 }

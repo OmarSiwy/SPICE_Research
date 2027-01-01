@@ -18,7 +18,7 @@
 //!     - `pub fn find(cards: *Cards, evaluator: *Evaluator, name: Key, place: Place, size: ?[2]f64) Error!Found`
 //!     - `pub fn choose(cards: *Cards, evaluator: *Evaluator, name: Key, size: ?[2]f64) Error!?Found`
 //!     - `pub fn evaluate(cards: *Cards, evaluator: *Evaluator, found: Found) Error!*const Model`
-//!     - `pub fn own(cards: *Cards, kind: device.Kind, letter: u8, parameters: []device.Parameter, place: Place) Allocator.Error!*const Model`
+//!     - `pub fn own(cards: *Cards, kind: device.Kind, letter: u8, parameters: []device.Parameter, place: Place) Allocator.Error!*Model`
 //!     - `pub fn add(cards: *Cards, model: *const Model, geometry: []const device.Parameter, place: Place) Allocator.Error!u32`
 //!     - `pub fn prepare(cards: *Cards, gpa: Allocator, pool: *exec.Pool, evaluator: *const Evaluator) Error!void`
 //!     - `pub fn countsItself(cards: *Cards, gpa: Allocator, model: *const Model) Allocator.Error!bool`
@@ -207,6 +207,7 @@ pub const Cards = struct {
     /// The card of `found` read in its frame, once.
     pub fn evaluate(cards: *Cards, evaluator: *Evaluator, found: Found) Error!*const Model {
         if (cards.evaluated.get(found)) |known| return known;
+        if (try @import("modules.zig").modelOf(cards, evaluator, found)) |made| return made;
         const outline = evaluator.outline;
         const caller = evaluator.enter(found.frame);
         defer evaluator.leave(caller);
@@ -328,7 +329,7 @@ pub const Cards = struct {
     }
 
     /// A model no `.model` of the deck gives, for the element at `place`. `parameters` must outlive the cards.
-    pub fn own(cards: *Cards, kind: device.Kind, letter: u8, parameters: []device.Parameter, place: Place) Allocator.Error!*const Model {
+    pub fn own(cards: *Cards, kind: device.Kind, letter: u8, parameters: []device.Parameter, place: Place) Allocator.Error!*Model {
         const made = try cards.arena.create(Model);
         made.* = .{ .letter = letter, .kind = kind, .parameters = parameters, .place = place, .hash = hashOf(@backingInt(kind), parameters) };
         return made;
@@ -383,11 +384,11 @@ pub const Cards = struct {
                 if (failure == error.UnknownParameter and attempt == 0) {
                     const kind = card.model.kind.?;
                     for (card.geometry) |given| {
-                        if (!try cards.has(gpa, kind, given.name)) try evaluator.notes.fault(files, .value, card.place, "'{s}' is no parameter of {t}", .{ given.name, kind });
+                        if (!try cards.has(gpa, kind, given.name)) try evaluator.notes.fault(files, .value, card.place, "'{s}' is no parameter of {s}", .{ given.name, device.nameOf(kind) });
                     }
                     card.model = try cards.trim(gpa, card.model, evaluator);
                     again = true;
-                } else try evaluator.notes.fault(files, .card, card.place, "{t} refuses this element's card: {t}, {s}", .{ card.model.kind.?, failure, try models.culprit(cards.arena, gpa, card.model.kind.?, try std.mem.concat(cards.arena, device.Parameter, &.{ card.geometry, card.model.parameters }), failure) });
+                } else try evaluator.notes.fault(files, .card, card.place, "{s} refuses this element's card: {t}, {s}", .{ device.nameOf(card.model.kind.?), failure, try models.culprit(cards.arena, gpa, card.model.kind.?, try std.mem.concat(cards.arena, device.Parameter, &.{ card.geometry, card.model.parameters }), failure) });
             }
             try evaluator.notes.settled();
             if (!again) return;
@@ -406,6 +407,21 @@ pub const Cards = struct {
         // On a power MOS card `m` is its diode's grading (`mj` here); the model's own `m` still counts.
         const name = @tagName(model.kind.?);
         return (std.mem.eql(u8, name, "vdmos") or !models.isShaped(name)) and try cards.has(gpa, model.kind.?, "m");
+    }
+
+    /// Whether the model `kind` has a parameter `name`.
+    pub fn has(cards: *Cards, gpa: Allocator, kind: device.Kind, name: []const u8) Allocator.Error!bool {
+        const entry = try cards.known.getOrPut(cards.arena, .{ kind, names.of(name) });
+        if (!entry.found_existing) {
+            const words = device.prepare(gpa, kind, &.{.{ .name = name, .value = 1 }}, &.{}) catch |err| {
+                if (err == error.OutOfMemory) return error.OutOfMemory;
+                entry.value_ptr.* = err != error.UnknownParameter;
+                return entry.value_ptr.*;
+            };
+            gpa.free(words);
+            entry.value_ptr.* = true;
+        }
+        return entry.value_ptr.*;
     }
 
     // ---- private ----
@@ -461,21 +477,6 @@ pub const Cards = struct {
         }
     }
 
-    /// Whether the model `kind` has a parameter `name`.
-    pub fn has(cards: *Cards, gpa: Allocator, kind: device.Kind, name: []const u8) Allocator.Error!bool {
-        const entry = try cards.known.getOrPut(cards.arena, .{ kind, names.of(name) });
-        if (!entry.found_existing) {
-            const words = device.prepare(gpa, kind, &.{.{ .name = name, .value = 1 }}, &.{}) catch |err| {
-                if (err == error.OutOfMemory) return error.OutOfMemory;
-                entry.value_ptr.* = err != error.UnknownParameter;
-                return entry.value_ptr.*;
-            };
-            gpa.free(words);
-            entry.value_ptr.* = true;
-        }
-        return entry.value_ptr.*;
-    }
-
     /// `model` without the parameters its engine model does not have, which are named in one sentence, said once of all models with
     /// the same: nMOS and pMOS of a kit have their limits of safe operation in common.
     fn trim(cards: *Cards, gpa: Allocator, model: *const Model, evaluator: *const Evaluator) Error!*const Model {
@@ -491,17 +492,17 @@ pub const Cards = struct {
         for (model.parameters) |parameter| {
             if (try cards.has(gpa, model.kind.?, parameter.name)) {
                 try kept.append(cards.arena, parameter);
-            } else if (parameter.value != 0 and (models.isMissing(@tagName(model.kind.?), parameter.name) or try cards.isBinning(gpa, model.kind.?, parameter.name))) {
-                return evaluator.refuse(.unsupported, model.place, "{t} has no '{s}' here, which ngspice's model has: its answer would be another's", .{ model.kind.?, parameter.name });
+            } else if (parameter.value != 0 and !device.isBrought(model.kind.?) and (models.isMissing(device.nameOf(model.kind.?), parameter.name) or try cards.isBinning(gpa, model.kind.?, parameter.name))) {
+                return evaluator.refuse(.unsupported, model.place, "{s} has no '{s}' here, which ngspice's model has: its answer would be another's", .{ device.nameOf(model.kind.?), parameter.name });
             } else if (passive.isIn(&models.carriers, parameter.name)) {
-                return evaluator.refuse(.unsupported, model.place, "'{s}' says which carriers {t} has, and left out it would be the other transistor: say it by the type, nmos or pmos, npn or pnp", .{ parameter.name, model.kind.? });
+                return evaluator.refuse(.unsupported, model.place, "'{s}' says which carriers {s} has, and left out it would be the other transistor: say it by the type, nmos or pmos, npn or pnp", .{ parameter.name, device.nameOf(model.kind.?) });
             } else if (!passive.isIn(&.{ "lmin", "lmax", "wmin", "wmax" }, parameter.name)) {
                 count += 1;
                 if (count <= named_max) try unknown.print(cards.arena, "{s}'{s}'", .{ if (count == 1) "" else ", ", parameter.name });
             }
         }
         if (count > named_max) try unknown.print(cards.arena, " and {d} more", .{count - named_max});
-        if (count > 0) try evaluator.notes.once(&evaluator.outline.files, .ignored, model.place, try cards.arena.print("{t} has no parameter{s} {s}: left out", .{ model.kind.?, if (count == 1) "" else "s", unknown.items }));
+        if (count > 0) try evaluator.notes.once(&evaluator.outline.files, .ignored, model.place, try cards.arena.print("{s} has no parameter{s} {s}: left out", .{ device.nameOf(model.kind.?), if (count == 1) "" else "s", unknown.items }));
         made.parameters = kept.items;
         return made;
     }

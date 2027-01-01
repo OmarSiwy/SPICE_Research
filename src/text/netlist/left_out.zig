@@ -35,12 +35,12 @@ pub inline fn wordAt(evaluator: *const Evaluator, from: Cursor) ?Place {
 pub fn tell(cards: *Cards, evaluator: *Evaluator, model: *const Model, words: []const Worded) Error!void {
     var named: std.ArrayList(u8) = .empty;
     for (words) |word| {
-        const is_number = if (model.kind) |kind| try cards.has(cards.arena, kind, models.synonymOf(@tagName(kind), word.name) orelse word.name) else true;
+        const is_number = if (model.kind) |kind| try cards.has(cards.arena, kind, models.synonymOf(device.nameOf(kind), word.name) orelse word.name) else true;
         // It says that there is no parameter of this name.
         if (is_number) _ = try evaluator.parameter(names.of(evaluator.outline.files.wordAt(word.at)), word.at);
         try named.print(cards.arena, "{s}'{s}'", .{ if (named.items.len == 0) "" else ", ", word.name });
     }
-    try evaluator.notes.once(&evaluator.outline.files, .ignored, model.place, try cards.arena.print("{s} of this .model: a word and no number, and nothing that {t} has: left out", .{ named.items, model.kind.? }));
+    try evaluator.notes.once(&evaluator.outline.files, .ignored, model.place, try cards.arena.print("{s} of this .model: a word and no number, and nothing that {s} has: left out", .{ named.items, device.nameOf(model.kind.?) }));
 }
 
 /// `parameters`, in place, without those called `name`.
