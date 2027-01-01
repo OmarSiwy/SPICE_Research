@@ -1093,9 +1093,9 @@
    "expected": "by the cleanup's first merge (c8a36f95); a stretch of frequencies asks for no memory of its own (SS16), the same answers, by batch-117; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149; whole models by four elements of a card, and kernels of VerA dd5cf04f (ML21): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-152"
   },
   "mcnc_rca.tran": {
-   "instructions": 15895773,
-   "memory": 17.6484375,
-   "faults": 1931,
+   "instructions": 15975302,
+   "memory": 17.13671875,
+   "faults": 1905,
    "counts": {
     "unknowns": "32,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1106,7 +1106,7 @@
     "exit": 0
    },
    "answers": "20076f77448a",
-   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the closing over inner nodes is cut over all batches together, no search a batch (UC1's rule): 1% on bipolars in one batch, a quarter to a fifth of SkyWater's unlike transistors; the same answers, by batch-120; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse; what admit, a vector of four that is not full, and level 2 cost more is told there, by batch-149; whole models by four elements of a card, and kernels of VerA dd5cf04f (ML21): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-152; a transient begins a trace of 1e-13 beside its start (T19): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, by batch-153"
+   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the closing over inner nodes is cut over all batches together, no search a batch (UC1's rule): 1% on bipolars in one batch, a quarter to a fifth of SkyWater's unlike transistors; the same answers, by batch-120; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse; what admit, a vector of four that is not full, and level 2 cost more is told there, by batch-149; whole models by four elements of a card, and kernels of VerA dd5cf04f (ML21): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-152; a transient begins a trace of 1e-13 beside its start (T19): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, by batch-153; 0.49% of it in merges before this one, the clock's tests a step (T20, T22, T26); 0.01% here, by batch-160"
   },
   "gm17.tran": {
    "instructions": 31021361,

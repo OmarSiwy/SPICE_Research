@@ -29,6 +29,8 @@ A node that only capacitors and gates touch has no level of its own at rest. It 
 
 Beside a gate of level 1, 2, 3, 6 or 9 with an oxide (`tox`) the level can also depend on which source comes on first, in ngspice as here. You are told the one where all sources rise together, and the warning says so. If you need another order, take a `.tran` with `uic` and let the sources rise in it.
 
+A loop of coils and voltage sources alone has no current of its own at rest, for a coil is a wire there: a transformer straight on its source, two coils side by side. You are told the one that leaves the loop without a flux, as when every source rises from zero. A transformer on a source that starts at 0 V carries nothing, two coils side by side share the current by their inductances, the smaller one taking more, and a winding on its source carries the turns of whatever another one takes at rest. Where that is more than nothing a warning names the coil; if you know the resistances, write them, and they decide. ngspice's operating point says the same where the 10 us that it lets pass are enough for the rest of the circuit; in the later points of its `.dc` all the current is in one of the coils. Volts that stay across a coil, a source that is not at 0 V, have no operating point: the current would grow for ever, and the warning names the coil and the source. Such a run starts with `uic`, or has the coil's resistance. `.tf` from a source that lies in such a loop, `.hb` and `.pss` have no answer there.
+
 A direct current into such a node, or two that do not cancel, leaves it no rest, and the operating point fails. Up to `abstol` that counts as none: 1 pA unless you set it, which moves 1 pF by 1 V a second.
 
 Such a node moves nothing else, unless a gate hangs on it: the rest of the circuit stands where it would stand without it. That is so since 26 December 2026. Before, a forgotten wire between two capacitors could choose the state of a latch elsewhere, or have a slow node told where it began and not where it ends.
@@ -42,6 +44,8 @@ If no operating point is found, tell the solver where you expect one:
 A nodeset only starts the search there. It cannot change the answer of a circuit that has one, but it chooses between the two of a latch.
 
 A latch has a third answer, halfway between its states, where any push makes it fall. ngspice gives it without a word; here a warning counts such cells and names a node of one, and a `.nodeset` or `.ic` chooses. A `.nodeset` counts however the point was found (ngspice forgets it once it has to step `gmin`); where the circuit does not keep it a warning names the node. In large FinFET designs it also saves time: where every latch has a node with a `.nodeset` or an `.ic`, the operating point is found stage by stage and not by stepping `gmin`. An `.ic` holds a node until a transient begins. A latch built of ideal sources by formula is not seen.
+
+Two transistors that hold each other on, an SCR made of an npn and a pnp, have two states as well, and here the program chooses: you are told off, which is where a supply that rises leaves them, unless something at rest feeds the gate. ngspice tells on, off or a point between, as its search ends. A `.nodeset` on one of the two bases chooses on, `.nodeset v(g)=0.7`. Seen are bipolars of which each collector is at the other's base, or behind one resistor; not a pair of MOS transistors, and not the loop of a current reference, two mirrors on each other, which is told on.
 
 ## .dc
 
@@ -98,7 +102,7 @@ To start from volts of your own you have three ways:
 .tran 1p 5n
 ```
 
-- **`.ic` and a plain `.tran`.** The nodes you name are held at those volts while everything else settles around them, and are let go when the transient starts. The way to write a memory cell, and to push an oscillator off its balance. A node that a source holds stays the source's: naming it with the same volts does nothing, with others it is refused.
+- **`.ic` and a plain `.tran`.** The nodes you name are held at those volts while everything else settles around them, and are let go when the transient starts. The way to write a memory cell, and to push an oscillator off its balance. Nodes that only capacitors hold stand beside them as in an `.op`, where they divide the volts from no charge. A node that a source holds stays the source's: naming it with the same volts does nothing, with others it is refused.
 - **`.nodeset` and a plain `.tran`.** Only a hint of where to look for the operating point. A latch starts on the side you name, at rest.
 - **`.ic` and `uic`.** No operating point at all: what you do not name starts at 0 V. For a circuit that has none. One that never rests begins so by itself, and is told ([refusals](9-refusals.md)). Here `c1 a b 1n ic=2` starts with the charge of 2 V and `l1 a b 1m ic=1m` with 1 mA in it, and so in a subcircuit or with `ic={v0}`.
 
