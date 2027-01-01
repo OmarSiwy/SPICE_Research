@@ -45,8 +45,6 @@ const lenient = "-Wno-unregistered-systf";
 
 /// Texts that VerA drops, and with them what they say.
 const texts = [_][]const u8{ "$strobe", "$display", "$write", "$monitor", "$debug", "$warning", "$info", "$error" };
-/// The analyses a source may ask for (LRM 4.6.1) but `noise`, which is answered as it should be: of any other the answer is an operating point's.
-const analyses = [_][]const u8{ "static", "dc", "ic", "nodeset", "tran", "ac" };
 
 /// What the record of a source says: the files it was made of, each behind its digest, the library and the module.
 const Record = struct { module: []const u8 = "", library: []const u8 = "", files: []const [2][]const u8 = &.{}, asks_ports: bool = false, noiseless: []const u8 = "", notes: []const []const u8 = &.{} };
@@ -232,15 +230,45 @@ const Task = struct {
     fn look(task: Task, dumped: Done, idle: []const u8, record: *Record) Error!void {
         const form = dumped.output;
         if (!dumped.succeeded) return task.fail("VerA does not say what it calls: {s}", .{std.mem.trim(u8, dumped.errors, " \n")});
-        if (std.mem.find(u8, form, "calln analysis,") != null) for (analyses) |name| {
-            if (std.mem.find(u8, form, try task.arena.print("const \"{s}\"", .{name})) != null) return task.fail("this program refuses it: it asks for analysis(\"{s}\"), and the device that VerA writes is told of an operating point in every analysis", .{name});
-        };
+        var at: usize = 0;
+        // Whether it is a noise it is told as it should be (LRM 4.6.1); of any other analysis the answer is an operating point's.
+        while (std.mem.findPos(u8, form, at, "calln analysis, ")) |call| {
+            at = call + "calln analysis, ".len;
+            for (try task.argumentsOf(form, at)) |asked| if (!std.mem.eql(u8, asked, "const \"noise\"")) return task.fail("this program refuses it: it asks for analysis({s}), and the device that VerA writes is told of an operating point in every analysis", .{std.mem.cutPrefix(u8, asked, "const ") orelse "..."});
+        }
+        // An integral with a reset is its `ic` while that holds (LRM 4.5.4), and so has VerA's interpreter it; its device goes there within seconds (0.30.0).
+        at = 0;
+        while (std.mem.findPos(u8, form, at, "callop idt, ")) |call| {
+            at = call + "callop idt, ".len;
+            if ((try task.argumentsOf(form, at)).len > 2) return task.fail("this program refuses it: it resets an integral, 'idt(x, ic, reset)', and the device that VerA writes does not stand at 'ic' while the reset holds", .{});
+        }
         record.asks_ports = std.mem.find(u8, form, "calln $port_connected,") != null;
         var notes: std.ArrayList([]const u8) = .empty;
         for (texts) |name| if (calls(form, name)) try notes.append(task.arena, try task.arena.print("what '{s}' of module {s} says is not shown", .{ name, record.module }));
         for ([_][]const u8{ "$finish", "$stop" }) |name| if (calls(form, name)) try notes.append(task.arena, try task.arena.print("'{s}' of module {s} ends no run", .{ name, record.module }));
         if (idle.len > 0) try notes.append(task.arena, try task.arena.print("no standard knows a task that module {s} calls, and nothing that would define it is loaded (VPI): the call does nothing. VerA: {s}", .{ record.module, idle }));
         record.notes = notes.items;
+    }
+
+    /// What the arguments of a call are in the intermediate form `form`, whose list begins with the value named at `first`: `%7 = arg %6, 0` is the last
+    /// of one that `%8 = arg %2, %7, 0` opens, and `%2 = const 0.25` what an argument is.
+    fn argumentsOf(task: Task, form: []const u8, first: usize) Allocator.Error![]const []const u8 {
+        var list: std.ArrayList([]const u8) = .empty;
+        var named = wordAt(form, first);
+        while (try task.meaning(form, named)) |cell| {
+            const held = std.mem.cutPrefix(u8, cell, "arg ") orelse break;
+            const value = wordAt(held, 0);
+            try list.append(task.arena, try task.meaning(form, value) orelse value);
+            named = wordAt(held, value.len + ", ".len);
+        }
+        return list.items;
+    }
+
+    /// What `form` says the value `name` is; null for none of its values.
+    fn meaning(task: Task, form: []const u8, name: []const u8) Allocator.Error!?[]const u8 {
+        const opens = try task.arena.print("\n    {s} = ", .{name});
+        const at = (std.mem.find(u8, form, opens) orelse return null) + opens.len;
+        return std.mem.sliceTo(form[at..], '\n');
     }
 
     /// Each file that the rule of make `text` names behind its colon, by its digest and its path.
@@ -351,6 +379,12 @@ fn nameIn(text: []const u8) ?[]const u8 {
     return text[start + before.len .. end];
 }
 
+/// The word of `text` from `at` on, up to a comma or the line's end.
+fn wordAt(text: []const u8, at: usize) []const u8 {
+    const from = @min(at, text.len);
+    return text[from .. std.mem.findAnyPos(u8, text, from, ",\n") orelse text.len];
+}
+
 /// Whether the intermediate form `form` calls the task `name`.
 fn calls(form: []const u8, name: []const u8) bool {
     var from: usize = 0;
@@ -399,6 +433,24 @@ test "a folder or a file that others may write is not the user's own" {
     var root = try Dir.cwd().openDir(testing.io, "/", .{});
     defer root.close(testing.io);
     if (std.os.linux.geteuid() != 0) try testing.expect(!isOwn(root.handle, "", 0o022));
+}
+
+test "the arguments of a call are read from VerA's intermediate form" {
+    // Oracle: `vera --dump=amir` of `idt(V(i), 0.25, V(r) > 0.5)` and `analysis("tran", "ac")`, 0.30.0, and the source, by hand.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var said: []const u8 = "";
+    const task: Task = .{ .arena = arena.allocator(), .io = testing.io, .said = &said };
+    const form = "  b0:\n    %1 = potential i, gnd\n    %2 = const 0.25\n    %6 = itor %5\n    %7 = arg %6, 0\n    %8 = arg %2, %7, 0\n    %9 = arg %1, %8, 0\n" ++
+        "    %10 = callop idt, %9, state0\n    %12 = const \"ac\"\n    %13 = arg %12, 512\n    %14 = const \"tran\"\n    %15 = arg %14, %13, 512\n    %16 = calln analysis, %15\n";
+    for ([_]struct { []const u8, []const []const u8 }{
+        .{ "callop idt, ", &.{ "potential i, gnd", "const 0.25", "itor %5" } },
+        .{ "calln analysis, ", &.{ "const \"tran\"", "const \"ac\"" } },
+    }) |case| {
+        const found = try task.argumentsOf(form, std.mem.find(u8, form, case[0]).? + case[0].len);
+        try testing.expectEqual(case[1].len, found.len);
+        for (case[1], found) |due, one| try testing.expectEqualStrings(due, one);
+    }
 }
 
 test "a task is called by its whole name" {

@@ -263,6 +263,8 @@ test "what a device of a module would leave out or be told wrongly is refused by
         .{ "corner", "", "@(timer(1n)) ; I(p, n) <+ V(p, n);", ".tran 1n 10n", &.{ "this program refuses it", "VerA leaves a part of it out", "VA0910", "`timer`" } },
         .{ "knots", "", "I(p, n) <+ V(p, n) / 1k + noise_table('{1, 1e-18, 1k, 2e-18}, \"t\");", ".noise v(b) v1 dec 1 1 1k", &.{ "this program refuses it", "noise of module knots", "VA0911", "`noise_table`" } },
         .{ "which", "", "I(p, n) <+ V(p, n) * (analysis(\"tran\") ? 1 : 2);", ".op", &.{ "this program refuses it", "analysis(\"tran\")" } },
+        .{ "either", "", "I(p, n) <+ V(p, n) * (analysis(\"noise\", \"ac\") ? 1 : 2);", ".op", &.{ "this program refuses it", "analysis(\"ac\")" } },
+        .{ "resets", "", "V(p, n) <+ idt(1.0, 0.25, V(p) > 2);", ".op", &.{ "this program refuses it", "idt(x, ic, reset)" } },
         .{ "broken", "", "I(p, n) <+ V(p, n) /;", ".op", &.{ "VerA refuses it", "broken.va:6:", "error[" } },
         .{ "clock", "", "V(p, n) <+ sin(6.283185307179586e6 * $abstime);", ".pss 1meg", &.{} },
         .{ "tied", "", "V(p, n) <+ 0;", ".op", &.{ "this program builds none", "module tied joins its nodes 1 and 2 by a wire" } },
@@ -283,6 +285,9 @@ test "what a device of a module would leave out or be told wrongly is refused by
         try testing.expectEqual(.module, std.meta.activeTag(refusal));
     }
     // Without a noise in the deck the same module misses none.
+    const noisy = try bench.module("noisy", "p, n", "", "I(p, n) <+ V(p, n) / 1k; if (analysis(\"noise\")) I(p, n) <+ white_noise(4e-18, \"shot\");");
+    const heard = try asks.answer(arena, try arena.print("bench\n{s}{s}n1 b 0 noisy\n.noise v(b) v1 lin 1 1k 1k 1\n", .{ noisy, rest }));
+    try testing.expectApproxEqRel(2e-9 * 500, try only(heard.results[0], "onoise_n1_shot"), 1e-9);
     const quiet = try asks.answer(arena, try arena.print("bench\n.hdl \"{s}/knots.va\"\n{s}n1 b 0 knots\n.op\n", .{ bench.path, rest }));
     try testing.expectApproxEqRel(0.5, try only(quiet.results[0], "v(b)"), 1e-9);
     try bench.refused(try arena.print("bench\n.hdl \"{s}/nothing.va\"\n.op\n", .{bench.path}), &.{ "VerA refuses it", "nothing.va" });
