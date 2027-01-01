@@ -76,17 +76,15 @@
 
 **2026-12-23: built,** on the published run instead of a recorded one, by TR-BDF2 with a jump of a source landed on; jumps the state sets off are refused. See [r1-A6](05a-small-signal-periodic-envelope.md#r1-a6-noise-at-one-instant-by-an-adjoint-sweep-taken).
 
-### D-P2f Shooting on `tran`'s own adaptive grid: TAKEN (where a period has few edges)
+### D-P2f Shooting on the steps that a transient takes, held: TAKEN
 
-**2026-12-22, campaign, both paths.** On a card: counted: 2.1 to 2.5x fewer steps on an amplifier are as many fewer lanes there, since all steps of a period are solved at once (cA08-ms, 4 to 22 rounds whatever the number of steps); on clocked logic 1.0x.
-
-**2026-12-22, campaign (no worse).** The grid of one ordinary transient period, frozen, every second or third point kept, needs 2.1 to 2.5x fewer steps than even ones on the amplifier, and shooting converges on it in the same 2 periods: the objection (an adaptive grid moves with the start) is gone. On clocked logic, with an edge every 25 ps, frozen and even grids cost the same. The sampling block did not finish in its ten minutes; no oscillator was run. [report](../../../research/campaign/steps/REPORT.md).
-
-- **What it is.** Reuse the transient loop.
-- **Reasoning.** Shooting asks "which start returns to itself after a period". With error-controlled steps the grid changes with the start, so the map jumps and Newton fails. A fixed uniform grid was chosen.
-- **What it assumed.** That the only alternative to a uniform grid is an adaptive one.
-- **What would improve or reopen it.** Take the grid of one ordinary transient period and freeze it. Steps gather at the edges, and the map stays smooth. Test on the ring oscillator case: kill under 2x fewer steps at equal waveform error.
-- **Evidence.** An error-controlled grid makes the period map discontinuous. Best number: no number. [DECISIONS P2](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: `src/analysis/periodic/flow.zig`.
+- **What it is.** One period by the transient's own clock says where the steps end and which are of order one. They are held while Newton looks for the start, coarse ones first, then the card's. The period that is found runs once more on the halves of all steps, and what its end leaves is carried through the found map.
+- **Reasoning.** Steps that change with the start make the period's map jump; held they do not. An edge wants short steps behind it, which equal ones have only everywhere: 1,024 equal steps of a boost were worse than 140 of these. The mismatch of the halves alone is one period's drift; a pump's output remembers a thousand, and its map knows them.
+- **Measured,** 1 January 2027: 157 of 160 searches on ten circuits with edges within 1% of a swing for 71 before, the three others told; of sixteen circuits drawn afterwards FRESH. A period with edges costs 0.05 to 3.3 times what equal steps did, one without keeps its bytes and pays 0.2 to 1% for the question whether its steps serve.
+- **Earlier,** 22 December 2026 (campaign, [report](../../../research/campaign/steps/REPORT.md)): the frozen grid of a transient, every second or third point kept, needs 2.1 to 2.5x fewer steps than even ones on an amplifier and as many on logic with an edge every 25 ps.
+- **Tried and not taken,** 1 January 2027. Equal steps that land on corners: 250 and 500 of them do, and were 15 and 5% off. Cutting equal steps round for round by the transient's test: right, but 6,700 to 12,000 steps for a boost, for the trapezoid's ringing behind an edge reads as an error that only shorter steps take away. The period on equal points alone as the published table: the mean of a square wave over 257 points is up to 0.4% off.
+- **Improve or reopen.** `.pac` and `.pnoise` read the period at 65 to 201 equal points; on the held steps themselves they would lose nothing at an edge. A flyback that rings a hundred turns takes 3,000 steps.
+- **Evidence.** [DECISIONS P36](../../DECISIONS.md); `research/period-steps/`. Code: `src/analysis/periodic/stepped.zig`, `kept.zig`.
 
 ### D-P3s Matrix-free shooting: TAKEN
 

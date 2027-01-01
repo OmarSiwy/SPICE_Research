@@ -152,11 +152,13 @@ const halvings_max = 12;
 const steps_coarse = 64;
 const trtol_chosen = 1;
 
-/// The periods that a circuit runs by itself before its start is looked for, in all: first none; the rounds that are given to each but the last, for a search that
-/// goes astray does so for as many as it gets; and how much longer than `trtol` lets them the steps are on the way.
+/// The periods that a circuit runs by itself before its start is looked for, in all: first none; and how much longer than `trtol` lets them the steps are on the way.
 const behind = [_]u16{ 0, 10, 30 };
-const rounds_first = 8;
 const trtol_way = 8;
+
+/// How often coarse steps are chosen for a start that is looked for, and the rounds on each.
+const grids_coarse = 4;
+const rounds_coarse = 4;
 
 /// How near a period's end comes to its start, in SPICE's tolerances, for the next move to be the last; and how near for none to be left to make: rounding.
 const closing = 10;
@@ -477,21 +479,30 @@ fn onSteps(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
     const tries: usize = if (is_known or context.circuit.isLinear()) 1 else behind.len;
     for (behind[0..tries], 0..) |settle, turn| {
         var length = if (is_known) known[known.len - n - 1] else row.period;
-        outcome.converged[id] = for (if (turn == 0) 0 else behind[turn - 1]..settle) |_| {
-            if (!try stepped.walk(gpa, context, &walker, walked, length, .{ .longest = coarse, .trtol = trtol_way * trtol }, &steps)) break false;
-        } else true;
+        for (if (turn == 0) 0 else behind[turn - 1]..settle) |_| {
+            if (!try stepped.walk(gpa, context, &walker, walked, length, .{ .longest = coarse, .trtol = trtol_way * trtol }, &steps)) break;
+        }
         @memcpy(starts, walked);
-        for (care[@intFromBool(is_known)..], @intFromBool(is_known)..) |own, stage| {
+        // The grids that are left: coarse ones, and the last one the row's own.
+        var left: usize = if (is_known) 1 else 1 + grids_coarse;
+        while (left > 0) {
+            const is_last = left == 1;
             @memcpy(trial, starts);
-            outcome.converged[id] = outcome.converged[id] and try stepped.walk(gpa, context, &walker, trial, length, own, &steps);
-            if (!outcome.converged[id]) break;
-            if (stage == 1) try steps.land(gpa, row.steps);
+            if (!try stepped.walk(gpa, context, &walker, trial, length, care[@intFromBool(is_last)], &steps)) break;
+            if (is_last) try steps.land(gpa, row.steps);
             var flow = try flowOf(T, gpa, context, lanes, table, @intCast(steps.places.items.len - 1), true, steps.grid());
             defer flow.deinit(gpa);
             flow.limit = kept.patience(context.accuracy);
-            try search(T, gpa, context, lanes, table, outcome, &flow, starts, (&length)[0..1], true, if (stage == 0 and turn + 1 < tries) rounds_first else context.accuracy.itl1);
+            // From where the walk began each step, which solved it: a step may have no end from elsewhere.
+            flow.foretells = true;
+            try search(T, gpa, context, lanes, table, outcome, &flow, starts, (&length)[0..1], true, if (is_last) context.accuracy.itl1 else rounds_coarse);
             inline for (.{ "accepted", "iterations", "factors", "restamps" }) |field| @field(totals, field) += @field(outcome.steps[id], field);
-            if (stage == 0 or !outcome.converged[id]) continue;
+            if (!is_last) {
+                // A start that has come far has its edges elsewhere, and wants steps of its own.
+                left = if (outcome.converged[id]) 1 else if (left == 2) 0 else left - 1;
+                continue;
+            }
+            if (!outcome.converged[id]) break;
             outcome.steps[id] = totals;
             points.clearRetainingCapacity();
             if (row.checked and outcome.strayed.len != 0) {
@@ -502,9 +513,9 @@ fn onSteps(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
             return give(T, gpa, context, lanes, table, outcome, &flow, (&length)[0..1]);
         }
     }
+    outcome.converged[id] = is_known;
     outcome.steps[id] = totals;
     if (!is_known) return;
-    outcome.converged[id] = true;
     points.clearRetainingCapacity();
     try points.appendSlice(gpa, known);
     @memcpy(outcome.values[id * n ..][0..n], known[1..][0..n]);
