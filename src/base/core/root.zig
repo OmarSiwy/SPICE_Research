@@ -12,6 +12,7 @@
 //! - options (`accuracy.zig`): `Accuracy`
 //! - classes (`levers.zig`): `LeverClass`
 //! - queries (`queries.zig`): `Query`, `Dependency`
+//! - what the machine has free (`free.zig`): `freeMemory`
 //! - the result boundary (`result.zig`, `measure_card.zig`): `Result`, `Measure`, `MeasureAnalysis`,
 //!   `MeasureClause`, `MeasureFunc`, `MeasureOp`, `MeasureRef`, `MeasureVector`, `measure_unset`, `measure_last`,
 //!   `measure_no_at`
@@ -23,6 +24,7 @@ const levers = @import("levers.zig");
 const queries = @import("queries.zig");
 const result = @import("result.zig");
 const measure_card = @import("measure_card.zig");
+const free = @import("free.zig");
 
 /// The lane family kernel bodies are generic over, and the batched layout rule.
 pub const lanes = @import("lanes.zig");
@@ -55,6 +57,8 @@ pub const LeverClass = levers.LeverClass;
 pub const Query = queries.Query;
 pub const Dependency = queries.Dependency;
 
+pub const freeMemory = free.freeMemory;
+
 pub const Result = result.Result;
 pub const Measure = measure_card.Measure;
 pub const MeasureAnalysis = measure_card.MeasureAnalysis;
@@ -84,4 +88,5 @@ test {
     _ = quotient;
     _ = result;
     _ = measure_card;
+    _ = free;
 }

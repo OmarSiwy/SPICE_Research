@@ -125,7 +125,7 @@ pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes:
     var passing: Crew = .{ .system = system };
     defer passing.deinit();
     const crew = setting.crew orelse &passing;
-    const free = if (freeBytes(setting.io)) |bytes| bytes / 2 else std.math.maxInt(u64);
+    const free = if (core.freeMemory(setting.io)) |bytes| bytes / 2 else std.math.maxInt(u64);
     var context: Side(@TypeOf(setup)) = .{ .setting = within, .setup = setup, .answers = answers, .groups = groups, .slots = slots, .workers = &.{}, .nominals = nominals, .nominal_of = nominal_of };
     var told = setting.seen orelse told: {
         // Of a card's memory only a run says what it takes, so the first goes alone. A caller who does not say what one run is best given may have it run there.
@@ -271,15 +271,6 @@ fn mayTake(job: *const Job) u64 {
     // A run whose steps are no numbers beside its end is refused and takes nothing.
     const wave: u64 = if (written < 1e15) @intFromFloat(written) else 0;
     return 4 * (job.arena.queryCapacity() + job.built.circuit.arena.queryCapacity() + wave);
-}
-
-/// The bytes a program can have before others are pushed out; null where the system does not say.
-fn freeBytes(io: std.Io) ?u64 {
-    var buffer: [4096]u8 = undefined;
-    const text = std.Io.Dir.cwd().readFile(io, "/proc/meminfo", &buffer) catch return null;
-    const at = std.mem.find(u8, text, "MemAvailable:") orelse return null;
-    var words = std.mem.tokenizeScalar(u8, text[at + "MemAvailable:".len ..], ' ');
-    return 1024 * (std.fmt.parseInt(u64, words.next() orelse return null, 10) catch return null);
 }
 
 /// Runs the passes of one step or run. Of a point of a search what the deck measures is kept and nothing else; one that is

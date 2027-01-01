@@ -28,6 +28,7 @@
 //! - `pub const Planned = struct`, `pub const Preview = struct`: a session's queries as a run would plan them.
 //! - `pub const Memory`: the allocator to give runs that follow each other: it keeps its blocks between them.
 //! - `pub const Kept`, `pub const Beside`: what a run leaves for others of the same circuit with other values, and what one takes of it.
+//! - `pub const sizes`: how much a query gives, before it runs (`Rows`, `rowsOf`).
 //! - `pub const Error`: why a run stopped.
 //! - `pub const rows_per_query`: how many rows a ledger holds for each query.
 //! - `pub const writeCurrent`: says which element an unknown that is a current belongs to.
@@ -79,6 +80,7 @@ pub const Refusal = @import("refusal.zig").Refusal;
 pub const Unmet = @import("refusal.zig").Unmet;
 pub const Planned = @import("planning.zig").Planned;
 pub const Preview = @import("planning.zig").Preview;
+pub const sizes = @import("rows.zig");
 
 /// One parameter table per analysis, the field named as the analysis is:
 /// `.{ .op = &points }`; a table not named is empty. A query's `params` is
@@ -692,14 +694,13 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         report.published[query], report.plans[query] = .{ left.published, left.plan };
         report.refusals[query] = schedule.inherited(spine.rows.items(.refusal), row);
         report.waited[query] = if (outcomes[lane] == .cancelled) schedule.inherited(failed, row) else null;
-        const points = left.waveform.points.items;
         // An analysis that publishes its own shape (a sweep's scale, complex
         // values, a table of its own columns) names its columns; the
         // operating point publishes the unknowns. A row that
         // did not run has no points; an operating point's are then NaN.
         report.results[query] = switch (@as(analyses.Tag, @fromBackingInt(session.queries[query].analysis))) {
             inline else => |tag| if (@hasDecl(analyses.Module(tag), "publish"))
-                try analyses.Module(tag).publish(arena, told.circuit, @field(told.parameters, @tagName(tag))[told.queries[query].params], try folding.rowsAsTold(folded, arena, @tagName(tag), @field(told.parameters, @tagName(tag))[told.queries[query].params], points), varnames)
+                try analyses.Module(tag).publish(arena, told.circuit, @field(told.parameters, @tagName(tag))[told.queries[query].params], try folding.rowsAsTold(folded, arena, @tagName(tag), @field(told.parameters, @tagName(tag))[told.queries[query].params], left.waveform.points.items), varnames)
             else
                 null,
         } orelse .{

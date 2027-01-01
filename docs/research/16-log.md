@@ -7,6 +7,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault, mended (memory-bound): `.tran 1n 1` on ten elements took all the memory of the machine, without a word | what surely has no room is refused before it runs, with points, columns, GB and what is free, under the limit of a container too; what may not is a warning; 0.03 s | DECISIONS KM11, `tests/frontend/room.zig` |
 | fault, mended (switch-land): a switch that empties its capacitor within a step let go under its level, silently (T25's "open") | a step sent to a level and past it by over a hundredth of itself goes half of the way and looks anew: 892 of 900 drawn oscillators within 1% for 756, none lost; 0 of 1,097 decks moved, `typed.switches` +0.24% | DECISIONS T26, research/events/landed.py |
 | the same, sent once more to the level where its dense output has it (SC18's second half) | out: 5 of 300 stay wrong for 1, one more is lost | DECISIONS T26 |
 | the same step at the order of the one it replaces | out: without the mend 61 of 300 wrong for 45; with it no better on them, edges 5 times nearer on a chain of 1 fF, one converter of 100 further | DECISIONS T26 |

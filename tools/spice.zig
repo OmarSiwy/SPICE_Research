@@ -228,6 +228,7 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
         elements -= job.built.ports.len + job.built.shunts;
         try writer.print("{s}\n{d} node{s}, {d} element{s}, {d} run{s}\n", .{ deck.title(), nodes, plural(nodes), elements, plural(elements), passes.len, plural(passes.len) });
         if (arguments.checks) return 0;
+        try frontend.checkRoom(&deck, gpa, &readers, notes, &advise.borrowed.machine, passes);
         if (arguments.threads == null) {
             const work = try advise.leastRounds(gpa, arena, job.session) *| elements *| passes.len;
             var transistors: u64 = 0;

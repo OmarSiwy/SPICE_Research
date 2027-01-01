@@ -25,6 +25,7 @@ It goes on after a fault, so one run tells you of all of them. `circuit-spice` t
 | the values of this .step go by what a .step behind it moves | put that `.step` first |
 | diode has no 'jtun' here, which ngspice's model has | the build's model does less than ngspice's, and its answer would be another's; a parameter ngspice does not know either is only named in a warning |
 | what stands from here on this card is not read | more words than the card takes: HSPICE's `sweep`, a time after `.op` |
+| no room: at least 1000 million points of 7 columns | the step of a `.tran` is short beside its length, or a sweep has more points than memory; the message has what is free and what needs less ([saving](8-test-benches.md#saving)) |
 | more nodes than this element has here | a missing model name, or a blank inside an expression without braces |
 
 If the first element is missing, it stood on the first line, which is the title.

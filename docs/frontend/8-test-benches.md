@@ -83,6 +83,8 @@ q                   =   -1.65943e-14 from=  0.00000e+00 to=  1.00000e-09
 
 By default a plot holds every node and every source's current. `.save v(out) i(vsup)` keeps only what you name, and a transient then holds nothing else in memory: of a large circuit every node at every step is gigabytes. `.probe v(b)` beside it keeps `v(b)` too; alone it changes nothing, for then everything is kept. `.print` and `.plot` are read and ignored: every plot goes to the file you name on the command line. Where a `.save` leaves out what such a card names, a warning says so.
 
+**A long run.** Every point is in memory until the answers are written, three times over and some of them five. Before it starts a deck is refused that cannot fit, and warned of where it may not: `no room: at least 1000 million points of 7 columns: 56.0 GB, and 47.3 GB of memory are free ...`. What counts is the fewest points there can be: of a transient its length over the longest step, of a sweep what its card says, times the runs of a `.step` or an `.mc`. What is free is what the machine has, or what is left of the limit of a container. What needs less: a longer step, a shorter run, or a `.save`.
+
 ## Inside a transistor
 
 `@name[value]` is a value the device's model works out for itself. Save it, and it is a column like any other:
