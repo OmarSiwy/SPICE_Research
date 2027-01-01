@@ -239,6 +239,8 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 
 ### r3-C1b Accept the first iterate: DISCARDED
 
+**2027-01-01, the ground is gone for steps of our own, and it is in there.** Those give out the point after the update, and not ngspice's: [sh-once](04a-steps-and-skipping.md#sh-once-a-step-that-ends-after-its-first-iteration-taken). On ngspice's steps this stands.
+
 **2026-12-22, campaign, both paths.** On a card: closed, counted: as RS-Acc0, a step has been solved 6.4 times when it reaches the front of the window, so no first iterate is ever up for acceptance.
 
 - **What it is.** Skip the confirming iterate when the predicted point already passes the test.

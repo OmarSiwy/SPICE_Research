@@ -8,6 +8,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | What | Result | Where |
 |---|---|---|
 | in (sharper-steps): a deck that names no `trtol` gets steps of our own | 30 of 375 circuits over 1% of a swing for 78; large ones 1.065 of the work, typed ones 1.18 | DECISIONS SC28; `research/sharper-steps` |
+| in (sharper-steps): a step that goes on may end after its first iteration | typed circuits 1.05 of the work before both for 1.18, large ones 1.027 for 1.065; `converters/48/buck/mos1` leaves its 1% (0.96 to 1.31, 2.56 before both) | DECISIONS SC30; `tests/transient.zig` |
 | in: a step that Newton solves only where the run would have ended stands, whatever its error, and is told | a ladder of diodes ends at 11 of 12 settings, with `trtol=1` before at none | DECISIONS SC29 |
 | found: ngspice's rule of giving out the point before Newton's last update loses charge at every step | a node between two shut junctions 21% of it in a thousand periods in ngspice 47, 9.5% here before; 1e-8 with the update, which a deck's steps now take | DECISIONS SC28; `tests/frontend/default_steps.zig` |
 | found: why a guess by three points hurts rings | the trapezoid leaves a fast node going to and fro, which a parabola foretells sevenfold: a comparator's period 8% short, 0.5% once such unknowns are taken to go back to where they were | r5t-C5; `tests/frontend/default_steps.zig` |

@@ -2,7 +2,7 @@
 
 What is asked: at SPICE's default tolerances a fifth of the circuits that people type are off by over 1% of a swing, since ngspice's truncation test counts an error six times too small and lets seven times that pass. `trtol=1` mends most of it for 1.16 of the work on typed circuits, 1.37 on converters, 1.11 on bipolars and 1.19 on large ones. Can the same be had for less?
 
-**Answer:** in part, and it is built (DECISIONS SC28, SC29): 1.065 on the large circuits, the error of bipolars at a third of what `trtol=1` leaves, no charge lost, and hardly anything saved on small ones, whose steps are needed.
+**Answer:** in part, and it is built (DECISIONS SC28, SC29, SC30): 1.027 on the large circuits for 1.19, 1.05, 1.30 and 1.03 on typed ones, converters and bipolars for 1.20, 1.40 and 1.12, the error of bipolars at a third of what `trtol=1` leaves, no charge lost. What is saved on small circuits is saved within the step, for their steps are needed.
 
 ## Judges
 
@@ -29,11 +29,16 @@ What is asked: at SPICE's default tolerances a fifth of the circuits that people
 | **The next step by the bound's own powers** (the charge's part of the tolerance grows as the step shrinks, so its bound goes by the cube root and not by the square root) | 0.999 of the work at 1.02 of the error. **Out** |
 | **The floor of a charge at the one ngspice's test had** | the large circuits 1.19 to 1.05, and the small ones keep their gain. What is lost on them is the gain on transistor chains, whose error at these steps is mostly the longest step's: 0.83 left for 0.68. **In** |
 | **A guess through three points** | nothing on small circuits' work, 0.985 on large ones, and the error of bipolars 0.35 to 0.23, for a better guess leaves less of Newton's error. Where a node alternates it foretells sevenfold what it should not: such an unknown is taken to go back to where it was. **In** |
-| **The point after Newton's last update** | bipolars 0.31 to 0.13 at 1.02 to 1.03 of the work. Only where the update is over three tenths of its tolerance: 0.6% less work and bipolars 0.16, but then a floating node goes on losing what is left out, and how much hangs on the guess: a bridge behind the mains 0.15 or 2.3% off for 0.005. Between two shut junctions a node loses 21% of its charge in a thousand periods in ngspice 47, 9.5% in the program before, 1.2% with that threshold, 1e-8 with the update always. **In**, always |
+| **The point after Newton's last update** | bipolars 0.31 to 0.13. Only where the update is over three tenths of its tolerance bipolars keep 0.16, and a floating node goes on losing what is left out, and how much hangs on the guess: a bridge behind the mains 0.15 or 2.3% off for 0.005. Between two shut junctions a node loses 21% of its charge in a thousand periods in ngspice 47, 9.5% in the program before, 1.2% with that threshold, 1e-8 with the update always. Always cost 6 to 17% more than with the threshold as the code stood, and 0 to 2% once the charges are summed behind the update and not before it. **In**, always |
+| **A step that ends after its first iteration,** where its update passes the test of every later one and nothing was begun anew | 0.89, 0.96 and 0.90 of the work, 0.96 on large ones, the error left the same in the median. One circuit within 1% leaves it: `converters/48/buck/mos1`, 0.96 to 1.31% (2.56 before). **In**, the lead having accepted that one |
 
 ## What holds the steps of small circuits
 
 Of `trtol=1`'s 14% more points on typed circuits nearly all are steps that the test holds, and each takes the 2.4 iterations of any other. The engine around the devices is the cost there, not the models: assembling, factoring and solving 5 unknowns, and a pass of twenty over them. So fewer points is the only saving, and where the trapezoid is at its error there are none to save: 32 typed circuits that were wrong take 1.38 times their work, the 96 that were within 0.1% take 1.09.
+
+## Where the rest of the price is
+
+Converters, 1.30: all of it where the switches are transistors, `vdmos` 1.55 and `mos1` 1.54, and nothing with ideal switches (1.00). By kind: flybacks 1.59, doublers 1.43, half bridges 1.34, bucks and buck-boosts 1.15. 46 of 120 take over 1.5 times. What holds their steps is the charge of the transistors and diodes at the edges: with it taken out of the cards of eight of the heaviest, the error test holds 0.2 to 24% of the steps it held on seven, and the eighth, a buck whose coil then has nothing to be cut off into, rings. Of all the steps tried on these eight 15 to 33% are refused and solved again, which is where a next saving would begin.
 
 ## Not known
 

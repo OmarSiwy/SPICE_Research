@@ -5991,7 +5991,32 @@ A tank without loss keeps by Gear's formula 85% of its swing over ten periods, w
 
 **SC29. A step that Newton solves only where the run would have ended stands, whatever its error, and is told.** (1 January 2027, with SC28, which asks the error more often.)
 T22 lets a run that would end go back once to the longest step that Newton left, with more iterations. Where it is solved there the error test still refused it and sent it down the same lengths to the same end: between a junction that snaps and the tighter test there was no step that both could do with. It now stands as one at the shortest length does (SC20), at the step's order 2, and the run says where and how often.
-A ladder of diodes with 13 ns of transit time, lost at `trtol` 1 to 1.5 in the program before as well, runs at all of six settings and is 0.5 to 0.6% from the answer on ngspice's steps. A circuit that Newton never leaves keeps its bytes.
+On our grid alone: a deck that asks for ngspice's steps keeps them, and of 775 two took another way while this held there too (an off-line flyback and one with ideal switches).
+A ladder of diodes with 13 ns of transit time, lost at `trtol` 1 to 1.5 in the program before as well, runs at all of six settings and is 0.5 to 0.6% from the answer on ngspice's steps.
+
+**SC30. A step that goes on from the ones before it may end after its first iteration, where the update passes the test of every later one.** (1 January 2027; the conditions were set before the code.)
+*Why.* ngspice never accepts a first iteration, so every step of a circuit that hardly moves is solved twice, the second time to find that nothing moved. That was right as long as the point before the update was given out: after one iteration it would be the guess. With the point after it (SC28) the first iteration has an evaluation, a solve and an update of its own, and the test on that update is the one that ends any other solve.
+*The rule.* On our grid, where a step's point is the updated one, the first iteration counts (`newton.State.first_may`) unless
+- a limiter moved a device in it, as in any iteration;
+- something was begun anew: the step is not of order 2, or within two steps behind a corner or an event, or as long as one that Newton left, or begun without its guess, or a run's last resort (`clock.goesOn`);
+- a watched node would end across its level (`Watch.turns`);
+- transistors replay their linear models: what they ask is a budget of their own;
+- some node stands over the volts beside which a balance is asked (T23): the balance is read at the iteration's start, which is the guess.
+Else the second iteration comes as ever. The test is `reltol` with `vntol` or `abstol` on every unknown, never another; there is no value of second order, no threshold and no switch. A window of steps and a card keep two: there a step has been iterated several times before it is judged.
+*What it rests on.* Solvers of stiff equations have accepted a corrector's first iteration since the 1980s where its update is within the tolerance: DASSL (L. R. Petzold, SAND82-8637, September 1982; `ddassl.f`, `DDASTP`: with the rate of the steps before, `S*DELNRM .LE. 0.33`) and VODE (P. N. Brown, G. D. Byrne and A. C. Hindmarsh, SIAM Journal on Scientific and Statistical Computing 10, 1989, 1038 to 1051; `vode.f`, `DVNLSD`: `DCON = DEL*MIN(ONE,CRATE)/TQ(4)`, which may end it at `M = 0`), both read at netlib on 1 January 2027. They weigh the update by a rate of convergence; here it is not weighed.
+Our own research had closed it twice (`r3-C1b`, `RS-Acc0`), for a step that publishes its guess and for ngspice's points as the oracle; neither holds now.
+| | SC28 alone | With it |
+|---|---|---|
+| work of today's: typed circuits, converters, bipolars | 1.18, 1.36, 1.15 | 1.05, 1.30, 1.03 |
+| the 103 large ones: work, the most | 1.065, 1.68 | 1.027, 1.68 |
+| error left of SC28's in the median of each group; the mean | 1, 1, 1 | 1.000, 1.000, 1.000; 1.008, 0.989, 1.000 |
+| of 375 circuits over 1, 2, 5% | 30, 19, 13 | 31, 19, 13 |
+| charge of a node between two shut junctions after a thousand periods | 9e-9% | 9e-9% |
+| 40 drawn comparators by formula: the worst period | 0.20% | 0.20% |
+*Its conditions.* The error left at most 1.02 of SC28's in the median of each group: met. None lost: met. By itself, on ngspice's steps with the updated point, no answer worse: met (0.92, 0.97 and 0.93 of the work; none leaves its 1%, none goes farther by half; of those over 0.3% three end farther by a twentieth and three nearer).
+No circuit within 1% with SC28 alone leaves it: **missed, by one of 375.** `converters/48/buck/mos1` goes from 0.96 to 1.31%; over 19 settings a hair apart 13 are over 1% with SC28 alone and 18 with this, medians 1.10 and 1.19%. Beside it, over 1% either way, `schmitt-tanh-no-capacitance` goes from 3.01 to 5.14%.
+The lead took it all the same: against the program before both, nothing leaves its 1%, nothing is lost and nothing goes farther (the first comes from 2.56%, the second from 5.14%), the medians are the same, and it takes most of SC28's price away. The rule was not changed for either.
+*The forecast:* a transient's least is one iteration a step for two and its middle 2.3 for 2.5: 97 open circuits of the coverage take 1.01 to 5.26, 2.25 in the median.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 

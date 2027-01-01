@@ -627,6 +627,17 @@ that of a folded netlist: `sram_10k` 39.3 times, for its 10,221 elements are rea
 - **Independent in it.** Every transistor: lanes, cores.
 - **Evidence.** measured. [README](../../../research/tran/README.md), [lines](../../../research/tran/KILL.md), `logs/wake-*`.
 
+### sh-once A step that ends after its first iteration: TAKEN
+
+- **What it is.** The update of the first Newton iteration is held against the test of every later one, and ends the step where it passes. Only where the step goes on from the ones before it: of order 2, not behind a corner, an event or a step that Newton left, no device moved by a limiter, no watched node across its level, no replay.
+- **Reasoning.** ngspice's second iteration is there to find that nothing moved. It had to be, while the point given out was the one before the update: after one iteration that is the guess. Since [sh-own](#sh-own-steps-of-our-own-for-a-deck-that-names-no-trtol-taken) it is the one after it, and the guess lies on a parabola. Both grounds on which [r3-C1b](03-operating-point-and-newton.md#r3-c1b-accept-the-first-iterate-discarded) and [RS-Acc0](12f-time-loop-and-skipping-decisions.md#rs-acc0-accept-at-the-first-iteration-discarded) had been closed are gone.
+- **Number.** 0.89, 0.96 and 0.90 of the work on typed circuits, converters and bipolars, 0.96 on 103 large ones. The error left is the same in the median of each group; one circuit of 375 leaves its 1%, `converters/48/buck/mos1`, 0.96 to 1.31%.
+- **On a card.** Nothing: in a window a step has been iterated several times before it is judged.
+- **Lesson.** An idea closed for two reasons is open again when both are gone. *Do:* when a rule changes, look up what was closed by the old one.
+- **Independent in it.** Every unknown's test: lanes.
+- **Improve or reopen.** Beside replay, if the test of a kept model can answer for the step.
+- **Evidence.** measured in core. [sharper-steps](../../../research/sharper-steps/README.md).
+
 ### sh-own Steps of our own for a deck that names no trtol: TAKEN
 
 - **What it is.** ngspice's rules with the error held six times tighter and its floor raised as much, a first iterate through three points, and the point after Newton's last update. What a deck gets that does not name `trtol`.
