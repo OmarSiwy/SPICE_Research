@@ -188,9 +188,10 @@ const Task = struct {
     /// locks for ever (Zig 0.17.1).
     fn libraryOf(task: Task, program: []const u8, processor: []const u8, own: []const u8, sources: [2][]const u8, into: []const u8) Error!void {
         var variables: std.process.Environ.Map = .init(task.arena);
-        var at: usize = 0;
-        while (std.c.environ[at]) |entry| : (at += 1) {
-            const name, const value = std.mem.cutScalar(u8, std.mem.span(entry), '=') orelse continue;
+        // From here and not by the C library's `environ`: a name more that the loader looks up at every start, and `dlerror` one more, are 1% of a small deck.
+        var entries = std.mem.splitScalar(u8, try task.read("/proc/self/environ"), 0);
+        while (entries.next()) |entry| {
+            const name, const value = std.mem.cutScalar(u8, entry, '=') orelse continue;
             try variables.put(name, value);
         }
         try variables.put("ZIG_LOCAL_CACHE_DIR", own);
@@ -205,7 +206,7 @@ const Task = struct {
         defer lock.unlock(task.io);
         for (opened[0..opened_count]) |one| if (std.mem.eql(u8, one.library, record.library)) return one.kind;
         // By the folder that was looked at, whatever its path leads to by now.
-        var library = std.DynLib.open(try task.arena.print("/proc/self/fd/{d}/{s}", .{ cache.handle, record.library })) catch return task.fail("the library '{s}' does not open: {s}", .{ record.library, std.mem.span(std.c.dlerror() orelse "") });
+        var library = std.DynLib.open(try task.arena.print("/proc/self/fd/{d}/{s}", .{ cache.handle, record.library })) catch return task.fail("the library '{s}' does not open: remove it, and see whether its folder lies where nothing may be run (noexec)", .{record.library});
         // As long as the library, which is as long as the process.
         const kept = std.heap.c_allocator;
         var model: device.Brought = .{ .name = try std.fmt.allocPrintSentinel(kept, device.Brought.mark ++ "{s}", .{record.module}, 0), .evaluations = undefined, .cards = undefined, .inside = undefined };

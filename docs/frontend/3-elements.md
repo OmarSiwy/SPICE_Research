@@ -332,4 +332,8 @@ m1 d g s b nch w=1u l=0.1u [m=2] [nf=1] [ad= as= pd= ps= nrd= nrs= sa= sb= sd=]
 
 Sizes are in metres. Any other key is handed to the model as it is, and one it does not have is refused. `m=2` is two devices side by side.
 
+## N, a module of your own
+
+`n1 a b c name [parameter=value ...]` is also an element of a module of Verilog-A that the deck brings with `.hdl` ([your own Verilog-A](5-models.md#your-own-verilog-a)): as many nodes as the module has ports, in their order, and those at the end may be left out. `name` is the module's, or that of a `.model` of it.
+
 Next: [sources](4-sources.md).
