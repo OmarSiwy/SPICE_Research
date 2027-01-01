@@ -1827,6 +1827,7 @@ In a loose lane a linear element counts by the volts across it, where that is le
 | 6. one rule on every path | `tests/balance.zig` and `tests/card_window.zig`: the loop, windows, lanes, 1 and 4 workers, a card, each seen red without its part | met |
 | 7. 1,097 decks | 0 worse, 0 moved | met |
 
+*On 475 circuits as a user types them* (1,136 runs, the set of the first search): 19 runs of 9 circuits that stopped end now, none that ended stops; 107 more moved, op-amps of +-15 V among them, whose inner gain stands at thousands of volts, and of 18 whose period a careful run gives 10 are nearer and 8 farther, by 0.6% at the most.
 *What it costs beside such volts:* 3 to 4% where nothing was wrong (the switching circuits of `research/events` at 50 and 200 V), 3.4% on the converters together, and the iterations that were missing where something was: a boost at 50 and 200 V takes 1.2 and 1.5 times, and its output is 5 and 40 times nearer.
 *Known and open.* The gate knows one slope, kT/q. A diode with a smaller emission coefficient comes back by less and is let pass at lower volts: with `n=0.1`, as ideal diodes are written, the ring behind 5 uH goes to -95 V for -18 beside 3.3 V, complete (ngspice -16; with `n=0.03` -105). The gate would have to be 26 mV times the smallest `n` of the circuit's cards, and bytes under 26 V would move.
 
