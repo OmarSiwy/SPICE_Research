@@ -570,10 +570,10 @@ fn Batch(comptime T: type) type {
                 const converged = probe.begin(site.io, site.ledger);
                 const iterating: u64 = std.mem.countScalar(nonlinear.newton.Verdict, self.state.verdicts, .active);
                 assembly.limitedLanes(context.circuit, context.layout, &self.stage, self.state.limited);
-                if (iteration + 2 >= context.accuracy.itl4 and iteration + 1 < std.mem.max(u16, self.state.limits)) try self.stage.foretold.keep(self.arena.allocator(), &self.stage, self.x);
-                // The last iteration allowed, or any that is so late: a lane whose devices stand where they were foretold and that is left with rounding alone stands where it was
+                if (iteration + 2 == context.accuracy.itl4) try self.stage.foretold.keep(self.arena.allocator(), &self.stage, self.x);
+                // The last iteration allowed: a lane whose devices stand where they were foretold and that is left with rounding alone stands where it was
                 // linearised. Not by the rounding alone, which beside a micro-ohm hides all the current of a circuit whose Newton swings by kilovolts.
-                if (iteration + 1 >= context.accuracy.itl4) for (self.state.verdicts, self.state.limited, 0..) |*verdict, limited, lane| {
+                if (iteration + 1 == context.accuracy.itl4) for (self.state.verdicts, self.state.limited, 0..) |*verdict, limited, lane| {
                     if (verdict.* != .active or limited or !self.stage.foretold.holds(context.circuit, context.layout, &self.stage, self.x, context.system.voltage, context.accuracy, lane) or !T.isRounding(context.system, &self.planes, self.stage.padded(), unknowns, step, context.accuracy.vntol, lane, self.interpolated[0..context.system.unknown_count])) continue;
                     verdict.* = .converged;
                     self.state.iterations[lane] += 1;
