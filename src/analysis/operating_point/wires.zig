@@ -97,7 +97,12 @@ pub fn solve(comptime T: type, gpa: Allocator, context: anytype, batch: anytype,
         } else assembly.seedJunctions(context.circuit, layout, &alone.stage, alone.x, context.pool);
         while (alone.state.running()) try alone.iterate(gpa, other);
         try late.climb(T, gpa, other, &alone);
-        if (alone.state.verdicts[0] != .converged) return;
+        if (alone.state.verdicts[0] != .converged) {
+            // The point it has stays, and its user is told of a node whose level rounding may have made.
+            const record = &batch.ladder.records[lane];
+            if (stood and !record.summed) record.stray = record.stray orelse wires.list[0].row;
+            return;
+        }
         // Where nothing has moved its links are those it was found with.
         const stays = found and for (x[0..n], alone.x[0..n], system.voltage) |old, new, is_voltage| {
             if (is_voltage and !newton.rowWithin(core.lanes.Lanes(f64, 1), old, new, context.accuracy.vntol, context.accuracy.reltol)) break false;
