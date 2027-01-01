@@ -34,8 +34,10 @@
 //! and docs/DECISIONS.md T2 and T4 (the transient's companion and planes).
 //!
 //! Contents:
+//! - `pub const Grid = struct`: where the points of a period stand.
+//!     - `pub fn isEven(grid: Grid) bool`, `pub fn shareOf(grid: Grid, at: usize) f64`
 //! - `pub fn Flow(comptime T: type) type`: one lane batch's flow on technique `T`.
-//!     - `pub fn init(gpa: Allocator, context: anytype, lane_count: u32, steps: u32, mapped: bool) Allocator.Error!Self`
+//!     - `pub fn init(gpa: Allocator, context: anytype, lane_count: u32, steps: u32, mapped: bool, grid: Grid) Allocator.Error!Self`
 //!     - `pub fn deinit(flow: *Self, gpa: Allocator) void`
 //!     - `pub fn hold(flow: *Self, lane: usize, source: u32, volts: f64) void`
 //!     - `pub fn period(flow: *Self, gpa: Allocator, context: anytype, starts: []const f64, periods: []const f64) Allocator.Error!void`
@@ -71,6 +73,28 @@ const gamma: f64 = 2.0 - std.math.sqrt2;
 /// history. With it Gear-2 over `(0, gamma h, h)` is the trapezoid's own
 /// formula, `q'_1 = w (q_1 - q_g) - share w (q_g - q_0)`.
 const opening_share: f64 = (1 - gamma) / 2;
+
+/// Where the points of a period stand: nowhere named for equal steps of order two, else a place for each, as a share of the period, 0 first and 1 last,
+/// and whether the step to it is of order one.
+pub const Grid = struct {
+    places: []const f64 = &.{},
+    opening: []const bool = &.{},
+
+    /// Whether all steps are equal.
+    pub fn isEven(grid: Grid) bool {
+        return grid.places.len == 0;
+    }
+
+    /// The step to point `at`, as a share of the period. Asserts steps that are not equal.
+    pub fn shareOf(grid: Grid, at: usize) f64 {
+        return grid.places[at] - grid.places[at - 1];
+    }
+
+    /// Whether the solve `at` is backward Euler's: never one of the first step's two (`Flow`).
+    fn opens(grid: Grid, at: usize) bool {
+        return at > 1 and !grid.isEven() and grid.opening[at];
+    }
+};
 
 /// One lane batch's shooting flow on technique `T`. `context` names the
 /// circuit, its layout, the technique's system, the linear solver's
@@ -116,6 +140,8 @@ pub fn Flow(comptime T: type) type {
         /// Whether a step's Newton begins at the point its run foretells (`ahead.zig`), where its first iteration may be the last, and not
         /// at the last point. For a flow of one lane, to be set before a period.
         foretells: bool = false,
+        /// Where the points stand, and which steps are of order one.
+        grid: Grid,
         /// Whether some device sums a charge along the run (`device.chargeOfPath`): each point is committed as a transient's, for its next step to go on from.
         walks: bool,
         /// The Newton iterations a step may take from the last point: `itl4`, or, to be set before a period, as many as an operating point,
@@ -126,7 +152,7 @@ pub fn Flow(comptime T: type) type {
 
         /// What `carry` reads of the last period.
         const Map = struct {
-            /// Whether the matrix hangs on the step's weight alone: two for the period, else one a solve.
+            /// Whether the matrix hangs on the step's weight alone and the steps are equal: two for the period, else one a solve.
             linear: bool,
             memory: []f64,
             /// Each matrix the period was solved with, `[slot * lanes + placeOf(at) * lane_count + lane]`, and their factors.
@@ -151,15 +177,17 @@ pub fn Flow(comptime T: type) type {
         /// Allocates a flow of `steps` steps a period over `lane_count`
         /// lanes, `mapped` where `carry` will be asked for, and stamps the
         /// step-size planes once. Caller owns it and must `deinit` it.
-        /// Errors: `OutOfMemory`, with nothing left allocated.
-        /// Asserts at least one step and lane.
-        pub fn init(gpa: Allocator, context: anytype, lane_count: u32, steps: u32, mapped: bool) Allocator.Error!Self {
+        /// The caller keeps what `grid` names. Errors: `OutOfMemory`, with nothing left allocated.
+        /// Asserts at least one step and lane, and a grid of equal steps or of `steps`.
+        pub fn init(gpa: Allocator, context: anytype, lane_count: u32, steps: u32, mapped: bool, grid: Grid) Allocator.Error!Self {
             const system = context.system;
             const n: usize = system.unknown_count;
             const plane = n * lane_count;
             assert(steps >= 1);
             assert(lane_count >= 1);
+            assert(grid.isEven() or grid.places.len == @as(usize, steps) + 1);
             var flow: Self = undefined;
+            flow.grid = grid;
             flow.lane_count = lane_count;
             flow.steps = steps;
             flow.foretells = false;
@@ -199,7 +227,7 @@ pub fn Flow(comptime T: type) type {
             errdefer flow.planes.deinit(gpa);
             flow.numeric = try .init(gpa, context.linear, lane_count);
             errdefer flow.numeric.deinit(gpa);
-            flow.map = if (mapped) try mapOf(gpa, context, lane_count, steps) else null;
+            flow.map = if (mapped) try mapOf(gpa, context, lane_count, steps, grid.isEven()) else null;
             errdefer if (flow.map) |*map| {
                 map.numeric.deinit(gpa);
                 gpa.free(map.memory);
@@ -264,13 +292,34 @@ pub fn Flow(comptime T: type) type {
             assert(!flow.foretells or lanes == 1);
             if (std.debug.runtime_safety) for (periods) |length| assert(length > 0);
             const site = context.site;
-            flow.weigh(context, periods, gamma);
+            flow.weigh(context, periods, 0);
             @memset(flow.iterations, 0);
             @memset(flow.failed, false);
+            flow.begin(context, starts);
+            for (0..@as(usize, flow.steps) + 1) |at| {
+                if (flow.isWeighedAnew(at)) flow.weigh(context, periods, at);
+                try flow.advance(gpa, context, periods, at);
+                if (at == 0) continue;
+                const kept = probe.begin(site.io, site.ledger);
+                @memcpy(flow.orbit[at * plane ..][0..plane], flow.x[0..plane]);
+                probe.end(kept, site.io, site.ledger, site.worker, site.query, .commit_snapshot, plane * @sizeOf(f64));
+            }
+            if (flow.map) |*map| {
+                const factored = probe.begin(site.io, site.ledger);
+                const pairs = try sparse_lu.factor(context.linear.member.sparse_lu.symbolic, &map.numeric, map.matrices, .of(context.accuracy), gpa, context.pool, context.width);
+                probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
+            }
+        }
+
+        /// Puts every lane at its start: the orbit's first point, its charges and the rate `b(0) - f` on the charge rows, and for a mapped flow `G` and `C` there.
+        pub fn begin(flow: *Self, context: anytype, starts: []const f64) void {
+            const system = context.system;
+            const n: usize = system.unknown_count;
+            const lanes = flow.lane_count;
+            const plane = n * lanes;
+            const site = context.site;
             @memcpy(flow.x[0..plane], starts);
             @memset(flow.x[plane..], 0);
-
-            // The start: `G`, `C`, the charges and the rate `b(0) - f` on the charge rows.
             @memset(flow.times, 0);
             flow.stampSources(context, site);
             assembly.seedLimits(context.circuit, context.layout, &flow.stage, flow.x, context.pool);
@@ -290,20 +339,27 @@ pub fn Flow(comptime T: type) type {
             }
             @memcpy(flow.orbit[0..plane], flow.x[0..plane]);
             probe.end(started, site.io, site.ledger, site.worker, site.query, .assemble, plane);
+        }
 
-            for (0..@as(usize, flow.steps) + 1) |at| {
-                if (at == 2) flow.weigh(context, periods, 1);
-                try flow.advance(gpa, context, periods, at);
-                if (at == 0) continue;
-                const kept = probe.begin(site.io, site.ledger);
-                @memcpy(flow.orbit[at * plane ..][0..plane], flow.x[0..plane]);
-                probe.end(kept, site.io, site.ledger, site.worker, site.query, .commit_snapshot, plane * @sizeOf(f64));
+        /// Solves for the next point by the weights, the history and the sources' volts as they are, from the last point or, where that is not zero, from the one
+        /// that the run's `foretold` points foretell. `x` is then the point after Newton's last step and `charges[1]` its charges (DECISIONS SC10).
+        pub fn arrive(flow: *Self, gpa: Allocator, context: anytype, foretold: usize) Allocator.Error!void {
+            const plane = flow.x.len - flow.lane_count;
+            const site = context.site;
+            const failed = flow.failed[0];
+            try flow.solve(gpa, context, foretold);
+            if (foretold > 0 and flow.failed[0] and !failed) {
+                // A step is unsolved where it is so from the last point.
+                flow.failed[0] = false;
+                @memcpy(flow.x[0..plane], flow.point(foretold - 1));
+                try flow.solve(gpa, context, 0);
             }
-            if (flow.map) |*map| {
-                const factored = probe.begin(site.io, site.ledger);
-                const pairs = try sparse_lu.factor(context.linear.member.sparse_lu.symbolic, &map.numeric, map.matrices, .of(context.accuracy), gpa, context.pool, context.width);
-                probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
-            }
+            const measured = probe.begin(site.io, site.ledger);
+            T.charges(context.system, &flow.stage, &flow.planes, flow.x[0..plane], flow.charges[1], context.pool, context.width);
+            for (flow.settled, flow.state.verdicts) |*moves, verdict| moves.* = verdict == .converged;
+            _ = published.stepsOf(flow.rhs, flow.settled, flow.update);
+            T.moveTo(context.system, context.circuit, context.layout, &flow.stage, &flow.planes, flow.update, flow.x[0..plane], flow.charges[1], flow.moved, context.pool, context.width);
+            probe.end(measured, site.io, site.ledger, site.worker, site.query, .step_control, 0);
         }
 
         /// Where the last period's end goes when its start goes by `by`, one plane
@@ -329,11 +385,14 @@ pub fn Flow(comptime T: type) type {
             };
             if (moves) add(flow.orbit[0..plane], by);
             for (0..@as(usize, flow.steps) + 1) |at| {
-                if (at == 0 or at == 2) for (periods, stretch, flow.weights, map.pulls[0], map.pulls[1]) |length, share, *weight, *of_charge, *of_change| {
-                    weight.* = flow.weightOf(length, if (at == 0) gamma else 1);
-                    of_charge.* = -weight.*;
-                    of_change.* = -weight.* * share;
-                };
+                if (at == 0 or flow.isWeighedAnew(at)) {
+                    for (periods, stretch, flow.weights, map.pulls[0], map.pulls[1]) |length, share, *weight, *of_charge, *of_change| {
+                        weight.* = flow.weightOf(length, at);
+                        of_charge.* = -weight.*;
+                        of_change.* = -weight.* * share;
+                    }
+                    @memset(map.pulls[2], if (flow.grid.opens(at)) 0 else -1);
+                }
                 const place = map.placeOf(at);
                 const change = map.changes[at * plane ..][0..plane];
                 companion.history(context.pool, context.width, .{ map.pulls[0], map.pulls[1], map.pulls[2] }, .{ flow.charges[0], change, flow.rate }, flow.history);
@@ -370,7 +429,7 @@ pub fn Flow(comptime T: type) type {
                 .steps = flow.steps,
                 .per_second = @as(f64, @floatFromInt(flow.steps)) / length,
                 .conductance = .{ .values = map.matrices[place * lanes + lane ..], .entry_stride = map.numeric.lane_count, .sample_stride = next * lanes },
-                .held = flow.weightOf(length, 1),
+                .held = flow.weightOf(length, 2),
                 .capacitance = .{ .values = map.capacitances[(place + 1) * flow.planes.capacitance.len + lane ..], .entry_stride = lanes, .sample_stride = next * flow.planes.capacitance.len },
                 .free = &.{ map.numeric.work, map.numeric.diagonal, map.changes, map.numeric.upper, map.numeric.lower },
             }, autonomous);
@@ -379,10 +438,10 @@ pub fn Flow(comptime T: type) type {
         // ---- private ----
 
         /// Room for a period of `steps` steps. Caller frees `memory` and the factors.
-        fn mapOf(gpa: Allocator, context: anytype, lane_count: u32, steps: u32) Allocator.Error!Map {
+        fn mapOf(gpa: Allocator, context: anytype, lane_count: u32, steps: u32, is_even: bool) Allocator.Error!Map {
             const n: usize = context.system.unknown_count;
             const solves = @as(usize, steps) + 1;
-            const linear = context.circuit.isLinear();
+            const linear = is_even and context.circuit.isLinear();
             const lanes = (if (linear) @min(2, solves) else solves) * lane_count;
             const g: usize = context.system.conductance.pattern.slotCount();
             const c: usize = context.system.capacitance.pattern.slotCount();
@@ -419,18 +478,29 @@ pub fn Flow(comptime T: type) type {
             }
         }
 
-        /// The weight `2 / (fraction h)` of a step `h` of a period `length`.
-        fn weightOf(flow: *const Self, length: f64, fraction: f64) f64 {
-            return 2 * @as(f64, @floatFromInt(flow.steps)) / (fraction * length);
+        /// The weight of the solve `at` in a period `length`: `2 / (gamma h)` in both of the first step `h`, then `2 / h`, or `1 / h` of order one.
+        fn weightOf(flow: *const Self, length: f64, at: usize) f64 {
+            const fraction: f64 = if (at <= 1) gamma else 1;
+            if (flow.grid.isEven()) return 2 * @as(f64, @floatFromInt(flow.steps)) / (fraction * length);
+            return @as(f64, if (flow.grid.opens(at)) 1 else 2) / (fraction * length * flow.grid.shareOf(@max(at, 1)));
         }
 
-        /// Sets the weight `2 / (fraction h)` of every lane's step `h` and
-        /// stamps the step-size plane with it (`stamp_linear`).
-        fn weigh(flow: *Self, context: anytype, periods: []const f64, fraction: f64) void {
-            assert(fraction > 0 and fraction <= 1);
+        /// Whether the solve `at` of a period has another weight than the one before.
+        fn isWeighedAnew(flow: *const Self, at: usize) bool {
+            return at == 2 or at > 2 and !flow.grid.isEven();
+        }
+
+        /// Sets every lane's weight at the solve `at` and stamps the step-size plane with it.
+        fn weigh(flow: *Self, context: anytype, periods: []const f64, at: usize) void {
+            for (periods, flow.weights) |length, *weight| weight.* = flow.weightOf(length, at);
+            flow.weighAs(context, flow.weights);
+        }
+
+        /// Stamps the step-size plane with the weights `own`, which the solves then go by (`stamp_linear`).
+        pub fn weighAs(flow: *Self, context: anytype, own: []const f64) void {
             const site = context.site;
             const stamped = probe.begin(site.io, site.ledger);
-            for (periods, flow.weights) |length, *weight| weight.* = flow.weightOf(length, fraction);
+            if (own.ptr != flow.weights.ptr) @memcpy(flow.weights, own);
             T.stampCompanion(context.system, &flow.planes, flow.weights, flow.jacobian_step, context.pool, context.width);
             probe.end(stamped, site.io, site.ledger, site.worker, site.query, .stamp_linear, flow.jacobian_step.len);
         }
@@ -439,36 +509,25 @@ pub fn Flow(comptime T: type) type {
         /// trapezoid stage that opens the first one, after which Gear-2 ends it, and
         /// moves the charges and the rate there. A flow with its map keeps the solve.
         fn advance(flow: *Self, gpa: Allocator, context: anytype, periods: []const f64, at: usize) Allocator.Error!void {
-            const system = context.system;
             const site = context.site;
             const lanes = flow.lane_count;
             const plane = flow.x.len - lanes;
             const position = if (at == 0) gamma else @as(f64, @floatFromInt(at));
-            for (flow.times, periods) |*time, length| time.* = position * length / @as(f64, @floatFromInt(flow.steps));
+            for (flow.times, periods) |*time, length| time.* = if (flow.grid.isEven())
+                position * length / @as(f64, @floatFromInt(flow.steps))
+            else if (at == 0) gamma * flow.grid.places[1] * length else flow.grid.places[at] * length;
             flow.stampSources(context, site);
-            // History `-w q_k - q'_k`: the trapezoid's previous and slope weights.
+            // History `-w q_k - q'_k`: the trapezoid's previous and slope weights, or backward Euler's `-w q_k`.
+            const slope: f64 = if (flow.grid.opens(at)) 0 else 1;
             const assembled = probe.begin(site.io, site.ledger);
             for (0..plane / lanes) |row| {
                 const first = row * lanes;
-                for (flow.history[first..][0..lanes], flow.charges[0][first..][0..lanes], flow.rate[first..][0..lanes], flow.weights) |*h, charge, rate, weight| h.* = -weight * charge - rate;
+                for (flow.history[first..][0..lanes], flow.charges[0][first..][0..lanes], flow.rate[first..][0..lanes], flow.weights) |*h, charge, rate, weight| h.* = -weight * charge - slope * rate;
             }
             probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, plane);
             // Behind the opening stage `x` is past the last point of the run.
-            const foretold = flow.foretells and at > 1;
-            const failed = flow.failed[0];
-            try flow.solve(gpa, context, if (foretold) at else 0);
-            if (foretold and flow.failed[0] and !failed) {
-                // A step is unsolved where it is so from the last point.
-                flow.failed[0] = false;
-                @memcpy(flow.x[0..plane], flow.point(at - 1));
-                try flow.solve(gpa, context, 0);
-            }
+            try flow.arrive(gpa, context, if (flow.foretells and at > 1) at else 0);
             const measured = probe.begin(site.io, site.ledger);
-            T.charges(system, &flow.stage, &flow.planes, flow.x[0..plane], flow.charges[1], context.pool, context.width);
-            // The point after Newton's last step, its charges with it (DECISIONS SC10).
-            for (flow.settled, flow.state.verdicts) |*moves, verdict| moves.* = verdict == .converged;
-            _ = published.stepsOf(flow.rhs, flow.settled, flow.update);
-            T.moveTo(system, context.circuit, context.layout, &flow.stage, &flow.planes, flow.update, flow.x[0..plane], flow.charges[1], flow.moved, context.pool, context.width);
             if (at == 0) {
                 for (flow.rate, flow.charges[1], flow.charges[0], 0..) |*rate, new, old, index| rate.* = opening_share * flow.weights[index % lanes] * (new - old);
             } else companion.rate(context.pool, context.width, flow.weights, flow.charges[1], flow.history, flow.rate);
@@ -487,14 +546,14 @@ pub fn Flow(comptime T: type) type {
         }
 
         /// What the devices that sum a charge along the run remember, at the point `x`. A sum drifts from period to period, and nothing reads but its differences.
-        fn commit(flow: *Self, context: anytype) void {
+        pub fn commit(flow: *Self, context: anytype) void {
             if (!flow.walks) return;
             assembly.accept(context.circuit, context.layout, &flow.stage, flow.x, context.pool, context.width, context.site);
             @memcpy(flow.stage.state.committed, flow.stage.state.pending);
         }
 
         /// Every source at each lane's time, over the base offset (`stamp_linear`).
-        fn stampSources(flow: *Self, context: anytype, site: assembly.Site) void {
+        pub fn stampSources(flow: *Self, context: anytype, site: assembly.Site) void {
             const scope = probe.begin(site.io, site.ledger);
             const sources = context.circuit.voltage_sources;
             waveform.steadyValuesAt(sources.shapes, sources.parameter_starts, sources.parameters, flow.times, flow.held, flow.held_volts, flow.volts);

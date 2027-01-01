@@ -22,6 +22,10 @@
 
 /// One period of the shooting flow.
 pub const Flow = @import("flow.zig").Flow;
+/// Where the points of a period stand.
+pub const Grid = @import("flow.zig").Grid;
+/// One period on steps that the transient's own control chooses.
+pub const stepped = @import("stepped.zig");
 /// The next point of a run by its last ones.
 pub const ahead = @import("ahead.zig");
 /// Harmonic balance of one query.

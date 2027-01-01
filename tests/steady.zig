@@ -509,7 +509,7 @@ test "a period that foretells its steps ends where one from the last points does
     @memset(start, 0);
     var flows: [2]periodic.Flow(technique) = undefined;
     for (&flows, [_]bool{ false, true }) |*flow, foretells| {
-        flow.* = try .init(gpa, context, 1, steps, false);
+        flow.* = try .init(gpa, context, 1, steps, false, .{});
         flow.foretells = foretells;
         // The start of the second period: the first is the circuit's way from zero.
         try flow.period(gpa, context, start, &.{1.0 / fixture.driven.hertz});

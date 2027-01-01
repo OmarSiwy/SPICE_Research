@@ -17,7 +17,7 @@
 //!     - `pub fn store(shape: Shape, out: []f64) void`
 //! - `pub fn value(kind: Kind, parameters: []const f64, time: f64) f64`
 //! - `pub fn steadyValue(kind: Kind, parameters: []const f64, time: f64) f64`, `pub fn repeats(kind: Kind, parameters: []const f64, period: f64) bool`
-//! - `pub fn breakpoints(kind: Kind, parameters: []const f64, end: f64, out: ?[]f64) u32`
+//! - `pub fn breakpoints(kind: Kind, parameters: []const f64, end: f64, out: ?[]f64) u32`, `pub fn steadyBreakpoints`, alike
 //! - `pub fn span(kind: Kind, parameters: []const f64) [2]f64`
 //! - `pub fn valuesAt(kinds: []const Kind, starts: []const u32, parameters: []const f64, times: []const f64, held: []const u32, held_volts: []const f64, out: []f64) void`, `pub fn steadyValuesAt`, alike
 
@@ -299,6 +299,16 @@ pub fn breakpoints(kind: Kind, parameters: []const f64, end: f64, out: ?[]f64) u
     }
     if (std.debug.runtime_safety) if (out) |list| if (count > 1) for (list[1..count], list[0 .. count - 1]) |later, earlier| assert(later > earlier);
     return count;
+}
+
+/// `breakpoints` of one period of a circuit that repeats, `end` seconds long: the corners of `steadyValue`, which a sine has none of.
+pub fn steadyBreakpoints(kind: Kind, parameters: []const f64, end: f64, out: ?[]f64) u32 {
+    if (kind == .sine) return 0;
+    if (kind != .pulse or parameters[6] == 0) return breakpoints(kind, parameters, end, out);
+    // From the last of its beginnings at or before zero, as `steadyValue`.
+    var moved = parameters[0..7].*;
+    moved[2] -= moved[6] * @ceil(moved[2] / moved[6]);
+    return breakpoints(.pulse, &moved, end, out);
 }
 
 // ---- private ----
