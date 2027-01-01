@@ -333,7 +333,7 @@ Transient Noise Analysis: 1 point
 | `vntol`, `abstol` | 1e-6 V, 1e-12 A | the absolute errors allowed |
 | `gmin` | 1e-12 S | the least conductance of a junction |
 | `method=gear` | `trap` | damps the ringing that the trapezoidal rule leaves on hard edges |
-| `itl1`, `itl2`, `itl4` | 100, 50, 10 | iterations for an operating point, a sweep's point, a time step |
+| `itl1`, `itl2`, `itl4` | 100, 50, 10 | iterations for an operating point, a sweep's point, a time step; a run that would stop for them goes back to its longest step that failed and gives each `itl1` |
 | `trtol`, `chgtol` | 7, 1e-14 | how the time step is chosen |
 | `temp` | 27 | the circuit's temperature; `.temp 85` is the same, and `.temp -40 27 85` runs the deck at each |
 | `tnom` | 27 | the temperature the models were measured at |

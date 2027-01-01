@@ -123,7 +123,7 @@ fn judge(window: anytype, context: anytype, lane: anytype, turn: *Turn, moved: s
     const passed = moved.within and !lane.limited[0] and lane.iterates >= 2;
     const converged = passed and (window.room.len == 0 or turn.attempt.accepted > 0 or balanced(window, context, lane, turn));
     // One that passed and does not balance goes on: a shorter step would start from the same voltages.
-    const limit = if (passed) @max(context.accuracy.itl1, context.accuracy.itl4) else context.accuracy.itl4;
+    const limit = if (passed) @max(context.accuracy.itl1, context.accuracy.itl4) else clock.iterations(turn.attempt.patient, context.accuracy);
     if (!converged and !lane.singular and lane.led < limit) return false;
     // It began on guesses, and Newton wandered from there: once from the published points, as a step solved alone, before its length is at fault.
     turn.over = !converged and lane.iterates > lane.led;

@@ -1364,7 +1364,7 @@ the print step whatever the circuit. Of 1,370 beginnings of latches by an `.ic`,
 They find no first step limited from zero, and the first try found one closer to the floor than the hundred.
 *And a ring that nobody had looked for:* a tank of 1 GHz let go from 1 V under `uic`, in runs of 20 to 550 s, had 0 V from its first point on and was called complete; it swings now, 0.970 V high from 5 to 55 ns for 0.969 by hand, its period 5.5%
 long as at any length of run. In 600, 700 and 900 s, silent and wrong too before, the look at how far a run has come (SC19) ends it aloud.
-*Where that fails, once more, the devices limited from zero volts* (`clock.State.anew`, `assembly.zeroLimits`). Limited from the given volts a junction they put far forward begins there, comes down by a thermal
+*Where that fails, once more, the devices limited from zero volts* (`clock.State.patient`, `assembly.zeroLimits`). Limited from the given volts a junction they put far forward begins there, comes down by a thermal
 voltage an iteration, and is as far forward again at every shorter step: in a ring with `.ic v(a)=2.5` a pMOS sees its supply at 0 V before that steps. ngspice's devices begin at zero volts and are limited from there to
 the given ones. The iterate and the charges stay those of the given volts, and the attempt has an operating point's `itl1` iterations. It is begun where the first try has been cut to under a hundred of the grid's shortest
 steps: a first step so near the floor leaves the next one, which the error test may want shorter, no room. Where the longest step is over 10 ms a hundred of the grid's shortest are longer than 1e-11 s,
@@ -1829,6 +1829,18 @@ instructions, `buck_converter` 2% fewer iterations; no other line moves by over 
 them, and ngspice reads the devices there as well. So with `.ic v(out)=10` in place of the `ic` that diode still starts with its 1e24 A; ngspice stops there.
 *Not on a card:* it finds no first step from 1.6 V forward on, before and after, and says so.
 *Held by* the two judges of NL32's kind, `research/stranger/transient/states.py` and `latches.py`, 0 faults of 380 and 2,774 runs and no state changed; `tests/frontend/hard_steps.zig` and `tests/card_window.zig`.
+
+**T22. A run that would end goes back once to the longest step that Newton left, and gives each from there on `itl1` iterations.** (31 December 2026)
+*What went wrong.* A step has `itl4`, ten iterations. A shorter step is easier only where something stores. Where nothing does, what has to jump has as far to go in any: the output of a 741 that an `.ic` held and lets go; two diodes that take over the currents of coupled coils and come down by 26 mV an iteration; a trigger whose feedback is resistors. ngspice raises every
+limit under 100 to 100 inside `NIiter`.
+*Not 100 for every step.* On 1,136 runs (`in-time`, 31 December) a blocking oscillator went from 0.7% off to 10 and 20% with it and `load_switch` took 1.22 of its instructions. The failed steps are an error control of ours, as in T20.
+*The rule.* At the shortest step, where the run would end, the clock proposes the longest step that Newton left (`State.unsolved`) and is `patient` from there on (`clock.iterations`), until a step stands: then ten again. It does so once between two accepted steps. A run that ends today never comes there and pays nothing for it. The first steps of a run from given volts that
+begins anew (C12) had the same and have the same word for it now. One clock, and so one rule for the loop, a window's front and a card's.
+*Why the longest and not the shortest.* At the shortest the large terms of a coil or a capacitor hide what moves, and where a long step lands behind a jump a short one has to find it. Of 80 drawn triggers (`in-time/jumps.py`) ngspice ends 31 and this program ended 17; with the iterations at the shortest step alone 27 of those 31, from the longest on all of them and 31 besides.
+*Rounding* (SC18) is asked at every iteration from `itl4` on and not at that one alone: four converters stood at it with 90 iterations to go.
+*What it needs beside it.* A run that stopped may now go on through a point that Newton's test lets pass while an exponential is still on its way down. A relay behind a zener of 60 V (`in-time`, `small/3`) stopped at 277 V; it ends now, with that 277 V in it for 60.4. That is the balance of currents beside high volts, which another branch mends (`diode-balance`), and T22 alone, without it, makes such a stop a wrong answer.
+*Held by* `research/hard_steps/judge.py`: all 464 converters end, 450 with T20 alone, 415 before and 457 in ngspice, and none that ended before has other bytes by this rule; 21 op-amp circuits begun by `.ic v(out)=0`, 1 and -3, of which 11 runs of 60 stopped that ngspice ends, and none does now; the test of the clock and `tests/frontend/hard_steps.zig`.
+*Its price* is paid by runs that stopped before: a coil behind a 1N4007 (`small/4`) takes 91,000 points to its end.
 
 **C19. The level of an island is its charge, found without time; and what nobody feels does not move the rest.** (26 December 2026.)
 *What went wrong* (found by `rivals`). C13 took for rest the first point of its settling that balances and stands still. Its first steps are 10 ns, and in those a slow node has not moved either: 4 V through 10 megohm onto 1 uF, with 1 ohm in series, stood at 4.3e-7 V as soon as some other node of the circuit hung on capacitors alone, exit 0 and no word.
@@ -5562,7 +5574,7 @@ Tighter runs of three more had it too, 13 runs of 88: `ring` lost 76 of 783 even
 *The landing past its level: not taken.* Sent back once more it halves the error of the events' times on `driver` (31.5 to 17.3 ns) and raises it on three (`relax` 1.15 to 1.56 ns, `ring` 0.092 to 0.112, `two` 0.64 to 1.21); a short landing that restarts nothing raises four. `ripple` cannot be read this way, its runs do not have the same number of events.
 *Not covered:* the window (`src/analysis/window`) has a Newton of its own without the rule; no circuit that stops there is known.
 *The bound, in numbers.* 1e-12 is 9,007 times 2^-53; where a capacitor holds a node that is about 1e-12 of its own voltage. The rule is asked at
-iteration `itl4` alone and never where a device was limited, and in a first step C12 judges after it. *Not bounded:* a node held by almost nothing beside
+iteration `itl4` alone, where a step goes on to `itl1` at each from there on (T22), and never where a device was limited, and in a first step C12 judges after it. *Not bounded:* a node held by almost nothing beside
 large terms that cancel. No such case is known and none is excluded.
 *The known false points stay out.* The bipolar trigger from 2,500 random given voltages, each one step at a time and in a window of six: 1,205 runs
 complete, none with a false point, with the rule and without; it was never asked. With C12's check off the same count finds three. `schmitt_sweep` is a sweep,

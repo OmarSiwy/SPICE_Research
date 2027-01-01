@@ -319,7 +319,7 @@ test "beside a card the host evaluates what has no image, and the steps stay the
     }
 }
 
-test "a junction given far forward starts without the charge of its current, in the loop; a window and a card have it so or say that they find no first step" {
+test "a junction given far forward starts without the charge of its current, in the loop and in a window; a card says that it finds no first step" {
     // Oracle: by hand. A rectifier of 5 us given 2.4 V would hold the coulombs of a million amperes, and with them the node there. Without them it has what its 25 pF hold on a line, 60 pC,
     // and some twice that of the same line over its current's foot; and conducting it stands where so much is its current's: 1.8 Vt ln(q / (5 us 7 nA)), 0.35 to 0.41 V. The inverter beside it brings 2 pC in the whole run.
     if (comptime !@import("fixtures/models/circuits.zig").has_images) return error.SkipZigTest;
@@ -344,8 +344,8 @@ test "a junction given far forward starts without the charge of its current, in 
         var params = paramsOf(start);
         params.charged = true;
         const report = try reported(memory, &circuit, params, pins, 1, false);
-        // A window begins no run anew (C12), and a card, which solves in single precision, found no first step from 1.6 V on before this rule either.
-        if (way == 0) try testing.expectEqual(.complete, report.statuses[0]);
+        // A card, which solves in single precision, found none from 1.6 V on before this rule either.
+        if (way < 2) try testing.expectEqual(.complete, report.statuses[0]);
         const data = report.results[0].data;
         for (1..data.len / row) |point| {
             const volts = data[point * row + 1 + held];

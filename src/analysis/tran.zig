@@ -487,9 +487,9 @@ fn Batch(comptime T: type) type {
             self.clock.attempt(weights);
             const attempting: u64 = std.mem.countScalar(clock.Status, self.clock.column(.status), .running);
             assembly.seedLimits(context.circuit, context.layout, &self.stage, self.x, context.pool);
-            // A run from given voltages whose first steps failed begins anew (`State.anew`) with its devices limited from zero volts, and not from where those
+            // A run from given voltages whose first steps failed begins anew (`State.patient`) with its devices limited from zero volts, and not from where those
             // put them, a junction far forward. The iterate keeps the given volts, and with them the state of a latch.
-            for (self.clock.column(.anew), self.clock.column(.accepted), 0..) |anew, accepted, lane| if (anew and accepted == 0) assembly.zeroLimits(&self.stage, lane);
+            for (self.clock.column(.patient), self.clock.column(.accepted), self.given, 0..) |patient, accepted, given, lane| if (patient and given and accepted == 0) assembly.zeroLimits(&self.stage, lane);
             for (self.flags[0], self.clock.column(.status)) |*running, status| running.* = status == .running;
             self.unknowns.predict(self.weights[4], self.flags[0], self.x, context.pool, context.width);
             probe.end(controlled, site.io, site.ledger, site.worker, site.query, .step_control, attempting);
@@ -533,14 +533,14 @@ fn Batch(comptime T: type) type {
         }
 
         /// Newton on every running lane of the attempt, each limited to
-        /// `itl4`. In a linear circuit a step is one linear solve: a second
+        /// `clock.iterations`. In a linear circuit a step is one linear solve: a second
         /// iteration then only tests the factor, and runs on a new exact one; a
         /// held one's answers are each tested on the matrix by the solve itself.
         fn solve(self: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void {
             const unknowns = self.x[0 .. @as(usize, context.system.unknown_count) * self.lane_count];
             const site = context.site;
             @memset(self.state.verdicts, .converged);
-            for (self.clock.column(.status), 0..) |status, lane| if (status == .running) self.state.restart(lane, if (self.clock.column(.anew)[lane] and self.clock.column(.accepted)[lane] == 0) @max(context.accuracy.itl1, context.accuracy.itl4) else context.accuracy.itl4);
+            for (self.clock.column(.status), self.clock.column(.patient), 0..) |status, patient, lane| if (status == .running) self.state.restart(lane, clock.iterations(patient, context.accuracy));
             const step: T.Companion = .{ .weights = self.weights[0], .jacobian_step = self.jacobian_step, .history = self.history[0] };
             const linearised: T.Linearised = .{ .circuit = context.circuit, .layout = context.layout, .system = context.system, .stage = &self.stage, .planes = &self.planes };
             const linear = context.circuit.isLinear();
@@ -549,7 +549,7 @@ fn Batch(comptime T: type) type {
             // The updated point is moved by the last iteration, so both run where it is published. And in the first step from given
             // voltages, whose balance is read from the residual of an iteration's start (`refuseUnbalanced`): alone it is those voltages'.
             const options: nonlinear.newton.Options = if ((self.room.len == 0 or std.mem.min(u32, self.clock.column(.accepted)) > 0) and (if (renewed) linear and self.numeric.member == .held_factor else self.cache.confirmed) and std.mem.findScalar(Published, self.published, .updated) == null) .linear else .of(context.accuracy);
-            for (0..if (self.room.len > 0) @max(context.accuracy.itl1, context.accuracy.itl4) else context.accuracy.itl4) |iteration| {
+            for (0..@max(context.accuracy.itl1, context.accuracy.itl4)) |iteration| {
                 if (!self.state.running()) break;
                 for (self.flags[1], self.state.verdicts) |*running, verdict| running.* = verdict == .active;
                 assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
@@ -570,10 +570,10 @@ fn Batch(comptime T: type) type {
                 const converged = probe.begin(site.io, site.ledger);
                 const iterating: u64 = std.mem.countScalar(nonlinear.newton.Verdict, self.state.verdicts, .active);
                 assembly.limitedLanes(context.circuit, context.layout, &self.stage, self.state.limited);
-                if (iteration + 2 == context.accuracy.itl4) try self.stage.foretold.keep(self.arena.allocator(), &self.stage, self.x);
-                // The last iteration allowed: a lane whose devices stand where they were foretold and that is left with rounding alone stands where it was
+                if (iteration + 2 >= context.accuracy.itl4 and iteration + 1 < std.mem.max(u16, self.state.limits)) try self.stage.foretold.keep(self.arena.allocator(), &self.stage, self.x);
+                // The last iteration allowed, or any that is so late: a lane whose devices stand where they were foretold and that is left with rounding alone stands where it was
                 // linearised. Not by the rounding alone, which beside a micro-ohm hides all the current of a circuit whose Newton swings by kilovolts.
-                if (iteration + 1 == context.accuracy.itl4) for (self.state.verdicts, self.state.limited, 0..) |*verdict, limited, lane| {
+                if (iteration + 1 >= context.accuracy.itl4) for (self.state.verdicts, self.state.limited, 0..) |*verdict, limited, lane| {
                     if (verdict.* != .active or limited or !self.stage.foretold.holds(context.circuit, context.layout, &self.stage, self.x, context.system.voltage, context.accuracy, lane) or !T.isRounding(context.system, &self.planes, self.stage.padded(), unknowns, step, context.accuracy.vntol, lane, self.interpolated[0..context.system.unknown_count])) continue;
                     verdict.* = .converged;
                     self.state.iterations[lane] += 1;
