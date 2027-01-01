@@ -404,7 +404,8 @@ pub const Elaborator = struct {
         const made = try elaborator.arena.alloc(Placed, rows.first.len);
         for (made, rows.first) |*into, row| {
             const place = rows.place[row];
-            const before = elaborator.evaluator.drawFor(.element, names.of(elaborator.outline.files.wordAt(place)));
+            // A deck that draws nothing does not read the name for it.
+            const before = if (elaborator.evaluator.dice == null) null else elaborator.evaluator.drawFor(.element, names.of(elaborator.outline.files.wordAt(place)));
             defer elaborator.evaluator.giveBack(before);
             const read = if (std.mem.findScalar(u8, "begfh", letter) != null) behaviour.elementAt(elaborator, template, letter, place, parallel) else elaborator.deviceAt(template, letter, place, parallel, bound);
             into.* = try unlessRefused(read, .{ .card = 0, .parallel = 1 });

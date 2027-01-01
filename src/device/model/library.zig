@@ -276,13 +276,13 @@ pub fn check(index: u16, record: *const abi.Layout) error{LibraryMismatch}!void 
     if (record.unknown_count > 64 or record.terminal_count > record.unknown_count) return error.LibraryMismatch;
     if (record.linearize_count < @as(u32, record.row_count) + record.site_count) return error.LibraryMismatch;
     // What is said of a model's charge sites by their numbers has to be so of this library's, and which node they return to has to be known.
-    switch (propertiesOf(index).bounded_by) {
+    const promises = propertiesOf(index);
+    switch (promises.bounded_by) {
         .sites => |sites| if (index < model_count and record.bounding_states[0] == abi.no_row and sites.first + sites.count > record.site_count) return error.LibraryMismatch,
         .nodes_but_return => if (record.return_row == abi.no_row) return error.LibraryMismatch,
         .nodes => {},
     }
-    const stores = propertiesOf(index).stores;
-    if (index < model_count and stores.first + stores.count > record.site_count) return error.LibraryMismatch;
+    if (index < model_count and promises.stores.first + promises.stores.count > record.site_count) return error.LibraryMismatch;
     if (record.return_row != abi.no_row and record.return_row >= record.unknown_count) return error.LibraryMismatch;
     if (record.reference != abi.no_row and (record.reference >= record.unknown_count or record.floating >> @intCast(record.reference) & 1 == 0)) return error.LibraryMismatch;
     for (record.outputs[0..record.linearize_count], 0..) |output, position| {
