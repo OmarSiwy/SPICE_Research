@@ -221,6 +221,18 @@ const Walk = struct {
 /// It is worked out in `period.free`, and where that is full in scratch from `gpa`, which it frees. `context` names the circuit, the
 /// system, the linear solver's symbolic part, the accuracy options, the pool, the width and the site. Errors: `OutOfMemory`.
 pub fn growing(gpa: Allocator, context: anytype, period: Period, autonomous: bool) Allocator.Error!registry.analysis.Push {
+    const push = try look(gpa, context, period, autonomous);
+    if (push.growth == 0 or period.points >= period.samples) return push;
+    // Edges that lie between two of a few points are steps of another circuit: what grows there is told only where it grows through all of them.
+    var all = period;
+    all.points = period.samples;
+    return look(gpa, context, all, autonomous);
+}
+
+// ---- private ----
+
+/// `growing` through `period.points` alone.
+fn look(gpa: Allocator, context: anytype, period: Period, autonomous: bool) Allocator.Error!registry.analysis.Push {
     const system = context.system;
     const looking = probe.begin(context.site.io, context.site.ledger);
     defer probe.end(looking, context.site.io, context.site.ledger, context.site.worker, context.site.query, .solve, period.samples);
@@ -314,8 +326,6 @@ pub fn growing(gpa: Allocator, context: anytype, period: Period, autonomous: boo
     push.partly = push.growth == 0 and context.circuit.copies != null and !nests;
     return push;
 }
-
-// ---- private ----
 
 /// Marks the rows whose state goes from point to point: those with a charge, but for one that says a single unknown which has no charge and stands in no
 /// other row, as the current of a grounded source. What is pushed there comes back turned over for ever and moves nothing else.
