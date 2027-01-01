@@ -83,6 +83,7 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 | `.hbnoise v(out) source dec\|oct\|lin points from to [frequency [harmonics]]` | the same |
 | `.pac frequency dec\|oct\|lin points from to [sidebands]` | |
 | `.pnoise v(out) source dec\|oct\|lin points from to frequency` | |
+| `.ptdnoise v(out) time=<moment> dec\|oct\|lin points from to` | at the tone of the `.pss` or `.hb` above; `time=lin 3 250n 750n` for several moments |
 | `.trannoise v(out) [points=20] [time=]` | of the `.tran` above |
 | `.ic v(node)=value ...` | where a transient starts, held while its operating point is solved; with `uic` without one |
 | `.nodeset v(node)=value ...` | |
@@ -132,4 +133,5 @@ Read and ignored: `.end .title .print .plot .graph .width .protect .unprotect .c
 | `v(out)_h0`, `v(out)_h1`, `v(out)_h-1` | `.pac`, `.hbac`: at the signal's frequency, one tone above, one below |
 | `frequency`, `period` of `Oscillation Frequency` | an oscillator's `.pss` or `.hb` |
 | `onoise` | `.trannoise`, in volts |
+| `ptdnoise_density` | `.ptdnoise`, in V²/Hz |
 | `fundamental`, `thd_percent`, `snr_db`, `sndr_db`, `enob_bits`, `sfdr_db` | `.fft` |

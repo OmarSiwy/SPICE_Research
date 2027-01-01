@@ -4419,6 +4419,12 @@ The solver was a pin of the whole session, so a deck could not hold a `.pss` bes
 *Not taken:* two batches, one a solver. The planner knows a batch by its family, and both are of one: nothing it chooses for a period hangs on the solver but the name of an integrator that a balance does not read.
 *Held by* `tests/frontend/periodic.zig`: six cards of one deck, both solvers, two numbers of steps and what stands on a period, each the answer of a deck of its own to the bit, on one worker and on four.
 
+**P27. The noise at a moment of the period is one transposed solve a frequency, its right side the output there.** (1 January 2027.)
+`.pnoise` is a mean over the period. A sampler and a clock edge want the noise at one time of it (HSPICE's `.ptdnoise`). `pnoise.Params.instant` names the time; the right side of `J^T y = c` is then what each sample weighs in the output's trigonometric interpolant at that time (`spectral.interpolation`) in place of `1/S`, and a source's share `|sum_n (y_a - y_b)_n sqrt(S_n)|^2`. By hand: a white source is `sqrt(S(t))` times a stationary one, whose part `exp(jwt)` makes a response `p(t) exp(jwt)`, and at the time `t` that is `p(t)`, all sidebands of the output at once. So the density over the frequency the noise comes in at integrates to the variance at `t`. The moment need not be a sample.
+*Not taken:* a solve for each sideband of the output, 2M+1 a frequency, and their sum, as ESpice does it: the sum is taken in the right side here.
+*The card.* The reader takes the tone of the `.pss` or `.hb` above, and a period by harmonics whose number is found as under a `.pnoise` (NL35); where the periods above have two tones it does not choose. `tdelta` is read and changes nothing. The plot is ESpice's, two columns, V^2/Hz. 1/f noise is not in it yet, and a warning says so where a model has any (NO1).
+*Held by* a pumped diode, `2 q V_t^2 / I(t)` within 5e-4 at three moments and three frequencies, and a capacitor behind a clocked conductance that makes its own noise: kT/C within 1e-4 at five moments in a fine sweep, and within 1e-7 while it is held (`tests/frontend/periodic.zig`); the weights against waves (`spectral.zig`).
+
 ## The bottleneck research's remaining fixes (items 3, 4, 5 and 11)
 
 **K22. When no lane holds the planes, the next fallback re-keys them; the planes replay and solve only groups that hold one of their lanes.**

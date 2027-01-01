@@ -405,7 +405,7 @@ refused	hspice/meas_lstb_ngspice.sp	'.lstb' is no card this reader knows
 refused	hspice/meas_match.sp	'.variation' is no card this reader knows
 refused	hspice/meas_match_ngspice.sp	'.variation' is no card this reader knows
 refused	hspice/meas_ptdnoise.sp	'.sn' is no card this reader knows
-refused	hspice/meas_ptdnoise_ngspice.sp	'.ptdnoise' is no card this reader knows
+refused	hspice/meas_ptdnoise_ngspice.sp	a measurement is over 'tran', 'ac', 'dc' or 'noise'
 refused	hspice/net_one_port.sp	'.net' is no card this reader knows
 refused	hspice/net_one_port_ngspice.sp	'.net' is no card this reader knows
 refused	hspice/net_tpad_y.sp	'.net' is no card this reader knows
@@ -425,9 +425,9 @@ refused	hspice/port_series_z0.sp	the engine has no 'P' element
 refused	hspice/power.sp	'.power' is no card this reader knows
 pass	hspice/power_ngspice.sp	
 refused	hspice/ptdnoise_diode.sp	'.sn' is no card this reader knows
-refused	hspice/ptdnoise_diode_ngspice.sp	'.ptdnoise' is no card this reader knows
+pass	hspice/ptdnoise_diode_ngspice.sp	
 refused	hspice/ptdnoise_time_sweep.sp	'.sn' is no card this reader knows
-refused	hspice/ptdnoise_time_sweep_ngspice.sp	'.ptdnoise' is no card this reader knows
+pass	hspice/ptdnoise_time_sweep_ngspice.sp	
 pass	hspice/pz_source.sp	
 other	hspice/resistor_default_tnom.sp	Operating Point: i(v1)[0] = -0.000505050505, not -0.0005, 505 tolerances off; ngspice 47 answers this deck as we do
 refused	hspice/s_element.sp	this card ends before its nodes and what follows them

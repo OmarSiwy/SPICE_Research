@@ -18,6 +18,7 @@
 //!
 //! Contents:
 //! - `pub const Shape = union(enum)`: what a result becomes.
+//! - `pub const Above = union(enum)`: what the periods above a card have in common.
 //! - `pub const Orbit = struct`: a period that others are about.
 //! - `pub fn is(kind: Control.Kind) bool`: whether a card rests on a period.
 //! - `pub fn toneOf(evaluator: *Evaluator, control: Control) Error!?f64`
@@ -62,7 +63,12 @@ pub const Shape = union(enum) {
     sidebands: struct { count: u16, name: []const u8 },
     /// A noise, under this name.
     named: []const u8,
+    /// A noise at this time of the period: its density in the square of the output's unit.
+    moment: f64,
 };
+
+/// What the `.pss` and `.hb` cards above one have in common that is about a period and names none.
+pub const Above = union(enum) { nothing, tone: f64, oscillator, unlike };
 
 /// A period that small signals or noise are about: its row, and how many of its harmonics are given out.
 pub const Orbit = struct { row: u32, given: u16 };
@@ -71,7 +77,7 @@ pub const Orbit = struct { row: u32, given: u16 };
 const steps_default = 256;
 const harmonics_default = 8;
 
-/// Harmonics of the period under a `.pac` or a `.pnoise`, which have no word for them.
+/// Harmonics of the period under a `.pac`, a `.pnoise` or a `.ptdnoise`, which have no word for them.
 const harmonics_under = 32;
 
 /// The guessed periods an oscillator runs before its period is measured, and the points of each.
@@ -90,15 +96,17 @@ const steps_max = 1 << 20;
 /// Sidebands on each side where a `.pac` names no number.
 const sidebands_default: u16 = 3;
 
+const about_oscillator = "small signals and noise about an oscillator are not built";
+
 /// Whether a card of `kind` is about a circuit that repeats.
 pub fn is(kind: Control.Kind) bool {
     return switch (kind) {
-        .pss, .hb, .pac, .hbac, .pnoise, .hbnoise => true,
+        .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .ptdnoise => true,
         else => false,
     };
 }
 
-/// The fundamental in hertz the card `control` names; null for one that takes that of the `.hb` above it.
+/// The fundamental in hertz the card `control` names; null for one that takes that of a card above it.
 pub fn toneOf(evaluator: *Evaluator, control: Control) Error!?f64 {
     var cursor = evaluator.outline.files.at(control.rest);
     switch (control.kind) {
@@ -123,6 +131,7 @@ pub fn toneOf(evaluator: *Evaluator, control: Control) Error!?f64 {
             if (item.key == 0) cursor = ahead;
         },
         .pac => {},
+        .ptdnoise => return null,
         else => unreachable, // `is` says which come here
     }
     if (cursor.peek() == 0) return evaluator.refuse(.form, control.card, "a frequency is missing", .{});
@@ -152,6 +161,7 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
             row.harmonics = solvedWith(given);
             try mustRepeat(asker, control, if (row.oscillator == null) tone.? else null, if (control.kind == .hb) 2 * @as(u32, row.harmonics) + 1 else row.steps);
             if (control.kind == .hb) asker.balance = .{ .row = @intCast(asker.pss.items.len), .given = given };
+            asker.above = if (row.oscillator != null) .oscillator else if (asker.above == .nothing or std.meta.eql(asker.above, .{ .tone = tone.? })) .{ .tone = tone.? } else .unlike;
             try asker.pss.append(asker.arena, row);
             try asker.query("pss", asker.pss.items.len - 1);
             if (control.kind == .hb) asker.last().shape = .{ .harmonics = given };
@@ -183,6 +193,18 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
             try asker.pnoise.append(asker.arena, .{ .periodic = orbit.row, .output = output, .against = against, .sweep = sweep });
             try asker.query("pnoise", asker.pnoise.items.len - 1);
             asker.last().shape = .{ .named = if (control.kind == .pnoise) "Periodic Noise Analysis" else "Harmonic Balance Noise Analysis" };
+        },
+        .ptdnoise => {
+            const output, const against = try asker.quantity(cursor);
+            const moments = try momentsOf(asker, control, cursor);
+            const sweep = try asker.sweepOf(control, cursor);
+            const orbit = try orbitOf(asker, control, try toneAbove(asker, control), cursor);
+            for (0..moments.count()) |at| {
+                const moment = moments.frequency(@intCast(at));
+                try asker.pnoise.append(asker.arena, .{ .periodic = orbit.row, .output = output, .against = against, .sweep = sweep, .instant = moment });
+                try asker.query("pnoise", asker.pnoise.items.len - 1);
+                asker.last().shape = .{ .moment = moment };
+            }
         },
         else => unreachable, // `is` says which come here
     }
@@ -282,6 +304,11 @@ pub fn shaped(arena: Allocator, shape: Shape, result: Result) Allocator.Error!Re
                 column.* = "onoise";
             };
         },
+        .moment => |time| {
+            const data = try arena.alloc(f64, 2 * result.npoints);
+            for (0..result.npoints) |point| data[2 * point ..][0..2].* = .{ result.data[point * result.varnames.len], std.math.pow(f64, result.data[point * result.varnames.len + 1], 2) };
+            made = .{ .plotname = try arena.print("Periodic Time-Dependent Noise Analysis (time={e})", .{time}), .varnames = try arena.dupe([]const u8, &.{ "frequency", "ptdnoise_density" }), .is_complex = false, .npoints = result.npoints, .data = data };
+        },
         .harmonics => |given| return harmonicsOf(arena, result, given),
         .sidebands => |told| {
             const width = 2 * @as(usize, told.count) + 1;
@@ -345,19 +372,52 @@ fn card(evaluator: *Evaluator, control: Control, cursor: *Cursor, row: *Row("pss
     }
 }
 
+/// The tone of the periods above `control`, which names none.
+fn toneAbove(asker: *Asker, control: Control) Error!f64 {
+    return switch (asker.above) {
+        .tone => |tone| tone,
+        .nothing => asker.evaluator.refuse(.form, control.card, "this card is about the period of a '.pss' or a '.hb' above it, and there is none", .{}),
+        .oscillator => asker.evaluator.refuse(.unsupported, control.card, about_oscillator, .{}),
+        .unlike => asker.evaluator.refuse(.form, control.card, "the periods above this card have different tones, and it does not say which it is about: give it a deck of its own", .{}),
+    };
+}
+
+/// `time=250n` or `time=lin 3 250n 750n`, and `tdelta=`, which says how HSPICE lists an edge's jitter and changes nothing here.
+fn momentsOf(asker: *Asker, control: Control, cursor: *Cursor) Error!@FieldType(Row("pnoise"), "sweep") {
+    const evaluator = asker.evaluator;
+    const at = cursor.nextPlace();
+    const first = cursor.item();
+    if (first == null or first.?.key != comptime names.of("time")) return evaluator.refuse(.form, at, "behind the output stands the moment of the period: 'time=250n', or 'time=lin 3 250n 750n'", .{});
+    var ahead = cursor.*;
+    const moments = switch (ahead.name()) {
+        names.of("dec"), names.of("oct"), names.of("lin") => try asker.sweepOf(control, cursor),
+        else => one: {
+            const moment = try evaluator.value(cursor);
+            if (!(moment >= 0) or !std.math.isFinite(moment)) return evaluator.refuse(.value, at, "a moment of the period is zero or later, not {e}", .{moment});
+            break :one @FieldType(Row("pnoise"), "sweep"){ .scale = .linear, .points = 1, .start = moment, .stop = moment };
+        },
+    };
+    ahead = cursor.*;
+    if (ahead.item()) |item| if (item.key == comptime names.of("tdelta")) {
+        cursor.* = ahead;
+        _ = try evaluator.value(cursor);
+    };
+    return moments;
+}
+
 /// The row of the period under a small signal's card: its own at `tone`,
 /// or that of the last `.hb`. Reads the tone where it stands behind the
 /// sweep, and behind that of an `.hb...` its harmonics.
 fn orbitOf(asker: *Asker, control: Control, tone: ?f64, cursor: *Cursor) Error!Orbit {
     const own = tone orelse {
         const balance = asker.balance orelse return asker.evaluator.refuse(.form, control.card, "this card is about the period of a '.hb' above it, and there is none", .{});
-        if (asker.pss.items[balance.row].oscillator != null) return asker.evaluator.refuse(.unsupported, control.card, "small signals and noise about an oscillator are not built", .{});
+        if (asker.pss.items[balance.row].oscillator != null) return asker.evaluator.refuse(.unsupported, control.card, about_oscillator, .{});
         return balance;
     };
     var harmonics: u16 = harmonics_under;
-    if (control.kind != .pac) _ = try asker.evaluator.value(cursor);
+    if (control.kind != .pac and control.kind != .ptdnoise) _ = try asker.evaluator.value(cursor);
     if ((control.kind == .hbac or control.kind == .hbnoise) and cursor.peek() != 0) harmonics = try count(u16, asker.evaluator, cursor, "harmonics", 1, harmonics_max);
-    // A `.pac` and a `.pnoise` have no word for a number of their own.
+    // The others have no word for a number of their own.
     try mustRepeat(asker, control, own, if (control.kind == .hbac or control.kind == .hbnoise) 2 * @as(u32, solvedWith(harmonics)) + 1 else null);
     try asker.pss.append(asker.arena, .{ .period = 1 / own, .solver = .harmonic_balance, .harmonics = solvedWith(harmonics) });
     return .{ .row = @intCast(asker.pss.items.len - 1), .given = harmonics };
