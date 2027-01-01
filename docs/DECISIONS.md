@@ -6842,6 +6842,7 @@ With every transistor its own `four_amplifier_unlike_10000` takes 34 MB for 197.
 | the file, raw, csv and every other form | every point once, first to last; the raw header has their number before them, so they cannot go straight into it |
 | `.meas tran` | one to three columns, first to last, some to the first hit |
 | `.four`, `.fft` | one column over the last stretch, by way of the points before it |
+| an `.op` at times | the two points around each, by way of those before |
 | what a run that gives up is told of | the last 10,001 times |
 | `begun.settle` (`uic`) | the first two rows, and writes the first |
 | values inside a device, `@m1[id]` | every unknown at every point |
@@ -6862,7 +6863,7 @@ All but two of them go through the points once and forward. So the smallest desi
 | `uic` | 560 MB | 2,528 MB | 60 |
 | eight runs of a `.step`, 2e6 points each, four at a time | 512 MB | 1,588 MB | 258 |
 
-*Time:* ten million points take 1.1% fewer instructions and 227 page faults for 580,509; a thousand points 1.0004 of the instructions. In the ledger the greatest rises are 1.0029, `typed.rare`, a deck of 2 million instructions, and 1.0021, `filter_bank_1k.noise`, each for one instruction more a number that a csv gets. By the clock, in pairs beside other work (disturbed), a million points 0.93 to 0.96 with every column and 1.00 with one.
+*Time:* ten million points take 1.1% fewer instructions and 227 page faults for 580,509; a thousand points 1.0004 of the instructions. In the ledger the greatest rises over main 7c54f391 are 1.0043, `typed.filter_bank_1k.noise`, and 1.0038, `typed.rare`, a deck of 2 million instructions; 1.002 was asked. Most of it is one or two instructions more a number that a csv gets, in the library's formatting, and it stood with the loop over the lines in a function of its own too. By the clock, in pairs beside other work (disturbed), a million points 0.93 to 0.96 with every column and 1.00 with one.
 *Not taken:* a writer that is fed point by point. The header's number of points, the reader's names, the spectra, the measurements and the notes would each need a second way for points that come one at a time, beside the one for sweeps that are there at once; and a `.csv` of several runs its order. *Nor* blocks in memory that are never copied: the peak is then the file's size, and grows with it.
 *Who still holds every point in memory:* `.ac`, `.dc`, `.noise`, `.sp` and the periodic analyses, whose number the card says, so KM11 looks at it before; a transient that a `.trannoise` stands on; one of a folded circuit; one with a value inside a device among what is saved. The last three end by themselves where it runs out.
 *In parallel:* each run of a deck has a file of its own; one lock guards the list of them, taken once a megabyte read. *On a card* the points come home as before and go the same way.
