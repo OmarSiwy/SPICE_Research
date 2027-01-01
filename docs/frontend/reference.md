@@ -15,7 +15,7 @@ elements and cards, in any order
 
 | Card | |
 |---|---|
-| `Rname a b value\|model [w= l= tc1= tc2= m= scale= temp= dtemp= noisy=]` | also `r=value` |
+| `Rname a b value\|model [w= l= tc1= tc2= m= scale= temp= dtemp= noisy= ac=ohms]` | also `r=value`; `ac=`: to small signals |
 | `Cname a b value\|model [w= l= tc1= tc2= m= scale= temp= dtemp= ic=volts]` | `ic=` counts under `uic` |
 | `Lname a b value\|model [tc1= tc2= m= scale= temp= dtemp= ic=amperes]` | `ic=` counts under `uic` |
 | `Tname a+ a- b+ b- z0=ohms td=seconds` | or `f=hertz [nl=waves]` for `td`; `[ic=v1,i1,v2,i2]` |

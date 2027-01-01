@@ -161,6 +161,7 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
             asker.last().oscillates = row.oscillator != null;
         },
         .pac, .hbac => {
+            try sayAlternating(asker, control);
             if (control.kind == .pac) _ = try evaluator.value(cursor);
             const sweep = try asker.sweepOf(control, cursor);
             const orbit = try orbitOf(asker, control, tone, cursor);
@@ -177,6 +178,7 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
             if (asker.pac.items.len == before) return evaluator.refuse(.form, control.card, "no source has a small signal ('ac 1')", .{});
         },
         .pnoise, .hbnoise => {
+            try sayAlternating(asker, control);
             const output, const against = try asker.quantity(cursor);
             _ = try asker.source(cursor);
             const sweep = try asker.sweepOf(control, cursor);
@@ -364,6 +366,13 @@ fn orbitOf(asker: *Asker, control: Control, tone: ?f64, cursor: *Cursor) Error!O
     try mustRepeat(asker, control, own, if (control.kind == .hbac or control.kind == .hbnoise) 2 * @as(u32, solvedWith(harmonics)) + 1 else null);
     try asker.pss.append(asker.arena, .{ .period = 1 / own, .harmonics = solvedWith(harmonics) });
     return .{ .row = @intCast(asker.pss.items.len - 1), .given = harmonics };
+}
+
+/// Says at a small signal about a period that resistors have there what they have at rest, where a card has another value for small signals.
+fn sayAlternating(asker: *Asker, control: Control) Error!void {
+    if (asker.built.circuit.alternating.len == 0) return;
+    const evaluator = asker.evaluator;
+    try evaluator.notes.once(&evaluator.outline.files, .ignored, control.card, "the 'ac' of a resistor counts in '.ac', '.noise', '.pz' and '.sp'; about a period it has the resistance it has at rest");
 }
 
 /// Refuses the card, by the name of the source, where one moves and does not repeat with `tone`: with none an oscillator's own period is asked for.

@@ -86,12 +86,13 @@ pub fn Linearized(comptime T: type) type {
         }
 
         /// `G` and `C` at the operating points of `lanes`, whose rows need theirs first: read from `outcome`, with the positions
-        /// their devices hold there. Caller owns the result and must `deinit` it with `gpa`.
+        /// their devices hold there, and where time moves with the resistors' own values for small signals (`Circuit.alternating`). Caller owns the result and must `deinit` it with `gpa`.
         pub fn at(gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, outcome: registry.analysis.Outcome, time: Time) Allocator.Error!Self {
             const site = context.site;
             const n: usize = context.system.unknown_count;
             const gathered = probe.begin(site.io, site.ledger);
             var linearized = try init(gpa, context.circuit, context.layout, context.system, lanes.count());
+            errdefer linearized.deinit(gpa);
             if (time == .moves) linearized.stage.leaveRest(context.circuit, context.layout);
             for (0..lanes.count()) |lane| {
                 const rested = lanes.prerequisite(lane, 0);
@@ -99,7 +100,18 @@ pub fn Linearized(comptime T: type) type {
                 outcome.remind(&linearized.stage, lane, rested);
             }
             probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, lanes.count());
-            linearized.evaluate(context.circuit, context.layout, context.system, context.pool, context.width, site);
+            if (time == .stands or context.circuit.alternating.len == 0) {
+                linearized.evaluate(context.circuit, context.layout, context.system, context.pool, context.width, site);
+                return linearized;
+            }
+            var memory: std.heap.ArenaAllocator = .init(gpa);
+            defer memory.deinit();
+            var circuit = context.circuit.*;
+            const siemens = try memory.allocator().dupe(f64, circuit.resistors.siemens);
+            for (circuit.alternating) |one| siemens[one.resistor] = one.siemens;
+            circuit.resistors.siemens = siemens;
+            const system = try T.withValues(context.system, memory.allocator(), &circuit, context.layout);
+            linearized.evaluate(&circuit, context.layout, &system, context.pool, context.width, site);
             return linearized;
         }
 

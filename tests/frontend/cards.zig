@@ -1,7 +1,7 @@
 //! Suite: options and cards of ngspice and ESpice that ask for a thing in their own way, each against a closed form or the card it stands for: the order
-//! and the damping of a transient, `.matex`, an `.op` at times, a `.noise` over the `.ac`, poles and zeros of a current, and
-//! several small signals in one run.
-//! Cites: ngspice 47 `nicomcof.c`, `dctran.c`; docs/DECISIONS.md SC26, NL45, PZ2, SS18.
+//! and the damping of a transient, `.matex`, an `.op` at times, a `.noise` over the `.ac`, poles and zeros of a current,
+//! several small signals in one run, and a resistor's own value for them.
+//! Cites: ngspice 47 `nicomcof.c`, `dctran.c`, `ressetup.c`, `resload.c`; docs/DECISIONS.md SC26, NL45, PZ2, SS18, NL46.
 //!
 //! Contents:
 //! - `Window.prepare(window: Window, session: *run.Session) void`: pins a window of steps.
@@ -308,4 +308,113 @@ test "the small signals of a deck are one run of the core, and its answer the su
     };
     try testing.expect(largest > 1);
     try testing.expect(furthest <= 1e-12 * largest);
+}
+
+test "a resistor's own value for small signals counts there and nowhere else" {
+    // Oracle: by hand, a divider of r1 and r2: 0.5 V at rest, in time and in a sweep, and 15/20 to a small signal; a pole at -(1/r1 + 1/r2)/c of the resistances that a
+    // small signal meets, and the noise of the resistances at rest through them, 4 k T (1/r1 + 1/r2) (r1 || r2')^2. `m`, `scale` and a temperature coefficient count for both.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const four_k_t = 4 * 1.380649e-23 * 300.15;
+    for ([_]struct { []const u8, [2]f64 }{
+        .{ "r2 b 0 5k ac=15k", .{ 5e3, 15e3 } },
+        .{ "r2 b 0 ac={3*5k} 5k", .{ 5e3, 15e3 } },
+        .{ "r2 b 0 10k ac=30k m=2", .{ 5e3, 15e3 } },
+        .{ "r2 b 0 5 ac=15 scale=1k", .{ 5e3, 15e3 } },
+        .{ "r2 b 0 4k ac=12k tc1=10m dtemp=25", .{ 5e3, 15e3 } },
+        .{ "x2 b s m=2\n.subckt s p\nr1 p 0 20k\nr2 p 0 20k ac=-1\n.ends", .{ 0, 0 } },
+        .{ "x2 b s m=2\n.subckt s p\nr0 p p 1 ac=2\nr2 p 0 10k ac=30k\n.ends", .{ 5e3, 15e3 } },
+        // Open at rest, for its width comes to nothing: ngspice's own example.
+        .{ "r2 b 0 thin l=11u w=2u ac=15k\n.model thin r rsh=1k narrow=1u", .{ 1e300, 15e3 } },
+        // A short at rest that a small signal does not see, the way to open a loop: nothing of its siemens is left over.
+        .{ "r8 b z 1m ac=1e18\nr2 z 0 5k\nr3 b 0 15k", .{ 15e3 * 5000.001 / 20000.001, 15e3 } },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const is_tempered = std.mem.find(u8, case[0], "dtemp") != null;
+        const text = try arena.print("divider\nv1 a 0 1 ac 1\nr1 a b 5k\nc1 b 0 1p\n{s}\n.op\n.ac lin 1 1 1\n.tran 1n 10n\n.dc v1 0 1 1\n.pz v(b) v1\n{s}", .{ case[0], if (is_tempered) "" else ".noise v(b) v1 lin 1 1 1\n" });
+        if (case[1][0] == 0) {
+            try testing.expectError(error.Refused, asks.answerWith(arena, &notes, text));
+            try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "takes a positive resistance") != null);
+            continue;
+        }
+        const told = try asks.answerWith(arena, &notes, text);
+        const rest, const small = case[1];
+        try testing.expectApproxEqRel(rest / (5e3 + rest), (try asks.at(told.results[0], "v(b)", 0)).re, 1e-9);
+        try testing.expectApproxEqRel(small / (5e3 + small), (try asks.at(told.results[1], "v(b)", 0)).re, 1e-12);
+        try testing.expectApproxEqRel(rest / (5e3 + rest), (try asks.at(told.results[2], "v(b)", told.results[2].npoints - 1)).re, 1e-9);
+        try testing.expectApproxEqRel(rest / (5e3 + rest), (try asks.at(told.results[3], "v(b)", 1)).re, 1e-9);
+        try testing.expectApproxEqRel(-(1.0 / 5e3 + 1.0 / small) / 1e-12, told.results[4].data[0], 1e-9);
+        if (is_tempered or std.mem.find(u8, case[0], "r8") != null) continue;
+        const both = 5e3 * small / (5e3 + small);
+        try testing.expectApproxEqRel(@sqrt(four_k_t * (1.0 / 5e3 + 1.0 / rest)) * both, (try asks.at(told.results[5], "onoise_spectrum", 0)).re, 1e-7);
+    }
+}
+
+test "such a value holds under steps and draws, in ports and in many equal parts, and is refused or told where it has no meaning" {
+    // Oracle: by hand, 15/20 to a small signal whatever the resistance at rest is, and 2 r / (2 r + 50) from port to port of 15k across a line; a deck that runs every element.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const divider = "divider\nv1 a 0 1 ac 1\nr1 a b 5k\n";
+    for ([_]struct { []const u8, f64 }{
+        .{ "r2 b 0 {x} ac=15k\n.param x=5k\n.step param x list 5k 6k 7k\n.ac lin 1 1 1\n", 0.75 },
+        .{ "r2 b 0 5k ac={x}\n.param x=5k\n.step param x list 15k 15k\n.ac lin 1 1 1\n", 0.75 },
+        .{ "r2 b 0 'agauss(5k,1k,1)' ac=15k\n.mc 4\n.ac lin 1 1 1\n", 0.75 },
+        .{ "r2 b 0 5k ac=15k\n.step r2 list 1k 9k\n.ac lin 1 1 1\n", 0.75 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        const told = try asks.answer(arena, try std.mem.concat(arena, u8, &.{ divider, case[0] }));
+        var seen: usize = 0;
+        for (told.results) |result| if (std.mem.startsWith(u8, result.plotname, "AC Analysis")) {
+            try testing.expectApproxEqRel(case[1], (try asks.at(result, "v(b)", 0)).re, 1e-12);
+            seen += 1;
+        };
+        try testing.expect(seen >= 2);
+    }
+    // Where every element strays by a share of itself, so does this value, by the same share: of 5k and 15k the ratio to r1 is three times the one at rest, run by run.
+    const strays = try asks.answer(arena, divider ++ "r2 b 0 5k ac=15k\n.dc v1 1 1 1\n.ac lin 1 1 1\n.mc 5 0.1\n");
+    var least: f64 = 3;
+    for (0..5) |draw| {
+        var ratios: [2]f64 = undefined;
+        for (&ratios, [_][]const u8{ "DC transfer characteristic", "AC Analysis" }) |*ratio, kind| {
+            const name = try arena.print("{s} (mc={d})", .{ kind, draw });
+            const volts = for (strays.results) |result| {
+                if (std.mem.eql(u8, result.plotname, name)) break (try asks.at(result, "v(b)", 0)).re;
+            } else return error.NoSuchRun;
+            ratio.* = volts / (1 - volts);
+        }
+        try testing.expectApproxEqRel(3 * ratios[0], ratios[1], 1e-9);
+        least = @min(least, ratios[0]);
+    }
+    try testing.expect(least < 0.99);
+    const ports = try asks.answer(arena, "ports\nv1 a 0 portnum 1 z0 50\nr1 a 0 50 ac=15k\nv2 a 0 portnum 2 z0 50\n.sp lin 1 1 1\n");
+    try testing.expectApproxEqRel(2 * 15e3 / (2 * 15e3 + 50.0), (try asks.at(ports.results[0], "s_2_1", 0)).re, 1e-9);
+    // Sixty equal diodes, one of whose loads is another: folded, all would have one value.
+    var texts: [2]std.Io.Writer.Allocating = @splat(.init(arena));
+    for (&texts, [_][]const u8{ ".option fold=0\n", "" }) |*text, option| {
+        try text.writer.print("many\n.model d d is=1e-14\nv1 a 0 1 ac 1\n{s}", .{option});
+        for (0..60) |k| try text.writer.print("r{d} a n{d} 1k{s}\nd{d} n{d} 0 d\n", .{ k, k, if (k == 7) " ac=2k" else "", k, k });
+        try text.writer.writeAll(".ac lin 1 1 1\n");
+    }
+    const whole, const asked = .{ try asks.answer(arena, texts[0].written()), try asks.answer(arena, texts[1].written()) };
+    try testing.expectEqualSlices(f64, whole.results[0].data, asked.results[0].data);
+    try testing.expect((try asks.at(asked.results[0], "v(n7)", 0)).re < 0.6 * (try asks.at(asked.results[0], "v(n8)", 0)).re);
+    for ([_]struct { []const u8, []const u8, bool }{
+        .{ "r2 b 0 'v(a)*1k' ac=1k\n.op\n", "whose value follows the circuit has no other", true },
+        .{ "c2 b 0 1p ac=1k\n.op\n", "is a resistor's", true },
+        .{ "r2 b 0 5k ac=15k noisy=0\n.noise v(b) v1 lin 1 1 1\n", "beside a '.noise'", true },
+        .{ "r2 b 0 5k ac=15k\nc2 b 0 1n\n.hb 1meg 3\n.hbac lin 1 1k 1k\n", "about a period it has the resistance it has at rest", false },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const made = asks.answerWith(arena, &notes, try std.mem.concat(arena, u8, &.{ divider, case[0] }));
+        if (case[2]) try testing.expectError(error.Refused, made) else _ = try made;
+        for (notes.rows.items) |note| {
+            if (std.mem.find(u8, note.text, case[1]) != null) break;
+        } else return error.NothingSaid;
+    }
 }

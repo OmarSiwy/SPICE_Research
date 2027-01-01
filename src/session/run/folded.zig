@@ -376,6 +376,8 @@ fn isAsked(session: Session) bool {
     };
     // The points of a run made for those that start at them are of the circuit as it is.
     if (session.keep) |kept| if (kept.wants_points) return false;
+    // Equal resistors are one row, which has one value for small signals.
+    if (session.circuit.alternating.len > 0) return false;
     // One device's own field is another than its like's; so is a resistor that makes no noise.
     for (session.parameters.op) |row| if (row.field != null) return false;
     for (session.parameters.dc) |row| if (row.swept == .field) return false;

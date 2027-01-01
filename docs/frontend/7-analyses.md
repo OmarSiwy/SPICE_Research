@@ -356,6 +356,8 @@ Transient Noise Analysis: 1 point
 
 Options about printing are ignored. Any other is named in a warning.
 
+`method`, `xmu` and `maxord` say how a `.tran` takes its steps; `.pss` and `.hb` have a rule of their own.
+
 Every element follows the temperature, and so does its noise. An element with `temp=60` has a temperature of its own, one with `dtemp=10` is ten degrees warmer than the circuit.
 
 ## Equal parts
