@@ -362,8 +362,10 @@ fn Batch(comptime T: type) type {
         /// weight moves (no device), and each lane's restamps.
         cache: matrix.cache.Cache,
         lanes: []clock.Lane,
-        /// Which point of its converged steps each lane publishes.
+        /// Which point of its converged steps each lane publishes; and whether the rows' charges are summed once a step, where every lane's update leads. On ngspice's
+        /// grid they are summed before it and moved by `C`, whose last digits stay.
         published: []Published,
+        sums_once: bool,
         /// The source each lane holds constant (`maxInt` for none), and its value.
         held: []u32,
         held_volts: []f64,
@@ -429,6 +431,7 @@ fn Batch(comptime T: type) type {
                 run_of.* = .{ .end = row.end, .merge = lane.grid.merge, .held = held.*, .corner = lane.corner };
             }
             self.tested, self.watch = .{ self.lanes[0].kind.tested(context.accuracy), try .init(own, self.crossings) };
+            self.sums_once = self.lanes[0].kind == .own and std.mem.allEqual(Published, self.published, .updated);
             self.starts = try own.alloc(u32, count + 1);
             self.breakpoints = try events.breakpoints.gather(own, context.circuit, runs, self.starts);
             self.clock = try .init(own, self.lanes, self.breakpoints, self.starts);
@@ -623,7 +626,7 @@ fn Batch(comptime T: type) type {
         fn measure(self: *Self, context: Context(T)) void {
             var measured = probe.begin(context.site.io, context.site.ledger);
             // With replay, and on our grid where it is every lane's, the update, which every converged lane then takes, reads the charges where it leads.
-            if (self.stage.kept == null and !self.sumsOnce()) T.charges(context.system, &self.stage, &self.planes, self.x[0..self.dx.len], self.charges.at[0], context.pool, context.width);
+            if (self.stage.kept == null and !self.sums_once) T.charges(context.system, &self.stage, &self.planes, self.x[0..self.dx.len], self.charges.at[0], context.pool, context.width);
             if (std.mem.findScalar(Published, self.published, .updated) != null) self.update(context);
             exec.copy(context.pool, self.x[0..self.dx.len], self.unknowns.at[0]);
             if (self.bounding.reads_states) {
@@ -648,13 +651,8 @@ fn Batch(comptime T: type) type {
             for (self.flags[0], self.published, self.state.verdicts, self.clock.column(.status)) |*moves, published, verdict, status| moves.* = published == .updated and verdict == .converged and status == .running;
             // One lane that moves takes Newton's step where it lies, ground's zero behind it.
             const step = if (self.lane_count == 1 and self.flags[0][0]) self.dx.ptr[0..self.interpolated.len] else integrate.published.stepsOf(self.dx, self.flags[0], self.interpolated);
-            if (self.sumsOnce()) return T.moveAndSum(context.system, context.circuit, context.layout, &self.stage, &self.planes, step, self.x[0..self.dx.len], self.charges.at[0], context.pool, context.width);
+            if (self.sums_once) return T.moveAndSum(context.system, context.circuit, context.layout, &self.stage, &self.planes, step, self.x[0..self.dx.len], self.charges.at[0], context.pool, context.width);
             T.moveTo(context.system, context.circuit, context.layout, &self.stage, &self.planes, step, self.x[0..self.dx.len], self.charges.at[0], self.slope, context.pool, context.width);
-        }
-
-        /// Whether a step's charges are summed once alone, where its update leads. On ngspice's grid they are summed before it and moved by `C`, whose last digits stay.
-        fn sumsOnce(self: *const Self) bool {
-            return self.lanes[0].kind == .own and std.mem.allEqual(Published, self.published, .updated);
         }
 
         /// For each lane whose attempt ends a converged step and whose
@@ -739,8 +737,7 @@ fn Batch(comptime T: type) type {
         /// then device state committed for the accepted lanes and set back
         /// for the others (`assembly.acceptStep`, its own `evaluate` regions).
         fn commit(self: *Self, context: Context(T)) void {
-            const site = context.site;
-            const committed = probe.begin(site.io, site.ledger);
+            const site, const committed = .{ context.site, probe.begin(context.site.io, context.site.ledger) };
             for (self.results, self.flags[0], self.flags[1]) |result, *accepted, *rejected| accepted.*, rejected.* = .{ result == .accepted, result == .rejected };
             for ([_]*Past{ &self.charges, &self.bounding.past, &self.unknowns }) |past| past.accept(self.flags[0]);
             self.unknowns.discard(self.flags[1], self.x);
