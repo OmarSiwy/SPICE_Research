@@ -99,9 +99,9 @@ pub const Asker = struct {
     pac: std.ArrayList(Row("pac")) = .empty,
     pnoise: std.ArrayList(Row("pnoise")) = .empty,
     tnoise: std.ArrayList(Row("tnoise")) = .empty,
-    /// The solver of the periods, once a card asked for one, and the last `.hb`.
-    steady: ?plan.Steady = null,
+    /// The period of the last `.hb`, and what all periods so far have in common.
     balance: ?periodic.Orbit = null,
+    above: periodic.Above = .nothing,
 
     fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
         const evaluator = asker.evaluator;
@@ -177,7 +177,7 @@ pub const Asker = struct {
                     asker.last().ports = ports;
                 }
             },
-            .pss, .hb, .pac, .hbac, .pnoise, .hbnoise => try periodic.ask(asker, control, cursor),
+            .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .ptdnoise, .pxf, .hbxf => try periodic.ask(asker, control, cursor),
             .trannoise => try asker.noiseInTime(control, cursor),
             // `Answers` works them out; what is wrong with one is said before anything runs.
             .four, .fft => _ = try spectra.read(evaluator, arena, asker.control),
@@ -186,7 +186,7 @@ pub const Asker = struct {
             .option, .temperature, .initial, .nodeset, .save, .probe, .print, .measure, .step, .scatter => {},
         }
         const reads_all = switch (control.kind) {
-            .op, .ac, .noise, .tf, .pz, .sp, .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .trannoise => false,
+            .op, .ac, .noise, .tf, .pz, .sp, .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .ptdnoise, .pxf, .hbxf, .trannoise => false,
             // They look at the rest of their card themselves, or in a place of their own.
             .dc, .tran, .sens, .option, .temperature, .initial, .nodeset, .save, .probe, .print, .measure, .step, .four, .fft, .moments, .scatter, .optimize => true,
         };
@@ -516,7 +516,7 @@ pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, 
     inline for (@typeInfo(run.Parameters).@"struct".field_names) |field| {
         @field(parameters, field) = if (@hasField(Asker, field)) @field(asker, field).items else &.{};
     }
-    return .{ .{ .circuit = &built.circuit, .queries = asker.queries.items, .parameters = parameters, .accuracy = asked.accuracy, .machine = machine, .overrides = .{ .steady = asker.steady, .evaluate = asked.evaluate, .linear = if ((asked.evaluate orelse .cpu) != .cpu) .held_factor else null }, .title = evaluator.outline.title, .folds = asked.folds, .shows_currents = !asked.saves or asked.currents }, asker.asks.items, asker.initial.items };
+    return .{ .{ .circuit = &built.circuit, .queries = asker.queries.items, .parameters = parameters, .accuracy = asked.accuracy, .machine = machine, .overrides = .{ .evaluate = asked.evaluate, .linear = if ((asked.evaluate orelse .cpu) != .cpu) .held_factor else null }, .title = evaluator.outline.title, .folds = asked.folds, .shows_currents = !asked.saves or asked.currents }, asker.asks.items, asker.initial.items };
 }
 
 /// Whether any card asks for an analysis; refused where none does.
@@ -561,7 +561,7 @@ fn isOf(batch: core.circuit.Batch, model: []const u8) bool {
 /// Whether a card of this kind asks for an analysis; one of a Monte Carlo's scatter asks of its runs alone.
 fn asks(kind: Control.Kind) bool {
     return switch (kind) {
-        .op, .dc, .ac, .tran, .noise, .tf, .sens, .pz, .sp, .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .trannoise, .moments => true,
+        .op, .dc, .ac, .tran, .noise, .tf, .sens, .pz, .sp, .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .ptdnoise, .pxf, .hbxf, .trannoise, .moments => true,
         .option, .temperature, .initial, .nodeset, .save, .probe, .print, .measure, .step, .four, .fft, .scatter, .optimize => false,
     };
 }

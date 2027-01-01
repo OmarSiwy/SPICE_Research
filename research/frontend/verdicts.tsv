@@ -309,9 +309,9 @@ pass	hbnoise/lti_rc_hspice.sp
 pass	hbnoise/multiplier_1.sp	
 pass	hbnoise/multiplier_2.sp	
 refused	hbnoise/multitone_multiplier.sp	a circuit driven by more than one tone is not built
-refused	hbxf/multitone_rc.sp	'.hbxf' is no card this reader knows
-refused	hbxf/rc.sp	'.hbxf' is no card this reader knows
-refused	hbxf/two_poles_hspice.sp	'.hbxf' is no card this reader knows
+refused	hbxf/multitone_rc.sp	a circuit driven by more than one tone is not built
+pass	hbxf/rc.sp	
+pass	hbxf/two_poles_hspice.sp	
 refused	hdl/a09_absdelay_accepted_only.sp	'.hdl' is no card this reader knows
 refused	hdl/a09_abstime_per_attempt.sp	'.hdl' is no card this reader knows
 refused	hdl/a09_analog_initial_once.sp	'.hdl' is no card this reader knows
@@ -405,7 +405,7 @@ refused	hspice/meas_lstb_ngspice.sp	'.lstb' is no card this reader knows
 refused	hspice/meas_match.sp	'.variation' is no card this reader knows
 refused	hspice/meas_match_ngspice.sp	'.variation' is no card this reader knows
 refused	hspice/meas_ptdnoise.sp	'.sn' is no card this reader knows
-refused	hspice/meas_ptdnoise_ngspice.sp	'.ptdnoise' is no card this reader knows
+refused	hspice/meas_ptdnoise_ngspice.sp	a measurement is over 'tran', 'ac', 'dc' or 'noise'
 refused	hspice/net_one_port.sp	'.net' is no card this reader knows
 refused	hspice/net_one_port_ngspice.sp	'.net' is no card this reader knows
 refused	hspice/net_tpad_y.sp	'.net' is no card this reader knows
@@ -425,9 +425,9 @@ refused	hspice/port_series_z0.sp	the engine has no 'P' element
 refused	hspice/power.sp	'.power' is no card this reader knows
 pass	hspice/power_ngspice.sp	
 refused	hspice/ptdnoise_diode.sp	'.sn' is no card this reader knows
-refused	hspice/ptdnoise_diode_ngspice.sp	'.ptdnoise' is no card this reader knows
+pass	hspice/ptdnoise_diode_ngspice.sp	
 refused	hspice/ptdnoise_time_sweep.sp	'.sn' is no card this reader knows
-refused	hspice/ptdnoise_time_sweep_ngspice.sp	'.ptdnoise' is no card this reader knows
+pass	hspice/ptdnoise_time_sweep_ngspice.sp	
 pass	hspice/pz_source.sp	
 other	hspice/resistor_default_tnom.sp	Operating Point: i(v1)[0] = -0.000505050505, not -0.0005, 505 tolerances off; ngspice 47 answers this deck as we do
 refused	hspice/s_element.sp	this card ends before its nodes and what follows them
@@ -739,9 +739,9 @@ pass	pss/rc_offset.sp
 pass	pss/rc_slow_settling.sp	
 pass	pss/ring_oscillator.sp	
 pass	pss/ring_oscillator_krylov.sp	
-refused	pxf/divider.sp	'.pxf' is no card this reader knows
-refused	pxf/rc.sp	'.pxf' is no card this reader knows
-refused	pxf/two_poles.sp	'.pxf' is no card this reader knows
+pass	pxf/divider.sp	
+pass	pxf/rc.sp	
+pass	pxf/two_poles.sp	
 pass	pz/bench_pz_filt_multistage.sp	
 pass	pz/bench_pz_pz2.sp	
 pass	pz/bench_pz_pzt.sp	
@@ -985,7 +985,7 @@ refused	tran/diode_self_heating_tran.sp	'dmod' after a model's name: more nodes 
 pass	tran/equal_current_sources.sp	
 pass	tran/finite_rise_negative.sp	
 pass	tran/finite_rise_positive.sp	
-wrong	tran/gear_maxord6_ngspice.sp	vmax = 3.685597e-01, not 0.3406919, 81.7977 tolerances off; kept: by hand the tank swings with 1 V for ever: ours has 0.3685597 V left at the greatest and ngspice 47 0.3406919, so ours is nearer by 0.028 V; over the whole wave the two are alike, 0.80441 V from the cosine in the mean square for 0.80424. Under uic our first step is shorter (docs/DECISIONS.md SC26, C12); behind a source in place of uic both take the same steps
+wrong	tran/gear_maxord6_ngspice.sp	vmax = 3.685597e-01, not 0.3406919, 81.7977 tolerances off; kept: by hand the tank swings with 1 V for ever: ours has 0.3685597 V left at the greatest and ngspice 47 0.3406919, so ours is nearer by 0.028 V; over the whole wave the two are alike, 0.80441 V from the cosine in the mean square for 0.80424. Under uic our first step is shorter (docs/DECISIONS.md SC27, C12); behind a source in place of uic both take the same steps
 pass	tran/ic_large.sp	
 pass	tran/ic_negative.sp	
 pass	tran/ic_no_uic_op.sp	
@@ -1038,7 +1038,7 @@ refused	tran/source_t0_trnoise.sp	the engine has no 'trnoise' source
 refused	tran/source_t0_trrandom.sp	the engine has no 'trrandom' source
 refused	tran/spectre_skipdc_euler.sp	the deck asks for no analysis (.op, .dc, .ac, .tran, ...; a control block is not run)
 pass	tran/switch_w_on_uic.sp	
-wrong	tran/trap_maxord1_ngspice.sp	vmax = 7.577069e-02, not 0.07584708, 1.00716 tolerances off; kept: by hand the tank swings with 1 V for ever, and backward Euler damps both programs: ours has 0.0757707 V left, ngspice 47 0.0758471, so at the greatest ours is 7.6e-5 V further off; over the whole wave it is nearer, 0.53267 V from the cosine in the mean square for 0.53301. Under uic our first step is shorter (docs/DECISIONS.md SC26, C12); behind a source in place of uic both take the same steps
+wrong	tran/trap_maxord1_ngspice.sp	vmax = 7.577069e-02, not 0.07584708, 1.00716 tolerances off; kept: by hand the tank swings with 1 V for ever, and backward Euler damps both programs: ours has 0.0757707 V left, ngspice 47 0.0758471, so at the greatest ours is 7.6e-5 V further off; over the whole wave it is nearer, 0.53267 V from the cosine in the mean square for 0.53301. Under uic our first step is shorter (docs/DECISIONS.md SC27, C12); behind a source in place of uic both take the same steps
 wrong	tran/trap_xmu_damping.sp	Transient Analysis: row 106 is not at time=9.928000000000005e-07; kept: the kept answer is ngspice 44's, whose last step but one ends at 9.928e-7 s; 47's ends at 9.914e-7 as ours, the times of all 108 points alike and the currents within 2.3e-9 A
 pass	tran/tstart_tmax_ngspice.sp	
 wrong	tran/txl_tran_card_length_ignored.sp	o_8 = 4.999500e-01, not 0.5, 99.8004 tolerances off; kept: 0.5 exp(-0.01/100), by hand: the line has 0.01 ohm, which ngspice's TXL throws away

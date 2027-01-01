@@ -260,6 +260,7 @@ fn once(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.a
             .restless = if (batch.clock.column(.status)[lane] == .failed) batch.watch.restless(lane) else null,
             .moved = if (batch.clock.column(.status)[lane] == .failed) batch.unknowns.mover(context.circuit, lane) else null,
             .stopped = if (batch.clock.column(.status)[lane] == .failed) assembly.stopped(context.circuit, context.layout, &batch.stage, lane) else std.math.maxInt(u32),
+            .forward = batch.forward[lane],
             .iterations = batch.iterations[lane],
             .rounds = batch.iterations[lane],
             .factors = if (context.circuit.isLinear()) batch.cache.refreshes[lane] else batch.iterations[lane],
@@ -285,7 +286,6 @@ fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: regis
         .held = heldRow(row),
         .held_volts = row.volts,
         .start = startOf(context.system.unknown_count, lanes, 0, row, outcome),
-        .given = row.start == .initial,
         .charged = row.charged,
         .trace = row.trace,
         .crossings = row.crossings,
@@ -296,13 +296,13 @@ fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: regis
     const totals = if (ran == .ran) ran.ran else return ran.refused == .card;
     outcome.converged[id] = totals.done;
     outcome.tellSolves(lanes.rows[0], totals.iterations, .{}, totals.small_pivot);
-    outcome.steps[id] = .{ .accepted = totals.accepted, .rejected = totals.rejected, .unresolved = totals.unresolved, .iterations = totals.iterations, .rounds = totals.rounds, .moves = totals.moves, .events = totals.events, .factors = totals.iterations, .evaluations = assembly.evaluations(context.circuit, null, 0, totals.iterations) };
+    outcome.steps[id] = .{ .accepted = totals.accepted, .rejected = totals.rejected, .unresolved = totals.unresolved, .iterations = totals.iterations, .rounds = totals.rounds, .moves = totals.moves, .events = totals.events, .forward = totals.forward, .factors = totals.iterations, .evaluations = assembly.evaluations(context.circuit, null, 0, totals.iterations) };
     return true;
 }
 
 /// What the clock is asked for by `row` on `circuit`.
 fn laneOf(row: Params, circuit: *const Circuit) clock.Lane {
-    return .{ .end = row.end, .print_step = row.print_step, .grid = .of(assembly.longestStep(circuit, row)[0]), .kind = row.grid, .method = row.method, .damping = row.damping, .corner = row.corner() };
+    return .{ .end = row.end, .print_step = row.print_step, .grid = .of(assembly.longestStep(circuit, row)[0]), .kind = row.grid, .method = row.method, .damping = row.damping, .given = row.start == .initial, .corner = row.corner() };
 }
 
 /// The source row `row` holds constant, `maxInt` for none.
@@ -351,6 +351,8 @@ fn Batch(comptime T: type) type {
         flags: [3][]bool,
         /// Newton iterations each lane has run.
         iterations: []u32,
+        /// The device each lane starts with too far forward (`Steps.forward`).
+        forward: []u32,
         /// Lanes that start from voltages the caller gave, and the scratch
         /// a step's balance works in; empty where no step is asked for it.
         given: []bool,
@@ -406,7 +408,7 @@ fn Batch(comptime T: type) type {
             inline for (.{ "weights", "bounds", "flags" }) |field| for (&@field(self, field)) |*column| {
                 column.* = try own.alloc(std.meta.Child(@TypeOf(column.*)), count);
             };
-            inline for (.{ "stamped", "theta", "held_volts", "outcomes", "results", "iterations", "held", "lanes", "published", "crossings", "given" }) |field| {
+            inline for (.{ "stamped", "theta", "held_volts", "outcomes", "results", "iterations", "forward", "held", "lanes", "published", "crossings", "given" }) |field| {
                 @field(self, field) = try own.alloc(std.meta.Child(@FieldType(Self, field)), count);
             }
             const runs = try own.alloc(events.breakpoints.Run, count);
@@ -419,9 +421,8 @@ fn Batch(comptime T: type) type {
                 if (row.source != .none) assert(row.source.index() < context.circuit.voltage_sources.volts.len);
                 lane.* = laneOf(row, context.circuit);
                 held.* = heldRow(row);
-                held_volts.*, watched.* = .{ row.volts, row.crossings };
+                held_volts.*, watched.*, self.given[index] = .{ row.volts, row.crossings, lane.given };
                 longest = @max(longest, row.end);
-                self.given[index], lane.given = .{ row.start == .initial, row.start == .initial };
                 // The spine refused a row that asks for a point the run does not publish.
                 self.published[index] = integrate.published.publishedBy(row.published, context.window, context.bypass == .budget).?;
                 run_of.* = .{ .end = row.end, .merge = lane.grid.merge, .held = held.*, .corner = lane.corner };
@@ -486,7 +487,7 @@ fn Batch(comptime T: type) type {
             assembly.acceptStep(context.circuit, context.layout, &self.stage, begun, self.flags[0], context.pool, context.width, site);
             assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, begun, context.pool, context.width, site);
             for (self.flags[0], 0..) |*charged, lane| charged.* = table[lanes.parameterRow(lane)].charged;
-            assembly.startCharges(context.circuit, context.layout, &self.stage, self.flags[0], context.pool, context.width);
+            assembly.startCharges(context.circuit, context.layout, &self.stage, self.flags[0], self.forward, context.pool, context.width);
             T.charges(context.system, &self.stage, &self.planes, begun[0..self.dx.len], self.dx, context.pool, context.width);
             self.charges.start(self.dx);
             self.unknowns.start(begun[0..self.dx.len]);

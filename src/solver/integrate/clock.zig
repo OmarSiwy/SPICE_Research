@@ -87,7 +87,6 @@ pub const Lane = struct {
     /// A breakpoint of the run and of no source (`events.breakpoints.Run`); past the end for none.
     corner: f64 = std.math.inf(f64),
     /// Whether it starts from voltages no solve made: its first step is then short (`first_given`), and where that fails it begins once more (`State.patient`).
-    /// A window of steps does not say so: begun anew there, a trigger ended at false volts.
     given: bool = false,
 };
 

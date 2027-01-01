@@ -1,7 +1,7 @@
 //! Suite: options and cards of ngspice and ESpice that ask for a thing in their own way, each against a closed form or the card it stands for: the order
 //! and the damping of a transient, `.matex`, an `.op` at times, a `.noise` over the `.ac`, poles and zeros of a current,
 //! several small signals in one run, and a resistor's own value for them.
-//! Cites: ngspice 47 `nicomcof.c`, `dctran.c`, `ressetup.c`, `resload.c`; docs/DECISIONS.md SC26, NL45, PZ2, SS18, NL46.
+//! Cites: ngspice 47 `nicomcof.c`, `dctran.c`, `ressetup.c`, `resload.c`; docs/DECISIONS.md SC27, NL45, PZ2, SS18, NL46.
 //!
 //! Contents:
 //! - `Window.prepare(window: Window, session: *run.Session) void`: pins a window of steps.
@@ -407,6 +407,7 @@ test "such a value holds under steps and draws, in ports and in many equal parts
         .{ "c2 b 0 1p ac=1k\n.op\n", "is a resistor's", true },
         .{ "r2 b 0 5k ac=15k noisy=0\n.noise v(b) v1 lin 1 1 1\n", "beside a '.noise'", true },
         .{ "r2 b 0 5k ac=15k\nc2 b 0 1n\n.hb 1meg 3\n.hbac lin 1 1k 1k\n", "about a period it has the resistance it has at rest", false },
+        .{ "r2 b 0 5k ac=15k\nc2 b 0 1n\n.hb 1meg 3\n.hbxf v(b) lin 1 1k 1k\n", "about a period it has the resistance it has at rest", false },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});
         var notes: frontend.Notes = .init(testing.allocator);

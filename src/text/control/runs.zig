@@ -25,7 +25,6 @@ const hidden = @import("netlist").place.hidden;
 const refused = @import("refused.zig");
 const restless = @import("restless.zig");
 const settle = @import("settle.zig");
-const starts = @import("netlist").starts;
 const Answers = @import("answers.zig").Answers;
 const Asked = groups_module.Asked;
 const Crew = @import("crew.zig").Crew;
@@ -345,10 +344,7 @@ fn inTurn(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: 
 /// Runs the session of `job`; what it took of a card's memory, zeros where none did any of it.
 fn solve(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, job: *Job, answers: *Answers) Error!exec.Room {
     const gpa = setting.memory.allocator();
-    // How a card's periods are found is the card's to say.
-    const steady = job.session.overrides.steady;
     setup.prepare(&job.session);
-    job.session.overrides.steady = steady;
     if (try periodic.findStarts(gpa, job.arena.allocator(), setting.io, setting.pool, &job.session, job.initial, &answers.folded)) |still| {
         const card = deck.outline.controls.items[job.asks[still].control].card;
         return notes.refuse(&deck.outline.files, .value, card, "the node this card names does not swing: let go from rest it stays there, or it takes far longer than the frequency given says", .{});
@@ -364,9 +360,9 @@ fn solve(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, job: *Job
     if (begun.isAsked(job.asks) and session.keep == null and session.beside == null) session.keep = &left;
     const report = try run.run(gpa, passing.allocator(), setting.io, setting.pool, null, session);
     if (try restless.startOf(deck, setting, job, &report)) |found| {
-        var again = found;
+        var again = found.job;
         defer again.deinit();
-        try restless.say(deck, notes, job, &report);
+        try restless.say(deck, notes, job, &report, found.rests);
         var alone = setting;
         alone.nominal, alone.leads = .{ null, false };
         return solve(deck, alone, notes, setup, &again, answers);
@@ -377,15 +373,17 @@ fn solve(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, job: *Job
     try refused.saySteps(deck, notes, job, &report);
     try refused.sayDelay(deck, notes, job, &report);
     try answers.add(job, &report);
-    const looped = try sayLoop(deck, notes, job, &report);
+    const looped = try refused.sayLoop(deck, notes, job, &report);
     try sayRough(deck, notes, job, &report, looped);
     try sayStrayed(deck, notes, job, &report);
     try settle.tell(deck, notes, job, tried, &report);
     try sayUnsolved(deck, notes, job, &report);
     try sayRootless(deck, notes, job, &report);
+    try refused.sayForward(deck, notes, job, &report);
     try sayStopped(deck, notes, job, &report);
     try sayShort(deck, notes, job, &report);
     if (report.adrift.len != 0) try sayAdrift(deck, notes, job, report.adrift, report.adrift_by_path);
+    if (report.loop) |loop| if (loop.goes_round) try refused.sayRound(deck, notes, job, loop.coil.index());
     if (report.undecided.cells > 0) try sayUndecided(deck, notes, job, report.undecided.cells, report.undecided.node, report.forsaken != null);
     if (report.forsaken) |node| try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "a .nodeset gave way, at {s} first: it says where to look, and this circuit was found in no such state; an .ic holds a node until a transient begins", .{job.built.circuit.nodeName(.from(node.index()))});
     return report.on_card;
@@ -412,20 +410,6 @@ fn saySilent(deck: *const Deck, notes: *Notes, job: *const Job, silent: []const 
     }
 }
 
-/// Names a coil that has no current of its own at rest, where an analysis of `job` failed: the likely reason, and one a
-/// user can mend.
-fn sayLoop(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!bool {
-    for (report.statuses) |status| {
-        if (status != .complete) break;
-    } else return false;
-    const loop = try starts.loopOf(notes.arena.allocator(), job.built) orelse return false;
-    const card = deck.outline.controls.items[job.asks[0].control].card;
-    if (loop.source) |source| {
-        try notes.warn(&deck.outline.files, .unsettled, card, "{s} lies straight across {s}: at rest a coil is a wire, and nothing limits the current. Give it its resistance in series, or start a transient with 'uic'", .{ loop.coil, source });
-    } else try notes.warn(&deck.outline.files, .unsettled, card, "{s} closes a loop of coils and sources alone: at rest a coil is a wire, and nothing says how the current divides. Give it its resistance in series, or start a transient with 'uic'", .{loop.coil});
-    return true;
-}
-
 /// Says of a `.hb` that found no period how many harmonics to ask for: too few for sharp edges is the likely reason. What
 /// was cancelled says what it waited for: a period, or the operating point it starts from. An operating point that is not found
 /// says where its climb gave up, unless a loop has been told, which is why (`looped`).
@@ -434,7 +418,7 @@ fn sayRough(deck: *const Deck, notes: *Notes, job: *const Job, report: *const ru
     for (report.statuses, report.refusals, report.waited, report.continuation, job.asks) |status, refusal, waited, climb, asked| {
         if (refusal != null) continue;
         const control = deck.outline.controls.items[asked.control];
-        if (status == .failed and asked.shape == .harmonics) {
+        if (status == .failed and !looped and asked.shape == .harmonics) {
             const given = asked.shape.harmonics;
             const solved = periodic.solvedWith(given);
             const more = @min(solved, periodic.harmonics_max);
@@ -448,7 +432,7 @@ fn sayRough(deck: *const Deck, notes: *Notes, job: *const Job, report: *const ru
         if (needed.query.analysis == comptime run.tagOf("op")) {
             if (!looped) try notes.warn(files, .unsettled, control.card, "it starts from the circuit at rest, and no operating point was found{s}{s}", .{ try refused.missedAt(notes.arena.allocator(), job, needed), if (control.kind == .tran) ". With 'uic' on this card it starts without one, from the volts of the .ic cards and 0 V elsewhere" else "" });
         } else if (needed.query.analysis == comptime run.tagOf("pss")) switch (control.kind) {
-            .pac, .pnoise => try notes.warn(files, .unsettled, control.card, "the period this is about was not found, with up to {d} harmonics, the most there are", .{periodic.harmonics_max}),
+            .pac, .pxf, .pnoise, .ptdnoise => try notes.warn(files, .unsettled, control.card, "the period this is about was not found, with up to {d} harmonics, the most there are", .{periodic.harmonics_max}),
             else => try notes.warn(files, .unsettled, control.card, "the period of the '.hb' this stands on was not found", .{}),
         };
     }
@@ -460,11 +444,15 @@ fn sayUnsolved(deck: *const Deck, notes: *Notes, job: *const Job, report: *const
         if (status != .failed or refusal != null) continue;
         const control = deck.outline.controls.items[asked.control];
         const sweep, const rows = switch (control.kind) {
-            .pac, .hbac => .{ job.session.parameters.pac[query.params].sweep, 2 * @as(usize, asked.shape.sidebands.count) + 1 },
-            .pnoise, .hbnoise => .{ job.session.parameters.pnoise[query.params].sweep, 1 },
+            .pac, .hbac, .pxf, .hbxf => .{ job.session.parameters.pac[query.params].sweep, 2 * @as(usize, asked.shape.sidebands.count) + 1 },
+            .pnoise, .hbnoise, .ptdnoise => .{ job.session.parameters.pnoise[query.params].sweep, 1 },
             .trannoise => {
                 const moment = job.session.parameters.tnoise[query.params].instants[result.npoints];
                 try notes.warn(&deck.outline.files, .unsettled, control.card, "at {e} s this noise has no number: a node that no capacitance holds hears every frequency, and then there is no bound (its capacitance to ground helps)", .{moment});
+                continue;
+            },
+            .tf => {
+                try notes.warn(&deck.outline.files, .unsettled, control.card, "this source has no transfer at rest: a change of it that lasts drives a current that goes on growing, through a coil or into a node that only capacitors hold", .{});
                 continue;
             },
             else => continue,

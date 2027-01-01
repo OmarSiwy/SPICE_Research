@@ -11,6 +11,7 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 - **Two resistances in a row inside one gate** (`rgatemod=1 nqsmod=1` of BSIM-CMG): 0 V for 1.137 V. Deck: `research/stranger/operating_point/decks/11-finfet-gate-told-at-0.cir`.
 - **A weak leak, 1e8 to 1e12 ohm, on a wire with a loop in it:** 6 mV to 0.23 V off, 3 of 5,000.
 - **A `.tran` whose sources stand still leaves its right point** where a very small resistance ends on a very small capacitor: 1.3 V at 100 micro-ohm on 1 fF, 8 mV at 10 milliohm. The general "may drift" is said.
+- **A node that only the leak of a shut diode holds, beside a coil with 1 nano-ohm and a resistor side by side** (1 January 2027): `l2 s y 30u`, `r2 y t 1n`, `r3 s t 6`, `c1 t 0 9n`, `d1 s k dd`, `vk k 0 5.3`, `is=1e-12`, `.op`: 5.656 V for 5.300, complete. The nano-ohm's last digit is a microampere, a million times the leak. The coil alone, without the nano-ohm, is right (C23).
 - **`.option pivtol=1e-20 reltol=1e-9`** puts a floating gate at 0.428 V for 0.273 V.
 - **A floating gate of level 1, 2, 3, 6 or 9 with an oxide, where the slow rise of the sources comes nowhere:** its charge is then summed in one leap, 4.24 V for 4.38 beside a stage without any time (`b9 o 0 v=1.65-1.65*tanh(100*(v(x)-1.2))`). The general "no DC current reaches" is said (C14).
 - **A `.hb` or `.pss` on a period that does not last, where what grows is much faster than a step and decays longer than it grows** (P25): 3 mS below zero for half a period and 1 mS above for the other, on 1 pF at 1 MHz: `vl lo 0 sin(0 1 1meg)`, `ik 0 x sin(0 1n 1meg)`, `c1 x 0 1p`, `b1 x 0 i='v(x)*1m*(-1+2*tanh(20*v(lo)))'`. A push grows by exp(1000) a period and nothing is said; on 500 pF it is told. None met among the 463 drawn answers that the check of P15 passes.
@@ -18,8 +19,7 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 - **`psp103_nqs` and `psp104_nqs` of VerA's library** have no delay in a transient or a small signal, in silence: their `idt(x, ic)` is `ic` at every step. Only who names one in `-Dmodels` without its text meets it; as texts both are ngspice's (ML16).
 
 - **A diode with a transit time that an `.ic` puts far forward under `uic`** (31 December): it starts with the charge of its current there. 10 V over `tt=40n` beside a coil say 7.91 V for 9.39 after 0.2 us, complete; ngspice stops. With `ic=10` on the capacitor in place of the `.ic` it is right since T21, which leaves
-  named nodes alone for the sake of latches that are given on.
-- **A start given in volts, in a window of steps** (pinned alone, or on a card): the inner nodes of devices start at 0 V there and not behind their terminals, for `seed_inner` (DN5) is asked by the loop alone.
+  named nodes alone for the sake of latches that are given on. A warning names the device since T29.
 
 ## Ours: no answer, and said so
 
@@ -28,10 +28,13 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 - **`.hb` with a delayed PSP channel (`pspnqs103va`, `pspnqs104va`) of fewer than nine points inside** (31 December): no period, and a warning. The points that are not used integrate zero, which has any mean, so the matrix at zero frequency is singular. With nine and a gate swing of 0.2 V it has the period, at 0.6 V it does not end either; `.pss` has them all.
 - **A formula cannot read `time`, nor `hertz`** (31 December): "no parameter is called 'time'". ngspice 44.2 reads both in a `B` and an `E`: `b1 a 0 v=time*1e9` is a ramp of 1 V a ns. A source `pwl(0 0 1 1)` beside it, read as `v(t)`, does what `time` would.
 - **`.pss` on eight equal stages in a row, each of which hears the one before alone,** 1 kohm and 100 nF with a gain of 100, at 1 MHz: "failed", aloud; `.hb` has it. The updates' GMRES meets a map far from normal (P17).
+- **Coupled coils whose whole resistance is nano-ohms** (1 January 2027): no operating point, where the same coils with none have one (C23), and those with 1 micro-ohm mostly: such a coil's pivot is its ohms times the 1e-6 S by which its current is sensed, under `pivtol`. Four windings with 1n each, one on `sin(0 3.9 7k)`. Two coupled windings with `k=1`, both on sources, have none either.
 - **A buck converter has no periodic state here:** `BUCK` of `research/balance/decks.py`, a BSIM4 switch, a diode, a coil at 1 MHz. `.hb 1meg 32` gives up after 100 rounds, `.pss 1meg 256` in its second period, both aloud; `.tran` runs it.
 - **`.pss`, an `.sens` at a frequency and a sweep by `.dc` beside a node that only capacitors hold** may end without an answer. `.tf`, `.sens` at rest and `.hb` have theirs since 27 December (C20).
 
-- **A junction given 1.6 V forward or more on a card** (`evaluate=cuda`, `uic`): no first step, in single precision.
+- **A VBIC on a card** (`evaluate=cuda`) with a capacitance at its substrate resistance, from any start (1 January 2027): refused, by a sentence that speaks of nodes tied too tightly. The true cause: with `td=0` a node of its excess phase has nothing on the matrix's diagonal, a card scales each row by its diagonal, and no first step ends, however short. In the simulator, for the loop and a window run it. A program that chose the card goes back to the processor. Tried: such a row weighed by its largest entry and left out of the correction begins, and stops at the first edge.
+- **PSP103 on a card, two terminals at the same volts to the last digit** (draw 11 of `research/stranger/transient/given.py`): "time step too small" at 8.03 us of 10; the loop and a window are right. In the simulator; not looked into further.
+- **A run that no step leads on from takes minutes on a card to say so** (draw 56 of the same, a BSIM1 whose law stops ngspice 47 and our loop alike at 2.08 ps, "time step too small"): on a card it creeps on to 2.49 ps, 40,000 points and nine minutes, until SC19's look ends it aloud. In the simulator.
 - **HICUM, Mextram and `diode_cmc` with a transit time and next to no capacitance, switched on:** they have no limiter of their own, so T20 does nothing for them. Not tried.
 
 ## Ours: slow, and by much

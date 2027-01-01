@@ -2039,7 +2039,7 @@ test "a coil that no resistance limits at rest is named with the source it short
     for ([_]struct { []const u8, []const u8 }{
         .{ "v1 a 0 1\nl1 a 0 1u\n", "l1 lies straight across v1" },
         .{ "v1 a 0 1\nl1 a 0 1u\nl2 b 0 1u\nr2 b 0 1\nk1 l1 l2 0.5\n", "l1 closes a loop" },
-        .{ "v1 a 0 1\nr1 a b 1\nl1 b c 1u\nl2 c 0 1u\nl3 b 0 1u\n", "l3 closes a loop" },
+        .{ "v1 a 0 1\nl1 a b 1u\nv2 b 0 2\n", "l1 closes a loop of coils and sources alone, whose volts do not cancel" },
         .{ "v1 a 0 1\nr1 a b 1\nl1 b 0 1u\n", "" },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});
