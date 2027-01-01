@@ -156,7 +156,7 @@ fn solved(gpa: Allocator, arena: Allocator, kind: device.Kind, parameters: []con
     const report = try run.run(gpa, arena, testing.io, &pool, &ledger, .{
         .circuit = &circuit,
         .queries = queries[0..if (stand == .on_sources) 2 else 3],
-        .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .source = .from(0), .sweep = sweep }}, .noise = &.{.{ .output = .from(terminals[0].index()), .sweep = sweep }} },
+        .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .drives = &.{.{ .source = .from(0) }}, .sweep = sweep }}, .noise = &.{.{ .output = .from(terminals[0].index()), .sweep = sweep }} },
         .accuracy = .{ .reltol = 1e-9, .vntol = 1e-15, .abstol = 1e-18 },
         .machine = &machine,
     });

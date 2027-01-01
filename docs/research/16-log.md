@@ -8,6 +8,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | What | Result | Where |
 |---|---|---|
 | in (small-cards): order one throughout, a damped trapezoid, `bdf` | ngspice 47's points and six digits at order two and at any `xmu`; at order one its steps to rounding, which that order feeds back; 5 decks of the corpus more, no byte of another transient moved | DECISIONS SC26 |
+| in (small-cards): an `.ac` of several sources in one right-hand side | eight sources take the instructions of one where they took 7.4 times as many, on a grid of 4,900 nodes; decks of one source keep their bytes, whatever its phase | DECISIONS SS18 |
 | in (small-cards): `.pz ... cur`, and `.pz` of a circuit without a source; a `pol` or `zer` card solves its own pencil alone | closed forms to 1e-9; five decks of the corpus more, no root of a `pz` card moved | DECISIONS PZ2 |
 | in (small-cards): `.matex` as the `.tran` it stands for, `.noise` over the `.ac`, `.op 1n 5n` cut from the wave | eight decks of the corpus more; the `.op` has the bits of a `.meas find at=` | DECISIONS NL45 |
 | out: `.tran_noise` and `.acphasenoise` as second words | the corpus has a deck for each by which it is refused, and none that would pass | DECISIONS NL45 |

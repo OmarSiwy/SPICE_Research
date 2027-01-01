@@ -177,7 +177,7 @@ test "at rest a line is a wire, and at a frequency the two-port of its delay" {
     defer arena.deinit();
     const resting = (try solve(arena.allocator(), &circuit, "op", .{ .op = &.{.{ .source = .from(0), .volts = 1 }} })).results[0].data;
     for (resting[1..3]) |volts| try testing.expectApproxEqAbs(100.0 / 110.0, volts, 1e-12);
-    const result = (try solve(arena.allocator(), &circuit, "ac", .{ .op = &.{.{}}, .ac = &.{.{ .source = .from(0), .sweep = .{ .points = 7, .start = 1e6, .stop = 1e10 } }} })).results[0];
+    const result = (try solve(arena.allocator(), &circuit, "ac", .{ .op = &.{.{}}, .ac = &.{.{ .drives = &.{.{ .source = .from(0) }}, .sweep = .{ .points = 7, .start = 1e6, .stop = 1e10 } }} })).results[0];
     const Complex = std.math.Complex(f64);
     const width = 2 * result.varnames.len;
     for (0..result.npoints) |point| {
@@ -220,7 +220,7 @@ test "a line whose ends share a node is a line at a frequency too" {
             break :built try b.finish();
         };
         defer circuit.deinit();
-        const result = (try solve(arena.allocator(), &circuit, "ac", .{ .op = &.{.{}}, .ac = &.{.{ .source = .from(0), .sweep = .{ .points = 7, .start = 1e6, .stop = 1e10 } }} })).results[0];
+        const result = (try solve(arena.allocator(), &circuit, "ac", .{ .op = &.{.{}}, .ac = &.{.{ .drives = &.{.{ .source = .from(0) }}, .sweep = .{ .points = 7, .start = 1e6, .stop = 1e10 } }} })).results[0];
         const width = 2 * result.varnames.len;
         for (0..result.npoints) |point| {
             const row = result.data[point * width ..][0..width];
@@ -393,7 +393,7 @@ test "at rest a line with loss is its resistance and stands still, and at a freq
             const row = moved.data[point * moved.varnames.len ..][0..moved.varnames.len];
             for ([2]f64{ near, far }, row[2..4]) |want, got| try testing.expectApproxEqAbs(want, got - if (lift > 0) row[4] else 0, 1e-9);
         }
-        const result = (try solve(arena.allocator(), &circuit, "ac", .{ .op = &.{.{}}, .ac = &.{.{ .source = .from(0), .sweep = .{ .points = 7, .start = 1e3, .stop = 1e10 } }} })).results[0];
+        const result = (try solve(arena.allocator(), &circuit, "ac", .{ .op = &.{.{}}, .ac = &.{.{ .drives = &.{.{ .source = .from(0) }}, .sweep = .{ .points = 7, .start = 1e3, .stop = 1e10 } }} })).results[0];
         const width = 2 * result.varnames.len;
         for (0..result.npoints) |point| {
             const row = result.data[point * width ..][0..width];

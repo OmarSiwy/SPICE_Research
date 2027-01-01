@@ -160,7 +160,7 @@ fn check(gpa: Allocator, card: Card, kind: device.Kind, by_kernel: bool) !u32 {
     const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
         .circuit = &circuit,
         .queries = queries[0..if (responds) 3 else 1],
-        .parameters = .{ .op = &.{.{}}, .ac = &.{ .{ .source = .from(1), .sweep = one }, .{ .source = .from(0), .sweep = one } } },
+        .parameters = .{ .op = &.{.{}}, .ac = &.{ .{ .drives = &.{.{ .source = .from(1) }}, .sweep = one }, .{ .drives = &.{.{ .source = .from(0) }}, .sweep = one } } },
         .accuracy = solved,
         .machine = &machine,
     });
@@ -299,7 +299,7 @@ test "a node held by the channel of a pass gate alone stands where ngspice has i
     const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
         .circuit = &circuit,
         .queries = &.{ .{ .analysis = run.tagOf("op"), .params = 0 }, .{ .analysis = run.tagOf("ac"), .params = 0 } },
-        .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .source = .from(0), .sweep = .{ .scale = .linear, .points = 1, .start = 1e8, .stop = 1e8 } }} },
+        .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .drives = &.{.{ .source = .from(0) }}, .sweep = .{ .scale = .linear, .points = 1, .start = 1e8, .stop = 1e8 } }} },
         .accuracy = solved,
         .machine = &machine,
     });
@@ -342,7 +342,7 @@ test "a bipolar's gain is the slope of its own curve, where its base resistance 
         const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
             .circuit = &circuit,
             .queries = &.{ .{ .analysis = run.tagOf("ac"), .params = 0 }, .{ .analysis = run.tagOf("dc"), .params = 0 } },
-            .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .source = .from(0), .sweep = .{ .scale = .linear, .points = 1, .start = 1, .stop = 1 } }}, .dc = &.{.{ .swept = .{ .source = .from(0) }, .start = 0.85 - step, .stop = 0.85 + step, .step = step }} },
+            .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .drives = &.{.{ .source = .from(0) }}, .sweep = .{ .scale = .linear, .points = 1, .start = 1, .stop = 1 } }}, .dc = &.{.{ .swept = .{ .source = .from(0) }, .start = 0.85 - step, .stop = 0.85 + step, .step = step }} },
             .accuracy = solved,
             .machine = &machine,
         });
@@ -386,7 +386,7 @@ test "a BSIM1 transistor whose bulk stands at its source's volts has its body ef
         const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
             .circuit = &circuit,
             .queries = &.{ .{ .analysis = run.tagOf("ac"), .params = 0 }, .{ .analysis = run.tagOf("dc"), .params = 0 } },
-            .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .source = .from(2), .sweep = .{ .scale = .linear, .points = 1, .start = 1, .stop = 1 } }}, .dc = &.{.{ .swept = .{ .source = .from(2) }, .start = 0, .stop = step, .step = step }} },
+            .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .drives = &.{.{ .source = .from(2) }}, .sweep = .{ .scale = .linear, .points = 1, .start = 1, .stop = 1 } }}, .dc = &.{.{ .swept = .{ .source = .from(2) }, .start = 0, .stop = step, .step = step }} },
             .accuracy = solved,
             .machine = &machine,
         });
@@ -424,7 +424,7 @@ test "a BSIM1 transistor at rest has the capacitances of a drain over its source
         const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
             .circuit = &circuit,
             .queries = &.{.{ .analysis = run.tagOf("ac"), .params = 0 }},
-            .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .source = .from(2), .sweep = .{ .scale = .linear, .points = 1, .start = 1e9, .stop = 1e9 } }} },
+            .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .drives = &.{.{ .source = .from(2) }}, .sweep = .{ .scale = .linear, .points = 1, .start = 1e9, .stop = 1e9 } }} },
             .accuracy = solved,
             .machine = &machine,
         });

@@ -265,7 +265,7 @@ const Marks = struct {
             if (row.oscillator) |phase| marks.unknown(phase.entry.index(), unlike(phase.entry.index()));
             if (row.start == .initial) marks.begun(row.start.initial);
         }
-        for (parameters.ac) |row| marks.source(row.source);
+        for (parameters.ac) |row| for (row.drives) |drive| marks.source(drive.source);
         for (parameters.pac) |row| marks.source(row.source);
         for (parameters.tf) |row| {
             marks.source(row.source);

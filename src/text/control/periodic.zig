@@ -167,7 +167,7 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
             var sidebands = if (control.kind == .pac) @min(orbit.given, sidebands_default) else orbit.given;
             if (cursor.peek() != 0) sidebands = try count(u16, evaluator, cursor, "sidebands", 0, orbit.given);
             const before = asker.pac.items.len;
-            // As in `.ac`, each source is asked alone, and `Answers` turns and sums them.
+            // Each source is asked alone, and `Answers` turns and sums them.
             for (asker.built.signals, 0..) |signal, source| if (signal.magnitude != 0) {
                 try asker.pac.append(asker.arena, .{ .periodic = orbit.row, .source = .from(source), .magnitude = signal.magnitude, .sweep = sweep, .sidebands = sidebands });
                 try asker.query("pac", asker.pac.items.len - 1);

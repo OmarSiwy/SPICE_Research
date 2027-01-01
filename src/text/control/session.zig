@@ -123,19 +123,12 @@ pub const Asker = struct {
             .ac => {
                 var sweep = try asker.sweepOf(control, cursor);
                 if (sweep.scale == .decade) sweep.scale = .decade_to_stop;
-                const before = asker.ac.items.len;
-                // Small signals add: each source is asked alone, and `Answers` turns and sums them.
-                for (asker.built.signals, 0..) |signal, row| if (signal.magnitude != 0) {
-                    try asker.ac.append(arena, .{ .source = .from(row), .magnitude = signal.magnitude, .sweep = sweep });
-                    try asker.query("ac", asker.ac.items.len - 1);
-                    asker.last().phase = signal.phase;
-                };
-                if (asker.ac.items.len == before) {
-                    if (asker.built.signals.len == 0) return asker.refuse(.form, control.card, "no source has a small signal ('ac 1')", .{});
-                    try evaluator.notes.warn(&evaluator.outline.files, .ignored, control.card, "no source has a small signal ('ac 1'): every value is zero", .{});
-                    try asker.ac.append(arena, .{ .source = .from(0), .magnitude = 0, .sweep = sweep });
-                    try asker.query("ac", asker.ac.items.len - 1);
-                }
+                if (asker.built.signals.len == 0) return asker.refuse(.form, control.card, "no source has a small signal ('ac 1')", .{});
+                const drives, const phase = try asker.drivesOf();
+                if (drives.len == 0) try evaluator.notes.warn(&evaluator.outline.files, .ignored, control.card, "no source has a small signal ('ac 1'): every value is zero", .{});
+                try asker.ac.append(arena, .{ .drives = drives, .sweep = sweep });
+                try asker.query("ac", asker.ac.items.len - 1);
+                asker.last().phase = phase;
             },
             .tran => try asker.transient(control, cursor),
             .noise => {
@@ -179,7 +172,7 @@ pub const Asker = struct {
                 const at = cursor.place();
                 if (cursor.peek() != 0 and try evaluator.value(cursor) != 0) return asker.refuse(.unsupported, at, "the noise of ports is not built", .{});
                 for (ports) |port| {
-                    try asker.ac.append(arena, .{ .source = .from(port.source), .sweep = sweep });
+                    try asker.ac.append(arena, .{ .drives = try arena.dupe(small_signal.Drive, &.{.{ .source = .from(port.source) }}), .sweep = sweep });
                     try asker.query("ac", asker.ac.items.len - 1);
                     asker.last().ports = ports;
                 }
@@ -213,6 +206,19 @@ pub const Asker = struct {
             return asker.refuse(.form, place_of, "a circuit with a port {d} has no port {d}", .{ port.number, due });
         }
         return ports;
+    }
+
+    /// The sources that carry a small signal, each turned by what its phase is over that of the first, and that one, in degrees, by which the answer is turned
+    /// once it is there: alone a source is real, and the matrix's own entries make the whole of its answer.
+    fn drivesOf(asker: *const Asker) Allocator.Error!struct { []const small_signal.Drive, f64 } {
+        var drives: std.ArrayList(small_signal.Drive) = .empty;
+        var first: f64 = 0;
+        for (asker.built.signals, 0..) |signal, row| if (signal.magnitude != 0) {
+            if (drives.items.len == 0) first = signal.phase;
+            const angle = (signal.phase - first) * (std.math.pi / 180.0);
+            try drives.append(asker.arena, .{ .source = .from(row), .re = signal.magnitude * @cos(angle), .im = signal.magnitude * @sin(angle) });
+        };
+        return .{ drives.items, first };
     }
 
     /// `.tran step end [from [longest]] [uic]`.
@@ -378,11 +384,11 @@ pub const Asker = struct {
     }
 
     /// The row of the source called next: a current source's is the voltage that drives it.
-    pub fn source(asker: *Asker, cursor: *Cursor) Error!@FieldType(Row("ac"), "source") {
+    pub fn source(asker: *Asker, cursor: *Cursor) Error!core.Handle("voltage_source") {
         return asker.sourceCalled(cursor.called());
     }
 
-    fn sourceCalled(asker: *Asker, called: @import("reader").cursor.Called) Error!@FieldType(Row("ac"), "source") {
+    fn sourceCalled(asker: *Asker, called: @import("reader").cursor.Called) Error!core.Handle("voltage_source") {
         for (asker.built.names.sources, 0..) |named, row| if (std.ascii.eqlIgnoreCase(named.name, called.word)) return .from(row);
         return asker.refuse(.unknown, called.at, "no source is called '{s}'", .{called.word});
     }

@@ -287,7 +287,7 @@ test "a pin that nothing can meet refuses its batch, and the rows it stood for p
     const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
         .circuit = &circuit,
         .queries = &.{ .{ .analysis = run.tagOf("op"), .params = 0 }, .{ .analysis = run.tagOf("ac"), .params = 0 } },
-        .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .source = .from(1), .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } }} },
+        .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .drives = &.{.{ .source = .from(1) }}, .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } }} },
         .machine = &machine,
         .overrides = .{ .threads = 0 },
     });
@@ -466,7 +466,7 @@ test "what walks no path is refused Meyer's gate charge with its model's name, a
                 .parameters = .{
                     .op = &.{.{}},
                     .sens = &.{ .{ .output = .from(2) }, .{ .output = .from(2), .alternating = .{ .source = .from(1), .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } } } },
-                    .ac = &.{.{ .source = .from(1), .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } }},
+                    .ac = &.{.{ .drives = &.{.{ .source = .from(1) }}, .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } }},
                     .noise = &.{.{ .output = .from(0), .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } }},
                     .tran = &.{.{ .end = 1e-9, .print_step = 1e-10 }},
                     .pss = &.{.{ .period = 1e-9 }},
@@ -501,7 +501,7 @@ test "every analysis that was refused publishes its columns and no point, and th
         .sens = &.{.{ .output = output_unknown }},
         .noise = &.{.{ .output = output_unknown, .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } }},
         .sp = &.{.{ .ports = .{ .from(0), .from(1) }, .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } }},
-        .ac = &.{.{ .source = .from(1), .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } }},
+        .ac = &.{.{ .drives = &.{.{ .source = .from(1) }}, .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } }},
         .pz = &.{.{ .output = output_unknown, .source = .from(1) }},
         .pss = &.{.{ .period = 1e-6 }},
     };

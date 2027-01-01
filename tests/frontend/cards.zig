@@ -1,9 +1,11 @@
 //! Suite: options and cards of ngspice and ESpice that ask for a thing in their own way, each against a closed form or the card it stands for: the order
-//! and the damping of a transient, `.matex`, an `.op` at times, a `.noise` over the `.ac`, and poles and zeros of a current.
-//! Cites: ngspice 47 `nicomcof.c`, `dctran.c`; docs/DECISIONS.md SC26, NL45, PZ2.
+//! and the damping of a transient, `.matex`, an `.op` at times, a `.noise` over the `.ac`, poles and zeros of a current, and
+//! several small signals in one run.
+//! Cites: ngspice 47 `nicomcof.c`, `dctran.c`; docs/DECISIONS.md SC26, NL45, PZ2, SS18.
 //!
 //! Contents:
 //! - `Window.prepare(window: Window, session: *run.Session) void`: pins a window of steps.
+//! - `Together.prepare(together: Together, session: *run.Session) void`: holds small signals to one run.
 
 const std = @import("std");
 const testing = std.testing;
@@ -20,6 +22,16 @@ const Window = struct {
 
     pub fn prepare(window: Window, session: *run.Session) void {
         session.overrides.window = window.steps;
+    }
+};
+
+/// Holds the `.ac` of a deck to one run of the core that is driven by `sources` at once.
+const Together = struct {
+    sources: usize,
+
+    pub fn prepare(together: Together, session: *run.Session) void {
+        std.debug.assert(session.queries.len == 1 and session.parameters.ac.len == 1);
+        std.debug.assert(session.parameters.ac[0].drives.len == together.sources);
     }
 };
 
@@ -245,4 +257,55 @@ test "the roots of one kind are those of both, and its input is a voltage or a c
         try testing.expectError(error.Refused, asks.answerWith(arena.allocator(), &notes, text));
         try testing.expect(std.mem.find(u8, notes.rows.items[0].text, case[1]) != null);
     }
+}
+
+test "the small signals of a deck are one run of the core, and its answer the sum of a run each" {
+    // Oracle: the sum over the decks that each have one of the sources, every phase turned by hand, within 1e-12 of the largest value; and the deck of one source with a phase
+    // against the same without, turned, to the last digits. The circuit has transistors, a current source among the eight and two in antiphase.
+    var arena_state: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const signals = [_]struct { size: f64, phase: f64 }{ .{ .size = 1, .phase = 30 }, .{ .size = 2, .phase = 0 }, .{ .size = 0.5, .phase = 90 }, .{ .size = 1, .phase = 180 }, .{ .size = 1, .phase = 0 }, .{ .size = 3, .phase = -45 }, .{ .size = 1e-3, .phase = 10 }, .{ .size = 0.1, .phase = 270 } };
+    const Deck = struct {
+        /// The ladder with the signals `on`, each of `size` at `phase`, or of 1 at 0.
+        fn of(memory: Allocator, on: []const usize, plain: bool) ![]const u8 {
+            var text: std.Io.Writer.Allocating = .init(memory);
+            const w = &text.writer;
+            try w.writeAll("eight\n.model n nmos level=1 vto=0.5 kp=1m\nvdd dd 0 2\n");
+            for (signals, 0..) |signal, k| {
+                const driven = std.mem.findScalar(usize, on, k) != null;
+                try w.print("{s}{d} in{d} 0 {s}", .{ if (k == 4) "i" else "v", k, k, if (k == 4) "1u" else "1" });
+                if (driven) try w.print(" ac {d} {d}", .{ if (plain) 1 else signal.size, if (plain) 0 else signal.phase });
+                try w.print("\nr{d} in{d} g{d} {d}\nc{d} g{d} 0 1p\nm{d} d{d} g{d} 0 0 n w=10u l=1u\nra{d} d{d} dd 1k\nrb{d} d{d} g{d} 50k\n", .{ k, k, k, 1000 + 100 * k, k, k, k, k, k, k, k, k, k, (k + 1) % signals.len });
+            }
+            try w.writeAll(".ac dec 3 1meg 1g\n");
+            return text.written();
+        }
+    };
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const all = (try asks.answerAs(arena, &notes, 2, try Deck.of(arena, &.{ 0, 1, 2, 3, 4, 5, 6, 7 }, false), Together{ .sources = 8 })).results[0];
+    const sum = try arena.alloc(f64, all.data.len);
+    @memset(sum, 0);
+    const stride = 2 * all.varnames.len;
+    for (signals, 0..) |signal, k| {
+        const one = (try asks.answerAs(arena, &notes, 1, try Deck.of(arena, &.{k}, true), Together{ .sources = 1 })).results[0];
+        const turned = (try asks.answerAs(arena, &notes, 1, try Deck.of(arena, &.{k}, false), Together{ .sources = 1 })).results[0];
+        try testing.expectEqual(all.data.len, one.data.len);
+        const by: std.math.Complex(f64) = .init(signal.size * @cos(signal.phase * std.math.pi / 180.0), signal.size * @sin(signal.phase * std.math.pi / 180.0));
+        for (0..one.data.len / 2) |at| {
+            if (2 * at % stride == 0) continue;
+            const value = by.mul(.init(one.data[2 * at], one.data[2 * at + 1]));
+            sum[2 * at], sum[2 * at + 1] = .{ sum[2 * at] + value.re, sum[2 * at + 1] + value.im };
+            try testing.expect(value.sub(.init(turned.data[2 * at], turned.data[2 * at + 1])).magnitude() <= 1e-14 * value.magnitude());
+        }
+    }
+    var largest: f64 = 0;
+    var furthest: f64 = 0;
+    for (all.data, sum, 0..) |value, due, at| if (at % stride >= 2) {
+        largest = @max(largest, @abs(due));
+        furthest = @max(furthest, @abs(value - due));
+    };
+    try testing.expect(largest > 1);
+    try testing.expect(furthest <= 1e-12 * largest);
 }

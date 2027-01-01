@@ -161,7 +161,7 @@ pub const Answers = struct {
             named = try periodic.shaped(arena, ask.shape, named);
             if (ask.solves) named = try savings.withInside(arena, answers.saved, job.built, result, named);
             if (named.is_complex and ask.phase != 0) plots.turn(named, ask.phase);
-            // The sources of one small-signal sweep follow each other.
+            // The sources of one small signal about a period follow each other.
             if (query > 0 and job.asks[query - 1].control == ask.control and named.is_complex) {
                 const sum = &answers.rows.items[answers.rows.items.len - 1];
                 if (status != .complete) sum.status = status;

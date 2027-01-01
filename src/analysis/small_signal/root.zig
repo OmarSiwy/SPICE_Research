@@ -16,7 +16,7 @@
 //! - `pub const Order`: the pivot order of one operating point, for its frequencies' factors (`order.zig`).
 //! - `pub const Factors`: those factors of a whole sweep (`factors.zig`).
 //! - `pub const stretches`: a sweep cut into pieces that fit a cache, a worker each (`stretches.zig`).
-//! - `pub const Sweep`, `pub const Scale`: frequency sweeps (`sweep.zig`).
+//! - `pub const Sweep`, `pub const Scale`, `pub const Drive`: frequency sweeps, and the sources that carry the signal (`sweep.zig`).
 //! - `pub const noise_sources`: the circuit's noise sources and their densities (`noise_sources.zig`).
 //! - `pub const flicker`: the 1/f part of a density, at a frequency and between two (`flicker.zig`).
 //! - `pub const changed`: a circuit with one device parameter moved, and its differences (`changed.zig`).
@@ -40,6 +40,8 @@ pub const stretches = @import("stretches.zig");
 pub const Sweep = @import("sweep.zig").Sweep;
 /// How a sweep spreads its points.
 pub const Scale = @import("sweep.zig").Scale;
+/// See `sweep.zig`.
+pub const Drive = @import("sweep.zig").Drive;
 /// The circuit's noise sources.
 pub const noise_sources = @import("noise_sources.zig");
 /// The 1/f part of a noise density.
