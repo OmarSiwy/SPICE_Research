@@ -564,21 +564,18 @@ test "a minus in a measurement is of the power behind it, as everywhere, and tol
     }
 }
 
-test "powers inside each other in a measurement are refused before they fill the memory" {
-    // Oracle: by hand: the base of a power is written down twice, so forty of them would be 2^40 numbers.
+test "powers inside each other in a measurement are worked out each once" {
+    // Oracle: by hand: from 1, (x-1)^2 is 0, 1, 0 and so on. Written out in the place where it stands each base twice, forty of them would be 2^40 numbers.
+    const opens: [40]u8 = @splat('(');
+    const closes: [40][6]u8 = @splat("-1)**2".*);
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     var notes: frontend.Notes = .init(testing.allocator);
     defer notes.deinit();
-    var pool: exec.Pool = try .init(testing.allocator, testing.io, 1);
-    defer pool.deinit(testing.allocator);
-    const opens: [40]u8 = @splat('(');
-    const closes: [40][6]u8 = @splat("-1)**2".*);
-    const text = "deep\nv1 a 0 1\nr1 a 0 1\n.tran 1n 5n\n.meas tran top max v(a)\n.meas tran y param='" ++ opens ++ "top" ++ std.mem.asBytes(&closes) ++ "'\n";
-    var deck = try frontend.readText(testing.allocator, testing.io, &pool, &notes, "deck", text);
-    defer deck.deinit();
-    try testing.expectError(error.Refused, deck.measures(arena.allocator(), &notes, .{}));
-    try testing.expectEqual(6, notes.rows.items[0].line);
+    const told = try answerWith(arena.allocator(), &notes, "deep\nv1 a 0 1\nr1 a 0 1\n.tran 1n 5n\n.meas tran top max v(a)\n.meas tran y param='" ++ opens ++ "top" ++ std.mem.asBytes(&closes) ++ "'\n");
+    var values: [2]f64 = undefined;
+    output.measureValues(told.measures[0], .tran, told.results[0], &values);
+    try testing.expectEqual([2]f64{ 1, 1 }, values);
 }
 
 test "the parameters a model does not know are told in one sentence, once of all models that say the same" {
@@ -654,7 +651,7 @@ test "of a wrong output the refusal says what is wrong with it, as it is written
         .{ ".tf v(b,) v1", "'v(b,)' is no output: one is" },
         .{ ".tf v() v1", "'v()' is no output: one is" },
         .{ ".tf", "an output is missing here: 'v(node)'" },
-        .{ ".tran 1n 9n\n.meas tran x max par('abs(v(b)-v(a))')", "'abs(v(b)-v(a))' is no output: one is" },
+        .{ ".tran 1n 9n\n.meas tran x max par('abs(v(b)-v())')", "'v()' is no output: one is" },
         .{ ".tf {v(b)} v1", "'{v(b)}' is no output: one is" },
         .{ ".tf v((b)) v1", "'v((b))' is no output: one is" },
         .{ ".tf v(b a) v1", "'v(b a)' is no output: one is" },

@@ -357,7 +357,7 @@ fn measured(regions: []const struct { region: Region, median: u64, items: u64 = 
             .reasons = @splat(.incumbent),
         },
         .outcome = .{ .queries = 1, .failed = 0, .iterations_max = 6 },
-        .evaluations = .{ .instances = .initFill(0) },
+        .evaluations = .{ .instances = @splat(0) },
         .unknowns = 27,
         .workers = 2,
     };

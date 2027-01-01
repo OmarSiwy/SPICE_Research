@@ -324,9 +324,9 @@ pub const Deck = struct {
         const fits = try search.fitted(deck, setting, notes, setup, steps, &answers);
         const all = try passes_module.whole(&evaluator, deck, steps);
         const told = try runs.all(deck, setting, notes, setup, all, &answers);
-        if (all[0].draw) |draw| if (told.drawn == 0 and draw.sigma == 0) {
+        if (all[0].scatter != outlines.none and told.drawn == 0 and all[0].draw.?.sigma == 0) {
             try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[all[0].scatter].card, "nothing is drawn in this deck, and every run is the same: a kit has a switch for it ('.param mc_mm_switch=1', 'sw_stat_mismatch=1')", .{});
-        };
+        }
         const results = try answers.finish(&evaluator);
         return .{ .title = try arena.dupe(u8, deck.title()), .results = results, .statuses = try answers.statuses(arena), .networks = try answers.networks(arena, results), .measures = try answers.measures(arena), .wholes = try answers.wholes(arena), .fits = fits, .refusal = answers.refusal, .folded = answers.folded };
     }

@@ -392,7 +392,10 @@ pub const Asker = struct {
     }
 
     fn sourceCalled(asker: *Asker, called: @import("reader").cursor.Called) Error!core.Handle("voltage_source") {
-        for (asker.built.names.sources, 0..) |named, row| if (std.ascii.eqlIgnoreCase(named.name, called.word)) return .from(row);
+        // By the whole name first: a flattened deck has a `v.x1.v2` of its own.
+        for ([_][]const u8{ called.word, naming.unlettered(called.word) }) |name| {
+            for (asker.built.names.sources, 0..) |named, row| if (std.ascii.eqlIgnoreCase(named.name, name)) return .from(row);
+        }
         return asker.refuse(.unknown, called.at, "no source is called '{s}'", .{called.word});
     }
 
@@ -558,7 +561,7 @@ fn driveOf(built: *const Built, row: usize) @FieldType(Row("tf"), "drive") {
 
 /// Whether `batch` is of the model called `model`.
 fn isOf(batch: core.circuit.Batch, model: []const u8) bool {
-    return std.mem.eql(u8, @tagName(device.modelOfKernel(device.kindOf(batch))), model);
+    return std.mem.eql(u8, device.nameOf(device.modelOfKernel(device.kindOf(batch))), model);
 }
 
 /// Whether a card of this kind asks for an analysis; one of a Monte Carlo's scatter asks of its runs alone.

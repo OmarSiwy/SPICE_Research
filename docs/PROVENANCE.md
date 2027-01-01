@@ -321,6 +321,13 @@ The matrix without the fixed nodes (plan step 2, `r5s-S3`).
 | `src/solver/linear/matrix/reduction.zig`, `src/device/technique/mna/reduced.zig` | round 5 `small/REPORT.md` S3 (the idea, and that the source's current must stay in the convergence test); ngspice 45.2 `vsrcload.c` (the branch rows) | written here |
 | `research/assembly/` | branch `c-machine`, `research/campaign/machine/assemble_loop.cpp` (what to time apart) | written here on the core's own assembly |
 
+A module of Verilog-A that a deck brings (branch `own-verilog`).
+
+| Here | From | How |
+|---|---|---|
+| `.hdl`, and an `.include` of a `.va`, a `.vams` or a `.veriloga`, as the same card; a port left out floats; an unknown parameter of an element is an error | ESpice's main of 1 January 2027, `docs/using/devices.md`, `docs/using/reference.md` | the language |
+| `src/text/reader/brought.zig` | the same, `src/device/loader.zig` (that a build hangs on every file the source includes; `ZIG` for the compiler) | the idea; written here: VerA's text and a library of it, where ESpice has Zig compile VerA's Zig |
+
 A smaller circuit out of a circuit (branch `build-reduced`).
 
 | Here | From | How |

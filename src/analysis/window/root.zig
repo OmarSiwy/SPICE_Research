@@ -404,7 +404,7 @@ fn Window(comptime T: type) type {
             @memset(lane.dx, 0);
             const given = problem.lane.given and assembly.seed_inner.ask(context.circuit, context.layout, &lane.stage, lane.dx, context.pool, context.width, context.site);
             @memcpy(lane.dx[0..n], problem.start);
-            if (given) assembly.seed_inner.seed(context.circuit, context.layout, &lane.stage, lane.dx);
+            assembly.seed_inner.seed(context.circuit, context.layout, &lane.stage, lane.dx, given, &.{});
             try assembly.loosen.loosen(window.gpa, context.circuit, context.layout, &lane.stage, lane.dx, &.{problem.trace}, point.x, context.pool, context.width, context.site);
             assembly.seedLimits(context.circuit, context.layout, &lane.stage, point.x, context.pool);
             if (try window.readsState(lane, point.x)) return false;

@@ -663,5 +663,6 @@ sh-felt	closed, measured: 1.1 to 1.9 times the work at equal error	closed, argue
 sh-swing	closed, measured: nothing	closed with it: the same steps
 sh-leave	closed, measured: nothing saved, and steps sent too far down	closed, argued: in a window a step has been iterated several times before it is judged
 sh-again	closed, measured: nothing	closed with it: the same steps
+own-module	built: it runs in lanes, on threads and in every analysis as a built-in model without a kernel does	none: an image takes a shape known before, and the program refuses to send a circuit with such a module to a card
 shoot-again	built	a chain of steps, as shooting is: a processor's
 hb-parts	built	built with the balance: a part is a balance, and the parts a chain
