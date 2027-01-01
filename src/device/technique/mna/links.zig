@@ -33,6 +33,12 @@ pub const Looked = struct {
     farads: []f64,
     /// Per instance, counted through the batches, whether its currents add up to nothing by every unknown.
     closed: []bool,
+    /// Per instance the inner nodes, one bit each, whose rows are no currents of the circuit: the others' add up to nothing without them. A model keeps the
+    /// charge of a channel there that reaches the terminals in time.
+    beside: []u64,
+    /// Where the devices stand, `probes` points side by side.
+    stage: assembly.Stage,
+    probes: u32,
 };
 
 /// What holds a node from outside is stronger than any wire.
@@ -70,9 +76,10 @@ pub fn look(arena: Allocator, circuit: *const Circuit, layout: assembly.Layout, 
     assembly.seedLimits(circuit, layout, &stage, points, pool);
     for ([_]core.circuit.ValuePlane{ .step_size, .iteration }) |plane| assembly.linearize(plane, circuit, layout, &stage, points, pool, width, site);
 
+    const instances = if (layout.offsets.len == 0) 0 else layout.offsets[layout.offsets.len - 1].first_instance + layout.offsets[layout.offsets.len - 1].instance_count;
     const sums = try arena.alloc(f64, 2 * @as(usize, n + 1));
     @memset(sums, 0);
-    var looked: Looked = .{ .links = &.{}, .own = sums[0 .. n + 1], .farads = sums[n + 1 ..], .closed = try arena.alloc(bool, if (layout.offsets.len == 0) 0 else layout.offsets[layout.offsets.len - 1].first_instance + layout.offsets[layout.offsets.len - 1].instance_count) };
+    var looked: Looked = .{ .stage = undefined, .probes = probes, .links = &.{}, .own = sums[0 .. n + 1], .farads = sums[n + 1 ..], .closed = try arena.alloc(bool, instances), .beside = try arena.alloc(u64, instances) };
     var links: std.ArrayList(Link) = .empty;
     const r, const s = .{ circuit.resistors, circuit.voltage_sources };
     for (r.a, r.b, r.siemens) |a, b, siemens| {
@@ -98,8 +105,10 @@ pub fn look(arena: Allocator, circuit: *const Circuit, layout: assembly.Layout, 
                 own.take(record, output, cells, if (batch.plane == .step_size) known else null);
             }
             looked.closed[offsets.first_instance + instance] = own.addsUp(record, probes);
+            own.dissolve();
+            looked.beside[offsets.first_instance + instance] = own.setApart(record, probes);
             for (1..own.count) |line| {
-                looked.own[own.unknowns[line]] += own.slopes[line];
+                looked.own[own.unknowns[line]] += own.slopeOf(line);
                 looked.farads[own.unknowns[line]] += own.farads[line];
             }
             own.cut();
@@ -113,7 +122,7 @@ pub fn look(arena: Allocator, circuit: *const Circuit, layout: assembly.Layout, 
         }
     }.isStronger);
     while (links.items.len > 0 and !(links.items[links.items.len - 1].strength > 0)) links.items.len -= 1;
-    looked.links = links.items;
+    looked.links, looked.stage = .{ links.items, stage };
     return looked;
 }
 
@@ -128,10 +137,14 @@ const Device = struct {
     terminal_count: usize,
     /// Per unknown of the device its place among them.
     place: [device.contract.unknowns_max]u8,
-    /// Per line its row in every column, at every probe, and behind that its column in every row; and its own slope and capacitance.
-    values: [lines_max][sums_len]f64 align(64),
-    slopes: [lines_max]f64,
+    /// Its partials by row, column and probe, and each line's own capacitance.
+    partials: [lines_max][lines_max][probes_max]f64,
     farads: [lines_max]f64,
+    /// Each line's own partial as it is staged, before `dissolve`, and which are `Looked.beside`.
+    direct: [lines_max][probes_max]f64,
+    is_beside: [lines_max]bool,
+    /// Per node its row in every column, at every probe, and behind that its column in every row.
+    values: [lines_max][sums_len]f64 align(64),
     /// Per column of the device, the last for its currents, and probe, what all its rows come to, and the largest of them.
     totals: [(device.contract.unknowns_max + 1) * probes_max][2]f64,
     /// Between every two of its nodes the least cut, of all it has and of its branches' currents alone.
@@ -155,8 +168,7 @@ const Device = struct {
             if (turn == 0) own.terminal_count = own.count;
             if (turn == 1) own.node_count = own.count;
         }
-        for (own.values[0..own.count]) |*line| @memset(line, 0);
-        @memset(own.slopes[0..own.count], 0);
+        for (own.partials[0..own.count]) |*line| @memset(line[0..own.count], @splat(0));
         @memset(own.farads[0..own.count], 0);
         @memset(&own.totals, .{ 0, 0 });
     }
@@ -177,9 +189,7 @@ const Device = struct {
             }
             const column = own.place[place.column orelse continue];
             if (row == 0 or column == 0 or (if (known) |is| is[own.unknowns[column]] else false)) continue;
-            own.values[row][(@as(usize, column) * probes_max) + probe] += value;
-            own.values[column][(@as(usize, lines_max) + row) * probes_max + probe] += value;
-            if (row == column) own.slopes[row] = @max(own.slopes[row], @abs(own.values[row][(@as(usize, column) * probes_max) + probe]));
+            own.partials[row][column][probe] += value;
         };
     }
 
@@ -191,11 +201,68 @@ const Device = struct {
         return true;
     }
 
+    /// Puts in the place of every current that its own row gives, as of a branch with a resistance or one that is a formula, what it is by the nodes: what is
+    /// left of its branches are those without any.
+    fn dissolve(own: *Device) void {
+        for (own.direct[0..own.count], 0..) |*direct, line| direct.* = own.partials[line][line];
+        for (own.node_count..own.count) |current| for (0..probes_max) |probe| {
+            const itself = own.partials[current][current][probe];
+            if (itself == 0) continue;
+            for (1..own.count) |row| {
+                const share = own.partials[row][current][probe] / itself;
+                if (row == current or share == 0) continue;
+                for (1..own.count) |column| own.partials[row][column][probe] -= share * own.partials[current][column][probe];
+                own.partials[row][current][probe] = 0;
+            }
+            for (1..own.count) |column| own.partials[current][column][probe] = 0;
+        };
+    }
+
+    /// Finds the inner nodes that are `beside` the circuit, and turns their rows where some other node gets by their volts what they get themselves, and not as
+    /// much against it: then a set of nodes can have them in its sum, whose charge they hold.
+    fn setApart(own: *Device, record: *const device.abi.Layout, probes: usize) u64 {
+        own.is_beside = @splat(false);
+        var found: u64 = 0;
+        for (record.terminal_count..record.unknown_count) |unknown| {
+            const line = own.place[unknown];
+            if (line < own.terminal_count or line >= own.node_count) continue;
+            for (0..probes) |probe| {
+                const total = own.totals[unknown * probes_max + probe];
+                // What its own row has of it is among them where no current stands between.
+                if (own.partials[line][line][probe] == 0 or !(@abs(total[0] - own.direct[line][probe]) <= adds_up * total[1])) break;
+            } else {
+                own.is_beside[line] = true;
+                found |= @as(u64, 1) << @intCast(unknown);
+                for (1..own.node_count) |node| {
+                    if (node == line) continue;
+                    for (own.partials[node][line][0..probes], own.partials[line][line][0..probes]) |theirs, itself| {
+                        if (theirs != itself) break;
+                    } else break;
+                } else continue;
+                for (own.partials[line][0..own.count]) |*partial| for (partial) |*value| {
+                    value.* = -value.*;
+                };
+            }
+        }
+        return found;
+    }
+
+    /// Its own slope at line `line`, the larger of the probes'.
+    fn slopeOf(own: *const Device, line: usize) f64 {
+        var largest: f64 = 0;
+        for (own.partials[line][line]) |slope| largest = @max(largest, @abs(slope));
+        return largest;
+    }
+
     /// Fills the cuts between its nodes. A set's sums are those of the set without its lowest node, and that node's: what rounding leaves does not add up.
     fn cut(own: *Device) void {
         const nodes = own.node_count - 1;
         for (&own.cuts) |*all| for (all[0..own.node_count]) |*line| @memset(line[0..own.node_count], std.math.inf(f64));
         if (nodes == 0) return;
+        for (1..own.node_count) |node| for (1..own.count) |line| for (0..probes_max) |probe| {
+            own.values[node][line * probes_max + probe] = own.partials[node][line][probe];
+            own.values[node][(lines_max + line) * probes_max + probe] = own.partials[line][node][probe];
+        };
         // By the columns up to the last it has, and by the rows behind them.
         const ends = [2][2]usize{ .{ probes_max, own.count * probes_max }, .{ (lines_max + 1) * probes_max, (lines_max + own.count) * probes_max } };
         var sums: [nodes_searched][sums_len]f64 align(64) = undefined;
@@ -227,7 +294,7 @@ const Device = struct {
                 while (on != 0) : (on &= on - 1) {
                     const one = @ctz(on) + 1;
                     for (0..own.node_count) |other| {
-                        if (other > 0 and set >> @intCast(other - 1) & 1 != 0 or !(least < all[one][other])) continue;
+                        if (other > 0 and set >> @intCast(other - 1) & 1 != 0 or own.is_beside[one] or own.is_beside[other] or !(least < all[one][other])) continue;
                         all[one][other] = least;
                         all[other][one] = least;
                     }

@@ -125,9 +125,11 @@ pub const Wires = struct {
     /// Whether every wire of `other` is one of these.
     pub fn holds(wires: *const Wires, other: *const Wires) bool {
         for (other.list) |one| {
-            const nodes = other.order[one.first..][0..one.count];
             for (wires.list) |own| {
-                if (std.mem.eql(u32, wires.order[own.first..][0..own.count], nodes)) break;
+                if (own.count != one.count) continue;
+                for (other.order[one.first..][0..one.count]) |node| {
+                    if (!wires.isOn(own, node)) break;
+                } else break;
             } else return false;
         }
         return true;
@@ -213,7 +215,10 @@ pub const Wires = struct {
                     for (on.entries, 0..) |entry, unknown| if (inside.has(wire, entry)) {
                         on.weights[unknown] = 1;
                     };
-                    for (staged.outputs, 0..) |output, number| try on.add(output, layout.cell(.from(index), @intCast(number), @intCast(instance)));
+                    const first = layout.cell(.from(index), 0, @intCast(instance));
+                    const beside = looked.beside[offsets.first_instance + instance];
+                    if (record.flows | beside != 0) on.follow(staged.outputs, looked, beside, first, offsets.instance_count);
+                    for (staged.outputs, 0..) |output, number| try on.add(output, first + @as(u32, @intCast(number)) * offsets.instance_count);
                     try on.finish(looked.closed[offsets.first_instance + instance]);
                 }
             }
@@ -254,6 +259,37 @@ const On = struct {
     columns: std.ArrayList(Column) = .empty,
 
     const Column = struct { column: u32, of: [2]std.ArrayList(Term) = @splat(.empty) };
+
+    /// Has the rows that say what one of the device's own unknowns is count with the wire's rows that carry it, if it is as often in them as in its own: what it is
+    /// then stands in the sum by the volts and the charges. Those `beside` the circuit first, then the currents that their own rows give, which may stand in those.
+    fn follow(on: *On, outputs: []const device.abi.Output, looked: links_of.Looked, beside: u64, first: u32, stride: u32) void {
+        for ([_]u64{ beside, on.record.flows }) |kind| for (0..on.entries.len) |unknown| if (kind >> @intCast(unknown) & 1 != 0) {
+            var carried: f64 = 0;
+            var itself: f64 = 0;
+            for (outputs, 0..) |output, number| if (output.plane == .g and output.column == unknown) {
+                const slope = looked.stage.cells[(first + number * stride) * looked.probes];
+                if (output.row == unknown) itself += slope else if (kind == beside) {
+                    // Of a current that stands in its row alone, by what that is.
+                    if (on.record.flows >> @intCast(output.row) & 1 != 0) itself -= slope * on.shareOf(outputs, looked, @intCast(unknown), output.row, first, stride);
+                }
+                carried += slope * @as(f64, @floatFromInt(on.weights[output.row]));
+            };
+            if (itself != 0 and @abs(carried) == @abs(itself)) on.weights[unknown] = if (carried == itself) -1 else 1;
+        };
+    }
+
+    /// How much of `current`, over what its own row has of it, stands in `row`.
+    fn shareOf(on: *const On, outputs: []const device.abi.Output, looked: links_of.Looked, row: u8, current: u8, first: u32, stride: u32) f64 {
+        var carried: f64 = 0;
+        var itself: f64 = 0;
+        for (outputs, 0..) |output, number| if (output.plane == .g and output.column == current) {
+            const slope = looked.stage.cells[(first + number * stride) * looked.probes];
+            if (output.row == row) carried += slope;
+            if (output.row == current) itself += slope;
+        };
+        _ = on;
+        return if (itself == 0) 0 else carried / itself;
+    }
 
     fn add(on: *On, output: device.abi.Output, cell: u32) Allocator.Error!void {
         var buffer: [assembly.places_max]assembly.Place = undefined;
@@ -329,7 +365,7 @@ const Clusters = struct {
         first: u32,
         last: u32,
         count: u32 = 1,
-        /// Its strongest link that is a conductance, and what its capacitors hold it by in a step.
+        /// Its strongest link, in a transient of those that are conductances, and what its capacitors hold it by in a step.
         strongest: f64 = 0,
         by_charge: f64,
         /// Who gives up a row, and by how much it is held: a node that is on no wire inside this cluster, or the wire there that is held best.
@@ -364,12 +400,13 @@ const Clusters = struct {
     fn join(clusters: *Clusters, arena: Allocator, link: links_of.Link) Allocator.Error!void {
         const roots = [2]u32{ core.classes.find(clusters.parent, link.a), core.classes.find(clusters.parent, link.b) };
         if (roots[0] == roots[1]) return;
-        for (roots) |root| if (clusters.of[root].count > 1) try clusters.close(arena, root, link.strength);
+        const ground = core.classes.find(clusters.parent, @intCast(clusters.parent.len - 1));
+        for (roots) |root| if (root != ground and clusters.of[root].count > 1) try clusters.close(arena, root, link.strength);
         const one, const other = .{ &clusters.of[roots[0]], &clusters.of[roots[1]] };
         clusters.next[one.last] = other.first;
         one.last = other.last;
         one.count += other.count;
-        one.strongest = @max(one.strongest, other.strongest, if (link.is_ideal) 0 else link.strength);
+        one.strongest = @max(one.strongest, other.strongest, if (link.is_ideal and !clusters.at_rest) 0 else link.strength);
         one.by_charge += other.by_charge;
         if (one.candidate == none or other.candidate != none and other.candidate_held > one.candidate_held) {
             one.candidate, one.candidate_held, one.is_wire = .{ other.candidate, other.candidate_held, other.is_wire };
@@ -377,7 +414,7 @@ const Clusters = struct {
         clusters.parent[roots[1]] = roots[0];
     }
 
-    /// Makes the cluster of `root`, which a link of `strength` leads out of and none that is stronger, a wire, if that is far weaker than what it has inside,
+    /// Makes the cluster of `root`, without ground in it, which a link of `strength` leads out of and none that is stronger, a wire, if that is far weaker than what it has inside,
     /// with what its charge holds it by; of a lone node, if nothing at all holds it.
     fn close(clusters: *Clusters, arena: Allocator, root: u32, strength: f64) Allocator.Error!void {
         const own = &clusters.of[root];

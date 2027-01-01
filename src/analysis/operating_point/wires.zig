@@ -116,7 +116,7 @@ fn keep(batch: anytype, lane: usize, alone: anytype, wires: anytype, system: any
     record.summed = true;
     record.adrift = nodes.len > 0;
     if (nodes.len == 0) for (wires.list, 0..) |wire, index| if (!system.summed.?.isHeld(&alone.planes, index)) {
-        record.stray = wires.order[wire.first];
+        record.stray = wire.row;
         break;
     };
     batch.state.verdicts[lane] = .converged;

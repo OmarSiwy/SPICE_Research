@@ -105,8 +105,15 @@ pub const Rested = struct {
             for (rested.starts[index]..rested.starts[index + 1]) |at| {
                 const column = rested.columns[at];
                 const value = &planes.jacobian[rested.slots[at]];
-                size += @abs(planes.conductance_step[rested.slots[at]] * if (system.voltage[column]) x[column] - x[wire.row] else x[column]);
-                if (system.voltage[column]) grounded += planes.conductance_step[rested.slots[at]] * x[wire.row];
+                // A conductance counts by the volts across it, a node that steers a current by its own: which of them it is the less says. What the wire's own
+                // columns have beyond all others goes to ground.
+                const siemens = planes.conductance_step[rested.slots[at]];
+                if (!system.voltage[column]) size += @abs(siemens * x[column]) else if (rested.wires.isOn(wire, column)) {
+                    grounded += siemens;
+                } else {
+                    size += @abs(siemens) * @min(@abs(x[column]), @abs(x[column] - x[wire.row]));
+                    grounded -= @abs(siemens);
+                }
                 // The volts of a source stand after one iteration: its slope would only be a large number beside small ones.
                 if (own.is_held == 0 or rested.wires.known[column]) value.* = 0;
                 if (rested.farads[at] == none or rested.wires.known[column]) continue;
@@ -116,7 +123,7 @@ pub const Rested = struct {
                 largest = @max(largest, @abs(value.*));
             }
             for (rested.slots[rested.starts[index]..rested.starts[index + 1]]) |slot| largest = @max(largest, @abs(planes.jacobian[slot]));
-            size += @abs(grounded);
+            size += @max(0, grounded) * @abs(x[wire.row]);
             const missing = chargeOf(system, cells, planes, x, wire.row) - own.began;
             const net = (if (own.is_held != 0) current else 0) + resting_weight * missing;
             own.share = if (own.is_held != 0)
