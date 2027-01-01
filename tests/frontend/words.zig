@@ -119,6 +119,18 @@ test "an element inside a call is called with its letter before the path, as in 
     try testing.expectApproxEqRel(5e-4, (try asked.at(told[2], "transfer_function", 0)).re, 1e-9);
 }
 
+test "a flattened deck's element of such a name is that one" {
+    // Oracle: by hand, 1 V over 2 kohm and the diode's own volts; ngspice 47 and ESpice agree. Without a letter dropped: `v.x1.v2` is the whole name.
+    const flat = "t\nv1 a 0 1\nv.x1.v2 a x1.m 0\nr.x1.r1 x1.m b 1k\nr2 b 0 1k\nb1 c 0 v=i(v.x1.v2)*1k+v(x1.m)\nr3 c 0 1k\nd.x1.d1 b 0 dm\n.model dm d is=1e-30\n.tran 1n 1u\n";
+    try expectEach(&.{
+        .{ flat ++ ".save i(v.x1.v2) v(c)\n.meas tran y find i(v.x1.v2) at=5n\n.meas tran z find v.x1.v2#branch at=5n\n.meas tran w find v(c) at=5n\n.meas tran d find @d.x1.d1[vd] at=5n\n", &.{ 5e-4, 5e-4, 1.5, 0.5 }, &.{} },
+    });
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const told = (try asked.answer(arena.allocator(), flat ++ ".save i(v.x1.v2)\n.tf i(v.x1.v2) v1\n.four 1meg i(v.x1.v2)\n")).results;
+    try testing.expectEqualStrings("i(v.x1.v2)", told[0].varnames[1]);
+}
+
 test "a formula follows what stands inside a call, its own body's and a call's in it" {
     // Oracle: by hand, and ESpice and ngspice 47 agree: 1 V over three resistors of 1 kohm has 2/3 V behind the first; 1 V over two 0.5 mA.
     const divider = ".subckt div in out\nr4 in m 1k\nr1 m out 1k\n.ends\n.subckt meter in out\nv2 in m 0\nr1 m out 1k\n.ends\n.tran 1n 10n\n.meas tran y find v(c) at=5n\n";

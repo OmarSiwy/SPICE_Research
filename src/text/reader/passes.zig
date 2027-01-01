@@ -22,6 +22,7 @@
 //! - `pub fn give(frame: *Frame, outline: *const outlines.Outline, overrides: []const Override) void`
 //! - `pub fn stepsOf(evaluator: *Evaluator, deck: anytype) Error![]Pass`
 //! - `pub fn whole(evaluator: *Evaluator, deck: anytype, steps: []const Pass) Error![]const Pass`
+//! - `pub fn isElement(evaluator: *const Evaluator, name: Key) bool`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -230,6 +231,19 @@ pub fn whole(evaluator: *Evaluator, deck: anytype, combinations: []const Pass) E
     return passes.items;
 }
 
+/// Whether the deck's own body has an element called `name`.
+pub fn isElement(evaluator: *const Evaluator, name: Key) bool {
+    const files = &evaluator.outline.files;
+    for (evaluator.outline.scopes.items[0].stretches.items) |stretch| {
+        const piece = files.pieces.items[stretch.piece];
+        for (stretch.first..stretch.last) |card| {
+            const at = piece.words.starts[piece.words.cards[card]];
+            if (names.of(files.wordAt(.{ .at = at, .file = piece.file })) == name) return true;
+        }
+    }
+    return false;
+}
+
 // ---- private ----
 
 /// What `.option seed=n` says, the last of them; null for none. ngspice's `seed=random` is another number at each run, and 1 here, as in ESpice.
@@ -288,19 +302,6 @@ fn targetOf(evaluator: *Evaluator, word: []const u8, place: Place, is_parameter:
     if (known) return .parameter;
     if (std.mem.findScalar(u8, "virlc", std.ascii.toLower(word[0])) != null) return .element;
     return evaluator.refuse(.unknown, place, "'{s}' is no source, no parameter and no 'temp'", .{word});
-}
-
-/// Whether the deck's own body has an element called `name`.
-fn isElement(evaluator: *Evaluator, name: Key) bool {
-    const files = &evaluator.outline.files;
-    for (evaluator.outline.scopes.items[0].stretches.items) |stretch| {
-        const piece = files.pieces.items[stretch.piece];
-        for (stretch.first..stretch.last) |card| {
-            const at = piece.words.starts[piece.words.cards[card]];
-            if (names.of(files.wordAt(.{ .at = at, .file = piece.file })) == name) return true;
-        }
-    }
-    return false;
 }
 
 fn axisOf(evaluator: *Evaluator, cursor: *Cursor) Error!Axis {

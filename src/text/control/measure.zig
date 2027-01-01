@@ -272,8 +272,8 @@ const Reader = struct {
         // `v1#branch` is a source's current, `y1#branch1` a column so called, all else a voltage: `t1#i1`, a node `a_12#`.
         if (std.mem.findScalar(u8, word, '#')) |mark| {
             const end = try std.ascii.allocLowerString(arena, word[mark..]);
-            if (std.mem.eql(u8, end, "#branch")) return .{ .vector = .{ .name = try plots.columnOf(arena, 'i', word[0..mark]) } };
-            if (!std.mem.startsWith(u8, end, "#branch")) return .{ .vector = .{ .name = try plots.columnOf(arena, 'v', word) } };
+            if (std.mem.eql(u8, end, "#branch")) return .{ .vector = .{ .name = try plots.columnOf(reader.evaluator, arena, 'i', word[0..mark]) } };
+            if (!std.mem.startsWith(u8, end, "#branch")) return .{ .vector = .{ .name = try plots.columnOf(reader.evaluator, arena, 'v', word) } };
         } else if (reader.over == .tran) {
             if (!std.ascii.eqlIgnoreCase(word, "time")) return null;
         } else if (reader.over != .noise or !std.ascii.startsWithIgnoreCase(word, "onoise") and !std.ascii.startsWithIgnoreCase(word, "inoise")) return null;
@@ -300,7 +300,7 @@ const Reader = struct {
 
     /// The column of one side of a pair, a node or a source; nothing for ground and for what is not there.
     fn side(reader: *Reader, letter: u8, name: []const u8) Allocator.Error![]const u8 {
-        return if (name.len == 0 or letter == 'v' and names.isGround(names.of(name))) "" else plots.columnOf(reader.arena, letter, name);
+        return if (name.len == 0 or letter == 'v' and names.isGround(names.of(name))) "" else plots.columnOf(reader.evaluator, reader.arena, letter, name);
     }
 
     /// An expression as operations in postfix order, in quotes, braces or bare: of a `par()`, which computes with quantities at every

@@ -104,7 +104,8 @@ pub const Names = struct {
         var left = rows.rows.count();
         walk: for (all.devices, 0..) |batch, at| for (batch, 0..) |known, instance| {
             if (left == 0) break :walk;
-            const row = rows.get(known) orelse continue;
+            // A flattened deck's has its letter before the path in its own name.
+            const row = rows.get(known) orelse rows.get(unlettered(known)) orelse continue;
             if (found[row] != null) continue;
             found[row] = .{ @intCast(at), @intCast(instance) };
             left -= 1;
@@ -116,8 +117,9 @@ pub const Names = struct {
 
 /// `name`, in letters of any size, as a path and a name alone: `x1.v2` of `v.x1.v2`, which is how ngspice and ESpice write an element inside a call.
 pub fn unlettered(name: []const u8) []const u8 {
-    const leaf = if (std.mem.findScalarLast(u8, name, '.')) |point| point + 1 else 0;
     // Only a call's name goes before a point, and that starts with an 'x'.
-    const is_lettered = leaf > 2 and name[1] == '.' and std.ascii.toLower(name[0]) != 'x' and leaf < name.len and std.ascii.toLower(name[0]) == std.ascii.toLower(name[leaf]);
+    if (name.len < 3 or name[1] != '.' or std.ascii.toLower(name[0]) == 'x') return name;
+    const leaf = std.mem.findScalarLast(u8, name, '.').? + 1;
+    const is_lettered = leaf > 2 and leaf < name.len and std.ascii.toLower(name[0]) == std.ascii.toLower(name[leaf]);
     return if (is_lettered) name[2..] else name;
 }

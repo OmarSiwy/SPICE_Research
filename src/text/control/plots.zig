@@ -5,7 +5,7 @@
 //! Contents:
 //! - `pub const totals_plot`, `pub const total_columns`: the integrated noise, and what of the curves it is the root of.
 //! - `pub fn width(result: Result) usize`
-//! - `pub fn columnOf(arena: Allocator, letter: u8, name: []const u8) Allocator.Error![]const u8`
+//! - `pub fn columnOf(evaluator: *const Evaluator, arena: Allocator, letter: u8, name: []const u8) Allocator.Error![]const u8`
 //! - `pub fn outputNames(evaluator: *const Evaluator, cursor: *Cursor, at: Place, letter: u8) Error![2]Called`
 //! - `pub fn writtenAt(text: []const u8) struct { []const u8, bool }`
 //! - `pub fn picked(arena: Allocator, result: Result, columns: []const usize) Allocator.Error!Result`
@@ -24,6 +24,8 @@ const Cursor = @import("reader").cursor.Cursor;
 const Place = @import("reader").cursor.Place;
 const Error = @import("reader").notes.Notes.Error;
 const Evaluator = @import("reader").expression.Evaluator;
+const isElement = @import("reader").passes.isElement;
+const keyOf = @import("reader").names.of;
 const unlettered = @import("netlist").naming.unlettered;
 
 /// What ngspice calls the plot of a noise's totals.
@@ -40,9 +42,11 @@ pub fn width(result: Result) usize {
     return if (result.is_complex) 2 else 1;
 }
 
-/// The column of node or source `name`: `v(out)`, `i(vdd)`, in small letters; of `i(v.x1.v2)` it is `i(x1.v2)`.
-pub fn columnOf(arena: Allocator, letter: u8, name: []const u8) Allocator.Error![]const u8 {
-    const made = try arena.print("{c}({s})", .{ letter, if (letter == 'i') unlettered(name) else name });
+/// The column of node or source `name`: `v(out)`, `i(vdd)`, in small letters; of `i(v.x1.v2)` it is `i(x1.v2)`, but where the deck, a
+/// flattened one, has an element of its own by the whole name.
+pub fn columnOf(evaluator: *const Evaluator, arena: Allocator, letter: u8, name: []const u8) Allocator.Error![]const u8 {
+    const bare = if (letter == 'i') unlettered(name) else name;
+    const made = try arena.print("{c}({s})", .{ letter, if (bare.len < name.len and isElement(evaluator, keyOf(name))) name else bare });
     return std.ascii.lowerString(made, made);
 }
 
