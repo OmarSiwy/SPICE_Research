@@ -4,10 +4,13 @@
 //!
 //! Contents:
 //! - `Together.prepare(together: Together, session: *run.Session) void`: pins how many steps are solved together.
+//! - `Lanes.prepare(lanes: Lanes, session: *run.Session) void`: holds a batch of runs against each alone.
 
 const std = @import("std");
 const testing = std.testing;
+const core = @import("core");
 const device = @import("device");
+const exec = @import("exec");
 const frontend = @import("frontend");
 const run = @import("run");
 const asks = @import("asked.zig");
@@ -23,6 +26,47 @@ const Together = struct {
     /// As `asked.Unpinned.prepare`.
     pub fn prepare(together: Together, session: *run.Session) void {
         session.overrides = .{ .window = together.steps };
+    }
+};
+
+/// Runs the deck's transient at four print steps, as one batch and each alone, before the deck's own run; `apart` counts the lanes whose bytes are others.
+const Lanes = struct {
+    apart: *anyerror!u32,
+
+    /// As `asked.Unpinned.prepare`.
+    pub fn prepare(lanes: Lanes, session: *run.Session) void {
+        lanes.apart.* = count(session.*);
+    }
+
+    fn count(session: run.Session) anyerror!u32 {
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        const memory = arena.allocator();
+        var pool: exec.Pool = try .init(testing.allocator, testing.io, 1);
+        defer pool.deinit(testing.allocator);
+        const rows = try memory.alloc(@TypeOf(session.parameters.tran[0]), 4);
+        var queries: [4]core.Query = @splat(session.queries[0]);
+        for (rows, &queries, 0..) |*row, *query, lane| {
+            row.* = session.parameters.tran[0];
+            row.print_step *= 1 + 0.37 * @as(f64, @floatFromInt(lane));
+            query.params = @intCast(lane);
+        }
+        var batch = session;
+        batch.queries = &queries;
+        batch.parameters.tran = rows;
+        batch.overrides = .{ .lane_width = .w4 };
+        const together = try run.run(testing.allocator, memory, testing.io, &pool, null, batch);
+        var apart: u32 = 0;
+        for (rows, together.results, together.statuses) |row, result, status| {
+            var one = session;
+            one.queries = queries[0..1];
+            one.parameters.tran = &.{row};
+            one.overrides = .{ .lane_width = .w1 };
+            const alone = try run.run(testing.allocator, memory, testing.io, &pool, null, one);
+            try testing.expectEqual(.complete, status);
+            apart += @intFromBool(!std.mem.eql(u8, std.mem.sliceAsBytes(alone.results[0].data), std.mem.sliceAsBytes(result.data)));
+        }
+        return apart;
     }
 };
 
@@ -97,4 +141,16 @@ test "where nothing stores a step takes more iterations before the run gives up"
         "d1 y out dm\nco out 0 0.46u\nrl out 0 26\n.model sm sw ron=30m roff=1meg vt=5 vh=0.5\n.model dm d is=1e-12 rs=17m\n.tran 3.5n 14u\n");
     try testing.expectEqual(.complete, taken.statuses[0]);
     try testing.expectApproxEqAbs(18.4539, try valueAt(taken.results[0], "v(out)", 13.99999e-6), 2e-2);
+}
+
+test "each lane has the bytes of its run alone, whatever steps the others leave" {
+    // Oracle: each alone. Four print steps of one deck with all three: a current handed to a junction without a capacitance, one that starts far forward beside a charged capacitor, and a trigger.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    var apart: anyerror!u32 = error.NeverRan;
+    _ = try asks.answerAs(arena.allocator(), &notes, 1, "lanes\ni1 0 x 0.1\ns1 x 0 g 0 sm\nvg g 0 pulse(5 0 1u 10n 10n 10u 20u)\nd1 x 0 dm\nc2 y 0 1u ic=10\nd2 y z dm\nl2 z 0 1m\n" ++
+        "vin in 0 pwl(0 -3 1.5u 3 3u -3)\nb1 out 0 v=5*tanh(100*(v(p)-v(in)))\nra out p 10k\nrb p 0 10k\n.model sm sw ron=0.1 roff=1meg vt=2.5 vh=0\n.model dm d is=1e-13 tt=40n\n.tran 50n 3u uic\n", Lanes{ .apart = &apart });
+    try testing.expectEqual(0, try apart);
 }

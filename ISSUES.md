@@ -17,6 +17,10 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 - **A `.hb` or `.pss` on a period that does not last, where many parts leave it and no two are alike** (P25): four rings at rest with sizes of their own, twelve tanks, 120 cells. Their factors lie so close that no one of them is settled, and nothing is said; three rings are told, and any number that are alike. `python3 research/hb-lasting/price.py <program> <program> unlike=0.01 name=rings` makes 120 such rings, each of which grows 1.24 times a period.
 - **`psp103_nqs` and `psp104_nqs` of VerA's library** have no delay in a transient or a small signal, in silence: their `idt(x, ic)` is `ic` at every step. Only who names one in `-Dmodels` without its text meets it; as texts both are ngspice's (ML16).
 
+- **A diode with a transit time that an `.ic` puts far forward under `uic`** (31 December): it starts with the charge of its current there. 10 V over `tt=40n` beside a coil say 7.91 V for 9.39 after 0.2 us, complete; ngspice stops. With `ic=10` on the capacitor in place of the `.ic` it is right since T21, which leaves
+  named nodes alone for the sake of latches that are given on.
+- **A start given in volts, in a window of steps** (pinned alone, or on a card): the inner nodes of devices start at 0 V there and not behind their terminals, for `seed_inner` (DN5) is asked by the loop alone.
+
 ## Ours: no answer, and said so
 
 - **Hard circuits beside two bare capacitors** find no operating point: 74 of 192 drawn.
@@ -26,6 +30,9 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 - **`.pss` on eight equal stages in a row, each of which hears the one before alone,** 1 kohm and 100 nF with a gain of 100, at 1 MHz: "failed", aloud; `.hb` has it. The updates' GMRES meets a map far from normal (P17).
 - **A buck converter has no periodic state here:** `BUCK` of `research/balance/decks.py`, a BSIM4 switch, a diode, a coil at 1 MHz. `.hb 1meg 32` gives up after 100 rounds, `.pss 1meg 256` in its second period, both aloud; `.tran` runs it.
 - **`.pss`, an `.sens` at a frequency and a sweep by `.dc` beside a node that only capacitors hold** may end without an answer. `.tf`, `.sens` at rest and `.hb` have theirs since 27 December (C20).
+
+- **A junction given 1.6 V forward or more on a card** (`evaluate=cuda`, `uic`): no first step, in single precision.
+- **HICUM, Mextram and `diode_cmc` with a transit time and next to no capacitance, switched on:** they have no limiter of their own, so T20 does nothing for them. Not tried.
 
 ## Ours: slow, and by much
 
