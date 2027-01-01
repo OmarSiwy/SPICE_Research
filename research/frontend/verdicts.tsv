@@ -70,7 +70,7 @@ pass	ac/rc_highpass.sp
 pass	ac/rc_lin_1_100_100.sp	
 pass	ac/rc_lin_9_0_1000.sp	
 pass	ac/rc_oct_2_10_1280.sp	
-refused	ac/resistance_ac_override.sp	a value of its own for small signals is not built
+pass	ac/resistance_ac_override.sp	
 pass	ac/rl_highpass.sp	
 pass	ac/rl_lowpass.sp	
 pass	ac/rlc_bandpass.sp	
@@ -532,8 +532,8 @@ refused	mosra/nmos_dtemp_arrhenius_ngspice.sp	'.appendmodel' is no card this rea
 refused	multi_analysis/bench_hb_tline_guard.sp	batch 0 is of transmission lines, and this analysis has no way to say a delay
 pass	multi_analysis/bench_ngspice_lowpass_filter.sp	
 pass	multi_analysis/bench_ngspice_rca3040.sp	
-refused	multi_analysis/bench_ngspice_res_array.sp	a value of its own for small signals is not built
-refused	multi_analysis/bench_ngspice_res_partition.sp	a value of its own for small signals is not built
+pass	multi_analysis/bench_ngspice_res_array.sp	
+pass	multi_analysis/bench_ngspice_res_partition.sp	
 pass	multi_analysis/bench_ngspice_rtlinv.sp	
 pass	multi_analysis/bench_pz_filt_bridge_t.sp	
 refused	multi_analysis/bench_sens_diffpair.sp	Sensitivity Analysis: no column v(q1:ise)
