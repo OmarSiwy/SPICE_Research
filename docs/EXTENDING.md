@@ -53,9 +53,9 @@ The core names no model (`tools/check_style.py` refuses one in a string). It ask
 | `replays` | every transistor is evaluated at every iteration | the error of whole transients against a careful run, on many kinds of circuit (DECISIONS RB5, RB11) |
 | `spares_ground` | what a replayed one adds at ground has a budget | the same, with chains in wires (RB12) |
 | `gate` | each card is asked for its pattern at DC, 20 us | `tests/model_kernels.zig`, "a MOS transistor has a gate" |
-| `copies` | equal parts of a circuit that hold it do not fold by its multiplier | the test in `src/session/run/folded.zig`, and that no equation or mismatch of the model reads `$mfactor` for itself |
+| `copies` | the record's word rules (`abi.Layout.copies`), which is no where the text reads `$mfactor` at all: equal parts of a circuit that hold it then do not fold by its multiplier | that what reads `$mfactor` is only printed or a value of its own; the test in `src/session/run/folded.zig` |
 | `bipolar` | two of it that hold each other on are told on before anything triggers them, and a trigger of them between its states (DECISIONS C25, C26) | that its first terminals are collector, base and emitter |
-| `remembers`, `remembers_by` | a model with a state is refused by the analyses that walk no path | a periodic analysis against a settled transient (M20) |
+| `aside`, `remembers_by` | the record's word rules (`abi.Layout.remembers`): a model whose charge or current reads its state is refused by the analyses that walk no path, with every card | that no current and no charge hangs on the path, over its switches; a periodic analysis against a settled transient (M20) |
 | `bounded_by` | each of its nodes bounds the step, as ngspice does through OSDI | ngspice's own `*trunc.c`, if it holds the model itself (SC1) |
 | `stores` | where its limiter moved it, its charges stay at that point in a step solved alone | whether its card has a transit time: a diode's `tt`, a bipolar's `tf`; without it a run stops that ends with a picofarad beside the junction, and may start with the charge of 1e24 A (T20, T21) |
 | `emits_by` | a junction sharper than kT/q may be passed on its way at volts where Newton's test allows more than it comes back in an iteration, complete and wrong | the emission coefficients on its card, those of its leaks and its breakdown too (T27) |

@@ -61,8 +61,7 @@ const Topology = @import("topology.zig").Topology;
 const names = @import("names.zig").names;
 const Planning = @import("planning.zig").Planning;
 const publish = @import("publish.zig").publish;
-const request = @import("request.zig").request;
-const toldBy = @import("request.zig").toldBy;
+const requested = @import("request.zig");
 const sparse_lu = @import("sparse_lu");
 const dense_lu = @import("matrix").dense_lu;
 const linear = @import("linear");
@@ -393,9 +392,7 @@ const Spine = struct {
                 plan.modelWidths(&placed, spine.session.machine, problem.models, of_kernels);
                 for (widths[0..models.len], kernel_of) |*width, kernel| width.* = of_kernels[kernel];
                 var layout = topology.layout;
-                layout.widths = widths[0..models.len];
-                const within = spine.row_queries[first.index()].within;
-                layout.within = if (within != 0) @fromBackingInt(@intCast(within)) else toldBy(A, rows[spine.row_queries[first.index()].params]);
+                layout.widths, layout.within = .{ widths[0..models.len], requested.withinOf(A, spine.row_queries[first.index()], rows) };
                 if (@hasField(A.Params, "published")) for (view.lanes) |lane| {
                     const asked = rows[spine.row_queries[lane.index()].params].published;
                     spine.rows.items(.published)[lane.index()] = integrate.published.publishedBy(asked, placed.where.window, placed.what.bypass == .budget) orelse return .{ .published = asked.? };
@@ -589,8 +586,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     defer requests.deinit(gpa);
     const rows = try gpa.alloc(core.QueryId, query_count);
     defer gpa.free(rows);
-    const asks = device.asksAnalysis(session.circuit);
-    for (session.queries, rows) |query, *row| row.* = request(&requests, session, asks, query);
+    requested.requestAll(&requests, session, rows);
     var schedule: sched.Schedule = try .build(gpa, &requests, .{ .analysis_count = analysis_count });
     defer schedule.deinit();
 

@@ -118,6 +118,24 @@ const Pointers = struct {
     }
 };
 
+/// One device evaluated once more, alone, for the word of flags of a call is of all its elements. Its room.
+const Again = struct {
+    pointers: [columns_max][*]f64,
+    card: [core.circuit.held_words_max]f64,
+    values: [columns_max]f64,
+    outputs: [columns_max][*]f64,
+
+    /// What the model of `instance` in `lane`, a production model, says at the point where `stage` evaluated it last.
+    fn ask(again: *Again, batch: Batch, offsets: Offsets, stage: *const Stage, instance: usize, lane: usize) device.abi.Flags {
+        const kind = device.kindOf(batch);
+        const record = device.layoutOf(kind);
+        assert(record.linearize_count <= columns_max);
+        for (again.outputs[0..record.linearize_count], again.values[0..record.linearize_count]) |*pointer, *value| pointer.* = value[0..1];
+        const columns: Pointers = .fill(&again.pointers, record, stage.*, offsets, instance * stage.lane_count + lane, if (record.limits) stage.limited else stage.unknowns, stage.state.committed, 0);
+        return device.entriesOf(kind).linearize(&.{ .inputs = columns.evaluation(), .outputs = &again.outputs, .card = batch.cardOf(@intCast(instance), &again.card).ptr, .first = 0, .end = 1 });
+    }
+};
+
 /// Gathers the `n` unknowns of the batch at `offsets` from `x` into their
 /// columns of `plane` (`stage.unknowns` or `stage.limited`). One pool run:
 /// a batch's unknown columns and their tape entries are each one
@@ -286,24 +304,6 @@ pub fn accept(batch: Batch, offsets: Offsets, stage: *Stage, pool: *exec.Pool, w
 }
 
 // ---- private ----
-
-/// One device evaluated once more, alone, for the word of flags of a call is of all its elements. Its room.
-const Again = struct {
-    pointers: [columns_max][*]f64,
-    card: [core.circuit.held_words_max]f64,
-    values: [columns_max]f64,
-    outputs: [columns_max][*]f64,
-
-    /// What the model of `instance` in `lane`, a production model, says at the point where `stage` evaluated it last.
-    fn ask(again: *Again, batch: Batch, offsets: Offsets, stage: *const Stage, instance: usize, lane: usize) device.abi.Flags {
-        const kind = device.kindOf(batch);
-        const record = device.layoutOf(kind);
-        assert(record.linearize_count <= columns_max);
-        for (again.outputs[0..record.linearize_count], again.values[0..record.linearize_count]) |*pointer, *value| pointer.* = value[0..1];
-        const columns: Pointers = .fill(&again.pointers, record, stage.*, offsets, instance * stage.lane_count + lane, if (record.limits) stage.limited else stage.unknowns, stage.state.committed, 0);
-        return device.entriesOf(kind).linearize(&.{ .inputs = columns.evaluation(), .outputs = &again.outputs, .card = batch.cardOf(@intCast(instance), &again.card).ptr, .first = 0, .end = 1 });
-    }
-};
 
 /// `linearize` of a hand-written model.
 fn linearizeBatch(comptime kind: device.HandWritten, batch: Batch, offsets: Offsets, stage: *Stage, range: Range, report: Report, pool: *exec.Pool, width: exec.Width) void {

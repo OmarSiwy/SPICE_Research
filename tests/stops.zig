@@ -19,6 +19,8 @@ const ground = core.circuit.ground;
 
 const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
 
+// ---- private ----
+
 /// A source of `shape`, 1 kohm behind it and one of `kind` at its end, `cards` of them side by side from that source, each on a card of its own.
 fn divider(kind: device.Kind, shape: core.circuit.waveform.Shape, cards: []const []const device.Parameter) !core.circuit.Circuit {
     const gpa = testing.allocator;
@@ -46,6 +48,8 @@ fn answers(arena: std.mem.Allocator, circuit: *const core.circuit.Circuit, worke
     defer ledger.deinit(testing.allocator);
     return run.run(testing.allocator, arena, testing.io, &pool, &ledger, .{ .circuit = circuit, .queries = queries, .parameters = parameters, .machine = &machine });
 }
+
+// ---- tests ----
 
 test "a model that stops a run is named with its device, and the time it stopped behind" {
     // Oracle: by hand. The model takes 1 V. At 2 V no point is found; a ramp of 2 V in 2 ns passes 1 V at the device, 500 ohm

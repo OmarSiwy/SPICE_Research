@@ -405,12 +405,12 @@ pub fn externs(comptime Entries: type, comptime prefix: []const u8, comptime mod
 // What C makes of `runtime/vams_core.h` of VerA's version 15 and of `docs/model_abi.h`, on a 64-bit machine.
 comptime {
     for ([_]struct { []const u8, usize }{
-        .{ "name", 16 },         .{ "unknown_count", 24 },   .{ "limits", 31 },       .{ "copies", 32 },          .{ "constant", 33 },        .{ "reference", 34 },
-        .{ "return_row", 35 },   .{ "floating", 40 },        .{ "conductive", 48 },   .{ "capacitive", 64 },      .{ "flows", 80 },           .{ "seeds", 88 },
-        .{ "word_count", 96 },   .{ "state_count", 100 },    .{ "bounding_states", 104 }, .{ "remembers", 107 },  .{ "linearize_count", 108 }, .{ "q_stamp_count", 112 },
-        .{ "prepared_words", 116 }, .{ "outputs", 120 },     .{ "q_stamps", 128 },    .{ "generators", 136 },     .{ "omitted", 144 },        .{ "field_defaults", 152 },
-        .{ "field_names", 160 }, .{ "state_defaults", 168 }, .{ "unknown_names", 176 }, .{ "watches", 184 },      .{ "delays", 192 },         .{ "jumped", 200 },
-        .{ "watch_count", 204 }, .{ "delay_count", 205 },    .{ "no_small_signal", 206 }, .{ "rejects", 207 },
+        .{ "name", 16 },            .{ "unknown_count", 24 },   .{ "limits", 31 },           .{ "copies", 32 },      .{ "constant", 33 },         .{ "reference", 34 },
+        .{ "return_row", 35 },      .{ "floating", 40 },        .{ "conductive", 48 },       .{ "capacitive", 64 },  .{ "flows", 80 },            .{ "seeds", 88 },
+        .{ "word_count", 96 },      .{ "state_count", 100 },    .{ "bounding_states", 104 }, .{ "remembers", 107 },  .{ "linearize_count", 108 }, .{ "q_stamp_count", 112 },
+        .{ "prepared_words", 116 }, .{ "outputs", 120 },        .{ "q_stamps", 128 },        .{ "generators", 136 }, .{ "omitted", 144 },         .{ "field_defaults", 152 },
+        .{ "field_names", 160 },    .{ "state_defaults", 168 }, .{ "unknown_names", 176 },   .{ "watches", 184 },    .{ "delays", 192 },          .{ "jumped", 200 },
+        .{ "watch_count", 204 },    .{ "delay_count", 205 },    .{ "no_small_signal", 206 }, .{ "rejects", 207 },
     }) |field| std.debug.assert(@offsetOf(Layout, field[0]) == field[1]);
     std.debug.assert(@sizeOf(Layout) == 208 and @sizeOf(Chunk) == 72 and @sizeOf(Window) == 120);
     std.debug.assert(@sizeOf(Output) == 3 and @sizeOf(QStamp) == 3 and @sizeOf(Generator) == 16 and @sizeOf(Watch) == 2 and @sizeOf(Delay) == 5);

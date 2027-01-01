@@ -186,10 +186,14 @@ fn archive(library: *Build.Step.Compile, text: Build.LazyPath) void {
 
 /// Ends the build with a sentence where the compiler's `text` is of another version of the interface than the core reads: a linker would name each symbol it misses.
 fn versionCheck(b: *Build, text: Build.LazyPath) *Build.Step.Run {
-    const check = b.addSystemCommand(&.{ "sh", "-c", b.fmt(
-        \\version=$(sed -n 's/^@vera_v\([0-9]*\)_.*__layout = .*/\1/p' "$1")
-        \\[ "$version" = {d} ] || {{ echo "the model compiler, core-models, writes version $version of the interface to models and this core reads {d}: take the one that flake.nix names, nix build .#core-models -o core-models" >&2; exit 1; }}
-    , .{ version, version }), "sh" });
+    const check = b.addSystemCommand(&.{
+        "sh", "-c",
+        b.fmt(
+            \\version=$(sed -n 's/^@vera_v\([0-9]*\)_.*__layout = .*/\1/p' "$1")
+            \\[ "$version" = {d} ] || {{ echo "the model compiler, core-models, writes version $version of the interface to models and this core reads {d}: take the one that flake.nix names, nix build .#core-models -o core-models" >&2; exit 1; }}
+        , .{ version, version }),
+        "sh",
+    });
     check.addFileArg(text);
     check.expectExitCode(0);
     return check;
