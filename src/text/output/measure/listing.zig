@@ -166,7 +166,8 @@ test "measurements match ngspice on a sampled ramp" {
     try std.testing.expect(std.mem.indexOf(u8, err.buffered(), "gone") != null);
 }
 
-test "every function over a result with no samples reads NaN or zero, never panics" {
+test "no function has a value over a result with no samples, and each says so" {
+    // Oracle: ngspice 47, which prints no line for any of them where a run gave no point.
     const funcs = comptime std.enums.values(core.MeasureFunc);
     var cards: [funcs.len]core.Measure = undefined;
     for (funcs, &cards) |f, *c| c.* = .{ .analysis = .tran, .name = "m", .func = f, .first = .{ .vec = "v(a)", .vec2 = "v(b)" }, .second = .{ .vec = "v(b)" } };
@@ -181,12 +182,11 @@ test "every function over a result with no samples reads NaN or zero, never pani
     for ([_]core.Result{ empty, streamed }) |result| {
         var values: [funcs.len]f64 = undefined;
         card.evaluateAll(&cards, .tran, result, &values);
-        for (cards, values) |c, v| switch (c.func) {
-            // ngspice measure_minMaxAvg reports 0 over an empty window.
-            .avg, .min, .max, .min_at, .max_at, .pp => try std.testing.expectEqual(0, v),
-            else => try std.testing.expect(std.math.isNan(v)), // else: every other function has no value over no samples
-        };
-        try print(&sink.writer, &sink.writer, &cards, .tran, result);
+        for (values) |value| try std.testing.expect(std.math.isNan(value));
+        var said: [2048]u8 = undefined;
+        var err: Writer = .fixed(&said);
+        try print(&sink.writer, &err, &cards, .tran, result);
+        try std.testing.expectEqual(funcs.len, std.mem.count(u8, err.buffered(), "out of interval"));
     }
 }
 
