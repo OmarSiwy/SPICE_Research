@@ -7,6 +7,12 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in (period-steps): `.pss` on the steps that a transient takes, held, and looked at once more on their halves | ten converters, pumps and samplers at 16 counts of steps: 160 of 160 within 1% of a swing for BEFORE; 0.05 to 3.3 times the instructions; smooth circuits their bytes at 1.001 to 1.006 | DECISIONS P36 |
+| in (period-steps): a switch without `vh` under `.pss`, `.pac`, `.pnoise` and `.trannoise` | an RC by hand to 1e-3, kT/C to 2%; `.hb` stays refused | DECISIONS P36 |
+| in (period-steps): `.pac`, `.pxf`, `.pnoise`, `.ptdnoise` behind a source with corners stand on a shot period, read at 65 to 201 equal points | four converters' gain at 1 Hz within 0.3% of the slope of two transients, a fifth 4% off and told; up to 300 times sooner than by harmonics | DECISIONS P36 |
+| out (period-steps): ten periods run before every search | coarse steps come as near for a third of the iterations; ten and thirty stay for a start that is found nowhere else | DECISIONS P36 |
+| out (period-steps): a period's table on its equal points alone | the mean of a switching node over 257 of them is up to 0.4% of its swing off, and a logic stage's supply current 50 times as far as before | DECISIONS P36 |
+| measured (period-steps): a harmonic summed over unlike points needs the mean taken out first | 4.5 V beside a ripple of 28 mV made 3% of it out of nothing, and a converter was judged wrong for it | `research/period-steps/judge.py` |
 | in (own-verilog): `.hdl "x.va"`, a module of the deck's own, written by VerA, made a library by Zig, opened | one more model behind those of the build: bodies, `.step`, `.mc` and every analysis take it as it is | DECISIONS NL47, [verdict](verdicts/10d-device-contract.md#own-module-a-module-of-the-decks-own-compiled-and-opened-while-the-program-runs-taken) |
 | fault, mended before it was in: `idt(x, ic)` under `uic` began at 0 | its row at rest says where it begins, at the given volts: 0.5 + t to 1e-9 for t; no model of the build has one | DECISIONS NL47 |
 | in (own-verilog): a module of up to 64 ports, those at the end left out | an `N` had five places; the widest module of the deck says how many now, and a deck without one pays nothing | DECISIONS NL47 |
