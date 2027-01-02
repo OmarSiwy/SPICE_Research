@@ -13,6 +13,7 @@ and of names is not asked. `drawn.tsv` keeps its answers, a constant's under `c`
 A transient, under `t`, is linear parts, diodes and transistors behind one or two sources that move. ngspice's run of fine steps is its oracle: ours of
 fine steps is to have the same volts at twelve times, and ours as typed is to err no more than thrice what ngspice errs as typed, which the row holds first.
 What is asked of the run as typed is the error of its points, found against our fine run: a straight line between two points, 22 to a period, is 2% of a swing off by itself, whatever the points are worth.
+A viewer, a csv read elsewhere and `.meas` go by those lines all the same, so a run over its limit by them is told beside the faults, with both numbers, and is none.
 With `ngspice` it is asked instead, for cases from `first` on, and `out` writes the record anew.
 Prints every fault with its deck and ends with 1 where there is one.
 """
@@ -36,6 +37,7 @@ TRANSIENTS = 100
 TIMES = 12
 FINE_NEAR = 3e-3  # of a node's swing: both programs at a thousandth of the run
 TYPED_NEAR = 1e-2
+BY_LINES = []  # what is over its limit along the straight lines between its points: a transient's number, and what is printed of it
 TIGHT = ".option reltol=1e-9 abstol=1e-15 vntol=1e-12"
 
 # What a formula is made of, in both languages. Every form has a value for any operand and keeps it small enough that a
@@ -513,6 +515,8 @@ def judge_transient(mine, theirs, kept, number):
         ours = [ask(mine, deck, folder) for deck in (fine, typed)]
     for one, deck, near in zip(ours, (fine, typed), (FINE_NEAR, max(TYPED_NEAR, 3 * points[0][0]))):
         off = None if isinstance(one, str) else apart(at_times(one if deck is fine else on_the_wave(one, ours[0]), nodes, times), points[1:])
+        if off is not None and deck is typed and (line := apart(at_times(one, nodes, times), points[1:])) > near:
+            BY_LINES.append((number, f"transient {number}: {line:.2g} of a swing from ngspice along the lines between its points, {off:.2g} at the points, {near:.2g} at most"))
         if off is None or not off <= near:
             return row, f"transient {number}: {one if off is None else f'{off:.2g} of a swing from ngspice, {near:.2g} at most'}\n{deck}"
     return row, ""
@@ -537,7 +541,7 @@ def main():
     faults = [fault for _, fault in judged if fault]
     if "out" in words:
         open(words["out"], "w").write("".join(f"{row}\n" for row, _ in judged if row))
-    print("\n".join(faults + [f"{count} formulas, {count} constants, {count} decks and {min(count, TRANSIENTS) if count == COUNT else count} transients drawn, {len(faults)} faults"]))
+    print("\n".join([line for _, line in sorted(BY_LINES)] + faults + [f"{count} formulas, {count} constants, {count} decks and {min(count, TRANSIENTS) if count == COUNT else count} transients drawn, {len(faults)} faults, {len(BY_LINES)} over along the lines"]))
     return 1 if faults else 0
 
 
