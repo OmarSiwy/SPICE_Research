@@ -3,6 +3,13 @@
 One line a trial, taken or not, with where its numbers stand; the reasons are in the verdicts. It is for the question "did we ever try that, and when", and for what has no row of its own. Newest first. Whoever ends a trial adds its line in the same commit; a decision made in a message is one too, and whoever makes it writes the line that day.
 The words: **in** (built, in `main`), **out** (measured and not taken), **fault** (something of ours or of another program was wrong), **open** (a lead with a number, not built), **measured** (a number worth finding again). A branch is named where `main` has not the thing yet.
 
+## 2 January 2027
+
+| What | Result | Where |
+|---|---|---|
+| in (vera-shared): VerA at 1875f488, whose record says of PSP103 and HiSIM2 that they fold and of BSIM4 that nothing reads its state | 169 texts: no line of a function differs; three `copies`, one `aside` and a field of `build/properties.zig` are gone | DECISIONS ML25 |
+| in (vera-shared): a deck's own module by VerA alone, which writes the library | the same bytes on 308 decks with such modules but for one `.dc` that runs now; a first use of a resistor 0.155 s for 0.180, of a BSIM4 some 10 for 12.5; no Zig beside the program any more | DECISIONS ML26, [verdict](verdicts/10d-device-contract.md#own-module-a-module-of-the-decks-own-compiled-and-opened-while-the-program-runs-taken) |
+
 ## 1 January 2027
 
 | What | Result | Where |
@@ -1267,5 +1274,10 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | fault of ngspice: the sum of a noise over few points a decade | output 0.2 to 1.4% off, input 11 to 27; ours 0 to 0.7 and 2.6 to 9.5 | noise-total |
 | fault of ngspice: a bipolar's AC gain is not the slope of its own curve where the base resistance moves | 12% | M13 |
 | fault of ngspice: currents lost to rounding beside 1e10 siemens | two of SkyWater's transistors | NL16 |
+| in (tones): several tones that share no useful period, `.hb tones=` and `.qpss`, refused until now | a phase a tone, Newton on all products at once from the strongest tone's orbit: 0.26 to 0.50 of a plain box's evaluations with an oscillator; 17 decks of the corpus pass | DECISIONS P37 |
+| in (tones): `.hbac`, `.hbxf` and `.hbnoise` about several tones, 1/f noise in them | the same box, forward and transposed; one tone's noise to 1e-9 where the second is nothing | DECISIONS P38 |
+| measured (tones): where the instructions of a box of several tones go, three circuits of 200 transistors | the sums between products and phases 27 to 40%, the products with the slopes at the phases 4 to 25%, the devices' kernel 7 to 12%, the mean's solves 3 to 8%: the sums are the next place for speed (the first tone's by halves of equal size, turned afterwards by where its phases begin) | DECISIONS P37; nobody on it |
+| out (tones): devices that sleep along the weakest tone | 0.74 to 0.95 of the evaluations, 1.04 to 1.30 of the instructions, for the devices are 7 to 12% of a box's; and a balanced mixer's third order was wrong, untold | DECISIONS P37 |
+| out (tones): a step of the box cut at 0.3 V | a source of 1 V behind it ran out of rounds; the devices limit their own volts, from where the wave stood at that phase | DECISIONS P37 |
 
 What was learned about working, from the same day: [lessons 23 to 35](lessons-machine.md).

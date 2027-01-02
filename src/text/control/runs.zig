@@ -27,6 +27,7 @@ const refused = @import("refused.zig");
 const restless = @import("restless.zig");
 const room = @import("room.zig");
 const settle = @import("settle.zig");
+const several = @import("tones.zig");
 const Answers = @import("answers.zig").Answers;
 const Asked = groups_module.Asked;
 const Crew = @import("crew.zig").Crew;
@@ -339,6 +340,7 @@ fn inTurn(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: 
 fn solve(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, job: *Job, answers: *Answers) Error!exec.Room {
     const gpa = setting.memory.allocator();
     setup.prepare(&job.session);
+    try several.checkCard(deck, notes, job);
     // What is inside a device is worked out from all points at once.
     for (answers.saved) |one| if (one.column[0] == '@') {
         job.session.stays = true;
@@ -375,6 +377,7 @@ fn solve(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, job: *Job
     const looped = try refused.sayLoop(deck, notes, job, &report);
     try sayRough(deck, notes, job, &report, looped);
     try sayStrayed(deck, notes, job, &report);
+    try several.tell(deck, notes, job, &report);
     try settle.tell(deck, notes, job, tried, &report);
     try sayUnsolved(deck, notes, job, &report);
     try sayRootless(deck, notes, job, &report);
@@ -431,9 +434,9 @@ fn sayRough(deck: *const Deck, notes: *Notes, job: *const Job, report: *const ru
         const needed = waited orelse continue;
         if (needed.query.analysis == comptime run.tagOf("op")) {
             if (!looped) try notes.warn(files, .unsettled, control.card, "it starts from the circuit at rest, and no operating point was found{s}{s}", .{ try refused.missedAt(notes.arena.allocator(), job, needed), if (control.kind == .tran) ". With 'uic' on this card it starts without one, from the volts of the .ic cards and 0 V elsewhere" else "" });
-        } else if (needed.query.analysis == comptime run.tagOf("pss")) switch (control.kind) {
+        } else if ((needed.query.analysis == comptime run.tagOf("pss")) or (needed.query.analysis == comptime run.tagOf("qpss"))) switch (control.kind) {
             .pac, .pxf, .pnoise, .ptdnoise => try notes.warn(files, .unsettled, control.card, "the period this is about was not found, with up to {d} harmonics, the most there are", .{periodic.harmonics_max}),
-            else => try notes.warn(files, .unsettled, control.card, "the period of the '.hb' this stands on was not found", .{}),
+            else => try notes.warn(files, .unsettled, control.card, "the steady state of the '.hb' this stands on was not found", .{}),
         };
     }
 }
@@ -443,7 +446,8 @@ fn sayUnsolved(deck: *const Deck, notes: *Notes, job: *const Job, report: *const
     for (report.statuses, report.refusals, report.results, job.session.queries, job.asks) |status, refusal, result, query, asked| {
         if (status != .failed or refusal != null) continue;
         const control = deck.outline.controls.items[asked.control];
-        const sweep, const rows = switch (control.kind) {
+        const several_noise = query.analysis == comptime run.tagOf("qpnoise");
+        const sweep, const rows = if (asked.shape == .mixed) .{ job.session.parameters.qpac[query.params].sweep, asked.shape.mixed.products.len } else if (several_noise) .{ job.session.parameters.qpnoise[query.params].sweep, 1 } else switch (control.kind) {
             .pac, .hbac, .pxf, .hbxf => .{ job.session.parameters.pac[query.params].sweep, 2 * @as(usize, asked.shape.sidebands.count) + 1 },
             .pnoise, .hbnoise, .ptdnoise => .{ job.session.parameters.pnoise[query.params].sweep, 1 },
             .trannoise => {
@@ -466,6 +470,7 @@ fn sayUnsolved(deck: *const Deck, notes: *Notes, job: *const Job, report: *const
 fn sayStrayed(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
     for (report.strayed, report.statuses, job.asks) |found, status, asked| {
         const strayed = found orelse continue;
+        if (strayed.product != null) continue; // `several.tell`
         const control = deck.outline.controls.items[asked.control];
         if (status != .complete) continue;
         if (strayed.unsolved) try notes.once(&deck.outline.files, .unsettled, control.card, "this period could not be compared with one run in time from its own start: a step of that run is not solved");

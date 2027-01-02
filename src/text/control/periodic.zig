@@ -27,6 +27,7 @@
 //! - `pub fn findStarts(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, asked: *run.Session, initial: []const Nodeset, folded: *?run.Sizes) (Allocator.Error || run.Error)!?u32`
 //! - `pub fn runAlone(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, asked: *run.Session, comptime name: []const u8, folded: *?run.Sizes) (Allocator.Error || run.Error)!?Result`
 //! - `pub fn shaped(arena: Allocator, shape: Shape, result: core.Result) Allocator.Error!core.Result`
+//! - `pub fn sayUnseen(asker: *Asker, control: Control, tone: f64, points: u32, each: u8, name: []const u8, kind: core.circuit.waveform.Kind, parameters: []const f64) Error!void`
 //! - `pub const harmonics_max: u16`: the most a period can give out.
 //! - `pub fn solvedWith(given: u16) u16`: the harmonics behind those given out.
 //! - `pub fn solveWith(row: *Row("pss"), harmonics: u16) void`: a period with so many.
@@ -43,6 +44,7 @@ const spectral = @import("steady").spectral;
 const hidden = @import("netlist").place.hidden;
 const names = @import("reader").names;
 const session = @import("session.zig");
+const several = @import("tones.zig");
 const Asker = session.Asker;
 const Control = @import("reader").outline.Control;
 const Cursor = @import("reader").cursor.Cursor;
@@ -62,8 +64,12 @@ pub const Shape = union(enum) {
     as_it_is,
     /// The samples of a period, as the harmonics they hold up to this one.
     harmonics: u16,
+    /// The products of several tones.
+    products: several.Shape,
     /// Rows of a frequency's sidebands `-k .. k`, as columns: of each output, or of the transfers from each node and source.
     sidebands: struct { count: u16, name: []const u8, is_transfer: bool = false },
+    /// Those of several tones.
+    mixed: several.Sidebands,
     /// A noise, under this name.
     named: []const u8,
     /// A noise at this time of the period: its density in the square of the output's unit.
@@ -71,7 +77,7 @@ pub const Shape = union(enum) {
 };
 
 /// What the `.pss` and `.hb` cards above one have in common that is about a period and names none.
-pub const Above = union(enum) { nothing, tone: f64, oscillator, unlike };
+pub const Above = union(enum) { nothing, tone: f64, oscillator, several, unlike };
 
 /// A period that small signals or noise are about: its row, and how many of its harmonics are given out.
 pub const Orbit = struct { row: u32, given: u16 };
@@ -109,7 +115,7 @@ const about_oscillator = "small signals and noise about an oscillator are not bu
 /// Whether a card of `kind` is about a circuit that repeats.
 pub fn is(kind: Control.Kind) bool {
     return switch (kind) {
-        .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .ptdnoise, .pxf, .hbxf => true,
+        .pss, .hb, .qpss, .pac, .hbac, .pnoise, .hbnoise, .ptdnoise, .pxf, .hbxf => true,
         else => false,
     };
 }
@@ -117,6 +123,7 @@ pub fn is(kind: Control.Kind) bool {
 /// The fundamental in hertz the card `control` names; null for one that takes that of a card above it.
 pub fn toneOf(evaluator: *Evaluator, control: Control) Error!?f64 {
     var cursor = evaluator.outline.files.at(control.rest);
+    if (control.kind == .hb or control.kind == .qpss) if (try several.Card.read(evaluator, control, &cursor)) |many| return many.tones[0];
     switch (control.kind) {
         .hbac, .pnoise, .hbnoise, .hbxf => {
             // An output and a source, and `dec points from to`, stand before it.
@@ -156,8 +163,11 @@ pub fn toneOf(evaluator: *Evaluator, control: Control) Error!?f64 {
 /// Puts the rows and queries of `control`, a card `is` knows, into `asker`; `cursor` stands behind its keyword.
 pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
     const evaluator = asker.evaluator;
-    const tone = try toneOf(evaluator, control);
+    const many = if (control.kind == .hb or control.kind == .qpss) try several.Card.read(evaluator, control, cursor) else null;
+    if (many) |card_| if (card_.tones.len > 1) return several.ask(asker, control, card_);
+    const tone = if (many) |card_| card_.tones[0] else try toneOf(evaluator, control);
     if (control.kind != .pss and control.kind != .hb) try sayAlternating(asker, control);
+    if (tone == null and control.kind != .ptdnoise and asker.several != null) return several.askAbout(asker, control, cursor);
     switch (control.kind) {
         .pss, .hb => {
             var row: Row("pss") = .{ .period = 1 / tone.?, .solver = if (control.kind == .pss) .shooting else .harmonic_balance, .steps = steps_default, .stepping = .chosen, .harmonics = harmonics_default };
@@ -169,11 +179,11 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
                 if (against != .none) return evaluator.refuse(.form, place, "an oscillator is named by one node", .{});
                 row.oscillator = .{ .entry = entry, .level = 0 };
             }
-            try card(evaluator, control, cursor, &row);
+            if (many) |one| row.harmonics = one.harmonics[0] else try card(evaluator, control, cursor, &row);
             const given = row.harmonics;
             row.harmonics = solvedWith(given);
             try mustRepeat(asker, control, if (row.oscillator == null) tone.? else null, if (control.kind == .hb) 2 * @as(u32, row.harmonics) + 1 else row.steps);
-            if (control.kind == .hb) asker.balance = .{ .row = @intCast(asker.pss.items.len), .given = given };
+            if (control.kind == .hb) asker.balance, asker.several = .{ .{ .row = @intCast(asker.pss.items.len), .given = given }, null };
             asker.above = if (row.oscillator != null) .oscillator else if (asker.above == .nothing or std.meta.eql(asker.above, .{ .tone = tone.? })) .{ .tone = tone.? } else .unlike;
             try asker.pss.append(asker.arena, row);
             try asker.query("pss", asker.pss.items.len - 1);
@@ -290,6 +300,8 @@ pub fn shaped(arena: Allocator, shape: Shape, result: Result) Allocator.Error!Re
             made = .{ .plotname = try arena.print("Periodic Time-Dependent Noise Analysis (time={e})", .{time}), .varnames = try arena.dupe([]const u8, &.{ "frequency", "ptdnoise_density" }), .is_complex = false, .npoints = result.npoints, .data = data };
         },
         .harmonics => |given| return harmonicsOf(arena, result, given),
+        .products => |given| return several.shaped(arena, given, result),
+        .mixed => |given| return several.sidebands(arena, given, result),
         .sidebands => |told| {
             const width = 2 * @as(usize, told.count) + 1;
             const stride = result.varnames.len;
@@ -322,6 +334,39 @@ pub fn shaped(arena: Allocator, shape: Shape, result: Result) Allocator.Error!Re
 /// The harmonics a period is solved with to give out `given`; who asks for as many has them doubled.
 pub fn solvedWith(given: u16) u16 {
     return @max(32, 2 * given);
+}
+
+/// Warns of source `name` where a card that is solved at `points` of its period does not see it as it is: a sine that they take for a slower
+/// one, or corners between them, with nine tenths of the swing or less on them, on which a `.pss` lands. A sawtooth's tip is always between two: it keeps 97% on 65.
+/// A harmonic more on the card brings `each` points.
+pub fn sayUnseen(asker: *Asker, control: Control, tone: f64, points: u32, each: u8, name: []const u8, kind: core.circuit.waveform.Kind, parameters: []const f64) Error!void {
+    const evaluator = asker.evaluator;
+    const files = &evaluator.outline.files;
+    const count_of: f64 = @floatFromInt(points);
+    const is_steps = control.kind == .pss;
+    if (kind == .sine) {
+        const turns = @round(parameters[2] / tone);
+        if (parameters[1] == 0 or 2 * turns < count_of) return;
+        const wanted, const of = if (is_steps) .{ 16 * turns, "steps" } else if (turns <= harmonics_max) .{ turns, "harmonics" } else .{ 16 * turns, "steps of a '.pss'" };
+        return evaluator.notes.warn(files, .unsettled, control.card, "'{s}' has {d} Hz, {d} times the card's, and is taken for a slower sine: this is solved at {d} points of the period. Ask for {d} {s} or more", .{ name, parameters[2], turns, points, wanted, of });
+    }
+    if (is_steps) return;
+    const least, const most = core.circuit.waveform.span(kind, parameters);
+    var low, var high = .{ std.math.inf(f64), -std.math.inf(f64) };
+    for (0..points) |at| {
+        const volts = core.circuit.waveform.steadyValue(kind, parameters, @as(f64, @floatFromInt(at)) / count_of / tone);
+        low, high = .{ @min(low, volts), @max(high, volts) };
+    }
+    if (high - low >= 0.9 * (most - least)) return;
+    const seen = 100 * (high - low) / (most - least);
+    if (kind != .pulse) return evaluator.notes.warn(files, .unsettled, control.card, "'{s}' has corners that fall between the {d} points of the period this is solved at: they see {d:.0}% of its swing. Ask for more, or for a '.pss' of more steps", .{ name, points, seen });
+    // High or low, whichever is shorter; over nine tenths of the swing it stands for the flat part and a tenth of both edges.
+    const rise, const fall, const width, const own = parameters[3..7].*;
+    const flat = @min(width, (if (own > 0) own else 1 / tone) - rise - width - fall);
+    const needed = 1 / (tone * (flat + 0.1 * (rise + fall)));
+    const harmonics = @ceil((needed - 1) / @as(f64, @floatFromInt(each)));
+    const instead = if (harmonics <= harmonics_max) try evaluator.notes.arena.allocator().print("{d} harmonics or more", .{harmonics}) else "a '.pss', whose steps land on its corners";
+    try evaluator.notes.warn(files, .unsettled, control.card, "'{s}' has a pulse of {e:.1} s that falls between the {d} points of the period this is solved at: they see {d:.0}% of its swing. Ask for {s}", .{ name, flat + (rise + fall) / 2, points, seen, instead });
 }
 
 /// Gives the period `row` so many harmonics: harmonic balance is solved with them; of one by shooting as many samples are published, and its steps are no fewer
@@ -462,6 +507,7 @@ fn toneAbove(asker: *Asker, control: Control) Error!f64 {
         .tone => |tone| tone,
         .nothing => asker.evaluator.refuse(.form, control.card, "this card is about the period of a '.pss' or a '.hb' above it, and there is none", .{}),
         .oscillator => asker.evaluator.refuse(.unsupported, control.card, about_oscillator, .{}),
+        .several => asker.evaluator.refuse(.unsupported, control.card, "the tones above this card are several, and share no period that a moment could be of", .{}),
         .unlike => asker.evaluator.refuse(.form, control.card, "the periods above this card have different tones, and it does not say which it is about: give it a deck of its own", .{}),
     };
 }
@@ -531,43 +577,11 @@ fn mustRepeat(asker: *Asker, control: Control, tone: ?f64, points: ?u32) Error!v
             return asker.evaluator.refuse(.unsupported, control.card, "'{s}' moves, and beside a source that does an oscillator is not built", .{named.name});
         };
         if (waveform.repeats(kind, parameters, 1 / own)) {
-            if (points) |count_of| try sayUnseen(asker, control, own, count_of, named.name, kind, parameters);
+            if (points) |count_of| try sayUnseen(asker, control, own, count_of, 4, named.name, kind, parameters);
             continue;
         }
         return asker.evaluator.refuse(.value, control.card, "'{s}' does not repeat with {d} Hz: a source that moves goes through a whole number of its periods in one of the card's, undamped, or ends within it", .{ named.name, own });
     }
-}
-
-/// Warns of source `name` where a card that is solved at `points` of its period does not see it as it is: a sine that they take for a slower
-/// one, or corners between them, with nine tenths of the swing or less on them, on which a `.pss` lands. A sawtooth's tip is always between two: it keeps 97% on 65.
-fn sayUnseen(asker: *Asker, control: Control, tone: f64, points: u32, name: []const u8, kind: core.circuit.waveform.Kind, parameters: []const f64) Error!void {
-    const evaluator = asker.evaluator;
-    const files = &evaluator.outline.files;
-    const count_of: f64 = @floatFromInt(points);
-    const is_steps = control.kind == .pss;
-    if (kind == .sine) {
-        const turns = @round(parameters[2] / tone);
-        if (parameters[1] == 0 or 2 * turns < count_of) return;
-        const wanted, const of = if (is_steps) .{ 16 * turns, "steps" } else if (turns <= harmonics_max) .{ turns, "harmonics" } else .{ 16 * turns, "steps of a '.pss'" };
-        return evaluator.notes.warn(files, .unsettled, control.card, "'{s}' has {d} Hz, {d} times the card's, and is taken for a slower sine: this is solved at {d} points of the period. Ask for {d} {s} or more", .{ name, parameters[2], turns, points, wanted, of });
-    }
-    if (is_steps) return;
-    const least, const most = core.circuit.waveform.span(kind, parameters);
-    var low, var high = .{ std.math.inf(f64), -std.math.inf(f64) };
-    for (0..points) |at| {
-        const volts = core.circuit.waveform.steadyValue(kind, parameters, @as(f64, @floatFromInt(at)) / count_of / tone);
-        low, high = .{ @min(low, volts), @max(high, volts) };
-    }
-    if (high - low >= 0.9 * (most - least)) return;
-    const seen = 100 * (high - low) / (most - least);
-    if (kind != .pulse) return evaluator.notes.warn(files, .unsettled, control.card, "'{s}' has corners that fall between the {d} points of the period this is solved at: they see {d:.0}% of its swing. Ask for more, or for a '.pss' of more steps", .{ name, points, seen });
-    // High or low, whichever is shorter; over nine tenths of the swing it stands for the flat part and a tenth of both edges.
-    const rise, const fall, const width, const own = parameters[3..7].*;
-    const flat = @min(width, (if (own > 0) own else 1 / tone) - rise - width - fall);
-    const needed = 1 / (tone * (flat + 0.1 * (rise + fall)));
-    const harmonics = @ceil((needed - 1) / 4);
-    const instead = if (harmonics <= harmonics_max) try evaluator.notes.arena.allocator().print("{d} harmonics or more", .{harmonics}) else "a '.pss', whose steps land on its corners";
-    try evaluator.notes.warn(files, .unsettled, control.card, "'{s}' has a pulse of {e:.1} s that falls between the {d} points of the period this is solved at: they see {d:.0}% of its swing. Ask for {s}", .{ name, flat + (rise + fall) / 2, points, seen, instead });
 }
 
 /// The harmonics of a period's samples: the mean, and per harmonic the

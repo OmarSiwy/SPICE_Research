@@ -163,10 +163,10 @@ pub fn memoryOf(kind: Kind) abi.Memory {
     return if (said != .none and propertiesOf(kind).aside) .aside else said;
 }
 
-/// Whether one instance of `kind` with a multiplier of m is m devices side by side: its record's word, or that of `Properties.copies`.
+/// Whether one instance of `kind` with a multiplier of m is m devices side by side: its record's word.
 /// The diode is none, which leaks its `gmin` once and heats one resistance whatever its multiplier, nor are two resistors, which draw their mismatch by it.
 pub fn isCopies(kind: Kind) bool {
-    return layoutOf(modelOfKernel(kind)).copies or propertiesOf(kind).copies;
+    return layoutOf(modelOfKernel(kind)).copies;
 }
 
 /// The instance field of `kind` that is called `name`; null where it has none.

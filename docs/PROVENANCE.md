@@ -183,7 +183,7 @@ batched layout).
 | Here | From | How |
 |---|---|---|
 | `src/solver/linear/sparse_lu/element.zig` | ngspice Sparse 1.3 `spdefs.h` (`ELEMENT_MAG`, the absolute real part plus the absolute imaginary part) and `spfactor.c` (complex pivots compared by it) | the magnitude, ported; split planes and the generic element are new |
-| `src/solver/linear/sparse_lu/replay.zig` (`solveTransposedLanes`), `root.zig` (`solveTransposed`) | circuit-sim-by-hand `analyses/05-noise-and-sensitivity-adjoint.md` section 1 (the adjoint is a solve with `A^T` on the same factors) | the identity; the dot-product form on the replay's columns is new |
+| `src/solver/linear/sparse_lu/solve_forms.zig` (`solveTransposedReplay`), `root.zig` (`solveTransposed`) | circuit-sim-by-hand `analyses/05-noise-and-sensitivity-adjoint.md` section 1 (the adjoint is a solve with `A^T` on the same factors) | the identity; the dot-product form on the replay's columns is new |
 | `src/solver/linear/eigen/dense_eigen.zig` | Press et al., Numerical Recipes in C, 2nd ed., 11.5 (`balanc`, `elmhes`) and 11.6 (`hqr`, EISPACK's double-shift QR); LINPACK `dgefa` and `dgesl` (the interchange applied column by column in the solve); circuit-sim-by-hand `analyses/04-ac-polezero-sparameters.md` section 2 (shift and invert, the infinite eigenvalues dropped) | ported to zero-based indices; the shifts, the infinite cut and the size limit are new (DECISIONS SS8) |
 | `src/analysis/small_signal/`, `src/analysis/ac.zig`, `pz.zig`, `sp.zig` | circuit-sim-by-hand `analyses/04-ac-polezero-sparameters.md` sections 1 to 3 and 6; ngspice 44 manual 11.3.1 (`.ac`'s three scales), 15.3.6 (`.pz`) | the equations; the lanes and the order of SS3 are new |
 | `src/analysis/dc.zig` (`oneSolution`, the seams) | ESpice `development` a5364cd, `src/analysis/dc/segments.zig` (`agree`; Apache 2.0) | the idea and the test, Newton's at twice its tolerance; one point more a segment in place of two, and only what lies behind a parting seam solved again, not the whole sweep (ST12) |
@@ -333,8 +333,9 @@ A module of Verilog-A that a deck brings (branch `own-verilog`).
 | Here | From | How |
 |---|---|---|
 | `.hdl`, and an `.include` of a `.va`, a `.vams` or a `.veriloga`, as the same card; a port left out floats; an unknown parameter of an element is an error | ESpice's main of 1 January 2027, `docs/using/devices.md`, `docs/using/reference.md` | the language |
-| `src/text/reader/brought.zig` | the same, `src/device/loader.zig` (that a build hangs on every file the source includes; `ZIG` for the compiler) | the idea; written here: VerA's text and a library of it, where ESpice has Zig compile VerA's Zig |
+| `src/text/reader/brought.zig` | the same, `src/device/loader.zig` (that a build hangs on every file the source includes) | the idea; written here: VerA writes the library, where ESpice has Zig compile VerA's Zig |
 | `.variation`, `.dcmatch`, `.dcsens`, `.acmatch`, `.meas dcmatch`, `.meas acmatch`: what each card means, the plots `DC Mismatch`, `DC Sensitivity`, `AC Mismatch` and their columns `<element>@<parameter>` | ESpice's main of 1 January 2027, `docs/using/analyses.md`, `docs/using/reference.md`; `src/frontend/reader_sweeps.zig` and `variant_mismatch.zig` (whom a row is drawn for, what a sigma may name) | the language; written here, by another method (`src/text/control/spread.zig`) |
+| `.hb tones=`, `nharms=`, `intmodmax=`, `subharms=`, `ss_tone=`, `.qpss`, and `.hbac`, `.hbxf`, `.hbnoise` behind them: what each card means, the plot `Quasi-Periodic Steady State` and the columns `v(out)_h[1,-1]` | ESpice's main of 1 January 2027, `docs/using/reference.md`, `docs/using/analyses.md` | the language; the method is written here (DECISIONS P37, P38) |
 
 A smaller circuit out of a circuit (branch `build-reduced`).
 

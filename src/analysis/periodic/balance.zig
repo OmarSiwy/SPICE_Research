@@ -125,6 +125,8 @@ pub fn Balance(comptime T: type) type {
         asked: bool = false,
         /// The share of what each source moves from its volts at rest that is let in.
         share: f64 = 1,
+        /// The sources' volts at the samples, `[source * S + sample]`, in place of what their shapes say; the caller's.
+        given: ?[]const f64 = null,
         stage: assembly.Stage,
         /// A stage of one lane, for a round whose samples all stand at one point, and that point with ground.
         one: assembly.Stage,
@@ -196,6 +198,7 @@ pub fn Balance(comptime T: type) type {
             balance.islands = null;
             balance.asked = false;
             balance.share = 1;
+            balance.given = null;
             // The step-size planes at zero with every source at zero (DECISIONS T4).
             @memset(balance.point, 0);
             @memset(balance.volts, 0);
@@ -386,7 +389,7 @@ pub fn Balance(comptime T: type) type {
             spectral.differentiation(samples_count, omega, balance.d);
             for (balance.times, 0..) |*time, sample| time.* = 2 * std.math.pi / omega * @as(f64, @floatFromInt(sample)) / @as(f64, @floatFromInt(samples_count));
             const sources = context.circuit.voltage_sources;
-            waveform.steadyValuesAt(sources.shapes, sources.parameter_starts, sources.parameters, balance.times, balance.held, balance.held_volts, balance.volts);
+            if (balance.given) |volts| @memcpy(balance.volts, volts) else waveform.steadyValuesAt(sources.shapes, sources.parameter_starts, sources.parameters, balance.times, balance.held, balance.held_volts, balance.volts);
             if (balance.share != 1) for (sources.volts, 0..) |volts, source| {
                 const rest = if (source == balance.held[0]) balance.held_volts[0] else volts;
                 for (balance.volts[source * samples_count ..][0..samples_count]) |*value| value.* = rest + balance.share * (value.* - rest);

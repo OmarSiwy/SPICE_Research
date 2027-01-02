@@ -9,6 +9,7 @@
 //! Contents:
 //! - `pub const Rows = struct`: a pattern by rows.
 //!     - `pub fn init(gpa: Allocator, pattern: Pattern) Allocator.Error!Rows`
+//!     - `pub fn ofColumns(gpa: Allocator, pattern: Pattern) Allocator.Error!Rows`
 //!     - `pub fn deinit(rows: *Rows, gpa: Allocator) void`
 //!     - `pub fn times(rows: Rows, row: usize, values: []const f64, x: []const f64, y: []f64) void`
 
@@ -44,6 +45,17 @@ pub const Rows = struct {
         };
         assert(n == 0 or next[n - 1] == count);
         return .{ .starts = memory[0 .. n + 1], .slots = slots, .columns = columns };
+    }
+
+    /// The transpose's: row `r` is column `r` of `pattern`, whose slots stand in order. Caller owns the result and must `deinit` it with `gpa`.
+    pub fn ofColumns(gpa: Allocator, pattern: Pattern) Allocator.Error!Rows {
+        const n: usize = pattern.unknownCount();
+        const count: usize = pattern.slotCount();
+        const memory = try gpa.alloc(u32, n + 1 + 2 * count);
+        const starts, const slots, const columns = .{ memory[0 .. n + 1], memory[n + 1 ..][0..count], memory[n + 1 + count ..] };
+        @memcpy(starts, pattern.column_starts);
+        for (slots, columns, pattern.row_of, 0..) |*slot, *column, row, at| slot.*, column.* = .{ @intCast(at), row.index() };
+        return .{ .starts = starts, .slots = slots, .columns = columns };
     }
 
     /// Frees the lists with the `gpa` that `init` used.

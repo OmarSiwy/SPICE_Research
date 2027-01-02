@@ -47,10 +47,10 @@
 //! - `pub fn factor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: Pivoting, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
 //! - `pub fn solve(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn solveStep(numeric: *Numeric, residual: []const f64, places: []const u32, x: []f64) bool`
-//! - `pub fn solveShared(numeric: *const Numeric, rhs: []f64, work: []f64, lane_count: u32, pool: *exec.Pool, width: exec.Width) bool`
+//! - `pub fn solveShared(comptime orientation: Orientation, numeric: anytype, rhs: @TypeOf(numeric.*).Plane, work: @TypeOf(numeric.*).Plane, lane_count: u32, pool: *exec.Pool, width: exec.Width) bool`
 //! - `pub fn solveTransposed(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn solveLane(comptime orientation: Orientation, numeric: anytype, lane: u32, rhs: @TypeOf(numeric.*).Plane) void`
-//! - `pub const refactorLanes`, `pub const solveLanes`, `pub const solveTransposedLanes`: the column walks, the oracle of
+//! - `pub const refactorLanes`, `pub const solveLanes`, `pub const solveTransposedReplay`: the column walks, the oracle of
 //! - `pub const refactorSupernodes`: the lane-group body the host runs, a supernode's run at a time.
 
 const std = @import("std");
@@ -133,7 +133,7 @@ pub const solveLanes = replay.solveLanes;
 /// The replay of one group of lanes a supernode's run at a time, bitwise `refactorLanes`: the host's.
 pub const refactorSupernodes = replay.refactorSupernodes;
 /// The transposed solve of one group of lanes on a replay's planes.
-pub const solveTransposedLanes = replay.solveTransposedLanes;
+pub const solveTransposedReplay = solve_forms.solveTransposedReplay;
 /// What one entry of a factor is: real or complex.
 pub const Element = element.Kind;
 /// A complex value plane: its real and imaginary parts, each a real plane's layout.
@@ -377,27 +377,31 @@ pub fn solveStep(numeric: *Numeric, residual: []const f64, places: []const u32, 
 }
 
 /// Solves `A x = rhs` in place for each of `lane_count` right-hand sides
-/// with the one factor of the single-lane batch `numeric`: B4's shared
+/// with the one factor of the single-lane batch `numeric`, real or complex: B4's shared
 /// nominal factor (request 19), the replay's sums with one factor value
 /// feeding every lane (`solve_forms.Ownership.shared`), so each lane's
-/// bits are a single-lane solve's of its own right-hand side. `work` is
+/// bits are a single-lane solve's of its own right-hand side; or `A^T y = rhs`, as `orientation` says. `work` is
 /// scratch of `n` entries per lane. Returns false, `rhs` untouched, when
 /// the lane is singular or holds a factor of its own, off the planes.
 /// Allocates nothing.
 /// Asserts a single-lane batch and the sizes of `rhs` and `work`.
-pub fn solveShared(numeric: *const Numeric, rhs: []f64, work: []f64, lane_count: u32, pool: *exec.Pool, width: exec.Width) bool {
+pub fn solveShared(comptime orientation: Orientation, numeric: anytype, rhs: @TypeOf(numeric.*).Plane, work: @TypeOf(numeric.*).Plane, lane_count: u32, pool: *exec.Pool, width: exec.Width) bool {
     assert(numeric.lane_count == 1);
-    assert(rhs.len == work.len);
+    assert(lengthOf(rhs) == lengthOf(work));
     if (numeric.singular[0] or numeric.epoch_of_lane[0] != shared) return false;
     const structure = numeric.structure().?;
-    assert(rhs.len == @as(usize, structure.n) * lane_count);
-    const Context = struct { structure: *const Symbolic, numeric: *const Numeric, rhs: []f64, work: []f64, lane_count: u32 };
+    assert(lengthOf(rhs) == @as(usize, structure.n) * lane_count);
+    const Context = struct { structure: *const Symbolic, numeric: @TypeOf(numeric), rhs: @TypeOf(rhs), work: @TypeOf(rhs), lane_count: u32 };
     const context: Context = .{ .structure = structure, .numeric = numeric, .rhs = rhs, .work = work, .lane_count = lane_count };
     groups.run(pool, width, lane_count, &context, struct {
         fn group(comptime F: type, shared_context: *const Context, first: usize) void {
             const one = shared_context.numeric;
             const planes = .{ .lower = one.lower, .upper = one.upper, .diagonal = one.diagonal, .work = shared_context.work };
-            solve_forms.solveReplay(F, .shared, shared_context.structure, planes, shared_context.rhs, shared_context.lane_count, first);
+            const solveOne = switch (orientation) {
+                .direct => solve_forms.solveReplay,
+                .transposed => solve_forms.solveTransposedReplay,
+            };
+            solveOne(F, .shared, shared_context.structure, planes, shared_context.rhs, shared_context.lane_count, first);
         }
     }.group);
     return true;
@@ -446,7 +450,7 @@ comptime {
 inline fn orientedLanes(comptime orientation: Orientation, comptime F: type, structure: *const Symbolic, planes: anytype, right_hand_sides: anytype, count: usize, lane_count: usize, first: usize) void {
     switch (orientation) {
         .direct => @call(.always_inline, replay.solveLanes, .{ F, structure.*, planes, right_hand_sides, count, lane_count, first }),
-        .transposed => replay.solveTransposedLanes(F, structure, planes, right_hand_sides, count, lane_count, first),
+        .transposed => solve_forms.solveTransposedReplay(F, .per_lane, structure, planes, right_hand_sides, lane_count, first),
     }
 }
 
@@ -1241,7 +1245,7 @@ test "one lane's factor shared by many right-hand sides gives each the bits of i
         defer pool.deinit(gpa);
         for ([_]exec.Width{ .w1, .w2, .w4, .w8 }) |width| {
             @memcpy(shared_rhs, rhs);
-            try testing.expect(solveShared(&nominal, shared_rhs, work, lane_count, &pool, width));
+            try testing.expect(solveShared(.direct, &nominal, shared_rhs, work, lane_count, &pool, width));
             try expectSameBits(expected, shared_rhs);
         }
     }
@@ -1252,7 +1256,7 @@ test "one lane's factor shared by many right-hand sides gives each the bits of i
     for (pattern.column_starts[2]..pattern.column_starts[3]) |slot| values[slot] = 0;
     _ = try factor(&ordered, &broken, values, .of(.{}), gpa, &single, .w1);
     @memcpy(shared_rhs, rhs);
-    try testing.expect(!solveShared(&broken, shared_rhs, work, lane_count, &single, .w1));
+    try testing.expect(!solveShared(.direct, &broken, shared_rhs, work, lane_count, &single, .w1));
     try expectSameBits(rhs, shared_rhs);
 }
 

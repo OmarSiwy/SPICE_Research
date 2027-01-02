@@ -8,7 +8,7 @@
 #                                   /home/claude/work and /bin/bash exist. A mount namespace: same kernel, same clocks
 #   nix build .#core-models -o core-models
 #                                   VerA, the compiler of the production models, where build.zig looks for it (docs/MODEL_COMPILER.md);
-#                                   `nix develop` has linked it there already
+#                                   `nix develop` has linked it there already. It alone compiles a deck's own modules (`.hdl`): VERA=./core-models
 #   nix develop -c spice-setup      once: fills that workspace (the scripts of tools/desk, ngspice, the testbed's
 #                                   transistor, every deck and layout, checked against cases.json and matrices.json)
 #
@@ -17,9 +17,9 @@
   description = "The circuit core: toolchain, benchmarks and the ngspice builds it is judged against";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-  # A commit of VerA's `main` that is no release yet, though its `--version` says 0.30.1: the first that is judged with version 15 of the interface, text by
-  # text (docs/DECISIONS.md ML18, ML24). With the nixpkgs of its own lock.
-  inputs.vera.url = "github:Scouren/VerA/ad8133c3dcff210045426dc731083cef5c1cd072";
+  # A commit of VerA's `main` behind its release 0.30.3: version 15 of the interface, judged text by text (docs/DECISIONS.md ML18, ML24,
+  # ML25). With the nixpkgs of its own lock.
+  inputs.vera.url = "github:Scouren/VerA/1875f488b4af690c4dd9fa17ab100bd8386911eb";
 
   outputs =
     { self, nixpkgs, vera }:

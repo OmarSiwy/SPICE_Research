@@ -1,7 +1,7 @@
 //! Suite: a module of Verilog-A that the deck brings (`.hdl`), from its source to the answer: what it computes, by closed
 //! forms, in each analysis and on several workers; whose its names are; what is refused, and who is said to refuse; and
-//! what is kept between two uses. The two programs that a first use needs are the build's own (`build.zig`).
-//! Cites: Verilog-AMS LRM 2023, 4.5.4, 4.6.1, 9.10, 9.14, 9.15; docs/DECISIONS.md NL47.
+//! what is kept between two uses. VerA, which a first use needs, is the build's own (`build.zig`).
+//! Cites: Verilog-AMS LRM 2023, 4.5.4, 4.6.1, 9.10, 9.14, 9.15; docs/DECISIONS.md NL47, ML26.
 //!
 //! Contents: tests only.
 
@@ -572,7 +572,7 @@ test "a compiled module is used again until its source changes, and is opened on
     try bench.refused(deck, &.{"has to be yours and closed to everybody else"});
 }
 
-test "two first uses at once both end, and a program that is not there is named with how to get both" {
+test "eight first uses at once all end, and a compiler that is not there or too old is named with how to get it" {
     // Oracle: the source's own resistance in every one of them; the message, read by hand.
     var bench: Bench = try .init();
     defer bench.deinit();
@@ -582,7 +582,7 @@ test "two first uses at once both end, and a program that is not there is named 
     const card = try bench.module("at_once", "p, n", try arena.print("parameter real r = 1k; parameter real unused = {d};", .{now.nanoseconds}), "I(p, n) <+ V(p, n) / r;");
     const Use = struct {
         deck: []const u8,
-        answers: [4]f64 = @splat(0),
+        answers: [8]f64 = @splat(0),
 
         fn one(use: *@This(), nth: u32, worker: u32) void {
             _ = worker;
@@ -593,22 +593,29 @@ test "two first uses at once both end, and a program that is not there is named 
         }
     };
     var use: Use = .{ .deck = try arena.print("bench\n{s}v1 a 0 1\nr1 a b 1k\nn1 b 0 at_once\n.op\n", .{card}) };
-    var pool: exec.Pool = try .init(testing.allocator, testing.io, 4);
+    var pool: exec.Pool = try .init(testing.allocator, testing.io, use.answers.len);
     defer pool.deinit(testing.allocator);
     pool.run(use.answers.len, &use, Use.one);
     for (use.answers) |value| try testing.expectApproxEqRel(0.5, value, 1e-9);
 
-    for ([_][:0]const u8{ "VERA", "ZIG" }) |variable| {
-        const before = try arena.printSentinel("{s}", .{std.mem.span(std.c.getenv(variable) orelse return error.NoProgram)}, 0);
-        _ = setenv(variable, "/nowhere/program", 1);
-        defer _ = setenv(variable, before, 1);
-        try bench.refused(use.deck, &.{ try arena.print("{s}=/nowhere/program names no program", .{variable}), "github.com/Scouren/VerA", "pip install ziglang==0.17.1" });
-    }
-    // One that is there and speaks another version is asked, and named before it compiles: what 0.30.1 answers.
     const before = try arena.printSentinel("{s}", .{std.mem.span(std.c.getenv("VERA") orelse return error.NoProgram)}, 0);
-    try bench.folder.dir.writeFile(testing.io, .{ .sub_path = "older", .data = "#!/bin/sh\necho 'vera 0.30.1, commit 92779265'\necho 'Verilog, Verilog-A, Verilog-AMS; --emit=core has interface version 14'\n" });
-    try bench.folder.dir.setFilePermissions(testing.io, "older", .fromMode(0o755), .{});
-    _ = setenv("VERA", try arena.printSentinel("{s}/older", .{bench.path}, 0), 1);
     defer _ = setenv("VERA", before, 1);
-    try bench.refused(use.deck, &.{ "writes version 14 of the interface to models and this program reads version 15", "github.com/Scouren/VerA" });
+    _ = setenv("VERA", "/nowhere/program", 1);
+    try bench.refused(use.deck, &.{ "VERA=/nowhere/program names no program", "github.com/Scouren/VerA", "flake.nix" });
+    // What a release up to 0.30.3 answers; one whose device has another version of the interface; and what VerA says of a full disk, and its linker's end there.
+    for ([_][3][]const u8{
+        .{ "echo 'vera: unknown option `--shared` (see --help)' >&2; exit 2", "is too old for this program", "flake.nix" },
+        .{ "for word; do case $last in --depfile | -o) echo vera_v14_at_once__layout > \"$word\";; esac; last=$word; done", "writes no device of version 15 of the interface to models", "flake.nix" },
+        .{ "echo 'vera: cannot write `x`' >&2; exit 2", "cannot write `x`; make room", "XDG_CACHE_HOME" },
+        .{ "echo 'error[VA0903]: code generation failed: `ld.lld` failed with status 135:' >&2; exit 1", "status 135:; make room", "TMPDIR" },
+    }) |case| {
+        try bench.folder.dir.writeFile(testing.io, .{ .sub_path = "other", .data = try arena.print("#!/bin/sh\n{s}\n", .{case[0]}) });
+        try bench.folder.dir.setFilePermissions(testing.io, "other", .fromMode(0o755), .{});
+        _ = setenv("VERA", try arena.printSentinel("{s}/other", .{bench.path}, 0), 1);
+        try bench.refused(use.deck, case[1..]);
+    }
+    const kept = try arena.printSentinel("{s}", .{std.mem.span(std.c.getenv("XDG_CACHE_HOME") orelse return error.NoCacheFolder)}, 0);
+    defer _ = setenv("XDG_CACHE_HOME", kept, 1);
+    _ = setenv("XDG_CACHE_HOME", "/dev/null", 1);
+    try bench.refused(use.deck, &.{ "'/dev/null/circuit-spice/hdl', cannot be made", "name other folders by XDG_CACHE_HOME" });
 }

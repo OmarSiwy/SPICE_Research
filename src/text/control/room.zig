@@ -86,6 +86,7 @@ const Room = struct { memory: u64, disk: ?u64 };
 pub fn check(deck: *Deck, gpa: Allocator, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, passes: []const Pass, spool: *core.Spool) Error!void {
     const job, const arena = .{ &deck.ahead.?, notes.arena.allocator() };
     const controls = deck.outline.controls.items;
+    if (job.session.parameters.qpss.len > 0) if (core.freeMemory(deck.io)) |free| try @import("tones.zig").checkRoom(deck, notes, job, free);
     // A Monte Carlo lets go of the waves that a card has measured.
     const gathers = passes[0].draw != null and for (controls) |control| {
         if (control.kind == .measure) break true;
