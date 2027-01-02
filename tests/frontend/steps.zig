@@ -65,6 +65,7 @@ fn deckOf(kind: Kind) []const u8 {
         .sp => ports ++ ".sp lin {p*2} 1meg {p*2meg}\n",
         .pss => "v1 a 0 sin(0 1 {p*1meg})\nr1 a b 1k\nc1 b 0 0.1n\n.pss {p*1meg} 32\n",
         .hb => "v1 a 0 sin(0 1 {p*1meg})\nr1 a b 1k\nc1 b 0 0.1n\n.hb {p*1meg} 3\n",
+        .qpss => "v1 a 0 sin(0 1 {p*1meg})\nv2 c a sin(0 1 1.3meg)\nr1 c b 1k\nc1 b 0 0.1n\n.qpss {p*1meg} 1.3meg 2 1\n",
         .pac => "v1 a 0 ac 1 sin(0 1 {p*1meg})\nr1 a b 1k\nc1 b 0 0.1n\n.pac {p*1meg} dec {p*2} 1k 100k\n",
         .hbac => "v1 a 0 ac 1 sin(0 1 1meg)\nr1 a b 1k\nc1 b 0 0.1n\n.hb 1meg 3\n.hbac dec {p*2} 1k 100k\n",
         .pnoise => "v1 a 0 ac 1 sin(0 1 {p*1meg})\nr1 a b 1k\nc1 b 0 0.1n\n.pnoise v(b) v1 dec {p*2} 1k 100k {p*1meg}\n",

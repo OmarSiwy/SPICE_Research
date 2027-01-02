@@ -104,6 +104,15 @@ test "what surely has no room is refused before it runs, whatever asks for it" {
     }
 }
 
+test "a box of several tones that no memory holds is refused before it runs, with its size" {
+    // Oracle: by hand, 401 to the fourth and one, halved, at each of 5 unknowns, two numbers each and more than one of them: over 10 TB.
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    try testing.expectError(error.Refused, checked(&notes, ".hb tones=1k 1.3k 1.7k 1.9k nharms=200 200 200 200"));
+    try testing.expectEqual(1, notes.rows.items.len);
+    try testing.expect(std.mem.startsWith(u8, notes.rows.items[0].text, "no room: 12928480801 products of 4 tones at each of 5 unknowns take some "));
+}
+
 test "what fits is run, and what may not is a warning alone" {
     // Oracle: by hand. The first asks for half a megabyte. In the second the first of 50,001 runs alone is long, 0.24 GB, and the others 48 KB each; the waves of the
     // third are measured and let go, run by run.

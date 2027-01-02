@@ -42,6 +42,7 @@ const spectral = @import("steady").spectral;
 const hidden = @import("netlist").place.hidden;
 const names = @import("reader").names;
 const session = @import("session.zig");
+const several = @import("tones.zig");
 const Asker = session.Asker;
 const Control = @import("reader").outline.Control;
 const Cursor = @import("reader").cursor.Cursor;
@@ -61,6 +62,8 @@ pub const Shape = union(enum) {
     as_it_is,
     /// The samples of a period, as the harmonics they hold up to this one.
     harmonics: u16,
+    /// The products of several tones.
+    products: several.Shape,
     /// Rows of a frequency's sidebands `-k .. k`, as columns: of each output, or of the transfers from each node and source.
     sidebands: struct { count: u16, name: []const u8, is_transfer: bool = false },
     /// A noise, under this name.
@@ -70,7 +73,7 @@ pub const Shape = union(enum) {
 };
 
 /// What the `.pss` and `.hb` cards above one have in common that is about a period and names none.
-pub const Above = union(enum) { nothing, tone: f64, oscillator, unlike };
+pub const Above = union(enum) { nothing, tone: f64, oscillator, several, unlike };
 
 /// A period that small signals or noise are about: its row, and how many of its harmonics are given out.
 pub const Orbit = struct { row: u32, given: u16 };
@@ -104,11 +107,12 @@ const steps_max = 1 << 20;
 const sidebands_default: u16 = 3;
 
 const about_oscillator = "small signals and noise about an oscillator are not built";
+const about_several = "small signals and noise about several tones are not built";
 
 /// Whether a card of `kind` is about a circuit that repeats.
 pub fn is(kind: Control.Kind) bool {
     return switch (kind) {
-        .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .ptdnoise, .pxf, .hbxf => true,
+        .pss, .hb, .qpss, .pac, .hbac, .pnoise, .hbnoise, .ptdnoise, .pxf, .hbxf => true,
         else => false,
     };
 }
@@ -116,6 +120,7 @@ pub fn is(kind: Control.Kind) bool {
 /// The fundamental in hertz the card `control` names; null for one that takes that of a card above it.
 pub fn toneOf(evaluator: *Evaluator, control: Control) Error!?f64 {
     var cursor = evaluator.outline.files.at(control.rest);
+    if (control.kind == .hb or control.kind == .qpss) if (try several.Card.read(evaluator, control, &cursor)) |many| return many.tones[0];
     switch (control.kind) {
         .hbac, .pnoise, .hbnoise, .hbxf => {
             // An output and a source, and `dec points from to`, stand before it.
@@ -155,7 +160,9 @@ pub fn toneOf(evaluator: *Evaluator, control: Control) Error!?f64 {
 /// Puts the rows and queries of `control`, a card `is` knows, into `asker`; `cursor` stands behind its keyword.
 pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
     const evaluator = asker.evaluator;
-    const tone = try toneOf(evaluator, control);
+    const many = if (control.kind == .hb or control.kind == .qpss) try several.Card.read(evaluator, control, cursor) else null;
+    if (many) |card_| if (card_.tones.len > 1) return several.ask(asker, control, card_);
+    const tone = if (many) |card_| card_.tones[0] else try toneOf(evaluator, control);
     if (control.kind != .pss and control.kind != .hb) try sayAlternating(asker, control);
     switch (control.kind) {
         .pss, .hb => {
@@ -168,7 +175,7 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
                 if (against != .none) return evaluator.refuse(.form, place, "an oscillator is named by one node", .{});
                 row.oscillator = .{ .entry = entry, .level = 0 };
             }
-            try card(evaluator, control, cursor, &row);
+            if (many) |one| row.harmonics = one.harmonics[0] else try card(evaluator, control, cursor, &row);
             const given = row.harmonics;
             row.harmonics = solvedWith(given);
             try mustRepeat(asker, control, if (row.oscillator == null) tone.? else null, if (control.kind == .hb) 2 * @as(u32, row.harmonics) + 1 else row.steps);
@@ -289,6 +296,7 @@ pub fn shaped(arena: Allocator, shape: Shape, result: Result) Allocator.Error!Re
             made = .{ .plotname = try arena.print("Periodic Time-Dependent Noise Analysis (time={e})", .{time}), .varnames = try arena.dupe([]const u8, &.{ "frequency", "ptdnoise_density" }), .is_complex = false, .npoints = result.npoints, .data = data };
         },
         .harmonics => |given| return harmonicsOf(arena, result, given),
+        .products => |given| return several.shaped(arena, given, result),
         .sidebands => |told| {
             const width = 2 * @as(usize, told.count) + 1;
             const stride = result.varnames.len;
@@ -444,6 +452,7 @@ fn toneAbove(asker: *Asker, control: Control) Error!f64 {
         .tone => |tone| tone,
         .nothing => asker.evaluator.refuse(.form, control.card, "this card is about the period of a '.pss' or a '.hb' above it, and there is none", .{}),
         .oscillator => asker.evaluator.refuse(.unsupported, control.card, about_oscillator, .{}),
+        .several => asker.evaluator.refuse(.unsupported, control.card, about_several, .{}),
         .unlike => asker.evaluator.refuse(.form, control.card, "the periods above this card have different tones, and it does not say which it is about: give it a deck of its own", .{}),
     };
 }
@@ -476,6 +485,7 @@ fn momentsOf(asker: *Asker, control: Control, cursor: *Cursor) Error!@FieldType(
 /// sweep, and behind that of an `.hb...` its harmonics.
 fn orbitOf(asker: *Asker, control: Control, tone: ?f64, cursor: *Cursor) Error!Orbit {
     const own = tone orelse {
+        if (asker.above == .several) return asker.evaluator.refuse(.unsupported, control.card, about_several, .{});
         const balance = asker.balance orelse return asker.evaluator.refuse(.form, control.card, "this card is about the period of a '.hb' above it, and there is none", .{});
         if (asker.pss.items[balance.row].oscillator != null) return asker.evaluator.refuse(.unsupported, control.card, about_oscillator, .{});
         return balance;

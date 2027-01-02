@@ -305,7 +305,37 @@ Oscillation Frequency: 1 point
 
 It is let go from rest with that node pushed aside, or as the deck's `.ic` has it, the nodes you name held while everything else settles, and runs for forty of the guessed periods before the exact search, and on, up to four hundred, while its swing still grows. A ring of five of SkyWater's transistors was found from a fifth of its frequency to five times it. If the node does not swing by then, the card is refused.
 
-A deck may have both, beside each other and with different tones; each card has one tone.
+A deck may have both, beside each other and with different tones.
+
+### Several tones
+
+Two tones at 2.4 and 2.401 GHz share a period of a microsecond, 2,400 swings long, and two at 1 and √2 kHz share none. Name them all, and how many harmonics each has:
+
+```spice
+Two tones into a diode
+v1 1 3 sin(0.5 0.02 1k)
+v2 3 0 sin(0 0.02 1.3k)
+r1 1 2 1k
+d1 2 0 dm
+.model dm d(is=1e-12)
+.hb tones=1k 1.3k nharms=7 7 intmodmax=3
+.save v(2)
+.end
+```
+
+Out come the products of the harmonics, `k1·1000 + k2·1300` Hz, a row a frequency from 0 on, each the cosine that makes it, as a `.hb` of one tone gives them. Intermodulation of the third order stands at 700 Hz and at 1.6 kHz, 4.1512e-5 V each; products that fall on one frequency are one row.
+
+- `nharms` has a number a tone, and it is solved with just these, not with twice as many. Every node has every product `|k1| ≤ 7`, `|k2| ≤ 7`.
+- `intmodmax=3` prints the products up to the third order, `|k1| + |k2| ≤ 3`, and each tone's own harmonics. It chooses among what is there and changes none of it; without it the largest `nharms` is taken. Alone, without `nharms`, it stands for all of them.
+- `.qpss 1k 1.3k 7 7` is the same circuit solved the same way, and gives `|X|` of every product of both signs, half a cosine's height at each: the first tone turns the fastest. Five harmonics a tone where none are said.
+- `subharms=2` divides the lowest tone by two, for a circuit that repeats after two of its periods. `ss_tone=2` leaves the second tone to a small signal: what is left is a `.hb` of the others.
+- A sine may stand at a tone or at a product of them; any other source repeats with one of them, and counts with as many of its harmonics as that tone has. A current or a voltage that moves with none is refused by name.
+
+Give the strongest tone, a mixer's oscillator, the harmonics that its edges want, 16 to 32 where transistors switch, and each weak one 3 to 5. A mixer of 2,000 transistors with 16 and 3 takes some 4 rounds.
+
+**What is told.** Each round looks at the tones' phases in other places. Where the products that you can see, up to the third harmonic and the third order, go on moving with them by more than half a hundredth, the harmonics are too few, and a warning says so: *the product at 700 Hz of v(2) is held to 3% by 3 harmonics of 1300 Hz*. That is how far it still moves, and mostly more than it is off. `.save` the outputs that matter: then these decide when it ends, and not every node there is. Products more than 100 dB under the largest of their output, and what stands above the third order, are given and not looked at. A switch has a corner where its current turns round, and its third order stays at 10 to 20% with any number of harmonics: that is told too.
+
+An oscillator beside tones of its own is not built, nor is this on a graphics card.
 
 ## .hbac, .pac, .hbnoise, .pnoise
 

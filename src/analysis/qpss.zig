@@ -2,14 +2,15 @@
 //! (the tones, how many harmonics of each, and the unknowns that are asked for) in; per lane every product of the
 //! harmonics out, its frequency, its harmonic of each tone and every unknown's complex amplitude there. Which tone is
 //! strongest one small signal a tone at the operating point says; its orbit alone, by harmonic balance, is where the box
-//! of all tones begins (`periodic.Tones`). Of the other tones the one with the most harmonics takes the slopes as
+//! of all tones begins (`periodic.tones`). Of the other tones the one with the most harmonics takes the slopes as
 //! samples. Each lane is solved on its own, so its bytes are its run alone.
-//! Cites: as `steady.box`; docs/DECISIONS.md P35.
+//! Cites: as `steady.box`; docs/DECISIONS.md P36.
 //!
 //! Contents:
 //! - `pub const name`, `pub const requires`, `pub const drops_positions`, `pub const family`, `pub const iterations_estimate`
 //! - `pub const Params = struct`: one steady state.
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
+//! - `pub fn productsOf(params: Params) u64`, `pub fn phasesOf(params: Params) u64`, `pub fn holds(circuit: *const Circuit, params: Params) u64`: its size, before it runs.
 //! - `pub const Context`: what one lane batch runs on.
 //! - `pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 //! - `pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result`
@@ -23,7 +24,10 @@ const sparse_lu = @import("sparse_lu");
 const technique = @import("technique");
 const registry = @import("registry");
 const periodic = @import("periodic");
+const device = @import("device");
 const small_signal = @import("small_signal");
+const several = periodic.tones;
+const Tones = several.Tones;
 const box_of = @import("steady").box;
 const Axis = box_of.Axis;
 const Box = box_of.Box;
@@ -58,6 +62,33 @@ pub const Params = struct {
 /// It starts from an operating point.
 pub fn depends(params: Params) registry.analysis.Prerequisites {
     return .{ .analyses = .{ "op", "", "", "" }, .params = .{ params.start, 0, 0, 0 }, .count = 1 };
+}
+
+/// The products of a row: one of each pair of a product and its conjugate.
+pub fn productsOf(params: Params) u64 {
+    var all: u64 = 1;
+    for (params.harmonics) |harmonics| all *|= 2 * @as(u64, harmonics) + 1;
+    return (all +| 1) / 2;
+}
+
+/// The phases of a row's box, the most harmonics on the axis whose slopes are samples: no fewer, whichever tone is the strongest.
+pub fn phasesOf(params: Params) u64 {
+    const most: u64 = std.mem.max(u16, params.harmonics);
+    return (2 * productsOf(params) -| 1) / (2 * most + 1) *| (most + 2);
+}
+
+/// The bytes that a row on `circuit` holds while it is solved, sooner too few than too many: its waves at the products, with the directions of a round of ten steps, and at the phases, and there
+/// the devices' slopes, of which half fall on one entry of the matrix with others.
+pub fn holds(circuit: *const Circuit, params: Params) u64 {
+    var slopes: u64 = 0;
+    for (circuit.batches) |batch| {
+        const record = device.layoutOf(device.kindOf(batch));
+        var own: u64 = 0;
+        for (record.outputs[0..record.linearize_count]) |output| own += @intFromBool(output.plane == .g or output.plane == .c);
+        slopes += batch.instance_count * own;
+    }
+    const n: u64 = circuit.unknown_count;
+    return @sizeOf(f64) *| (25 * 2 * n *| productsOf(params) +| (4 * n + slopes / 2) *| phasesOf(params));
 }
 
 /// What one lane batch runs on.
@@ -101,7 +132,7 @@ fn solve(gpa: Allocator, context: Context(technique), lanes: registry.analysis.L
     for (tone_of[0..count], 0..) |*tone, at| tone.* = @intCast(at);
     var box = try boxOf(gpa, row, tone_of[0..count]);
     defer box.deinit(gpa);
-    var drives = (try periodic.drivesOf(arena, context.circuit, context.system.source_rows, &box)).?;
+    var drives = (try several.drivesOf(arena, context.circuit, context.system.source_rows, &box)).?;
     const strongest = try strongestOf(gpa, context, rest, &box, drives);
     std.mem.swap(u8, &tone_of[0], &tone_of[strongest]);
     std.mem.sort(u8, tone_of[1..count], row.harmonics, struct {
@@ -111,20 +142,33 @@ fn solve(gpa: Allocator, context: Context(technique), lanes: registry.analysis.L
     }.fewer);
     box.deinit(gpa);
     box = try boxOf(gpa, row, tone_of[0..count]);
-    drives = (try periodic.drivesOf(arena, context.circuit, context.system.source_rows, &box)).?;
+    drives = (try several.drivesOf(arena, context.circuit, context.system.source_rows, &box)).?;
 
     outcome.converged[session_row] = false;
     var tones, const orbit_rounds = (try begin(gpa, context, arena, &box, drives, rest)) orelse return;
     defer tones.deinit(gpa);
-    const outputs = if (row.outputs.len > 0) row.outputs else every: {
+    // Of every node those that stand still to a microvolt are nobody's output.
+    const outputs: several.Outputs = if (row.outputs.len > 0) .{ .unknowns = row.outputs } else every: {
         const all = try arena.alloc(core.UnknownId, context.circuit.nodeCount());
         for (all, 0..) |*unknown, at| unknown.* = .from(@intCast(at));
-        break :every all;
+        break :every .{ .unknowns = all, .least = context.accuracy.vntol };
     };
     const result = tones.solve(context, outputs);
     outcome.converged[session_row] = result.converged;
     outcome.iterations[session_row] = @intCast(result.rounds);
     outcome.steps[session_row] = .{ .iterations = result.steps, .rounds = orbit_rounds + result.rounds, .factors = @intCast(box.bunches.len), .evaluations = result.evaluated };
+
+    if (outcome.strayed.len != 0 and result.converged and result.moved.share >= several.told) {
+        // The tone whose last harmonic is the largest part of that unknown's wave.
+        var edges: [box_of.axes_max]f64 = @splat(0);
+        const wave = tones.harmonics[result.moved.unknown.index() * tones.span ..][0..tones.span];
+        for (box.mixes, 0..) |mix, product| for (edges[0..count], box.axes[0..count], mix[0..count]) |*edge, axis, k| {
+            if (@abs(k) == axis.harmonics) edge.* = @max(edge.*, std.math.hypot(wave[product], wave[box.mixes.len + product]));
+        };
+        var mix: box_of.Mix = @splat(0);
+        for (tone_of[0..count], box.mixes[result.moved.product][0..count]) |tone, k| mix[tone] = k;
+        outcome.strayed[session_row] = .{ .unknown = result.moved.unknown, .share = result.moved.share, .product = .{ .mix = mix, .tone = tone_of[std.mem.findMax(f64, edges[0..count])] } };
+    }
 
     const published = probe.begin(context.site.io, context.site.ledger);
     const points = &outcome.waveforms[session_row].points;
@@ -184,7 +228,7 @@ fn strongestOf(gpa: Allocator, context: Context(technique), rest: []const f64, b
 }
 
 /// The strongest tone's orbit alone, from `rest` in every sample, and the box that begins there, with the rounds it took; null where there is none.
-fn begin(gpa: Allocator, context: Context(technique), arena: Allocator, box: *Box, drives: anytype, rest: []const f64) Allocator.Error!?struct { periodic.Tones(technique), u32 } {
+fn begin(gpa: Allocator, context: Context(technique), arena: Allocator, box: *Box, drives: anytype, rest: []const f64) Allocator.Error!?struct { Tones(technique), u32 } {
     const samples: usize = box.phases[0];
     // The box goes on from it: a millivolt will do.
     var loose = context;

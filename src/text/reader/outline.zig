@@ -78,7 +78,7 @@ pub const Control = struct {
     card: Place,
     rest: Place,
 
-    pub const Kind = enum { option, temperature, initial, nodeset, save, probe, print, measure, step, op, dc, ac, tran, noise, tf, sens, pz, sp, pss, hb, pac, hbac, pnoise, hbnoise, ptdnoise, pxf, hbxf, trannoise, four, fft, moments, scatter, optimize, dcmatch, dcsens, acmatch };
+    pub const Kind = enum { option, temperature, initial, nodeset, save, probe, print, measure, step, op, dc, ac, tran, noise, tf, sens, pz, sp, pss, hb, qpss, pac, hbac, pnoise, hbnoise, ptdnoise, pxf, hbxf, trannoise, four, fft, moments, scatter, optimize, dcmatch, dcsens, acmatch };
 
     /// Whether it asks how far an answer spreads: such a card runs the deck with numbers of its own.
     pub fn isOfSpread(control: Control) bool {

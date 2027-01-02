@@ -97,6 +97,7 @@ pub const Asker = struct {
     sens: std.ArrayList(Row("sens")) = .empty,
     pz: std.ArrayList(Row("pz")) = .empty,
     pss: std.ArrayList(Row("pss")) = .empty,
+    qpss: std.ArrayList(Row("qpss")) = .empty,
     pac: std.ArrayList(Row("pac")) = .empty,
     pnoise: std.ArrayList(Row("pnoise")) = .empty,
     tnoise: std.ArrayList(Row("tnoise")) = .empty,
@@ -181,7 +182,7 @@ pub const Asker = struct {
                     asker.last().ports = ports;
                 }
             },
-            .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .ptdnoise, .pxf, .hbxf => try periodic.ask(asker, control, cursor),
+            .pss, .hb, .qpss, .pac, .hbac, .pnoise, .hbnoise, .ptdnoise, .pxf, .hbxf => try periodic.ask(asker, control, cursor),
             .trannoise => try asker.noiseInTime(control, cursor),
             // `Answers` works them out; what is wrong with one is said before anything runs.
             .four, .fft => _ = try spectra.read(evaluator, arena, asker.control),
@@ -207,7 +208,7 @@ pub const Asker = struct {
             .option, .temperature, .initial, .nodeset, .save, .probe, .print, .measure, .step, .scatter => {},
         }
         const reads_all = switch (control.kind) {
-            .op, .ac, .noise, .tf, .pz, .sp, .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .ptdnoise, .pxf, .hbxf, .trannoise => false,
+            .op, .ac, .noise, .tf, .pz, .sp, .pss, .hb, .qpss, .pac, .hbac, .pnoise, .hbnoise, .ptdnoise, .pxf, .hbxf, .trannoise => false,
             // They look at the rest of their card themselves, or in a place of their own.
             .dc, .tran, .sens, .option, .temperature, .initial, .nodeset, .save, .probe, .print, .measure, .step, .four, .fft, .moments, .scatter, .optimize, .dcmatch, .dcsens, .acmatch => true,
         };
@@ -588,7 +589,7 @@ fn isOf(batch: core.circuit.Batch, model: []const u8) bool {
 /// Whether a card of this kind asks for an analysis; one of a Monte Carlo's scatter asks of its runs alone.
 fn asks(kind: Control.Kind) bool {
     return switch (kind) {
-        .op, .dc, .ac, .tran, .noise, .tf, .sens, .pz, .sp, .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .ptdnoise, .pxf, .hbxf, .trannoise, .moments => true,
+        .op, .dc, .ac, .tran, .noise, .tf, .sens, .pz, .sp, .pss, .hb, .qpss, .pac, .hbac, .pnoise, .hbnoise, .ptdnoise, .pxf, .hbxf, .trannoise, .moments => true,
         .option, .temperature, .initial, .nodeset, .save, .probe, .print, .measure, .step, .four, .fft, .scatter, .optimize, .dcmatch, .dcsens, .acmatch => false,
     };
 }

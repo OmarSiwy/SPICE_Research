@@ -27,6 +27,7 @@ const refused = @import("refused.zig");
 const restless = @import("restless.zig");
 const room = @import("room.zig");
 const settle = @import("settle.zig");
+const several = @import("tones.zig");
 const Answers = @import("answers.zig").Answers;
 const Asked = groups_module.Asked;
 const Crew = @import("crew.zig").Crew;
@@ -339,6 +340,7 @@ fn inTurn(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: 
 fn solve(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, job: *Job, answers: *Answers) Error!exec.Room {
     const gpa = setting.memory.allocator();
     setup.prepare(&job.session);
+    try several.checkCard(deck, notes, job);
     // What is inside a device is worked out from all points at once.
     for (answers.saved) |one| if (one.column[0] == '@') {
         job.session.stays = true;
@@ -375,6 +377,7 @@ fn solve(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, job: *Job
     const looped = try refused.sayLoop(deck, notes, job, &report);
     try sayRough(deck, notes, job, &report, looped);
     try sayStrayed(deck, notes, job, &report);
+    try several.tell(deck, notes, job, &report);
     try settle.tell(deck, notes, job, tried, &report);
     try sayUnsolved(deck, notes, job, &report);
     try sayRootless(deck, notes, job, &report);
@@ -466,6 +469,7 @@ fn sayUnsolved(deck: *const Deck, notes: *Notes, job: *const Job, report: *const
 fn sayStrayed(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
     for (report.strayed, report.statuses, job.asks) |found, status, asked| {
         const strayed = found orelse continue;
+        if (strayed.product != null) continue; // `several.tell`
         const control = deck.outline.controls.items[asked.control];
         if (status != .complete) continue;
         if (strayed.unsolved) try notes.once(&deck.outline.files, .unsettled, control.card, "this period could not be compared with one run in time from its own start: a step of that run is not solved");

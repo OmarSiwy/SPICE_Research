@@ -81,6 +81,8 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 | `.fft v(a) [np=1024] [start=] [stop=] [window=rect] [alfa=3] [format=norm\|unorm] [freq=]` | |
 | `.pss [v(node)] frequency [points]` | `v(node)`: an oscillator, the frequency a guess |
 | `.hb [v(node)] frequency [harmonics]`, `.hb tones=f nharms=k` | |
+| `.hb tones=f1 f2 .. nharms=k1 k2 .. [intmodmax=m] [subharms=s] [ss_tone=i]` | a row a product, by its frequency; `intmodmax` says which are printed |
+| `.qpss f1 f2 [k1 [k2]]` | the height of every product of both signs |
 | `.hbac dec\|oct\|lin points from to [frequency [harmonics [sidebands]]]` | of the `.hb` above, or its own tone |
 | `.hbnoise v(out) source dec\|oct\|lin points from to [frequency [harmonics]]` | the same |
 | `.pac frequency dec\|oct\|lin points from to [sidebands]` | |

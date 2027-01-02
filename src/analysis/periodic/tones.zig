@@ -9,16 +9,17 @@
 //! the smallest that is. A linear step is no finer than the round can use.
 //! The phases move by a third of a spacing each round. What an answer owes to where they stand shows by itself: a round that
 //! moves the products that are asked for no less than the one before says what the count of phases is worth, and that is told.
-//! Cites: as `steady.box`; Y. Saad, SIAM J. Sci. Comput. 14(2), 1993 (flexible GMRES); docs/DECISIONS.md P35.
+//! Cites: as `steady.box`; Y. Saad, SIAM J. Sci. Comput. 14(2), 1993 (flexible GMRES); docs/DECISIONS.md P36.
 //!
 //! Contents:
 //! - `pub const Drive = struct`: what a source puts at a product.
 //! - `pub fn drivesOf(arena: Allocator, circuit: *const Circuit, rows: []const u32, box: *const Box) Allocator.Error!?[]const Drive`
-//! - `pub const Result = struct`: what a solve reached and what it took.
+//! - `pub const told`: from what share on a product that the phases move is told.
+//! - `pub const Outputs = struct`, `pub const Moved = struct`, `pub const Result = struct`: what is asked for, what moves, and what a solve reached and took.
 //! - `pub fn Tones(comptime T: type) type`: one query's box on technique `T`.
 //!     - `pub fn init(gpa: Allocator, context: anytype, box: *Box, drives: []const Drive, orbit: *const Balance(T)) Allocator.Error!Self`
 //!     - `pub fn deinit(tones: *Self, gpa: Allocator) void`
-//!     - `pub fn solve(tones: *Self, context: anytype, outputs: []const core.UnknownId) Result`
+//!     - `pub fn solve(tones: *Self, context: anytype, outputs: Outputs) Result`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -29,6 +30,7 @@ const exec = @import("exec");
 const probe = @import("probe");
 const matrix = @import("matrix");
 const sparse_lu = @import("sparse_lu");
+const device = @import("device");
 const assembly = @import("assembly");
 const small_signal = @import("small_signal");
 const Split = sparse_lu.Split;
@@ -43,13 +45,17 @@ const waveform = core.circuit.waveform;
 /// What a source puts at a product of the box: its complex amplitude there, in the row that says its volts.
 pub const Drive = struct { row: u32, product: u32, re: f64, im: f64 };
 
-/// What a solve reached: whether it ended, how far its last round still moved a product that is asked for, as a share of it, and where; and what it took: the
+/// The unknowns that are asked for, and the volts below which one is not: its largest product is no more.
+pub const Outputs = struct { unknowns: []const core.UnknownId, least: f64 = 0 };
+
+/// By what share of itself a product of an unknown is moved.
+pub const Moved = struct { share: f64 = 0, unknown: core.UnknownId = .from(0), product: u32 = 0 };
+
+/// What a solve reached: whether it ended, and which product the phases move the most wherever they stand, nothing for none; and what it took: the
 /// phases that were evaluated, the Krylov steps and the products solved.
 pub const Result = struct {
     converged: bool = false,
-    move: f64 = 0,
-    unknown: core.UnknownId = .from(0),
-    product: u32 = 0,
+    moved: Moved = .{},
     rounds: u32 = 0,
     evaluated: u32 = 0,
     steps: u32 = 0,
@@ -60,11 +66,12 @@ pub const Result = struct {
 const rounds_max = 12;
 /// The most Krylov steps of a round.
 const depth = 80;
-/// A round's step is no longer than this, in volts at any phase.
-const step_max = 0.3;
-/// The products that are asked for: up to this harmonic of the strongest tone and this order in the others, above this share of their output's largest.
+/// The products that are asked for: up to this harmonic of the strongest tone and this order in the others, down to this share of their output's largest.
 const order_asked = 3;
 const faint = 1e-5;
+/// Above this share a product is not left to what the rounds promise: the last one moved it by less than `told`.
+const loud_from = 1e-4;
+pub const told = 5e-3;
 /// A solve ends where the next round would still find less than this share.
 const ends_at = 1e-3;
 /// The products one solve takes side by side, and the entries a worker takes at a time.
@@ -140,6 +147,9 @@ pub fn Tones(comptime T: type) type {
         planes: T.Planes,
         point: []f64,
         point_charge: []f64,
+        limited: []bool,
+        /// Whether some model limits its own volts.
+        limits: bool,
         /// The orbit's mean at each bunch of products.
         order: small_signal.Order,
         factors: []sparse_lu.ComplexNumeric,
@@ -185,6 +195,8 @@ pub fn Tones(comptime T: type) type {
             const words = try gpa.alloc(u32, 2 * box.mixes.len);
             errdefer gpa.free(words);
             tones.block_of, tones.live = .{ words[0..box.mixes.len], words[box.mixes.len..] };
+            tones.limited = try gpa.alloc(bool, strong);
+            errdefer gpa.free(tones.limited);
             tones.tasks = try .initCapacity(gpa, box.bunches.len + box.mixes.len / lanes);
             errdefer tones.tasks.deinit(gpa);
             tones.rows[0] = try .init(gpa, system.conductance.pattern);
@@ -200,6 +212,9 @@ pub fn Tones(comptime T: type) type {
             tones.solo = exec.Pool.init(gpa, context.site.io, 1) catch return error.OutOfMemory;
             errdefer tones.solo.deinit(gpa);
 
+            tones.limits = for (context.circuit.batches) |batch| {
+                if (device.layoutOf(device.kindOf(batch)).limits) break true;
+            } else false;
             // The step-size planes at zero, with every source at zero: the sources are at the products.
             @memset(tones.point, 0);
             tones.stage.leaveRest(context.circuit, context.layout);
@@ -239,6 +254,7 @@ pub fn Tones(comptime T: type) type {
             tones.stage.deinit(gpa);
             for (&tones.rows) |*rows| rows.deinit(gpa);
             tones.tasks.deinit(gpa);
+            gpa.free(tones.limited);
             gpa.free(tones.block_of.ptr[0 .. 2 * tones.block_of.len]);
             gpa.free(tones.memory);
             tones.* = undefined;
@@ -246,7 +262,7 @@ pub fn Tones(comptime T: type) type {
 
         /// Solves for the harmonics of every unknown, `harmonics`, until the products of `outputs` that are asked for stand or move with the phases alone.
         /// Where the weak tones do not come in at once they come in by a quarter, a half and then whole. Allocates nothing.
-        pub fn solve(tones: *Self, context: anytype, outputs: []const core.UnknownId) Result {
+        pub fn solve(tones: *Self, context: anytype, outputs: Outputs) Result {
             if (!tones.rounds(context, outputs, 1, true)) {
                 @memcpy(tones.harmonics, tones.start);
                 _ = for ([_]f64{ 0.25, 0.5, 1 }) |share| {
@@ -335,7 +351,7 @@ pub fn Tones(comptime T: type) type {
 
         /// Newton from `harmonics` on with the weak tones at `share` of theirs, the slopes those of the orbit in the first round where it stands on it. Whether it ends, with
         /// what it reached in `result`.
-        fn rounds(tones: *Self, context: anytype, outputs: []const core.UnknownId, share: f64, on_orbit: bool) bool {
+        fn rounds(tones: *Self, context: anytype, outputs: Outputs, share: f64, on_orbit: bool) bool {
             const result = &tones.result;
             result.converged = false;
             var moved: f64 = 1;
@@ -343,7 +359,9 @@ pub fn Tones(comptime T: type) type {
                 result.rounds += 1;
                 tones.box.turn(@as(f64, @floatFromInt(round % 3)) / 3);
                 const first = on_orbit and round == 0;
-                if (first) @memset(tones.residual, 0) else tones.evaluate(context);
+                // A limited device stands beside its own volts, and such a round is not the last.
+                const whole = first or !tones.evaluate(context, round > 0);
+                if (first) @memset(tones.residual, 0);
                 for (tones.drives) |drive| {
                     const order = tones.box.weakOrder(drive.product);
                     if (first and order != 1) continue;
@@ -357,19 +375,20 @@ pub fn Tones(comptime T: type) type {
                     else => std.math.clamp(5 * ends_at / moved, 0.01, 0.3),
                 };
                 const left = tones.linear(context, part);
-                const whole = tones.cut(context);
-                const move = tones.advance(outputs);
+                const loud, const quiet = tones.advance(outputs);
+                const move = @max(loud.share, quiet.share);
                 if (!std.math.isFinite(move)) return false;
                 if (whole and round > 1) {
                     // Newton's square, and what the linear solve left.
                     const ahead = move * @max(left, @min(1, move / moved * move / moved));
-                    const turning = (moved < 0.1 and move > 0.2 * moved) or (round > 3 and move > 0.5 * moved);
-                    // What is left is the phases', and the mean of two rounds has half of it.
-                    if (ahead >= ends_at and turning) for (tones.harmonics, tones.step) |*value, change| {
-                        value.* -= change / 2;
-                    };
-                    if (ahead < ends_at or turning) {
-                        result.converged = true;
+                    if (ahead < ends_at and loud.share < told) {
+                        result.converged, result.moved = .{ true, .{} };
+                        return true;
+                    }
+                    if ((moved < 0.1 and move > 0.2 * moved) or (round > 3 and move > 0.5 * moved)) {
+                        // What is left is the phases', and the mean of two rounds has half of it.
+                        for (tones.harmonics, tones.step) |*value, change| value.* -= change / 2;
+                        result.converged, result.moved = .{ true, if (loud.share >= told) loud else quiet };
                         return true;
                     }
                 }
@@ -378,17 +397,29 @@ pub fn Tones(comptime T: type) type {
             return false;
         }
 
-        /// The devices at the box's phases, and the residual of every product without the sources.
-        fn evaluate(tones: *Self, context: anytype) void {
+        /// The devices at the box's phases, and the residual of every product without the sources. Whether one of them was limited, as it is from where the wave
+        /// stood at that phase before its last `step`; from where it stands for no such.
+        fn evaluate(tones: *Self, context: anytype, has_step: bool) bool {
             const box, const system = .{ tones.box, context.system };
             const strong, const all, const n = .{ @as(usize, box.phases[0]), @as(usize, box.all), tones.n };
+            // The step at these phases, whose place the currents take afterwards.
+            @memset(tones.currents, 0);
+            if (has_step and tones.limits) {
+                tones.spread(context, tones.step);
+                @memcpy(tones.currents, tones.values);
+            }
             tones.spread(context, tones.harmonics);
+            var limited = false;
             for (0..box.rows) |row| {
                 const at = row * strong;
-                for (0..n) |unknown| @memcpy(tones.point[unknown * strong ..][0..strong], tones.values[unknown * all + at ..][0..strong]);
-                // Each at its own point: no phase is where one of the round before was.
+                for (0..n) |unknown| for (tones.point[unknown * strong ..][0..strong], tones.values[unknown * all + at ..][0..strong], tones.currents[unknown * all + at ..][0..strong]) |*value, here, moved| {
+                    value.* = here - moved;
+                };
                 assembly.seedLimits(context.circuit, context.layout, &tones.stage, tones.point, context.pool);
+                for (0..n) |unknown| @memcpy(tones.point[unknown * strong ..][0..strong], tones.values[unknown * all + at ..][0..strong]);
                 assembly.linearize(.iteration, context.circuit, context.layout, &tones.stage, tones.point, context.pool, context.width, context.site);
+                assembly.limitedLanes(context.circuit, context.layout, &tones.stage, tones.limited);
+                limited = limited or std.mem.findScalar(bool, tones.limited, true) != null;
                 T.assemble(system, tones.stage, &tones.planes, tones.point[0 .. n * strong], context.pool, context.width, context.site);
                 T.capacitance(system, &tones.stage, &tones.planes, context.pool, context.width);
                 T.charges(system, &tones.stage, &tones.planes, tones.point[0 .. n * strong], tones.point_charge, context.pool, context.width);
@@ -411,6 +442,7 @@ pub fn Tones(comptime T: type) type {
                 }
             }.one);
             probe.end(projected, context.site.io, context.site.ledger, context.site.worker, context.site.query, .assemble, n * box.all);
+            return limited;
         }
 
         /// `values` and `slopes`, those of the wave `harmonics` at the phases.
@@ -591,47 +623,27 @@ pub fn Tones(comptime T: type) type {
             }
         }
 
-        /// Shortens the step to `step_max` volts at its largest; whether it stays whole.
-        fn cut(tones: *Self, context: anytype) bool {
-            const Largest = struct { tones: *const Self, voltage: []const bool, of_entry: []f64 };
-            over(context.pool, tones.rooms, tones.room, tones.n, &Largest{ .tones = tones, .voltage = context.system.voltage, .of_entry = tones.values }, struct {
-                fn one(shared: *const Largest, unknown: usize, whole: []f64) void {
-                    const own = shared.tones;
-                    var room = whole;
-                    const wave = take(&room, own.box.all);
-                    if (shared.voltage[unknown]) own.box.waves(.value, own.step[unknown * own.span ..][0..own.span], wave, room) else @memset(wave, 0);
-                    var largest: f64 = 0;
-                    for (wave) |value| largest = @max(largest, @abs(value));
-                    shared.of_entry[unknown] = largest;
-                }
-            }.one);
-            const largest = std.mem.max(f64, tones.values[0..tones.n]);
-            if (largest <= step_max) return true;
-            for (tones.step) |*value| value.* *= step_max / largest;
-            return false;
-        }
-
-        /// Takes the step, and returns the largest share by which it moves a product of `outputs` that is asked for, which `result` names.
-        fn advance(tones: *Self, outputs: []const core.UnknownId) f64 {
+        /// Takes the step, and returns what it moves the most of `outputs`, as a share of itself: of the products above `loud` of their output's largest, and of all others
+        /// down to `faint`, where one below that counts as if it stood there.
+        fn advance(tones: *Self, outputs: Outputs) [2]Moved {
             for (tones.harmonics, tones.step) |*value, change| value.* += change;
             const box, const half = .{ tones.box, tones.box.mixes.len };
-            var worst: f64 = 0;
-            for (outputs) |output| {
+            var most: [2]Moved = @splat(.{});
+            for (outputs.unknowns) |output| {
                 const own, const change = .{ tones.harmonics[output.index() * tones.span ..][0..tones.span], tones.step[output.index() * tones.span ..][0..tones.span] };
                 var largest: f64 = 0;
                 for (1..half) |product| if (isAsked(box, product)) {
                     largest = @max(largest, std.math.hypot(own[product], own[half + product]));
                 };
+                if (!(largest > outputs.least)) continue;
                 for (1..half) |product| if (isAsked(box, product)) {
-                    const size = @max(std.math.hypot(own[product], own[half + product]), faint * largest);
-                    const share = if (size == 0) 0 else std.math.hypot(change[product], change[half + product]) / size;
-                    if (share <= worst) continue;
-                    worst = share;
-                    tones.result.unknown, tones.result.product = .{ output, @intCast(product) };
+                    const size = std.math.hypot(own[product], own[half + product]);
+                    const share = std.math.hypot(change[product], change[half + product]) / @max(size, faint * largest);
+                    const into = &most[@intFromBool(size < loud_from * largest)];
+                    if (!(share <= into.share)) into.* = .{ .share = share, .unknown = output, .product = @intCast(product) };
                 };
             }
-            tones.result.move = worst;
-            return worst;
+            return most;
         }
 
         /// Entry `entry` of a plane of phases.

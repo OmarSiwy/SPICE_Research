@@ -16,7 +16,7 @@
 //! - There is one preconditioner and one answer.
 //! - What is printed of the box is the reader's to choose, and changes nothing here.
 //! Cites: L. O. Chua and A. Ushida, IEEE Trans. Circuits and Systems 28(10), 1981 (a phase a tone); R. Kress, Numer. Math.
-//! 20, 1972, and A. Papoulis, IEEE Trans. Circuits and Systems 24(11), 1977 (slopes as samples); docs/DECISIONS.md P35.
+//! 20, 1972, and A. Papoulis, IEEE Trans. Circuits and Systems 24(11), 1977 (slopes as samples); docs/DECISIONS.md P36.
 //!
 //! Contents:
 //! - `pub const axes_max`: the most tones.

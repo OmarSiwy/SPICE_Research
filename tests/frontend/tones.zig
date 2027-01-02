@@ -1,0 +1,181 @@
+//! Suite: circuits driven by several tones, from the deck to the answer: `.hb tones=` and `.qpss`, each product against what is worked out by hand or
+//! against another way to the same answer; what is told of a product that the phases still move, and what is refused by name.
+//! Cites: docs/DECISIONS.md P36; HSPICE's `.hb` as ESpice reads it.
+//!
+//! Contents: tests only.
+
+const std = @import("std");
+const testing = std.testing;
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const frontend = @import("frontend");
+const asks = @import("asked.zig");
+const answer = asks.answer;
+const at = asks.at;
+const Complex = std.math.Complex(f64);
+
+/// A receiver's front in little: a pair of transistors that amplifies `v(in)`, and one that switches it by `v(lo)` onto a load.
+const mixer =
+    "mixer\n.model n nmos level=1 vto=0.5 kp=200u lambda=0.05 cbd=5f cbs=5f cgso=1n cgdo=1n\nvdd v 0 1.8\nvb in b 0.9\nrd v d 5k\ncd d 0 20f\n" ++
+    "m1 d in 0 0 n w=5u l=1u\nm2 d lo x 0 n w=10u l=1u\nrx x 0 20k\ncx x 0 100f\nvlo lo 0 sin(1.6 0.8 1g)\nvrf b 0 sin(0 {a} {f})\n";
+
+// ---- private ----
+
+/// The row of `result` at `hertz`.
+fn rowOf(result: core.Result, hertz: f64) !usize {
+    const width = result.varnames.len * @as(usize, if (result.is_complex) 2 else 1);
+    for (0..result.npoints) |point| if (@abs(result.data[point * width] - hertz) <= 1e-9 * @max(1, @abs(hertz))) return point;
+    std.debug.print("no row at {d} Hz\n", .{hertz});
+    return error.NoRow;
+}
+
+fn expectNear(want: Complex, got: Complex, tolerance: f64) !void {
+    if (want.sub(got).magnitude() <= tolerance) return;
+    std.debug.print("{e} {e}j, not {e} {e}j\n", .{ got.re, got.im, want.re, want.im });
+    return error.TestExpectedApproxEqAbs;
+}
+
+// ---- tests ----
+
+test "a cube under two tones, and under three of which two products fall on one line, is what a table of sines says" {
+    // Oracle: by hand. `(sin a + sin b / 2)^3` has 3/4 + 3/8 at the first tone, 3/32 + 3/4 at the second, a quarter of each cube at three times them, 3/8 at
+    // `2a + b` and `2a - b`, 3/16 at `a + 2b` and `2b - a`, none of an even order; a phasor of `A sin` is `-jA`, and `sin a sin a sin b` has the minus sign at the sum.
+    // Of three tones 1, 1.3 and 1.7 kHz the line at 2 kHz is `f3 + f2 - f1` alone, 6/4 of 1 1/2 1/4.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const two = (try answer(arena.allocator(), "cube\nv1 a 0 sin(0 1 1k)\nv2 b 0 sin(0 .5 1.3k)\nbout out 0 v=(v(a)+v(b))^3\nr1 out 0 1k\n.hb tones=1k 1.3k nharms=3 3 intmodmax=3\n")).results[0];
+    try testing.expectEqualStrings("Harmonic Balance", two.plotname);
+    // 0, both tones thrice, 2a +- b, a +- 2b, a +- b.
+    try testing.expectEqual(13, two.npoints);
+    for ([_][2]f64{ .{ 0, 0 }, .{ 300, 0 }, .{ 700, -0.375 }, .{ 1000, -1.125 }, .{ 1300, -0.84375 }, .{ 1600, -0.1875 }, .{ 2000, 0 }, .{ 2300, 0 }, .{ 2600, 0 }, .{ 3000, 0.25 }, .{ 3300, 0.375 }, .{ 3600, 0.1875 }, .{ 3900, 0.03125 } }) |line| {
+        errdefer std.debug.print("{d} Hz\n", .{line[0]});
+        try expectNear(.init(0, line[1]), try at(two, "v(out)", try rowOf(two, line[0])), 1e-12);
+    }
+    const three = (try answer(arena.allocator(), "cube\nv1 a 0 sin(0 1 1k)\nv2 b a sin(0 .5 1.3k)\nv3 c b sin(0 .25 1.7k)\nbout out 0 v=v(c)^3\nr1 out 0 1k\n.hb tones=1k 1.3k 1.7k nharms=3 3 3 intmodmax=3\n")).results[0];
+    try expectNear(.init(0, -1.5 / 8.0), try at(three, "v(out)", try rowOf(three, 2000)), 1e-12);
+    try expectNear(.init(0, -(0.75 + 1.5 * 0.25 + 1.5 * 0.0625)), try at(three, "v(out)", try rowOf(three, 1000)), 1e-12);
+}
+
+test "a .qpss gives the amplitudes of both signs, and a wave that is no sine is its harmonics" {
+    // Oracle: by hand. `(sin a + sin b / 2)^2` has 5/8, 1/4 at `2a`, 1/16 at `2b` and 1/4 at the sum and the difference, on either side. A square wave from 0 to 1 V has `1 / (pi k)`
+    // at each odd harmonic `k` of either side, its edges of a millionth of the period aside; an RC of one radian at its tone passes `1 / |1 + jk|` of that.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const square = (try answer(arena.allocator(), "square\nv1 a 0 sin(0 1 1000)\nv2 b 0 sin(0 .5 1414.213562373095)\nbout out 0 v=(v(a)+v(b))^2\nr1 out 0 1k\n.qpss 1000 1414.213562373095 2 2\n")).results[0];
+    try testing.expectEqualStrings("Quasi-Periodic Steady State", square.plotname);
+    try testing.expectEqual(25, square.npoints);
+    for ([_][2]f64{ .{ 0, 0.625 }, .{ 2000, 0.25 }, .{ -2000, 0.25 }, .{ 2828.42712474619, 0.0625 }, .{ 414.213562373095, 0.25 }, .{ -2414.213562373095, 0.25 }, .{ 1000, 0 } }) |line| {
+        try testing.expectApproxEqAbs(line[1], (try at(square, "v(out)", try rowOf(square, line[0]))).re, 1e-12);
+    }
+    // The first tone turns the fastest, as in ESpice.
+    try testing.expectApproxEqAbs(-4828.42712474619, square.data[0], 1e-8);
+    try testing.expectApproxEqAbs(-3828.42712474619, square.data[square.varnames.len], 1e-8);
+    const pulsed = (try answer(arena.allocator(), "pulse\nv1 a 0 pulse(0 1 0 1p 1p 0.5u 1u)\nv2 b a sin(0 1 1.3meg)\nr1 b out 1k\nc1 out 0 159.15494309189535p\n.qpss 1meg 1.3meg 5 1\n")).results[0];
+    for ([_]f64{ 1, 3, 5 }) |k| {
+        try testing.expectApproxEqAbs(1 / (std.math.pi * k * @sqrt(1 + k * k)), (try at(pulsed, "v(out)", try rowOf(pulsed, k * 1e6))).re, 2e-5);
+    }
+    try testing.expectApproxEqAbs(0.5, (try at(pulsed, "v(out)", try rowOf(pulsed, 0))).re, 1e-4);
+}
+
+test "two tones in a diode have the lines of a settled transient, and those of one balance at the tone they share" {
+    // Oracle: ngspice 45, `tran 2u 40m 25m 2u` at reltol=1e-7 and `fourier 100 v(2)` over the last 10 ms, the third order at 700 Hz and 1.6 kHz
+    // (Scouren/Conformance-Suite, hb/two_tone_diode); and `.hb 100` of the program itself, whose samples are others.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const circuit = "diode\nv1 1 3 sin(0.5 0.02 1k)\nv2 3 0 sin(0 0.02 1.3k)\nr1 1 2 1k\nd1 2 0 dm\n.model dm d(is=1e-12)\n";
+    const several = (try answer(arena.allocator(), circuit ++ ".hb tones=1k 1.3k nharms=7 7 intmodmax=7\n")).results[0];
+    const shared = (try answer(arena.allocator(), circuit ++ ".hb 100 50\n")).results[0];
+    for ([_][2]f64{ .{ 0, 0.454837 }, .{ 300, 0.000669116 }, .{ 700, 4.15122e-5 }, .{ 1000, 0.00747721 }, .{ 1300, 0.00747715 }, .{ 1600, 4.15111e-5 }, .{ 2300, 0.00066907 } }) |line| {
+        errdefer std.debug.print("{d} Hz\n", .{line[0]});
+        const got = try at(several, "v(2)", try rowOf(several, line[0]));
+        try testing.expectApproxEqRel(line[1], got.magnitude(), 1e-4);
+        try expectNear(try at(shared, "v(2)", try rowOf(shared, line[0])), got, 1e-4 * line[1]);
+    }
+}
+
+test "a switched mixer has the products of a balance at the tone its two share, in any order of the tones, and one thread's bytes on three and sixteen" {
+    // Oracle: `.hb` at 250 MHz, whose harmonics are all products of 1 and 1.25 GHz; and the bytes of one worker.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const given = ".param a=20m f=1.25g\n.save v(d) v(x)\n";
+    const one = (try answer(arena.allocator(), mixer ++ given ++ ".hb tones=1g 1.25g nharms=24 4 intmodmax=28\n")).results[0];
+    const turned = (try answer(arena.allocator(), mixer ++ given ++ ".hb tones=1.25g 1g nharms=4 24 intmodmax=28\n")).results[0];
+    const shared = (try answer(arena.allocator(), mixer ++ given ++ ".hb 250meg 90\n")).results[0];
+    for ([_]f64{ 0, 250e6, 500e6, 750e6, 1e9, 1.25e9, 1.5e9, 2e9, 2.25e9 }) |hertz| for ([_][]const u8{ "v(d)", "v(x)" }) |node| {
+        errdefer std.debug.print("{s} at {d} Hz\n", .{ node, hertz });
+        const want = try at(shared, node, try rowOf(shared, hertz));
+        try expectNear(want, try at(one, node, try rowOf(one, hertz)), 1e-3 * want.magnitude() + 5e-6);
+        try expectNear(want, try at(turned, node, try rowOf(turned, hertz)), 1e-3 * want.magnitude() + 5e-6);
+    };
+    for ([_]u32{ 3, 16 }) |workers| {
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const many = (try asks.answerBy(arena.allocator(), &notes, workers, mixer ++ given ++ ".hb tones=1g 1.25g nharms=24 4 intmodmax=28\n")).results[0];
+        try testing.expectEqualSlices(u64, @ptrCast(one.data), @ptrCast(many.data));
+    }
+}
+
+test "one tone written as several is the one, and a tone in parts or left to a small signal gives the rest" {
+    // Oracle: the card's other spelling, to the bit; and by hand the cube of a sine of half the tone.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const circuit = "one\nv1 a 0 sin(0 1 1k)\nr1 a b 1k\nd1 b 0 d\n.model d d(is=1e-14)\n";
+    const plain = (try answer(arena.allocator(), circuit ++ ".hb 1k 6\n")).results[0];
+    for ([_][]const u8{ ".hb tones=1k nharms=6\n", ".hb nharms=6 tones=1k\n", ".hb tones=1k intmodmax=6\n", ".hb tones=1k 1.1k nharms=6 2 ss_tone=2\n" }) |card| {
+        errdefer std.debug.print("{s}", .{card});
+        const other = (try answer(arena.allocator(), try arena.allocator().print("{s}{s}", .{ circuit, card }))).results[0];
+        try testing.expectEqualSlices(u64, @ptrCast(plain.data), @ptrCast(other.data));
+    }
+    const parted = (try answer(arena.allocator(), "parts\nv1 a 0 sin(0 1 500)\nbout out 0 v=v(a)^3\nr1 out 0 1k\n.hb tones=1k nharms=2 subharms=2\n")).results[0];
+    try testing.expectEqual(5, parted.npoints);
+    try expectNear(.init(0, -0.75), try at(parted, "v(out)", 1), 1e-9);
+    try expectNear(.init(0, 0.25), try at(parted, "v(out)", 3), 1e-9);
+    // Two steps of the lowest tone's half are one order: 500 + 1300 stands, 1500 + 1300 does not.
+    const both = (try answer(arena.allocator(), "parts\nv1 a 0 sin(0 1 500)\nv2 b 0 sin(0 .5 1.3k)\nbout out 0 v=(v(a)+v(b))^2\nr1 out 0 1k\n.hb tones=1.3k 1k nharms=2 2 intmodmax=2 subharms=2\n")).results[0];
+    try expectNear(.init(0.5, 0), try at(both, "v(out)", try rowOf(both, 800)), 1e-12);
+    try testing.expectEqual(11, both.npoints);
+}
+
+test "a product that the phases still move is told by its frequency and the tone that wants more harmonics, and what is held is not" {
+    // Oracle: that a diode under 0.3 V of a second tone has far more harmonics of it than two, and under 20 mV of it no more than eight that matter.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const circuit = "hard\nv1 1 3 sin(0.5 0.05 1k)\nv2 3 0 sin(0 {a} 1.3k)\nr1 1 2 1k\nd1 2 0 dm\n.model dm d(is=1e-12)\n.save v(2)\n";
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    _ = try asks.answerWith(arena.allocator(), &notes, circuit ++ ".param a=0.3\n.hb tones=1k 1.3k nharms=8 2\n");
+    try testing.expectEqual(1, notes.rows.items.len);
+    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "of v(2) is held to") != null);
+    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "by 2 harmonics of 1300 Hz") != null);
+    var quiet: frontend.Notes = .init(testing.allocator);
+    defer quiet.deinit();
+    errdefer for (quiet.rows.items) |note| std.debug.print("{s}\n", .{note.text});
+    _ = try asks.answerWith(arena.allocator(), &quiet, circuit ++ ".param a=0.02\n.hb tones=1k 1.3k nharms=10 8\n");
+    try testing.expectEqual(0, quiet.rows.items.len);
+}
+
+test "what such a card cannot mean is refused by what is wrong with it" {
+    // Oracle: the sentence each has to have.
+    const circuit = "refused\nv1 a 0 sin(0 1 1k)\nv2 b a sin(0 1 1.3k)\nr1 b 0 1k\n";
+    for ([_][2][]const u8{
+        .{ ".hb tones=1k 1.3k\n", "how many harmonics each tone has is missing" },
+        .{ ".hb tones=1k 1.3k nharms=3\n", "one for each tone" },
+        .{ ".hb tones=1k 1k nharms=3 3\n", "two tones of 1000 Hz are one" },
+        .{ ".hb tones=1k 1.4k nharms=3 3\n", "'v2' moves with none of these tones" },
+        .{ ".hb tones=1k 1.3k nharms=3 3 ss_tone=3\n", "it names one by its place" },
+        .{ ".hb tones=1k 1.3k nharms=3 3 tres=1u\n", "'tres' on this card is not read" },
+        .{ ".hb tones=1k -1.3k nharms=3 3\n", "above zero" },
+        .{ ".option evaluate=cuda\n.qpss 1k 1.3k 2 2\n", "on the processor alone" },
+        .{ ".qpss 1k\n", "two frequencies are missing" },
+        .{ ".qpss 1k 1.3k 3 3 3\n", "what stands from here on this card is not read" },
+    }) |row| {
+        errdefer std.debug.print("{s}", .{row[0]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        try testing.expectError(error.Refused, asks.answerWith(arena.allocator(), &notes, try arena.allocator().print("{s}{s}", .{ circuit, row[0] })));
+        errdefer for (notes.rows.items) |note| std.debug.print("{s}\n", .{note.text});
+        try testing.expect(std.mem.find(u8, notes.rows.items[0].text, row[1]) != null);
+    }
+}

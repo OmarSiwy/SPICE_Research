@@ -1,0 +1,299 @@
+//! Circuits driven by several tones: a `.hb tones=f1 f2 .. nharms=n1 n2 ..` and a `.qpss f1 f2 k1 k2` in, the core's row out; and its products turned
+//! into what the two cards ask for. `.hb` gives a row a frequency, its phasor `X` of `x(t) = Re(X exp(j w t))`, and products at one frequency as one; `.qpss`
+//! the amplitude of every product of both signs. `intmodmax` chooses among the products those that are printed, and nothing else: the harmonics solved for are those of
+//! `nharms`, as they are typed.
+//! `subharms=s` divides the lowest tone by `s`, `ss_tone=i` leaves tone `i` to a small signal; where one tone is left the card is a `.hb` of one.
+//! Cites: HSPICE's `.hb` as ESpice reads it; docs/DECISIONS.md P36.
+//!
+//! Contents:
+//! - `pub const Shape = struct`: which products a result gives, and how.
+//! - `pub const Card = struct`: a card of several tones, or of one written as such.
+//!     - `pub fn read(evaluator: *Evaluator, control: Control, cursor: *Cursor) Error!?Card`
+//! - `pub fn ask(asker: *Asker, control: Control, card: Card) Error!void`
+//! - `pub fn checkCard(deck: *const Deck, notes: *Notes, job: *const Job) Error!void`
+//! - `pub fn checkRoom(deck: *const Deck, notes: *Notes, job: *const Job, free: u64) Error!void`
+//! - `pub fn shaped(arena: Allocator, shape: Shape, result: Result) Allocator.Error!Result`
+//! - `pub fn tell(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void`
+
+const std = @import("std");
+const assert = std.debug.assert;
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const run = @import("run");
+const boxes = @import("steady").box;
+const names = @import("reader").names;
+const savings = @import("saved.zig");
+const session = @import("session.zig");
+const Asker = session.Asker;
+const Control = @import("reader").outline.Control;
+const Cursor = @import("reader").cursor.Cursor;
+const Deck = @import("root.zig").Deck;
+const Evaluator = @import("reader").expression.Evaluator;
+const Job = @import("root.zig").Job;
+const Notes = @import("reader").notes.Notes;
+const Error = Notes.Error;
+const Result = core.Result;
+const waveform = core.circuit.waveform;
+
+/// The most harmonics of a tone, which may be the one that is solved alone first (`steady.spectral.samples_max`).
+const harmonics_max = (@import("steady").spectral.samples_max - 1) / 2;
+
+/// Harmonics of a `.qpss` that names none, as in ESpice, and of a `.hb` of one tone.
+const qpss_default = 5;
+const one_default = 8;
+
+/// The products of a box that a card gives: of several tones those up to `order`, where `subharmonics` steps of the lowest tone are one; or, `two_sided`, all of them.
+pub const Shape = struct { tones: []const f64, harmonics: []const u16, order: u32 = 0, lowest: u8 = 0, subharmonics: u16 = 1, two_sided: bool = false };
+
+/// A card's tones and their harmonics, `subharms` already in them.
+pub const Card = struct {
+    tones: []f64,
+    harmonics: []u16,
+    /// The largest order of a product that is printed.
+    order: u32,
+    lowest: u8 = 0,
+    subharmonics: u16 = 1,
+
+    /// The `tones=` card at `cursor`, or the `.qpss`; null for a `.hb` in its own form, `f [harmonics]`, and nothing is read then.
+    pub fn read(evaluator: *Evaluator, control: Control, cursor: *Cursor) Error!?Card {
+        if (control.kind == .qpss) return try readBare(evaluator, control, cursor);
+        const Key = enum { tones, nharms, intmodmax, subharms, ss_tone };
+        var ahead = cursor.*;
+        const opening = ahead.item() orelse return null;
+        if (std.meta.stringToEnum(Key, names.spelled(&opening.key)) == null) return null;
+        const arena = evaluator.arena;
+        var tones: std.ArrayList(f64) = .empty;
+        var harmonics: std.ArrayList(u16) = .empty;
+        var single: [3]?u32 = @splat(null);
+        var key: Key = undefined;
+        while (true) {
+            const before = cursor.*;
+            const item = cursor.item() orelse break;
+            if (item.key != 0) {
+                key = std.meta.stringToEnum(Key, names.spelled(&item.key)) orelse return evaluator.refuse(.unsupported, item.place, "'{s}' on this card is not read", .{names.spelled(&item.key)});
+            } else cursor.* = before;
+            switch (key) {
+                .tones => try tones.append(arena, try frequency(evaluator, cursor)),
+                .nharms => try harmonics.append(arena, try whole(u16, evaluator, cursor, "harmonics", 1, harmonics_max)),
+                .intmodmax, .subharms, .ss_tone => {
+                    const slot = &single[@backingInt(key) - @backingInt(Key.intmodmax)];
+                    if (slot.* != null) return evaluator.refuse(.form, item.place, "'{t}' is one number, said once", .{key});
+                    slot.* = try whole(u32, evaluator, cursor, "orders, parts or the tone's place", 1, std.math.maxInt(u16));
+                },
+            }
+        }
+        const order, const parts, const small = single;
+        const count = tones.items.len;
+        if (count == 0) return evaluator.refuse(.form, control.card, "a frequency is missing", .{});
+        if (count > boxes.axes_max) return evaluator.refuse(.value, control.card, "{d} tones: {d} at the most", .{ count, boxes.axes_max });
+        if (harmonics.items.len == 0) {
+            const each = order orelse if (count == 1) one_default else return evaluator.refuse(.form, control.card, "how many harmonics each tone has is missing: 'nharms=7 3', a number a tone, or 'intmodmax=5' for all", .{});
+            if (each > harmonics_max) return evaluator.refuse(.value, control.card, "{d} harmonics: 1 to {d}", .{ each, harmonics_max });
+            try harmonics.appendNTimes(arena, @intCast(each), count);
+        }
+        if (harmonics.items.len != count) return evaluator.refuse(.form, control.card, "{d} tones and {d} numbers of harmonics: 'nharms' has one for each tone", .{ count, harmonics.items.len });
+        var card: Card = .{ .tones = tones.items, .harmonics = harmonics.items, .order = 0 };
+        if (small) |place| {
+            if (place > count or count == 1) return evaluator.refuse(.value, control.card, "'ss_tone={d}' of {d} tones: it names one by its place, from 1, and leaves another", .{ place, count });
+            _ = tones.orderedRemove(place - 1);
+            _ = harmonics.orderedRemove(place - 1);
+            card.tones, card.harmonics = .{ tones.items, harmonics.items };
+        }
+        card.order = order orelse std.mem.max(u16, card.harmonics);
+        if (parts) |into| {
+            const lowest = std.mem.findMin(f64, card.tones);
+            const many = @as(u32, card.harmonics[lowest]) * into;
+            if (many > harmonics_max) return evaluator.refuse(.value, control.card, "'subharms={d}' makes {d} harmonics of the lowest tone: 1 to {d}", .{ into, many, harmonics_max });
+            card.tones[lowest] /= @floatFromInt(into);
+            card.harmonics[lowest], card.lowest, card.subharmonics = .{ @intCast(many), @intCast(lowest), @intCast(into) };
+        }
+        return card;
+    }
+
+    /// `.qpss f1 f2 [k1 [k2]]`.
+    fn readBare(evaluator: *Evaluator, control: Control, cursor: *Cursor) Error!Card {
+        const card: Card = .{ .tones = try evaluator.arena.alloc(f64, 2), .harmonics = try evaluator.arena.alloc(u16, 2), .order = 0 };
+        for (card.tones) |*tone| {
+            if (cursor.peek() == 0) return evaluator.refuse(.form, control.card, "two frequencies are missing: '.qpss f1 f2 [k1 [k2]]'", .{});
+            tone.* = try frequency(evaluator, cursor);
+        }
+        for (card.harmonics) |*count| count.* = if (cursor.peek() == 0) qpss_default else try whole(u16, evaluator, cursor, "harmonics", 1, harmonics_max);
+        return card;
+    }
+};
+
+/// Puts the row and the query of `card`, of two tones or more, into `asker`.
+pub fn ask(asker: *Asker, control: Control, card: Card) Error!void {
+    const evaluator = asker.evaluator;
+    assert(card.tones.len >= 2);
+    for (card.tones, 0..) |tone, at| for (card.tones[0..at]) |other| {
+        if (tone == other) return evaluator.refuse(.value, control.card, "two tones of {d} Hz are one: name it once", .{tone});
+    };
+    var axes: [boxes.axes_max]boxes.Axis = undefined;
+    for (axes[0..card.tones.len], card.tones, card.harmonics) |*axis, tone, harmonics| axis.* = .{ .hertz = tone, .harmonics = harmonics };
+    try mustFit(asker, control, axes[0..card.tones.len]);
+    asker.above = .several;
+    asker.balance = null;
+    try asker.qpss.append(asker.arena, .{ .tones = card.tones, .harmonics = card.harmonics, .outputs = try outputsOf(asker) });
+    try asker.query("qpss", asker.qpss.items.len - 1);
+    asker.last().shape = .{ .products = .{ .tones = card.tones, .harmonics = card.harmonics, .order = card.order, .lowest = card.lowest, .subharmonics = card.subharmonics, .two_sided = control.kind == .qpss } };
+}
+
+/// Refuses `job` where a user has put it on a graphics card, which has no such analysis: one that a program chose runs its transients, and this here.
+pub fn checkCard(deck: *const Deck, notes: *Notes, job: *const Job) Error!void {
+    const where = job.session.overrides.evaluate orelse .cpu;
+    if (where == .cpu or job.session.otherwise != null) return;
+    for (job.asks) |asked| if (asked.shape == .products) return notes.refuse(&deck.outline.files, .unsupported, deck.outline.controls.items[asked.control].card, "several tones are solved on the processor alone: 'evaluate={t}' is for the transients of a deck", .{where});
+}
+
+/// Refuses `job` where a box of its tones surely has no room in the `free` bytes of memory, and warns where it may not.
+pub fn checkRoom(deck: *const Deck, notes: *Notes, job: *const Job, free: u64) Error!void {
+    for (job.session.queries, job.asks) |query, asked| if (asked.shape == .products) {
+        const unknowns = job.built.circuit.unknown_count;
+        const rows = run.sizes.rowsOf(job.session, query, unknowns);
+        if (rows.working <= free / 2) continue;
+        const files, const card = .{ &deck.outline.files, deck.outline.controls.items[asked.control].card };
+        const said = "{d} products of {d} tones at each of {d} unknowns take some {d:.1} GB, and {d:.1} GB are free in memory. Fewer harmonics or fewer tones need less";
+        const numbers = .{ rows.points, asked.shape.products.tones.len, unknowns, @as(f64, @floatFromInt(rows.working)) * 1e-9, @as(f64, @floatFromInt(free)) * 1e-9 };
+        if (rows.working > free) return notes.refuse(files, .value, card, "no room: " ++ said, numbers);
+        try notes.warn(files, .unsettled, card, "this may run out of memory: " ++ said, numbers);
+    };
+}
+
+/// The products of `result`, a row each, as `shape` has them. In `arena`.
+pub fn shaped(arena: Allocator, shape: Shape, result: Result) Allocator.Error!Result {
+    const count = shape.tones.len;
+    const stride = result.varnames.len;
+    const unknowns = stride - 1 - count;
+    const varnames = try arena.alloc([]const u8, 1 + unknowns);
+    varnames[0] = "frequency";
+    @memcpy(varnames[1..], result.varnames[1 + count ..]);
+    const plotname = if (shape.two_sided) "Quasi-Periodic Steady State" else "Harmonic Balance";
+    if (result.npoints == 0) return .{ .plotname = plotname, .varnames = varnames, .is_complex = !shape.two_sided, .npoints = 0, .data = &.{} };
+    if (shape.two_sided) {
+        var rows: usize = 1;
+        for (shape.harmonics) |harmonics| rows *= 2 * @as(usize, harmonics) + 1;
+        const data = try arena.alloc(f64, rows * varnames.len);
+        for (0..result.npoints) |point| {
+            const from = result.data[2 * point * stride ..][0 .. 2 * stride];
+            for ([_]f64{ 1, -1 }) |sign| {
+                // The first tone turns the fastest.
+                var row: usize = 0;
+                var hertz: f64 = 0;
+                var tone = count;
+                while (tone > 0) {
+                    tone -= 1;
+                    const k = sign * from[2 * (1 + tone)];
+                    const most = shape.harmonics[tone];
+                    row = row * (2 * @as(usize, most) + 1) + @as(usize, @intFromFloat(k + @as(f64, @floatFromInt(most))));
+                    hertz += k * shape.tones[tone];
+                }
+                const into = data[row * varnames.len ..][0..varnames.len];
+                into[0] = hertz;
+                for (into[1..], 1 + count..) |*value, column| value.* = std.math.hypot(from[2 * column], from[2 * column + 1]);
+            }
+        }
+        return .{ .plotname = plotname, .varnames = varnames, .is_complex = false, .npoints = rows, .data = data };
+    }
+    var data: std.ArrayList(f64) = .empty;
+    for (0..result.npoints) |point| {
+        const from = result.data[2 * point * stride ..][0 .. 2 * stride];
+        var order: u32 = 0;
+        var mixed: u32 = 0;
+        for (from[2..], 0..) |k, part| {
+            if (part == 2 * count) break;
+            if (k == 0) continue;
+            const own: u32 = @intFromFloat(@abs(k));
+            order += if (part / 2 == shape.lowest) @divCeil(own, shape.subharmonics) else own;
+            mixed += 1;
+        }
+        if (order > shape.order and mixed > 1) continue;
+        const width = 2 * varnames.len;
+        // Products by rising frequency: one at that of the last is its row's, up to the rounding of a sum of tones.
+        const last = if (data.items.len == 0) std.math.nan(f64) else data.items[data.items.len - width];
+        if (!(from[0] - last <= 1e-12 * from[0])) {
+            try data.appendNTimes(arena, 0, width);
+            data.items[data.items.len - width] = from[0];
+        }
+        const into = data.items[data.items.len - width ..][2..];
+        // At no frequency the conjugate is there as well, and is the same.
+        const share: f64 = if (order == 0) 1 else 2;
+        for (into, from[2 * (1 + count) ..], 0..) |*value, more, part| value.* += if (data.items.len == width and part % 2 == 1) 0 else share * more;
+    }
+    return .{ .plotname = plotname, .varnames = varnames, .is_complex = true, .npoints = data.items.len / (2 * varnames.len), .data = data.items };
+}
+
+/// Says of a steady state under several tones that was not found that it was not, and of one whose products the phases still move which, by how much and by what tone.
+pub fn tell(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
+    for (report.statuses, report.refusals, report.strayed, job.asks) |status, refusal, strayed, asked| {
+        if (asked.shape != .products or refusal != null) continue;
+        const shape, const files, const card = .{ asked.shape.products, &deck.outline.files, deck.outline.controls.items[asked.control].card };
+        if (status == .failed) {
+            try notes.warn(files, .unsettled, card, "no steady state was found under these tones: one of them may be too strong for its harmonics, so ask for more, or look at each tone alone by a '.hb' of its own", .{});
+            continue;
+        }
+        const found = strayed orelse continue;
+        const product = found.product orelse continue;
+        if (status != .complete) continue;
+        var hertz: f64 = 0;
+        for (shape.tones, product.mix[0..shape.tones.len]) |tone, k| hertz += tone * @as(f64, @floatFromInt(k));
+        const node = job.built.circuit.nodeName(.from(found.unknown.index()));
+        const arena = notes.arena.allocator();
+        try notes.warn(files, .unsettled, card, "the product at {s} of v({s}) is held to {d:.1}% by {d} harmonics of {s}: ask for more of them where it matters", .{ try written(arena, @abs(hertz)), node, 100 * @min(1, found.share), shape.harmonics[product.tone], try written(arena, shape.tones[product.tone]) });
+    }
+}
+
+// ---- private ----
+
+/// A frequency as one reads it, without the last digits of a sum.
+fn written(arena: Allocator, hertz: f64) Allocator.Error![]const u8 {
+    const is_high = hertz >= 1e6;
+    return arena.print("{d} {s}", .{ @round(if (is_high) hertz else 1e6 * hertz) / 1e6, if (is_high) "MHz" else "Hz" });
+}
+
+/// A frequency above zero.
+fn frequency(evaluator: *Evaluator, cursor: *Cursor) Error!f64 {
+    const at = cursor.nextPlace();
+    const tone = try evaluator.value(cursor);
+    if (!(tone > 0) or !std.math.isFinite(tone)) return evaluator.refuse(.value, at, "a tone has a frequency above zero, not {d}", .{tone});
+    return tone;
+}
+
+/// A whole number of `what` from `least` to `most`.
+fn whole(comptime Int: type, evaluator: *Evaluator, cursor: *Cursor, comptime what: []const u8, least: u32, most: u32) Error!Int {
+    const at = cursor.nextPlace();
+    const value = try evaluator.value(cursor);
+    if (!(value >= @as(f64, @floatFromInt(least)) and value <= @as(f64, @floatFromInt(most))) or value != @trunc(value)) return evaluator.refuse(.value, at, "{d} " ++ what ++ ": {d} to {d}", .{ value, least, most });
+    return @intFromFloat(value);
+}
+
+/// Refuses the card, by the name of the source, where one moves with no tone and no product of them.
+fn mustFit(asker: *Asker, control: Control, axes: []const boxes.Axis) Error!void {
+    const sources = asker.built.circuit.voltage_sources;
+    for (sources.shapes, sources.parameter_starts, asker.built.names.sources) |kind, first, named| {
+        const parameters = sources.parameters[first..];
+        const low, const high = waveform.span(kind, parameters);
+        if (low == high) continue;
+        const fits = if (kind == .sine) parameters[4] == 0 and boxes.productOf(axes, parameters[2]) != null else for (axes) |axis| {
+            if (waveform.repeats(kind, parameters, 1 / axis.hertz)) break true;
+        } else false;
+        if (!fits) return asker.evaluator.refuse(.value, control.card, "'{s}' moves with none of these tones: a sine stands at one of them or at a product of the harmonics that are asked for, undamped, and any other source repeats with one of them", .{named.name});
+    }
+}
+
+/// The nodes that the deck's cards save by name: what is asked for. None where they name none.
+fn outputsOf(asker: *Asker) Error![]const core.UnknownId {
+    var unheard: Notes = .init(asker.arena);
+    var again = asker.evaluator.*;
+    again.notes, again.dice = .{ &unheard, null };
+    const saved, _ = savings.read(&again, asker.arena) catch |err| return if (err == error.OutOfMemory) error.OutOfMemory else &.{};
+    const circuit = &asker.built.circuit;
+    var outputs: std.ArrayList(core.UnknownId) = .empty;
+    for (0..circuit.nodeCount()) |row| for (saved) |one| {
+        const name = std.mem.cutSuffix(u8, std.mem.cutPrefix(u8, one.column, "v(") orelse continue, ")") orelse continue;
+        if (!std.mem.eql(u8, name, circuit.nodeName(.from(row)))) continue;
+        try outputs.append(asker.arena, .from(row));
+        break;
+    };
+    return outputs.items;
+}

@@ -984,8 +984,6 @@ test "what a circuit that repeats is not asked is refused by name" {
     const cases = [_][2][]const u8{
         .{ ".pss 0\n", "frequency" },
         .{ ".pss 1k 2\n", "points" },
-        .{ ".hb tones=1k 1.3k nharms=3 3\n", "one tone" },
-        .{ ".hb tones=1k nharms=3 subharms=2\n", "subharms" },
         .{ ".hbac dec 3 1 10\n", ".hb" },
         .{ "r2 b 0 1k\nc2 b 0 1n\n.pss v(b) 1k\n", "swing" },
         .{ ".op\n.trannoise v(a)\n", ".tran" },

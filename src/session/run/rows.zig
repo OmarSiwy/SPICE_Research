@@ -17,6 +17,8 @@ pub const Rows = struct {
     points: u64 = 0,
     columns: u64 = 0,
     parts: u64 = 1,
+    /// The bytes it holds beside them while it is solved, where that is much more: of a box of several tones' phases (`qpss.holds`).
+    working: u64 = 0,
 
     /// What they take, held once.
     pub fn bytes(rows: Rows) u64 {
@@ -38,6 +40,7 @@ pub fn rowsOf(session: Session, query: core.Query, unknowns: u64) Rows {
                 .ac => .{ .points = row.sweep.count(), .columns = 1 + unknowns, .parts = 2 },
                 .pac => .{ .points = row.sweep.count() * (2 * @as(u64, row.sidebands) + 1), .columns = 1 + unknowns, .parts = 2 },
                 .pss => .{ .points = row.steps, .columns = 1 + unknowns },
+                .qpss => .{ .points = A.productsOf(row), .columns = 1 + row.tones.len + unknowns, .parts = 2, .working = A.holds(circuit, row) },
                 .noise => .{ .points = row.sweep.count(), .columns = 5 + if (row.contributions) small_signal.noise_sources.count(circuit, A.carried_noise) else 0 },
                 .pnoise => .{ .points = row.sweep.count(), .columns = 2 + small_signal.noise_sources.count(circuit, A.carried_noise) },
                 .tnoise => .{ .points = row.instants.len, .columns = 2 + small_signal.noise_sources.count(circuit, A.carried_noise) },
