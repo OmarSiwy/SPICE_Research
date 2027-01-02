@@ -264,7 +264,7 @@ test "a queue on the host copies and runs what it is asked, in order" {
 test "a card's rounds take the steps of the host's window, and every unknown stands where it has it" {
     // Oracle: the host's own window of the same width, whose every step passes ngspice's test (`tests/window.zig`):
     // the same steps, their times but for the rounding of the bounds they come from, its values within a hundredth of reltol. From an operating point, and from
-    // given voltages, whose first step must balance its currents. The bytes are the same on one worker and on three.
+    // given voltages, whose first step must balance its currents; on ngspice's grid and on ours. The bytes are the same on one worker and on three.
     if (comptime !@import("fixtures/models/circuits.zig").has_images) return error.SkipZigTest;
     var circuit = try circuits.cmosChain(testing.allocator, .bsim4va, shape);
     defer circuit.deinit();
@@ -274,8 +274,9 @@ test "a card's rounds take the steps of the host's window, and every unknown sta
     const start = try memory.alloc(f64, circuit.unknown_count);
     @memset(start, 0);
     var moves: u32 = 0;
-    for ([_]?[]const f64{ null, start }) |given| {
+    for ([_]@FieldType(tran.Params, "grid"){ .ngspice, .own }) |grid| for ([_]?[]const f64{ null, start }) |given| {
         var params = paramsOf(given);
+        params.grid = grid;
         params.print_step = 40e-12; // long enough that steps move
         const want = try ranWith(memory, &circuit, params, as_a_card, 1);
         windowed.card_on_host = std.math.maxInt(u32);
@@ -292,7 +293,7 @@ test "a card's rounds take the steps of the host's window, and every unknown sta
         }
         const wide = try ranWith(memory, &circuit, params, as_a_card, 3);
         try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(got.data), std.mem.sliceAsBytes(wide.data));
-    }
+    };
     // Some step was moved in time while under iteration.
     try testing.expect(moves > 0);
 }

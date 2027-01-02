@@ -104,7 +104,8 @@ const Sampled = struct {
 };
 
 /// The habits assumed of a kind with no recorded run. The low ends are
-/// bounds: Newton never accepts its first iteration, so a point takes two.
+/// bounds: Newton never accepts its first iteration, so a point takes two; but a
+/// transient's step may end at it where it goes on from the ones before (DECISIONS SC30).
 /// The rest is argued from the comparison's runs (docs/DECISIONS.md FC2); the
 /// share awake is the least, the median and the most of 36 circuits (FC14).
 pub fn assumed(kind: Kind) Habits {
@@ -112,7 +113,7 @@ pub fn assumed(kind: Kind) Habits {
     return switch (kind) {
         .op => .{ .steps = one, .iterations = .{ .low = 2, .middle = 7, .high = 60 }, .runs = 0 },
         .dc => .{ .steps = one, .iterations = .{ .low = 2, .middle = 2.5, .high = 6 }, .runs = 0 },
-        .tran => .{ .steps = .{ .low = 1, .middle = 1.05, .high = 2 }, .iterations = .{ .low = 2, .middle = 2.5, .high = 3.5 }, .awake = .{ .low = 0.005, .middle = 0.3, .high = 0.6 }, .runs = 0 },
+        .tran => .{ .steps = .{ .low = 1, .middle = 1.05, .high = 2.5 }, .iterations = .{ .low = 1, .middle = 2.3, .high = 3.5 }, .awake = .{ .low = 0.005, .middle = 0.3, .high = 0.6 }, .runs = 0 },
         .ac => .{ .steps = one, .iterations = .exactly(0), .runs = 0 },
     };
 }
@@ -135,7 +136,7 @@ pub fn habits(records: []const Record, kind: Kind, circuit: u64) Habits {
     const iterations = if (kind == .op) sampled(records, null, .any, startOf, {}) else sampled(records, kind, .any, iterationsOf, {});
     var awake = blend(prior.awake, sampled(records, kind, .any, awakeOf, {}), 0);
     awake.high = @min(1, awake.high);
-    return .{ .steps = blend(prior.steps, steps, 1), .iterations = blend(prior.iterations, iterations, 2), .awake = awake, .runs = iterations.count };
+    return .{ .steps = blend(prior.steps, steps, 1), .iterations = blend(prior.iterations, iterations, prior.iterations.low), .awake = awake, .runs = iterations.count };
 }
 
 /// The pace of runs of `kind` on the machine hashed `hardware`, null until
@@ -303,11 +304,11 @@ test "a circuit that ran before repeats its own counts, whatever others did" {
 
 test "few runs move the middle and keep the assumed ends; ten replace them" {
     // Oracle: by hand. Three runs at 1.0, 1.2 and 1.5 times the least: median 1.2, inside the
-    // assumed 1 to 2. Ten runs at 1.0 to 1.9: median 1.45, high 1.9 x 1.2 = 2.28, low the bound 1.
+    // assumed 1 to 2.5. Ten runs at 1.0 to 1.9: median 1.45, high 1.9 x 1.2 = 2.28, low the bound 1.
     const three = [_]Record{ transient(1, 100, 200, 1), transient(2, 120, 240, 1), transient(3, 150, 300, 1) };
     const some = habits(&three, .tran, 99);
     try testing.expectEqual(@as(u32, 3), some.runs);
-    try testing.expectEqual(@as(f64, 2), some.steps.high);
+    try testing.expectEqual(@as(f64, 2.5), some.steps.high);
     try testing.expectApproxEqRel(@as(f64, 1.2), some.steps.middle, 1e-12);
     var ten: [10]Record = undefined;
     for (&ten, 0..) |*record, index| record.* = transient(index, 100 + 10 * index, 300, 1);

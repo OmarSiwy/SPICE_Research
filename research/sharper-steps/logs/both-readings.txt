@@ -1,0 +1,11 @@
+== along straight lines at even times
+typed       188: median error 0.1372 > 0.0494%; ratio median 0.877, mean 0.583, where over 1% 0.625; over 1% 57 > 43
+converters  87: median error 0.3255 > 0.0847%; ratio median 0.442, mean 0.333, where over 1% 0.229; over 1% 25 > 8
+bipolars    100: median error 0.2610 > 0.1158%; ratio median 0.572, mean 0.395, where over 1% 0.127; over 1% 14 > 0
+== at its own points
+typed       188: median error 0.1733 > 0.0711%; ratio median 0.903, mean 0.569, where over 1% 0.622; over 1% 60 > 48
+      leaves 1%: k_switches/switch-current-controlled@plain 0.367 > 1.465
+      farther by half, over 0.3%: h_bipolars/darlington-solenoid@plain 0.230 > 0.373; k_switches/switch-current-controlled@plain 0.367 > 1.465
+converters  87: median error 0.6384 > 0.2074%; ratio median 0.767, mean 0.427, where over 1% 0.460; over 1% 33 > 22
+      farther by half, over 0.3%: converters/3/buckboost/mos1 0.504 > 0.949; converters/48/buck/mos1 0.245 > 0.950
+bipolars    100: median error 0.2212 > 0.0521%; ratio median 0.314, mean 0.255, where over 1% 0.131; over 1% 22 > 5

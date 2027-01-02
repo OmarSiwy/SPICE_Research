@@ -69,6 +69,7 @@
 //! - `pub fn assembleTransient(system: *const System, stage: *const assembly.Stage, planes: *Planes, x: []const f64, companion: Companion, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
 //! - `pub fn restingJacobian(system: *const System, stage: assembly.Stage, planes: *Planes) void`
 //! - `pub fn moveTo(system: *const System, circuit: *const Circuit, layout: assembly.Layout, stage: *assembly.Stage, planes: *Planes, step: []const f64, x: []f64, charge: []f64, moved: []f64, pool: *exec.Pool, width: exec.Width) void`
+//! - `pub fn moveAndSum(system: *const System, circuit: *const Circuit, layout: assembly.Layout, stage: *assembly.Stage, planes: *const Planes, step: []const f64, x: []f64, charge: []f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub const isRounding`: whether a lane is left with rounding alone (`mna/rounding.zig`).
 //! - `pub fn assembleAhead(system: *const System, stage: *const assembly.Stage, planes: *Planes, x: []const f64, weights: []const f64, jacobian_step: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
 //! - `pub fn stampSources(system: *const System, planes: *Planes, base: []const f64, volts: []const f64) void`
@@ -535,17 +536,21 @@ pub fn moveTo(system: *const System, circuit: *const Circuit, layout: assembly.L
     const entries = @as(usize, system.unknown_count) * planes.lane_count;
     assert(step.len == entries + planes.lane_count);
     assert(x.len == entries and charge.len == entries and moved.len == entries);
-    if (stage.kept != null or system.closed != null) {
-        // Every model's charges are read again where it stands, and the rows' summed from them: no matrix is.
-        exec.map(kernel.sum.Sum(2), pool, width, .{ .inputs = .{ x, step[0..entries] }, .outputs = .{x}, .params = .{} });
-        assembly.moveCharges(circuit, layout, stage, step, pool, width);
-        return charges(system, stage, planes, x, charge, pool, width);
-    }
+    if (stage.kept != null or system.closed != null) return moveAndSum(system, circuit, layout, stage, planes, step, x, charge, pool, width);
     capacitance(system, stage, planes, pool, width);
     matrix.apply(system.capacitance.pattern, planes.capacitance, step[0..entries], moved, planes.lane_count, pool, width);
     exec.map(kernel.sum.Sum(2), pool, width, .{ .inputs = .{ x, step[0..entries] }, .outputs = .{x}, .params = .{} });
     exec.map(kernel.sum.Sum(2), pool, width, .{ .inputs = .{ charge, moved }, .outputs = .{charge}, .params = .{} });
     assembly.moveCharges(circuit, layout, stage, step, pool, width);
+}
+
+/// `moveTo` without a matrix, and whatever `charge` held: every model's charges are moved and the rows' summed from them where the
+/// lanes stand then, in one pass. The same but for the rounding of the sums. Allocates nothing. Asserts the planes' sizes.
+pub fn moveAndSum(system: *const System, circuit: *const Circuit, layout: assembly.Layout, stage: *assembly.Stage, planes: *const Planes, step: []const f64, x: []f64, charge: []f64, pool: *exec.Pool, width: exec.Width) void {
+    assert(step.len == x.len + planes.lane_count);
+    exec.map(kernel.sum.Sum(2), pool, width, .{ .inputs = .{ x, step[0..x.len] }, .outputs = .{x}, .params = .{} });
+    assembly.moveCharges(circuit, layout, stage, step, pool, width);
+    charges(system, stage, planes, x, charge, pool, width);
 }
 
 /// Takes what the charge of every wire is at `x`, where `stage` stands: what it has for good, before any current comes. Asserts one lane of a system with wires.

@@ -191,6 +191,8 @@
 
 ### RS-Acc0 Accept at the first iteration: DISCARDED
 
+**2027-01-01, the ground is gone for steps of our own, and it is in there.** Those give out the point after the update, and not ngspice's: [sh-once](04a-steps-and-skipping.md#sh-once-a-step-that-ends-after-its-first-iteration-taken). On ngspice's steps this stands.
+
 **2026-12-22, campaign, both paths.** On a card: closed, counted: a step of logic_10k stands in a window of 32 for 6.4 rounds before it reaches the front (649 evaluations a device for 101 steps), so its first iterate is long gone when it could be accepted.
 
 - **What it is.** RSpice evaluates at the new point, proves the residual and may stop at once.

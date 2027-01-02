@@ -399,6 +399,53 @@ test "the charge of every node of a floating island stays as it started, at ever
     try testing.expect(result.npoints > 50);
 }
 
+test "on our grid a step that goes on is one solve where its point is the updated one, and no other is" {
+    // Oracle: the counts. ngspice never accepts a first iteration (`niconv.c`), so every step takes two and more; a varactor that a sine moves by a hundredth of itself a step
+    // is solved by the first (docs/DECISIONS.md SC30), but for the two steps behind the start. Not where the point before the update is published, which after one iteration is
+    // the guess, nor on ngspice's grid, nor in the steps in which a watched node crosses its level, twice a period. The answers part by less than Newton's own tolerance.
+    const gpa = testing.allocator;
+    var circuit = built: {
+        var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2, .name_bytes = 4, .voltage_sources = 1, .waveform_values = 6, .resistors = 1, .batches = 1 });
+        errdefer b.deinit();
+        const s = b.node("s");
+        const a = b.node("a");
+        b.voltageWaveform(s, ground, .{ .sine = .{ .offset = 2, .amplitude = 1, .frequency = 1e6 } });
+        b.resistor(s, a, 1e3);
+        const cnl = try device.card(&b, .cnl, .{ .a = 0.1 }, 1);
+        cnl.instance(&b, .{ a, ground }, .{ .c0 = 1e-12 });
+        break :built try b.finish();
+    };
+    defer circuit.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const common: tran.Params = .{ .end = 5e-6, .print_step = 2e-9, .grid = .own, .published = .updated };
+    var rows: [4]tran.Params = @splat(common);
+    rows[1].published = .linearised;
+    rows[2].grid = .ngspice;
+    const level: tran.Crossing = .{ .node = .from(1), .threshold = 2 };
+    rows[3].crossings = &.{level};
+    var counts: [4]f64 = undefined;
+    var more: [4]u64 = undefined; // iterations beyond one a step
+    var ends: [4]f64 = undefined;
+    for (rows, &counts, &more, &ends) |row, *count, *beyond, *end| {
+        const report = try runTransients(gpa, arena.allocator(), &pool, .{ .circuit = &circuit, .transients = &.{row} });
+        try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+        const steps = report.steps[0];
+        const tries: u64 = steps.accepted + steps.rejected;
+        count.* = @as(f64, @floatFromInt(steps.iterations)) / @as(f64, @floatFromInt(tries));
+        beyond.* = steps.iterations - tries;
+        end.* = sample(report.results[0], report.results[0].npoints - 1, 1);
+    }
+    try testing.expect(counts[0] < 1.05);
+    try testing.expect(counts[1] >= 2 and counts[2] >= 2);
+    try testing.expect(counts[3] < 1.2);
+    // Nine crossings lie inside the run, and each costs the step across it and the two behind it.
+    try testing.expect(more[3] >= more[0] + 9 * 3);
+    for (ends[1..]) |end| try testing.expectApproxEqAbs(ends[0], end, 1e-3 * ends[0] + 1e-6);
+}
+
 test "every breakpoint of a pulse train is an accepted time, bit for bit" {
     // Oracle: the pulse's corners as ngspice's PULSE defines them, (delay + k period) +
     // {0, rise, rise + width, rise + width + fall}, listed here; each must appear among

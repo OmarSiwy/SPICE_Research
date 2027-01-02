@@ -195,7 +195,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             errdefer loop.queue.deinit();
             errdefer window.waveform.lacked = loop.queue.lacked;
             const view = &loop.view;
-            loop.made = try .init(memory, loop.gpa, &loop.queue, view, .{ .circuit = context.circuit, .split = loop.split(), .structure = context.linear.member.held_factor.structure, .layout = context.layout, .charges = &window.charges, .stage = &window.lanes[0].stage, .accuracy = context.accuracy, .lanes = lanes });
+            loop.made = try .init(memory, loop.gpa, &loop.queue, view, .{ .circuit = context.circuit, .split = loop.split(), .structure = context.linear.member.held_factor.structure, .layout = context.layout, .charges = &window.charges, .stage = &window.lanes[0].stage, .accuracy = window.track.lane.kind.tested(context.accuracy), .lanes = lanes });
             loop.host = null;
             if (loop.made.beside.len > 0) {
                 loop.host = @as(Host, undefined);
