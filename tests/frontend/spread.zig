@@ -187,6 +187,7 @@ test "what a spread cannot say is told" {
     // Oracle: each deck written to be told of one thing, with a word of it.
     const wrong = [_]struct { []const u8, []const u8, bool }{
         .{ "v1 a 0 1\nr1 a b 1k\nr2 b 0 1k\n.dcmatch v(b)\n", "does not say how far its values stray", false },
+        .{ "v1 a 0 1\nr1 a b 1m\nr2 b 0 3m\n.dcmatch v(b)\n", "no small part of every value", true },
         .{ ".param s=0 r={1k+s*agauss(0,10,1)}\nv1 a 0 1\nr1 a b {r}\nr2 b 0 1k\n.dcmatch v(b)\n", "multiplied by zero", false },
         .{ "v1 a 0 1 ac 1\nr1 a 0 1k\n.ac dec 1 1 10\n.acmatch v(a)\n", "nothing is drawn", true },
         .{ "v1 a 0 {agauss(1,1m,1)}\nr1 a 0 1k\n.acmatch v(a)\n", "there is none", true },

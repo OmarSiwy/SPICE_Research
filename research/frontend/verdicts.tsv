@@ -228,15 +228,15 @@ pass	dc/second_voltage_source.sp
 pass	dc/single_point.sp	
 pass	dc/vdmos_quasi_saturation.sp	
 pass	dc/zero_crossing.sp	
-refused	dcmatch/divider_0_1000.sp	'.dcmatch' is no card this reader knows
-refused	dcmatch/divider_10_1000.sp	'.dcmatch' is no card this reader knows
-refused	dcmatch/divider_1_0p001.sp	'.dcmatch' is no card this reader knows
-refused	dcmatch/high_resistance.sp	'.dcmatch' is no card this reader knows
-refused	dcmatch/pelgrom_expression.sp	'.variation' is no card this reader knows
-refused	dcmatch/pelgrom_expression_ngspice.sp	'.variation' is no card this reader knows
-refused	dcmatch/sky130_pdk_mismatch.sp	'.dcmatch' is no card this reader knows
-refused	dcmatch/unit_source.sp	'.dcmatch' is no card this reader knows
-refused	dcmatch/zero_source.sp	'.dcmatch' is no card this reader knows
+pass	dcmatch/divider_0_1000.sp	
+pass	dcmatch/divider_10_1000.sp	
+refused	dcmatch/divider_1_0p001.sp	a sigma of 1 V, 1 A or 1 ohm is no small part of every value here, and most circuits drawn so have no operating point: say how far the values stray, by a '.variation' with 'r r=1%'
+pass	dcmatch/high_resistance.sp	
+pass	dcmatch/pelgrom_expression.sp	
+pass	dcmatch/pelgrom_expression_ngspice.sp	
+pass	dcmatch/sky130_pdk_mismatch.sp	
+pass	dcmatch/unit_source.sp	
+pass	dcmatch/zero_source.sp	
 refused	disto/bench_disto_bjt_ce.sp	'.disto' is no card this reader knows
 refused	disto/bench_disto_diode_clipper.sp	'.disto' is no card this reader knows
 refused	disto/bench_disto_mos_cs.sp	'.disto' is no card this reader knows
@@ -371,8 +371,8 @@ pass	hspice/fft_hann.sp
 pass	hspice/fft_hann_ngspice.sp	
 pass	hspice/fft_kaiser.sp	
 pass	hspice/fft_kaiser_ngspice.sp	
-refused	hspice/fft_meas.sp	a measurement is over 'tran', 'ac', 'dc' or 'noise'
-refused	hspice/fft_meas_ngspice.sp	a measurement is over 'tran', 'ac', 'dc' or 'noise'
+refused	hspice/fft_meas.sp	a measurement is over 'tran', 'ac', 'dc', 'noise', 'dcmatch' or 'acmatch'
+refused	hspice/fft_meas_ngspice.sp	a measurement is over 'tran', 'ac', 'dc', 'noise', 'dcmatch' or 'acmatch'
 pass	hspice/fft_rect.sp	
 pass	hspice/fft_rect_ngspice.sp	
 pass	hspice/gmindc.sp	
@@ -394,18 +394,18 @@ refused	hspice/lin_rc_noise.sp	'.lin' is no card this reader knows
 refused	hspice/lin_rc_noise_ngspice.sp	'.lin' is no card this reader knows
 refused	hspice/load_ic.sp	'.load' is no card this reader knows
 refused	hspice/load_ic_ngspice.sp	'.load' is no card this reader knows
-refused	hspice/match_diode.sp	'.variation' is no card this reader knows
-refused	hspice/match_diode_is.sp	'.variation' is no card this reader knows
-refused	hspice/match_diode_is_ngspice.sp	'.variation' is no card this reader knows
-refused	hspice/match_diode_ngspice.sp	'.variation' is no card this reader knows
+wrong	hspice/match_diode.sp	AC Mismatch: acm_mag[0] = 1.86219241, not [1.8620130515857312, 0.0], 9.63254 tolerances off; kept: the kept answer is the limit of a very small spread, and ours the spread of a value that strays by 10%: three times sigma 7.711 mV for 7.612, and 100,000 runs of .mc on this deck have 7.70 and 7.73, known to 0.02; the columns are moves of a tenth of a sigma, 3e-5 from the limit (docs/DECISIONS.md NL51)
+wrong	hspice/match_diode_is.sp	AC Mismatch: acm_mag[0] = 0.0357933787, not [0.035315547962014894, 0.0], 135.303 tolerances off; kept: the kept answer is the limit of a very small spread, and ours the spread of a value that strays by 10%: three times sigma 7.711 mV for 7.612, and 100,000 runs of .mc on this deck have 7.70 and 7.73, known to 0.02; the columns are moves of a tenth of a sigma, 3e-5 from the limit (docs/DECISIONS.md NL51)
+wrong	hspice/match_diode_is_ngspice.sp	AC Mismatch: acm_mag[0] = 0.0357933787, not [0.035315547962014894, 0.0], 135.303 tolerances off; kept: the kept answer is the limit of a very small spread, and ours the spread of a value that strays by 10%: three times sigma 7.711 mV for 7.612, and 100,000 runs of .mc on this deck have 7.70 and 7.73, known to 0.02; the columns are moves of a tenth of a sigma, 3e-5 from the limit (docs/DECISIONS.md NL51)
+wrong	hspice/match_diode_ngspice.sp	AC Mismatch: acm_mag[0] = 1.86219241, not [1.8620130515857312, 0.0], 9.63254 tolerances off; kept: the kept answer is the limit of a very small spread, and ours the spread of a value that strays by 10%: three times sigma 7.711 mV for 7.612, and 100,000 runs of .mc on this deck have 7.70 and 7.73, known to 0.02; the columns are moves of a tenth of a sigma, 3e-5 from the limit (docs/DECISIONS.md NL51)
 refused	hspice/meas_events.sp	no parameter is called 'trig'
-refused	hspice/meas_forms.sp	a measurement is over 'tran', 'ac', 'dc' or 'noise'
+refused	hspice/meas_forms.sp	a measurement is over 'tran', 'ac', 'dc', 'noise', 'dcmatch' or 'acmatch'
 refused	hspice/meas_lstb.sp	'.lstb' is no card this reader knows
 refused	hspice/meas_lstb_ngspice.sp	'.lstb' is no card this reader knows
-refused	hspice/meas_match.sp	'.variation' is no card this reader knows
-refused	hspice/meas_match_ngspice.sp	'.variation' is no card this reader knows
+wrong	hspice/meas_match.sp	DC Mismatch: total_3sigma[0] = 0.00771097425, not 0.007612252362355989, 1296.88 tolerances off; kept: the kept answer is the limit of a very small spread, and ours the spread of a value that strays by 10%: three times sigma 7.711 mV for 7.612, and 100,000 runs of .mc on this deck have 7.70 and 7.73, known to 0.02; the columns are moves of a tenth of a sigma, 3e-5 from the limit (docs/DECISIONS.md NL51)
+wrong	hspice/meas_match_ngspice.sp	DC Mismatch: total_3sigma[0] = 0.00771097425, not 0.007612252362355989, 1296.88 tolerances off; kept: the kept answer is the limit of a very small spread, and ours the spread of a value that strays by 10%: three times sigma 7.711 mV for 7.612, and 100,000 runs of .mc on this deck have 7.70 and 7.73, known to 0.02; the columns are moves of a tenth of a sigma, 3e-5 from the limit (docs/DECISIONS.md NL51)
 refused	hspice/meas_ptdnoise.sp	'.sn' is no card this reader knows
-refused	hspice/meas_ptdnoise_ngspice.sp	a measurement is over 'tran', 'ac', 'dc' or 'noise'
+refused	hspice/meas_ptdnoise_ngspice.sp	a measurement is over 'tran', 'ac', 'dc', 'noise', 'dcmatch' or 'acmatch'
 refused	hspice/net_one_port.sp	'.net' is no card this reader knows
 refused	hspice/net_one_port_ngspice.sp	'.net' is no card this reader knows
 refused	hspice/net_tpad_y.sp	'.net' is no card this reader knows
@@ -1083,8 +1083,8 @@ refused	variants/monte_divider.sp	'monte' is no source, no parameter and no 'tem
 refused	variants/monte_divider_ngspice.sp	'monte' is no source, no parameter and no 'temp'
 refused	variants/monte_list.sp	behind an '.op' stand moments of the transient and nothing else: '.op 1n 5n'
 refused	variants/monte_list_ngspice.sp	behind an '.op' stand moments of the transient and nothing else: '.op 1n 5n'
-refused	variants/monte_tran_meas.sp	'.variation' is no card this reader knows
-refused	variants/monte_tran_meas_ngspice.sp	'.variation' is no card this reader knows
+refused	variants/monte_tran_meas.sp	'sweep' on a transient is not read
+refused	variants/monte_tran_meas_ngspice.sp	'sweep' on a transient is not read
 refused	variants/step_alter_keeps_steps.sp	'.alter' is no card this reader knows
 refused	variants/step_alter_keeps_steps_ngspice.sp	'.alter' is no card this reader knows
 pass	variants/step_param_bsource_all_rebuilt.sp	

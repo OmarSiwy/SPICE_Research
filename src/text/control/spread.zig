@@ -352,7 +352,7 @@ fn Study(comptime Setup: type) type {
             ys.shrinkRetainingCapacity(n);
             const reading = while (true) {
                 const at = try study.pointsOf(points.items, ys.items, u);
-                if (at.t.len < 6) return study.refuse(card.place, "most of the circuits that were drawn have no operating point: '.mc 100' shows which", .{});
+                if (at.t.len < 6) return if (study.by_units) study.refuse(card.place, "a sigma of 1 V, 1 A or 1 ohm is no small part of every value here, and most circuits drawn so have no operating point: say how far the values stray, by a '.variation' with 'r r=1%'", .{}) else study.refuse(card.place, "most of the circuits that were drawn have no operating point: '.mc 100' shows which", .{});
                 const reading = try at.read(way, if (is_bent) 0 else line, true);
                 if (reading.off < enough and points.items.len >= @as(usize, if (is_bent) 2 * n else n) or points.items.len >= circuits_max) break reading;
                 var chance: [n]f64 = undefined;

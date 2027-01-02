@@ -92,6 +92,8 @@ pub fn when(w: Wave, c: Clause) Error!f64 {
 /// Returns the vector interpolated at scale value `at`; NaN outside the
 /// sweep (ngspice measure_at).
 pub fn valueAt(w: Wave, c: Clause, at: f64) Error!f64 {
+    // A spread at rest has one point, and no scale.
+    if (w.analysis == .dcmatch) return if (w.len() == 0) nan else (try w.waveform(c.vec, c.ops, c.vectype)).get(0);
     return w.segment(c, .{ .at = at, .dc = w.analysis == .dc });
 }
 
@@ -141,8 +143,8 @@ fn segment(w: Wave, c: Clause, pass: scan.At) Error!f64 {
     const y = try w.waveform(c.vec, c.ops, c.vectype);
     // ngspice finds nothing in a single point. Of a noise, which it does not measure, that is the one frequency asked for.
     if (w.analysis == .noise and w.len() == 1 and x.get(0) == pass.at and !pass.slope) return y.get(0);
-    // At no end: the last point, of a run that has more than one, or the only one of a spread at rest.
-    if (pass.at == std.math.inf(f64)) return if (w.len() < 2 and w.analysis != .dcmatch) nan else y.get(w.len() - 1);
+    // At no end: the last point, of a run that has more than one.
+    if (pass.at == std.math.inf(f64)) return if (w.len() < 2) nan else y.get(w.len() - 1);
     var s = pass;
     w.feed(x, y, &s);
     return s.value;
