@@ -15,8 +15,10 @@
 //! - Devices that sleep along an axis keep their own slopes; they are not summed into one matrix.
 //! - There is one preconditioner and one answer.
 //! - What is printed of the box is the reader's to choose, and changes nothing here.
-//! Cites: L. O. Chua and A. Ushida, IEEE Trans. Circuits and Systems 28(10), 1981 (a phase a tone); R. Kress, Numer. Math.
-//! 20, 1972, and A. Papoulis, IEEE Trans. Circuits and Systems 24(11), 1977 (slopes as samples); docs/DECISIONS.md P36.
+//! Cites: L. O. Chua and A. Ushida, memorandum UCB/ERL M80/55, 16 December 1980 (a wave as the sum over all products of the
+//! harmonics, and its balance by Fourier analysis in as many dimensions as there are tones, which they call known); M. Unser and
+//! J. Zerubia, IEEE Trans. Circuits and Systems II 45(8), 1998, on A. Papoulis, the same 24(11), 1977 (a wave from samples of itself and of its derivative at half
+//! the rate); docs/DECISIONS.md P36.
 //!
 //! Contents:
 //! - `pub const axes_max`: the most tones.
