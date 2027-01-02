@@ -334,11 +334,13 @@ const Of = struct {
         var out: [columns_max][*]f64 = undefined;
         for (0..inputs) |column| in[column] = values[column..].ptr;
         for (0..2 * generators) |column| out[column] = densities[column..].ptr;
+        // Held here, for a write through `value` may be to any of them as far as the compiler knows.
+        const points, const fields, const remembered, const offsets = .{ of.pass.sources.point_count, of.pass.stage.fields, of.pass.stage.state.committed, of.offsets };
         // Alike at every point: what it was built with, and what the analysis tells it.
-        for (values[n..][0..record.field_count], 0..) |*value, field| value.* = of.pass.stage.fields[laneIndex(of.offsets.first_field + field * of.offsets.instance_count + instance, 0, of.pass.sources.point_count)];
-        for (0..of.pass.sources.point_count) |point| {
+        for (values[n..][0..record.field_count], 0..) |*value, field| value.* = fields[laneIndex(offsets.first_field + field * offsets.instance_count + instance, 0, points)];
+        for (0..points) |point| {
             for (values[n + record.field_count ..][0..record.state_count], 0..) |*value, state| {
-                value.* = of.pass.stage.state.committed[laneIndex(of.offsets.first_state + state * of.offsets.instance_count + instance, point, of.pass.sources.point_count)];
+                value.* = remembered[laneIndex(offsets.first_state + state * offsets.instance_count + instance, point, points)];
             }
             of.gather(instance, point, values[0..n]);
             _ = device.entriesOf(of.kind).noise(&.{ .inputs = &in, .outputs = &out, .card = of.card.ptr, .first = 0, .end = 1 });
