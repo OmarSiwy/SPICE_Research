@@ -1,7 +1,5 @@
 """Circuits whose period a user asks for, each against its own settled, careful transient (kept in truth/).
-python3 judge.py <program> <label> <options and card parts>... 
-  decks are battery.py's; `battery.C[name] = (deck, tone, periods to settle)`.
-Importable: truth(name), run(program, text, tag), off(got, want)."""
+Imported by the others: truth(name), run(program, text, tag), off(got, want)."""
 import concurrent.futures, os, pickle, re, subprocess, sys
 import numpy as np
 sys.dont_write_bytecode = True
@@ -15,21 +13,25 @@ def num(s): return float(s.replace("meg", "e6").replace("g", "e9").replace("k", 
 def run(program, text, tag, limit=300, mem="4G"):
     "The plots of a deck, as (name, columns, array), what was said, and the exit code."
     path = f"{M}/runs/{tag}"; os.makedirs(os.path.dirname(path), exist_ok=True)
+    if os.environ.get("REUSE") and os.path.exists(path + ".raw"):
+        said = open(path + ".txt").read(); return tables(path + ".raw"), said, int(said.rsplit("exit ", 1)[1])
     open(path + ".cir", "w").write("trial\n" + text + "\n.end\n")
     if os.path.exists(path + ".raw"): os.unlink(path + ".raw")
     r = subprocess.run([os.environ["R"], "timeout", str(limit), program, path + ".cir", "out=" + path + ".raw", "format=raw", "threads=1"], stdin=subprocess.DEVNULL, capture_output=True, text=True, env={**os.environ, "MEM": mem})
     said = r.stdout + r.stderr; open(path + ".txt", "w").write(said + f"\nexit {r.returncode}\n")
-    if not os.path.exists(path + ".raw"): return [], said, r.returncode
+    return tables(path + ".raw") if os.path.exists(path + ".raw") else [], said, r.returncode
+def tables(path):
     out = []
-    for name, cols, table in plots_of(open(path + ".raw", "rb").read()):
+    for name, cols, table in plots_of(open(path, "rb").read()):
         v = np.frombuffer(table.values, dtype=float); v = v.reshape(-1, 2) @ np.array([1, 1j]) if table.both else v
         out.append((name, cols, v.reshape(-1, len(cols))))
-    return out, said, r.returncode
+    return out
 def wave(plot, free=False):
     _, cols, rows = plot; t = rows[:, 0].real; T = t[-1] - t[0]; out = {}
     for j, c in enumerate(cols[1:], 1):
-        w = rows[:, j].real; first = 2 * np.trapezoid(w * np.exp(-2j * np.pi * (t - t[0]) / T), t) / T
-        out[c] = (np.trapezoid(w, t) / T, abs(first) if free else first, w.max() - w.min())
+        # Less its mean, whose own sum with the harmonic is zero on equal points alone.
+        w = rows[:, j].real; mean = np.trapezoid(w, t) / T; first = 2 * np.trapezoid((w - mean) * np.exp(-2j * np.pi * (t - t[0]) / T), t) / T
+        out[c] = (mean, abs(first) if free else first, w.max() - w.min())
     return out
 def off(got, want):
     "The worst column by its mean or first harmonic, over the true swing."
