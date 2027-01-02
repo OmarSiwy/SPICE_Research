@@ -192,3 +192,21 @@ test "a junction with a small emission coefficient is not let pass on its way at
         try testing.expect(least > -18.6 and least < -15);
     }
 }
+
+test "a node that nobody gave volts beside a charged capacitor starts where a round at zero volts puts it" {
+    // Oracle: by hand. Nothing drives the loop of coil and core, so m follows p, and p falls as 400 exp(-t/1us). From 0 V, 400 under p, the core carries all it can and
+    // Newton goes to and fro between its two ends. ngspice 47 has 242.612 V too, whose formulas stand at 0 V in the first round. A node that an `.ic` names keeps its volts.
+    const deck = "core\nc1 p 0 1n ic=400\nr1 p 0 1k\nl1 p m 1u\nb1 m p i=0.1*tanh(v(m,p)/50)+1e-4*v(m,p)\nc2 q 0 1n\nr2 q 0 1k\nr3 s 0 1k\n.ic v(q)=2 v(s)=3\n.tran 1n 1u uic\n";
+    for ([_]u32{ 1, 4 }) |steps| {
+        errdefer std.debug.print("{d} together\n", .{steps});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = try asks.answerAs(arena.allocator(), &notes, 1, deck, Together{ .steps = steps });
+        try testing.expectEqual(.complete, told.statuses[0]);
+        for ([_]f64{ 0, 0.2e-6, 0.5e-6 }) |time| for ([_][]const u8{ "v(m)", "v(p)", "v(q)" }, [_]f64{ 400, 400, 2 }) |node, volts| {
+            try testing.expectApproxEqRel(volts * @exp(-time / 1e-6), try valueAt(told.results[0], node, time), 1e-3);
+        };
+    }
+}

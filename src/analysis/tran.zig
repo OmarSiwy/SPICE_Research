@@ -204,13 +204,15 @@ pub fn Context(comptime T: type) type {
 pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void {
     assert(outcome.waveforms.len == outcome.converged.len and outcome.steps.len == outcome.converged.len);
     for (lanes.rows, 0..) |row, lane| outcome.waveforms[row.index()].kept, outcome.waveforms[row.index()].from = .{ table[lanes.parameterRow(lane)].kept, table[lanes.parameterRow(lane)].from };
-    try once(technique, gpa, context, lanes, table, outcome);
+    try once(technique, gpa, context, lanes, table, outcome, false);
     if (context.circuit.isLinear()) return; // has no trace (`loosen`)
     // What the trace moved may bring a node that only resistors tie to it where a formula has no value, and no step leads on from there: a run that ends
-    // before anything has left its start begins once more at that start itself.
-    for (lanes.rows, 0..) |*row, lane| {
+    // before anything has left its start begins once more at that start itself. And one from given volts a last time, those nodes that nobody gave any, which
+    // stand at 0 V, where a round puts them that finds every device at zero volts: 4 kV from the node beside it a formula that saturates sends Newton to and fro
+    // for ever (DECISIONS T30).
+    for (lanes.rows, 0..) |*row, lane| for ([_]bool{ false, true }) |placed| {
         const index, const id, const n: usize = .{ lanes.parameterRow(lane), row.index(), context.system.unknown_count };
-        if (outcome.converged[id] or table[index].trace == 0 or outcome.waveforms[id].points.items.len == 0 or outcome.waveforms[id].lacks != .nothing) continue;
+        if (outcome.converged[id] or (if (placed) table[index].start != .initial or context.backend != .cpu else table[index].trace == 0) or outcome.waveforms[id].points.items.len == 0 or outcome.waveforms[id].lacks != .nothing) continue;
         for (outcome.values[id * n ..][0..context.circuit.nodeCount()], startOf(n, lanes, lane, table[index], outcome)[0..context.circuit.nodeCount()]) |ended, began| {
             if (!(@abs(ended - began) <= context.accuracy.vntol)) break;
         } else {
@@ -220,21 +222,23 @@ pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis
             outcome.waveforms[id].clear();
             var alone = lanes;
             alone.rows = row[0..1];
-            try once(technique, gpa, context, alone, again, outcome);
+            try once(technique, gpa, context, alone, again, outcome, placed);
         }
-    }
+    };
 }
 
 // ---- private ----
 
-/// `run`, each row from where its `trace` lets it begin.
-fn once(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void {
+/// `run`, each row from where its `trace` lets it begin; one row alone with the nodes at 0 V `placed`.
+fn once(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome, placed: bool) Allocator.Error!void {
+    assert(!placed or lanes.count() == 1);
     const site, const count, const n: usize = .{ context.site, lanes.count(), context.system.unknown_count };
-    if (try runWindow(T, gpa, context, lanes, table, outcome) or context.backend != .cpu) return;
+    if (!placed and (try runWindow(T, gpa, context, lanes, table, outcome) or context.backend != .cpu)) return;
 
     const gathered = probe.begin(site.io, site.ledger);
     var batch: Batch(T) = try .init(gpa, context, lanes, table);
     defer batch.deinit(gpa);
+    batch.places = placed;
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
 
     try batch.start(context, lanes, table, outcome);
@@ -384,6 +388,8 @@ fn Batch(comptime T: type) type {
         planes: T.Planes,
         numeric: direct.Numeric,
         state: nonlinear.newton.State,
+        /// Whether the first step begins with the round that says where the nodes stand that nobody gave volts (`run`).
+        places: bool,
 
         const Self = @This();
 
@@ -571,8 +577,18 @@ fn Batch(comptime T: type) type {
             // The updated point is moved by the last iteration, so both run where it is published. And in the first step from given
             // voltages, whose balance is read from the residual of an iteration's start (`refuseUnbalanced`): alone it is those voltages'.
             const options: nonlinear.newton.Options = if ((self.room.len == 0 or std.mem.min(u32, self.clock.column(.accepted)) > 0) and (if (renewed) linear and self.numeric.member == .held_factor else self.cache.confirmed) and std.mem.findScalar(Published, self.published, .updated) == null) .linear else .of(context.accuracy);
+            const places = self.places and self.clock.column(.accepted)[0] == 0;
+            if (places) {
+                @memcpy(self.interpolated[0..unknowns.len], unknowns);
+                @memset(unknowns, 0);
+            }
             for (0..@max(context.accuracy.itl1, context.accuracy.itl4)) |iteration| {
                 if (!self.state.running()) break;
+                if (places and iteration == 1) {
+                    for (unknowns, self.interpolated[0..unknowns.len]) |*value, given| value.* = if (given == 0) value.* else given;
+                    // They stood there before, or the next step would be sent as far on.
+                    self.unknowns.start(unknowns);
+                }
                 for (self.flags[1], self.state.verdicts) |*running, verdict| running.* = verdict == .active;
                 assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
                 if (!linear and std.mem.findScalar(bool, self.flags[0], true) != null) assembly.carryCharges(context.circuit, context.layout, &self.stage, .stored, self.flags[0]);
