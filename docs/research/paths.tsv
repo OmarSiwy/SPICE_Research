@@ -658,3 +658,6 @@ vdmos-ladder	closed: the iterations do not fall	closed: no kernel serves this mo
 own-module	built: it runs in lanes, on threads and in every analysis as a built-in model without a kernel does	none: an image takes a shape known before, and the program refuses to send a circuit with such a module to a card
 shoot-again	built	a chain of steps, as shooting is: a processor's
 hb-parts	built	built with the balance: a part is a balance, and the parts a chain
+spread-by-moves	built: each move and each circuit a run of its own on a worker	the circuits as lanes, as a Monte Carlo's runs would be: not built
+mc-tape	built	no cost: the values are worked out on the processor
+mc-levels	built, as a word on the card	few cards a size would fit a card's memory: not built

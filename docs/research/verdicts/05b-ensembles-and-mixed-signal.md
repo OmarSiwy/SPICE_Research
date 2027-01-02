@@ -325,3 +325,29 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 - **On a card.** More right-hand sides and no more rounds, for the circuits where it is right; those are small, and their nominal run does not fill a card.
 - **What would reopen it.** Smaller mismatch: the miss falls with it, on logic 6.4% at a third of this one, 1.7% at a tenth (`logs/order.txt`, waveforms).
 - **Evidence.** measured, `research/near/samples.py`, `order.py`, `logs/samples.txt`, 28 December 2026. Published: Kim, Jones and Horowitz (2010) take the same first order by periodic noise and say it holds for small variations.
+
+### spread-by-moves The spread of an answer from moved and drawn circuits: TAKEN
+
+- **What it is.** `.dcmatch`, `.dcsens` and `.acmatch`. Each number that a deck draws is moved a third of its sigma down and up, a run of the deck each, begun at the undrawn circuit. The differences are the columns, and as one vector a direction u. Whole circuits, drawn as by `.mc`, are put at chosen places along u, and mean, sigma and the ends are read over the place.
+- **Reasoning.** An answer bends, jumps, or stands at a rail until a whole circuit falls over; but it goes, for the most part, by one sum of the numbers. The many numbers are needed for the direction alone; the dear thing, whole circuits, is spent along a line.
+- **Evidence.** measured. Sigma over 24 seeds each, beside 20,000 to 200,000 plain runs: SEEDS
+- **What was not taken.** *A number by itself and its length as sigma:* 68% low on a comparator, 33% high on mirrors far below their threshold, nothing where the output stands at a rail. *Circuits put nearer to where the answer is unsure, also where t does not order the answers:* on a gate of two stacked transistors 96 circuits for 256 and a scatter of 1.8 for 2.8%, but 1 to 3% low where one circuit in fifty falls over. *Three values a number for these circuits:* moved along u every number has a value of its own, and no card comes again.
+- **What would improve or reopen it.** The price: two runs a number, LINE of a plain run each, so it goes with the square of the circuit. An output with four directions of its own (`largest`) asks for up to 256 circuits and may be 4% off.
+- **On a card.** The circuits are lanes, as a Monte Carlo's runs are.
+
+### mc-tape A drawn value without its text: TAKEN
+
+- **What it is.** While a value that hangs on drawn numbers is noted (KR16), its expression is read once more with each number unknown, and what is computed is kept in postfix order (`measured.zig`'s own way for a formula of results). A run draws the numbers and runs the few operations.
+- **Reasoning.** With SkyWater's kit a run of a Monte Carlo read 15 words for each of three values a transistor: a fifth of its instructions, for two operations. The frames of the calls, copied for the names, are not asked for any more.
+- **Evidence.** counted, one thread, 400 runs against main of 1 January 2027: 11 transistors 0.886, 101 0.814, 301 0.813. Every word of every circuit is that of the deck read whole (`tests/frontend/reached.zig`).
+- **Assumed; does it still hold?** A parameter that moves too leaves the value to its text; so does a choice (`?`), of which one side may have no value.
+- **On a card.** Nothing: it is the processor's part.
+
+### mc-levels Three values a number, and cards that come again: TAKEN (as a word on the card)
+
+- **What it is.** `.mc 4000 levels=3`: a normal number is 0 in two runs of three and root 3 of its sigma to either side in one of six. Mean, sigma and the next three moments are a normal number's. A transistor of one size with three numbers has 27 cards, which are set up once for all runs and workers (`exchange.Hoard`).
+- **Evidence.** counted as above: 0.770, 0.616 and 0.618 of main's instructions; without the levels the tape alone has most of it on small circuits. Sigma -0.9 to +0.5% of normal numbers' on six circuits, each known to 0.5%; the ends at three sigmas within 0.04 sigma on five and 0.2 to 0.3 off on a memory cell, where two numbers make three quarters of the spread.
+- **Why not by itself.** Those ends: a spread of few numbers is a few steps.
+- **Where else it may stand.** Not in the circuits of `.dcmatch`, whose numbers are all moved along one direction. Its moves have six cards a size, and take them from the same hoard.
+- **On a card.** 27 cards a size would lie in a card's memory once.
+
