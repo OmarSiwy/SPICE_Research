@@ -48,7 +48,8 @@ pub fn encode(w: *Io.Writer, plot: Plot) Io.Writer.Error!void {
     }
     try writeRecord(w, names[0 .. nvars * name_slot]);
     try writeRecord(w, &std.mem.toBytes(std.mem.nativeToLittle(i32, @intFromBool(plot.result.is_complex))));
-    for (0..plot.result.npoints) |pt| try writeRecord(w, std.mem.sliceAsBytes(plot.point(pt)));
+    var stretches = plot.result.stretches();
+    while (stretches.next()) |of| for (of[0]..of[1]) |pt| try writeRecord(w, std.mem.sliceAsBytes(plot.point(pt)));
 }
 
 // ---- private ----

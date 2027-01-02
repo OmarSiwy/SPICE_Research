@@ -278,7 +278,7 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
 fn searchAgain(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void {
     const id = lanes.rows[0].index();
     for (warmer) |settle| {
-        outcome.waveforms[id].points.clearRetainingCapacity();
+        outcome.waveforms[id].clear();
         try shoot(T, gpa, context, lanes, table, outcome, settle, true, &.{});
         if (outcome.converged[id]) return;
     }
@@ -442,7 +442,7 @@ fn give(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.a
             if (samples != 0 and flow.grid.placeOf(step, steps) != @as(f64, @floatFromInt(sample)) / @as(f64, @floatFromInt(samples))) continue;
             sample += 1;
             const time = if (flow.grid.isEven()) periods[lane] * @as(f64, @floatFromInt(step)) / @as(f64, @floatFromInt(steps)) else periods[lane] * flow.grid.places[step];
-            try outcome.waveforms[row_index].append(gpa, time, flow.point(step), lane, count);
+            _ = try outcome.waveforms[row_index].append(gpa, time, flow.point(step), lane, count);
         }
     }
     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, count) * (steps + 1) * (n + 1) * @sizeOf(f64));
@@ -499,7 +499,7 @@ fn onSteps(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
             }
             if (!outcome.converged[id]) break;
             outcome.steps[id] = totals;
-            points.clearRetainingCapacity();
+            outcome.waveforms[id].clear();
             if (!row.checked or outcome.strayed.len == 0) return give(T, gpa, context, lanes, table, outcome, &flow, (&length)[0..1]);
             var half = try steps.halved(gpa);
             defer half.deinit(gpa);
@@ -512,7 +512,7 @@ fn onSteps(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
     outcome.converged[id] = is_known;
     outcome.steps[id] = totals;
     if (!is_known) return;
-    points.clearRetainingCapacity();
+    outcome.waveforms[id].clear();
     try points.appendSlice(gpa, known);
     @memcpy(outcome.values[id * n ..][0..n], known[1..][0..n]);
     if (outcome.strayed.len != 0) outcome.strayed[id] = .{ .unsolved = true };
@@ -588,7 +588,7 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
     outcome.steps[row_index] = .{ .iterations = result.krylov, .factors = result.iterations };
     for (0..samples + 1) |sample| {
         const time = result.period * @as(f64, @floatFromInt(sample)) / @as(f64, @floatFromInt(samples));
-        try outcome.waveforms[row_index].append(gpa, time, values, sample % samples, samples);
+        _ = try outcome.waveforms[row_index].append(gpa, time, values, sample % samples, samples);
     }
     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, (samples + 1) * (n + 1) * @sizeOf(f64));
 }

@@ -257,7 +257,7 @@ pub fn Batch(comptime T: type) type {
             errdefer gpa.free(volts);
             var stage: assembly.Stage = try .init(gpa, context.circuit, context.layout, lane_count, .none);
             errdefer stage.deinit(gpa);
-            stage.static = true; // an operating point reads no charge
+            stage.static = context.system.summed == null; // an operating point reads no charge, but for that of its wires
             var planes: T.Planes = try .init(gpa, context.system, lane_count);
             errdefer planes.deinit(gpa);
             var numeric: linear.Numeric = try .init(gpa, context.linear, lane_count);
@@ -394,7 +394,7 @@ pub fn Batch(comptime T: type) type {
             assembly.linearize(.iteration, context.circuit, context.layout, &batch.stage, batch.x, context.pool, context.width, site);
             // A rung scales the sources after the assembly, so any of them may move.
             batch.planes.form = if (context.system.reduced == null) .whole else if (batch.ladder.loading()) .reduced_with_columns else .reduced;
-            T.assemble(context.system, batch.stage, &batch.planes, unknowns, context.pool, context.width, site);
+            T.assembleHeld(context.system, &batch.stage, &batch.planes, unknowns, context.accuracy, context.pool, context.width, site);
             const planes: homotopy.Planes = .{ .lane_count = lanes, .jacobian = batch.planes.jacobian, .residual = batch.planes.residual, .x = unknowns, .volts = batch.volts };
             const entry_of = if (context.linear.split) |split| split.entry_of else null;
             for (batch.anchors.items) |anchor| anchor.load(context.system.conductance.pattern, entry_of, planes, batch.ladder.scale[anchor.lane]);
@@ -412,7 +412,7 @@ pub fn Batch(comptime T: type) type {
             batch.stands = constant;
             batch.state.fail(batch.numeric.singular());
             // Without a DC path no rung has an equation for a node either: the lane goes where time finds one (DECISIONS C17).
-            for (batch.numeric.singular(), batch.ladder.phases, batch.ladder.records) |fails, phase, *kept| if (fails and (phase == .plain or phase == .cold) and batch.anchors.items.len == 0) {
+            for (batch.numeric.singular(), batch.ladder.phases, batch.ladder.records) |fails, phase, *kept| if (fails and context.system.summed == null and (phase == .plain or phase == .cold) and batch.anchors.items.len == 0) {
                 const nodes = try adrift.of(gpa, context.circuit, context.pool, site, null);
                 defer gpa.free(nodes);
                 kept.adrift = nodes.len > 0;
@@ -628,7 +628,7 @@ pub fn Batch(comptime T: type) type {
                     const before = try gpa.dupe(f64, batch.stage.limited);
                     defer gpa.free(before);
                     assembly.linearize(.iteration, context.circuit, context.layout, &batch.stage, batch.x, context.pool, context.width, context.site);
-                    T.assemble(context.system, batch.stage, &batch.planes, batch.x[0 .. @as(usize, context.system.unknown_count) * lanes], context.pool, context.width, context.site);
+                    T.assembleHeld(context.system, &batch.stage, &batch.planes, batch.x[0 .. @as(usize, context.system.unknown_count) * lanes], context.accuracy, context.pool, context.width, context.site);
                     @memcpy(batch.stage.limited, before);
                 }
                 batch.ladder.records[lane].unbalanced = try batch.missing(gpa, context, lane) orelse continue;

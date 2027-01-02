@@ -216,7 +216,7 @@ pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem,
 
     if (!try window.start(&problem)) return .{ .refused = .device_state };
     const begun = window.origin_point.x[0..n];
-    try waveform.append(gpa, 0, window.lanes[0].dx[0..n], 0, 1);
+    _ = try waveform.append(gpa, 0, window.lanes[0].dx[0..n], 0, 1);
     switch (context.backend) {
         .cpu => if (builtin.is_test and card_on_host != null) return onCard(.cpu, &window, context.pool, problem.lanes, context.worth, begun, last) else context.pool.run(window.owners, &window, Window(T).own),
         inline else => |backend| return onCard(backend, &window, context.pool, problem.lanes, context.worth, begun, last),
@@ -233,7 +233,7 @@ fn onCard(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, lan
     // The charges of a card's start are those its kernels find there, and nothing takes such a junction's away again.
     const totals = (if (window.uncharged) error.Inseparable else card.loop.run(backend, window, team, lanes, worth, start, last)) catch |fault| {
         window.waveform.lacked.fault = fault;
-        window.waveform.points.clearRetainingCapacity();
+        window.waveform.clear();
         return .{ .refused = .card };
     };
     const end = totals.end;

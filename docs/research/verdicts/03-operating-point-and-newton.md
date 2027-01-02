@@ -522,3 +522,15 @@ What nobody names stays as it is, to the bit: a freed order could choose another
 - **Measured.** A trial took a FinFET ring from 231 iterations to 2; as code BSIM4's rings went from 9 to 48, PSP103's took 1.16 and 1.37 times the instructions, self-biased references 1.02 to 1.5, and latches, shifters and comparators changed sides.
 - **Reasoning.** What Newton does with a component left unsettled is often better than a point that halving froze somewhere.
 - **Evidence.** measured, `research/quick-start/settle.patch`, `logs/settle-*.tsv`, 29 December 2026.
+
+### wire-sum One row that says what enters a whole wire: TAKEN
+
+**2026-12-31 as a trial, 2027-01-01 built** ([C27](../../DECISIONS.md)). Its lines stood before the code.
+
+- **What it is.** Nodes on a milli-ohm have rows of 1e3 S, whose last digit is larger than the leak, the shut junction or the femtofarad that holds them all. One node of such a wire gives up its row, and in its place stands the sum of the rows of all, formed term by term from the elements, with the wire's charge in it.
+- **Why it is right.** What passes between two nodes of the wire stands in the sum twice with opposite signs, so it is left out as whole numbers, before anything is rounded. The matrix has the same solutions as before, and now it knows them; so has every small signal behind it.
+- **How a wire is found.** Kruskal's order over the links: a group is closed where the next link out of it is 1e8 weaker than its strongest. Between two nodes of a device the link is a least cut, and a device's cuts are a tree's (Gomory and Hu). In the order of joining every wire, inner and outer, is a stretch of one list: one pass over the elements finds what leads out of which.
+- **Measured.** 2,000 of 2,000 drawn wires with one leak right, for 1,046, 568 of them wrong in silence; 570 of 570 on shut devices for 273; 546 of 546 with a battery, a coil or an `E` inside for 341; 1 of 384 hard circuits lost beside two bare capacitors for 92. Six extracted layouts keep their point within 1e-9 V at 1.00 to 1.07 of its instructions, where the trial took 11 to 25 times. The table with what it misses is in [C27](../../DECISIONS.md).
+- **What the trial had that this has not.** It wrote the sums over the matrix after every pull, looked through all groups for every row, and ran a session twice. Here the sums are contributions like any other, laid out once. And it gave the rows from the start, so that a layout could come to another state; here the climb of before chooses the state, and the rows confirm it.
+- **What would reopen it.** A wire on a card, or one in a run whose transistors make it on the way: a transient is asked by its resistors alone.
+

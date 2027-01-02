@@ -33,6 +33,8 @@ def reversed_at(supply):
 
 
 BODY_FORWARD = [(0.0, 0.0, 0.5), (0.0, 0.0, 0.7), (-0.6, -0.6, 0.0)]  # the body over the drain
+NO_GATE = [(-0.65, -0.65, 0.0), (-0.5, -0.5, 0.0), (0.0, -0.5, 0.6), (0.0, -0.5, 0.7), (1.8, -0.5, 0.0)]  # the channel off, a junction forward, and both in reverse
+TINY_BODY = [(0.0, 0.0, 2.5), (0.0, 0.0, 2.7), (-2.6, -2.6, 0.0)]
 BIPOLAR = list(itertools.product((0.1, 0.6, 3.0), (0.3, 0.6, 0.75, 0.85)))
 DIODE = [(volts, 0.0) for volts in (-6.05, -5.95, -3.0, -0.5, -0.09, -0.06, 0.2, 0.4, 0.55, 0.7)]
 JUNCTIONS = "cj=3e-4 cjsw=2e-10 pb=0.8"
@@ -177,6 +179,35 @@ CARDS = {
     # The channel's tunnelling has two halves, one an end; a nanometre of oxide makes them count beside the channel's current.
     "bsim4_tunnel_reversed_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 igcmod=1 toxe=1e-9", "w=1e-6 l=5e-6", reversed_at(1.8), ""),
     "sky130_rf": ("bsim4va", "m", ("nmos", "pmos"), "sky130_rf_01v8_tt.sp", "w=1.65e-6 l=1.5e-7 nrd=0 nrs=0", SHORT, ""),
+    # Junctions forward without a size, as both kits hand them on where the user gives none: 1e-14 A under version 4.6, none from there on.
+    "bsim4_sizeless_junctions_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.5", "w=1e-5 l=1.8e-7 ad=0 as=0 pd=0 ps=0", NO_GATE, ""),
+    "bsim4_sizeless_junctions_by_ijth_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.5 diomod=2 rbodymod=1", "w=1e-5 l=1.8e-7 ad=0 as=0 pd=0 ps=0", NO_GATE, ""),
+    "bsim4_sizeless_junctions_since_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.6.5", "w=1e-5 l=1.8e-7 ad=0 as=0 pd=0 ps=0", NO_GATE, ""),
+    # Junctions whose saturation current is tiny, by silicon carbide's band gap or by the cold: they conduct at 100 and 180 kT/q, where the model went on as a straight line from 80.
+    "bipolar_silicon_carbide": ("gummel_poon", "q", ("npn", "pnp"), "is=9.8e-48 eg=3.23 bf=93 br=0.55 ikf=5000 ise=1e-26 ne=2 cje=1.3e-9 cjc=4e-10 vje=3 vjc=3.1", "", [(c, b) for c in (0.1, 5.0) for b in (2.0, 2.6, 2.9)] + [(-2.9, 0.0)], ""),
+    # At rest alone: 47's small signal has no conductance of the substrate's junction (`bjtacld.c`), which is most of what there is in the cold.
+    "bipolar_nitrogen": ("gummel_poon", "q", ("npn", "pnp"), "is=1e-16 bf=100 ise=1e-15 ne=1.6 cje=4e-14 tf=5e-11", "temp=-196", [(c, b) for c in (0.1, 3.0) for b in (0.9, 1.0, 1.04)], ""),
+    "diode_nitrogen": ("diode", "d", ("d",), "is=1e-14 bv=3.3 ibv=1e-3 isr=1e-18 jsw=1e-15 ns=1.1 cjo=1e-13 tt=1e-9", "pj=2 temp=-196", [(volts, 0.0) for volts in (-3.32, -3.3, -3.25, 0.9, 1.0, 1.03)], ""),
+    "jfet_nitrogen": ("jfet", "j", ("njf", "pjf"), "is=1e-14 vto=-2 beta=1e-3", "temp=-196", [(0.0, 0.9), (0.0, 1.0), (2.0, 0.95)], ""),
+    "mes_silicon_carbide": ("mes", "z", ("nmf", "pmf"), "level=1 is=1e-48 vto=-2 beta=1e-3", "", [(0.0, 2.5), (0.0, 2.7), (5.0, 2.6)], ""),
+    "hfet1_gallium_nitride": ("hfet1", "z", ("nhfet",), "level=5 gatemod=1 phib=1.2", "l=1e-6 w=2e-5 temp=-150", [(0.1, 7.6), (0.1, 8.0), (1.0, 8.0)], ""),
+    "hfet2_tiny_gate": ("hfet2", "z", ("nhfet",), "level=6 js=1e-34", "l=1e-6 w=2e-5", [(0.1, 11.5), (0.1, 12.5), (1.0, 12.5)], ""),
+    "mos1_silicon_carbide": ("mos1", "m", ("nmos", "pmos"), "level=1 vto=0.7 kp=3e-5 is=1e-48", "w=2e-5 l=2e-6", TINY_BODY, ""),
+    "mos3_silicon_carbide": ("mos3", "m", ("nmos", "pmos"), "level=3 vto=0.7 kp=3e-5 is=1e-48", "w=2e-5 l=2e-6", TINY_BODY, ""),
+    "mos6_silicon_carbide": ("mos6", "m", ("nmos", "pmos"), "level=6 vto=0.7 kc=4e-5 is=1e-48", "w=2e-5 l=2e-6", TINY_BODY, ""),
+    "mos9_silicon_carbide": ("mos9", "m", ("nmos", "pmos"), "level=9 vto=0.7 kp=3e-5 is=1e-48", "w=2e-5 l=2e-6", TINY_BODY, ""),
+    # A 0 by which a card switches a term off, and laws whose exponents meet: ngspice's own examples hold both.
+    "diode_switched_off": ("diode", "d", ("d",), "is=1e-14 nr=0 cjo=1e-12 fc=0 cjp=2e-12 mjsw=0 fcs=0", "pj=2", DIODE, ""),
+    "bipolar_switched_off": ("gummel_poon", "q", ("npn", "pnp"), "is=1e-16 eg=0 ikf=1e-3 nkf=0 af=0 cje=1e-12 mje=1.2 cjc=1e-12 mjc=1 cjs=1e-12 mjs=3", "", BIPOLAR, ""),
+    "jfet_switched_off": ("jfet", "j", ("njf", "pjf"), "eg=0 af=0 cgs=1e-12", "", JFET, ""),
+    "jfet2_switched_off": ("jfet2", "j", ("njf", "pjf"), "level=2 beta=0 af=0 cgs=1e-12", "", JFET, ""),
+    "mes_switched_off": ("mes", "z", ("nmf", "pmf"), "level=1 is=0 fc=0 af=0 cgs=1e-12", "", [(d, g) for d in (0.5, 3.0) for g in (-1.5, 0.0, 0.4)], ""),
+    "mos2_switched_off": ("mos2", "m", ("nmos", "pmos"), "level=2 tox=2e-8 uo=0 neff=0 af=0", "w=2e-5 l=2e-6", MOS, ""),
+    "mos3_switched_off": ("mos3", "m", ("nmos", "pmos"), "level=3 tox=2e-8 kp=0 uo=0 af=0", "w=2e-5 l=2e-6", MOS, ""),
+    "vdmos_switched_off": ("vdmos", "mv", ("vdmos nchan", "vdmos pchan"), "kp=20 mtriode=0 a=0 fc=0 nbv=0 af=0", "", [(d, g) for d in (-0.5, 0.2, 8.0) for g in (2.0, 7.0)], ""),
+    "vbic_switched_off": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=0 me=0 mc=0 ms=0 afn=0 bfn=0 cje=1e-12 cjc=1e-12 cjcp=1e-12", "", BIPOLAR, ""),
+    "vbic_exponents_meet": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=1e-16 iben=1e-17 nen=1 ibcn=1e-17 ncn=1 ibcnp=1e-17 ncnp=1 ibeip=1e-18 ibcip=1e-18 isp=1e-17", "", BIPOLAR, ""),
+    "bsim3_silicon_carbide": ("bsim3", "m", ("nmos", "pmos"), "level=49 version=3.3.0 js=1e-36", "w=1e-5 l=1e-6 ad=1e-11 as=1e-11 pd=2.2e-5 ps=2.2e-5", TINY_BODY, ""),
 }
 TERMINALS = {"q": 4, "m": 4, "mv": 3, "d": 2, "j": 3, "z": 3}
 POLARITY = {"jfet": "jtype", "jfet2": "jtype", "mes": "ztype", "vdmos": "ty", "hfet2": "type_nfet"}  # what the core's model calls it, `type` elsewhere
@@ -247,13 +278,13 @@ def main():
             model = f".model dut {type_} {text}" if not on_bench else re.sub(r"^\.model\s+\S+", ".model dut", bsim4(polarity), flags=re.I).rstrip(")") + f" {text})"
             said = [pair.split("=") for pair in f"{text} {line}".split()]
             parameters = [(POLARITY.get(kind, "type"), float(polarity))] * (not on_bench and kind not in ("diode", "mesa")) + [(key, float(value)) for key, value in said if key not in NOT_OURS or kind in ("diode", "mesa")]
-            parameters += [("version", float(value[:3]) + int(value[4:5] or 0) / 100) for key, value in said if key == "version" and kind == "bsim3"]  # 3.2.4 is 3.24, as the reader has it
+            parameters += [("version", float(value[:3]) + int(value[4:5] or 0) / 100) for key, value in said if key == "version" and (kind == "bsim3" or value < "4.8")]  # 3.2.4 is 3.24, as the reader has it
             parameters = [(key, value * 1e-10 if key == "xom" else value) for key, value in parameters]  # a card's oxide is in angstrom, which the reader turns
             several = [f"            .several = {value:g}," for key, value in parameters if key == "m" and kind == "diode"]
             parameters = [pair for pair in parameters if pair[0] != "m" or kind != "diode"]
             out += ["        .{", *several, f'            .name = "{name}_{type_.replace(" ", "_")}",', f'            .model = "{kind}",', f"            .on_bench = {str(on_bench).lower()},", f"            .polarity = {polarity},",
                     "            .parameters = .{", *[f'                .{{ .name = "{key}", .value = {value!r} }},' for key, value in parameters], "            },", "            .points = .{"]
-            for bias, rest, by_second, by_first in run(sys.argv[2 if judge == "head" else 1], letter, model, line, biases, polarity, kind != "mos6" and name not in ("bsim1_reversed", "bsim2_reversed", "sky130_latch")):  # ngspice's level 6 has no AC
+            for bias, rest, by_second, by_first in run(sys.argv[2 if judge == "head" else 1], letter, model, line, biases, polarity, kind != "mos6" and name not in ("bsim1_reversed", "bsim2_reversed", "sky130_latch", "bipolar_nitrogen")):  # ngspice's level 6 has no AC
                 volts = [polarity * bias[0], polarity * bias[1], 0.0, polarity * bias[2] if len(bias) > 2 else 0.0][: len(rest)]
                 out.append(f"                .{{ .volts = .{{ {short(volts)} }}, .rest = .{{ {short(rest)} }}, .by_second = .{{ {short(by_second)} }}, .by_first = .{{ {short(by_first)} }} }},")
             out += ["            },", "        },"]

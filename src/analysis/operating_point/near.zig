@@ -38,7 +38,8 @@ pub fn solve(comptime T: type, gpa: Allocator, context: Context(T), point: Point
     var batch = try begun(T, gpa, close, point, start, context.accuracy.itl4);
     errdefer batch.deinit(gpa);
     while (batch.state.running() and !batch.ladder.moved[0]) try batch.iterate(gpa, close);
-    if (batch.state.verdicts[0] == .converged) {
+    // A wire that rounding alone holds there is for the whole way (DECISIONS C27).
+    if (batch.state.verdicts[0] == .converged and !batch.numeric.isRounded(0)) {
         try batch.judge(gpa, close, 0);
         if (batch.ladder.records[0].undecided.cells == 0) return batch;
     }

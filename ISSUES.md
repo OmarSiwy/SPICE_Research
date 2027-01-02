@@ -5,15 +5,9 @@ What is found from 27 December 2026 on comes here and starts no work before the 
 
 ## Ours: a wrong voltage without a warning
 
-All of them at a gate or a wire that nothing but capacitors holds. The commonest, a plain BSIM4 stage told at 0 V, is mended since 27 December: 1,221 of 3,077 were over 1 mV off, now 8, by 3 mV at the most.
-- **A wire that only shut devices or capacitors hold, with unequal resistances in it,** may be told at 0 V or off its charge: of 952 drawn circuits 448 are right, 167 wrong and 337 find no point, which is said. `digital_pll`'s was another fault and is mended (C21); neither that mend nor the start without wires reaches these, for the climb ends before anything settles: 200 draws, the same 30 wrong. Branch `let-go` mends it and is not ready: `HANDOFF.md`.
-
-- **Two resistances in a row inside one gate** (`rgatemod=1 nqsmod=1` of BSIM-CMG): 0 V for 1.137 V. Deck: `research/stranger/operating_point/decks/11-finfet-gate-told-at-0.cir`.
+A plain BSIM4 stage told at 0 V is mended since 27 December, and a wire that a leak, a shut device or a capacitor holds since 1 January 2027 (C27).
+- **A floating node that Newton brings to the threshold of a transistor and not past it,** one node as well as a wire (1 January 2027): steps there halve, the last is under `reltol`, and what the transistor still gives is under `abstol`. `.nodeset v(w)=2.14` on the source of a shut pass gate: 1.771 V for 0.755; in a `.dc` downwards -0.105 V for 0.052 at the point where the transistor shuts. 5 of 600 drawn circuits with such a node, one more where it is a wire of 16 micro-ohm (`held_wires.py`, seeds 410, 481, 522, 540, 561 and 421).
 - **A BSIM4 gate that leaks (`igcmod`) under a card without `pigcd`** has more than one rest, by BSIM4's own formula and in ngspice too. The card is told since 1 January 2027, and a transistor whose terminals are held starts at the right one (ST17); a sweep upwards, a run in time and a gate that another transistor drives may still stand at the other.
-- **A weak leak, 1e8 to 1e12 ohm, on a wire with a loop in it:** 6 mV to 0.23 V off, 3 of 5,000.
-- **A `.tran` whose sources stand still leaves its right point** where a very small resistance ends on a very small capacitor: 1.3 V at 100 micro-ohm on 1 fF, 8 mV at 10 milliohm. The general "may drift" is said.
-- **A node that only the leak of a shut diode holds, beside a coil with 1 nano-ohm and a resistor side by side** (1 January 2027): `l2 s y 30u`, `r2 y t 1n`, `r3 s t 6`, `c1 t 0 9n`, `d1 s k dd`, `vk k 0 5.3`, `is=1e-12`, `.op`: 5.656 V for 5.300, complete. The nano-ohm's last digit is a microampere, a million times the leak. The coil alone, without the nano-ohm, is right (C23).
-- **`.option pivtol=1e-20 reltol=1e-9`** puts a floating gate at 0.428 V for 0.273 V.
 - **A floating gate of level 1, 2, 3, 6 or 9 with an oxide, where the slow rise of the sources comes nowhere:** its charge is then summed in one leap, 4.24 V for 4.38 beside a stage without any time (`b9 o 0 v=1.65-1.65*tanh(100*(v(x)-1.2))`). The general "no DC current reaches" is said (C14).
 - **A `.hb` or `.pss` on a period that does not last, where what grows is much faster than a step and decays longer than it grows** (P25): 3 mS below zero for half a period and 1 mS above for the other, on 1 pF at 1 MHz: `vl lo 0 sin(0 1 1meg)`, `ik 0 x sin(0 1n 1meg)`, `c1 x 0 1p`, `b1 x 0 i='v(x)*1m*(-1+2*tanh(20*v(lo)))'`. A push grows by exp(1000) a period and nothing is said; on 500 pF it is told. None met among the 463 drawn answers that the check of P15 passes.
 - **A `.hb` or `.pss` on a period that does not last, where many parts leave it and no two are alike** (P25): four rings at rest with sizes of their own, twelve tanks, 120 cells. Their factors lie so close that no one of them is settled, and nothing is said; three rings are told, and any number that are alike. `python3 research/hb-lasting/price.py <program> <program> unlike=0.01 name=rings` makes 120 such rings, each of which grows 1.24 times a period.
@@ -22,10 +16,11 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 - **A diode with a transit time that an `.ic` puts far forward under `uic`** (31 December): it starts with the charge of its current there. 10 V over `tt=40n` beside a coil say 7.91 V for 9.39 after 0.2 us, complete; ngspice stops. With `ic=10` on the capacitor in place of the `.ic` it is right since T21, which leaves
   named nodes alone for the sake of latches that are given on. A warning names the device since T29.
 
+- **An `nhfet` of level 5 with `gatemod=1`, run backwards:** the currents of its two gate diodes stay at the ends they have forwards, in ngspice's C too (`hfetload.c:303` turns the channel and the capacitances round and not these). 1 mA of gate is then drawn
+  at the drain for the source. In `hfet1.va`: exchange `igs` and `igd` under `inv`. Found 1 January 2027 by the test that exchanges drain and source.
+
 ## Ours: no answer, and said so
 
-- **Hard circuits beside two bare capacitors** find no operating point: 74 of 192 drawn.
-- **A battery or an E source floating inside such a wire, and leaking BSIM4 gates on it:** 34 of 2,700 are refused.
 - **`.hb` of many unlike dividers on one clock** (1 January 2027): no period, and a warning that names `.pss`, which has it. Let in by parts (P34) the clock meets a fold at 0.7 of itself. Sixteen of 258 transistors fail, one alone does not.
 - **A formula cannot read `time`, nor `hertz`** (31 December): "no parameter is called 'time'". ngspice 44.2 reads both in a `B` and an `E`: `b1 a 0 v=time*1e9` is a ramp of 1 V a ns. A source `pwl(0 0 1 1)` beside it, read as `v(t)`, does what `time` would.
 - **An element outside of a call cannot stand at a node inside it** (1 January 2027): `r7 x1.m c 1k`, `e1 c 0 x1.m 0 2`. ngspice and ESpice make the two names one node; here they were two until that day, in silence, and now the deck is refused. A layout whose
@@ -44,6 +39,9 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 ## Ours: slow, and by much
 
 - **The operating point of 10,000 FinFETs of logic is most of their transient** (28 December, engine 0d8e62a7): 227 factors of some 33 M products each, 41 G instructions where the same circuit in BSIM4 takes 3 with its transient. The gates leak (`igcmod=1`), so at rest nothing parts the logic. Deck: `research/tran/finfets.py` on `logic_10k`.
+
+- **SkyWater's transistors drawn without areas have no kernel** (1 January 2027): a chain of 100 inverters takes 14,300 instructions a transistor and point where the same with `ad`, `as`, `pd` and `ps` takes 6,700. Their junctions without a bottom and
+  a side are another shape. In `bsim4va.va` the two charges could be worked out where the junction has a current (`czbs > 0.0 || SourceSatCurrent > 0.0`, four places): the kernels would take them as they are, and GlobalFoundries' cards, which have no kernel at all, would pay a few per cent.
 
 - **Transistors that are all unlike lose most of our speed** (28 December, engine 7040abab and 230f9ee8). A geometry is part of a card, and the kernels take eight transistors of one card at a time, so a transistor with a width, an area, a stress or a `delvto`
   of its own is evaluated alone. The suite's clock tree of 666 transistors with every width off by up to 2%: 10 times the instructions (607 M, then 6,191 M; ngspice's stay at 2.5 to 2.9 G by the build), and slower than ngspice. `logic_10k` so: 35 times (2.9 G, then

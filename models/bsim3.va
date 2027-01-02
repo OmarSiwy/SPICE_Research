@@ -15,6 +15,8 @@
 // the charges (capmod 0 to 3, xpart, overlaps, junctions), the length, width and product versions of 82 parameters, and three
 // places where a version is another (docs/DECISIONS.md M18); 26 December, the slope at rest. A2 over 1 is 1 where the card asks for the check.
 // 31 December: the inversion charge of CAPMOD 0 is above zero, as the others' is; the noise of NOIMOD 2 to 4 before 3.2.4 is those releases' own.
+// 1 January 2027: a junction's exponential goes on to 1e13 A where its saturation current is tiny (silicon carbide; any in the cold),
+// not to 80 kT/q alone, where such a one carries nothing yet; C has no limit there (docs/DECISIONS.md M26).
 // The software is Berkeley's BSIM Research Group's: B3TERMS_OF_USE lets it be used, changed and passed on, with its notice kept.
 //
 // Not implemented:
@@ -325,8 +327,9 @@ module bsim3(d, g, s, b);
 
     // Junction diode current, b3ld.c lines 427-481: raw exponential with
     // gmin, linearized above vjm when ijth > 0 (v3.3 behavior). With ijth = 0
-    // the exponential is tangent-continued above 80*nvtm as in mos1.va's
-    // jcur: sweep warm starts probe unlimited x, where a hard exp overflows.
+    // the exponential is tangent-continued above 80*nvtm, or 1e13 A, as in
+    // mos1.va's jcur: sweep warm starts probe unlimited x, where a hard exp
+    // overflows.
     analog function real jcur;
         input v, isat, nvtmx, vjm, isevjm, ijthx, gminy;
         real v, isat, nvtmx, vjm, isevjm, ijthx, gminy;
@@ -336,7 +339,7 @@ module bsim3(d, g, s, b);
             else if ((ijthx > 0.0) && (v >= vjm))
                 jcur = isevjm - isat + (isevjm / nvtmx) * (v - vjm) + gminy * v;
             else begin
-                u = min(v / nvtmx, 80.0);
+                u = min(v / nvtmx, min(300.0, max(80.0, 30.0 - ln(max(isat, 1.0e-130)))));
                 jcur = isat * (exp(u) * (1.0 + (v / nvtmx - u)) - 1.0) + gminy * v;
             end
         end

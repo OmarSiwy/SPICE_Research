@@ -45,7 +45,8 @@ pub fn encode(w: *Io.Writer, plot: Plot) Io.Writer.Error!void {
         try w.print(" \"{s}\"\n", .{if (complex) "complex" else "real"});
     }
 
-    for (0..plot.result.npoints) |pt| {
+    var stretches = plot.result.stretches();
+    while (stretches.next()) |of| for (of[0]..of[1]) |pt| {
         const row = plot.point(pt);
         try w.writeAll("VALUE\n");
         // The sweep is written as real: its real part in either layout.
@@ -61,7 +62,7 @@ pub fn encode(w: *Io.Writer, plot: Plot) Io.Writer.Error!void {
                 try w.print(" {e}\n", .{row[v]});
             }
         }
-    }
+    };
     try w.writeAll("END\n");
 }
 

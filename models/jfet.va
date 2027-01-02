@@ -9,6 +9,9 @@
 //   modified BSD license.
 // Changed here, 25 December 2026, against jfetload.c:226 to 248: the gate's current under -3 N Vt, and its gmin, which does
 // not grow with AREA.
+// 1 January 2027: a junction's exponential goes on to 1e13 A where its saturation current is tiny (silicon carbide; any in the cold),
+// not to 80 kT/q alone, where such a one carries nothing yet; C has no limit there (docs/DECISIONS.md M26).
+// The same day: it takes a 0 by which a card switches a term off (AF, EG), as ngspice does; it was refused (docs/DECISIONS.md M28).
 //
 // Topology (jfetload.c): D--RD--dp, S--RS--sp, gate junction diodes g--dp and
 // g--sp, channel current dp--sp, normal/inverse mode swap on sign(vds).
@@ -53,7 +56,7 @@ module jfet(d, g, s);
     // (jfettemp.c:83-88).
     parameter real temp    = -273.15;             // degC absolute override
     parameter real dtemp   = 0.0;                 // degC instance offset
-    parameter real eg      = 1.11 from (0:inf);   // eV  bandgap for IS(T)
+    parameter real eg      = 1.11 from [0:inf);   // eV  bandgap for IS(T)
     parameter real xti     = 3.0  from [0:inf);   // -   IS(T) exponent
     parameter real vtotc   = 0.0;                 // V/degC threshold drift
     parameter real tcv     = 0.0;                 // V/degC threshold drift (minus sign)
@@ -61,7 +64,7 @@ module jfet(d, g, s);
     parameter real bex     = 0.0;                 // -   beta(T) mobility exponent
     // ---- noise (jfetnoi.c) ---------------------------------------------------
     parameter real kf      = 0.0 from [0:inf);    // -   flicker coefficient
-    parameter real af      = 1.0 from (0:inf);    // -   flicker exponent
+    parameter real af      = 1.0 from [0:inf);    // -   flicker exponent
     parameter integer nlev = 0   from [0:3];      // -   channel-thermal form
     parameter real gdsnoi  = 1.0 from [0:inf);    // -   NLEV=3 channel factor
     // ---- geometry ------------------------------------------------------------
@@ -74,20 +77,21 @@ module jfet(d, g, s);
     real vgs, vgd, vgsc, vgdc, vdsc, mode, vgse, vdse, vgst, betap, apart;
     real ich, gm, id, igs, igd, qgs, qgd, pnch, alpha;
 
-    // Gate junction: I = IS(T)(e^(v/NVt)-1) + gmin*v. Above arg = 80 the
-    // exponential is continued by its tangent, keeping dI/dV finite and
-    // non-zero so Newton can climb back. Under -3 N Vt it is jfetload.c's
+    // Gate junction: I = IS(T)(e^(v/NVt)-1) + gmin*v. Above arg = 80, or above
+    // the volts at 1e13 A where IS(T) is tiny, the exponential is continued by
+    // its tangent, keeping dI/dV finite and non-zero so Newton can climb back. Under -3 N Vt it is jfetload.c's
     // -Is*(1 + (3 N Vt/(v e))^3) + gmin*v.
     analog function real gatei;
-        input v, isat, nvtx, gm0;
-        real v, isat, nvtx, gm0, arg;
+        input v, isat, nvtx, gm0, vcr;
+        real v, isat, nvtx, gm0, vcr, arg, far;
         begin
             arg = v / nvtx;
+            far = min(300.0, max(80.0, vcr / nvtx + 34.0));
             if (arg < -3.0) begin
                 arg = 3.0 / (arg * 2.718281828459045);
                 gatei = -isat * (1.0 + arg * arg * arg) + gm0 * v;
-            end else if (arg < 80.0) gatei = isat * (exp(arg) - 1.0) + gm0 * v;
-            else gatei = isat * (exp(80.0) * (arg - 79.0) - 1.0) + gm0 * v;
+            end else if (arg < far) gatei = isat * (exp(arg) - 1.0) + gm0 * v;
+            else gatei = isat * (exp(far) * (arg - far + 1.0) - 1.0) + gm0 * v;
         end
     endfunction
 
@@ -111,7 +115,7 @@ module jfet(d, g, s);
         nvt    = n * vt;
         // pnjlim knee per gate junction; max() keeps IS = 0 (gate diodes
         // disabled) out of ln(0).
-        vcrit  = nvt * ln(nvt / (1.4142135623730951 * max(ist, 1.0e-30)));
+        vcrit  = nvt * ln(nvt / (1.4142135623730951 * max(ist, 1.0e-130)));
         // Sydney doping-tail factor, nominal potentials (jfettemp.c JFETbFac).
         // b = 1 => bfac = 0 => classic quadratic Id = betap*vgst^2.
         bfac   = (1.0 - b) / (pb - vto);
@@ -162,8 +166,8 @@ module jfet(d, g, s);
         vgd  = jtype * $limit(V(g, dp), "pnjlim", nvt, vcrit);
 
         // ---- gate junctions, both sides
-        igs = gatei(vgs, ist, nvt, gmin / area);        // gmin counts once a device, whatever its area
-        igd = gatei(vgd, ist, nvt, gmin / area);
+        igs = gatei(vgs, ist, nvt, gmin / area, vcrit);        // gmin counts once a device, whatever its area
+        igd = gatei(vgd, ist, nvt, gmin / area, vcrit);
 
         // ---- mode select on sign(vds): swap vgs <-> vgd, work with |vds|
         if (vdsc >= 0.0) begin

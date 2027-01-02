@@ -1,6 +1,5 @@
 * As deck 4, with a base on ground through 10 milliohm and so 388 A in it
 * rest: f4=4.982025 f2=4.064862 i00=4.084605
-* known: not found, loud, and old: without I15 no program finds it, a866d301, ae7444d4 or islands-rest 6fd1d412. ae7444d4 alone finds it with that source of 0 A, which it took for a path
 * As deck 4: a source of volts at the gate, moved until 22n (g - f4) + 1u (g - f2) = 0
 .model dd d(is=1e-14)
 .model ds d(is=1e-9 rs=1m n=1.2)

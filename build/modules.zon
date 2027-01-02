@@ -158,6 +158,8 @@
         .{ .path = "frontend/switches.zig" },
         // Nodes that capacitors alone hold: their level by charge, and that they move nothing else.
         .{ .path = "frontend/islands.zig" },
+        // Wires that a leak, a shut device or a capacitor holds, by every analysis.
+        .{ .path = "frontend/wires.zig" },
         .{ .path = "frontend/folded.zig" },
         // A netlist's cards for radio circuits: ports of any number, each against what is worked out by hand.
         .{ .path = "frontend/radio.zig" },
@@ -169,10 +171,14 @@
         .{ .path = "frontend/kept.zig" },
         // A period with edges, on steps of its own lengths.
         .{ .path = "frontend/edges.zig" },
+        // What has no room is refused before it runs.
+        .{ .path = "frontend/room.zig" },
         // A period that no circuit keeps is told.
         .{ .path = "frontend/lasting.zig" },
         // Options and cards that say a thing ngspice's or ESpice's way, against closed forms.
         .{ .path = "frontend/cards.zig" },
+        // Cards whose values ngspice's set-up corrects, or whose version, release or temperature asks for another law, against ngspice.
+        .{ .path = "frontend/corrected.zig" },
         // Coupled coils of a netlist.
         .{ .path = "frontend/coils.zig" },
         // Lines without loss of a netlist.
@@ -270,6 +276,8 @@
         .{ .path = "numberings.zig" },
         // The Newton system pulled at the slots devices touch, against plain sums over every slot.
         .{ .path = "assemble.zig" },
+        // The sums of weakly held wires in some of its rows, against the plain rows added up here.
+        .{ .path = "wires.zig" },
         // N2 through the spine on the bench's SRAM array: mesh blocks, N2 against direct, lanes.
         .{ .path = "torn.zig" },
         // The operating point's continuation ladder, MOS limiting and nodesets, against ngspice and closed forms.
