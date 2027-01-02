@@ -207,6 +207,7 @@ const Walker = struct {
                 const control: Control = .{ .kind = if (kind == .op and cursor.peek() != 0) .moments else kind, .card = card, .rest = cursor.place() };
                 if (walker.scope == 0) {
                     try walker.outline.controls.append(walker.arena, control);
+                    walker.outline.has_spread = walker.outline.has_spread or control.isOfSpread();
                     return if (kind == .dc or kind == .ac or kind == .tran) walker.search(control, &cursor);
                 }
                 if (kind == .initial or kind == .nodeset) return walker.outline.scopes.items[walker.scope].starts.append(walker.arena, control);

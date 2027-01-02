@@ -129,8 +129,8 @@ pub const Deck = struct {
 
     /// Whether a card asks for a search or a spread: their runs go side by side, more of them than any machine has cores.
     pub fn searches(deck: *const Deck) bool {
-        return for (deck.outline.controls.items) |control| {
-            if (control.kind == .optimize or control.isOfSpread()) break true;
+        return deck.outline.has_spread or for (deck.outline.controls.items) |control| {
+            if (control.kind == .optimize) break true;
         } else false;
     }
 

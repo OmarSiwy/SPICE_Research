@@ -325,7 +325,7 @@ pub const Elaborator = struct {
         if (scope >= read.items.len) try read.appendNTimes(elaborator.deck, null, scope + 1 - read.items.len);
         if (read.items[scope]) |known| return known;
         const made = try elaborator.deck.create(Template);
-        made.* = try templates.read(elaborator.deck, elaborator.gpa, elaborator.outline, elaborator.pool, elaborator.evaluator.notes, scope, elaborator.evaluator.dice != null or elaborator.outline.hasSpread());
+        made.* = try templates.read(elaborator.deck, elaborator.gpa, elaborator.outline, elaborator.pool, elaborator.evaluator.notes, scope, elaborator.evaluator.dice != null or elaborator.outline.has_spread);
         read.items[scope] = made;
         return made;
     }

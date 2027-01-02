@@ -18,7 +18,6 @@
 //! - `pub const Outline = struct`
 //!     - `pub fn copied(outline: *const Outline, arena: std.mem.Allocator) std.mem.Allocator.Error!*Outline`
 //!     - `pub fn about(outline: *const Outline, kind: Control.Kind, row: u32) ?u32`
-//!     - `pub fn hasSpread(outline: *const Outline) bool`
 //!     - `pub fn subcircuit(outline: *const Outline, scope: u32, name: Key) ?u32`
 
 const std = @import("std");
@@ -106,6 +105,8 @@ pub const Outline = struct {
     turns: std.ArrayList(bool) = .empty,
     /// The random numbers these conditions asked for that may matter.
     drawn: u64 = 0,
+    /// Whether a card of the deck asks for a spread.
+    has_spread: bool = false,
     /// What the `.variation` blocks draw.
     variations: std.ArrayList(Variation) = .empty,
 
@@ -127,13 +128,6 @@ pub const Outline = struct {
             found = @intCast(at);
         };
         return found;
-    }
-
-    /// Whether a card of the deck asks for a spread.
-    pub fn hasSpread(outline: *const Outline) bool {
-        return for (outline.controls.items) |control| {
-            if (control.isOfSpread()) break true;
-        } else false;
     }
 
     /// The body `name` calls from inside `scope`: the nearest one out that defines it.
