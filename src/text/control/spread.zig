@@ -227,7 +227,8 @@ fn Study(comptime Setup: type) type {
             var unheard: Notes = .init(study.setting.memory.system);
             defer unheard.deinit();
             var setting = study.setting;
-            setting.arena, setting.at_a_time = .{ way, @intCast(given.len) };
+            // What the deck has to say was said before (`stand`).
+            setting.arena, setting.at_a_time, setting.is_whole = .{ way, @intCast(given.len), false };
             var frame: @import("reader").expression.Frame = try .init(way, deck.outline, 0, null, .unread);
             var evaluator: Evaluator = .{ .outline = deck.outline, .notes = &unheard, .arena = way, .frame = &frame };
             var answers = try study.answers.fresh(way);

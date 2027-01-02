@@ -125,8 +125,11 @@ pub fn run(
     // A point that holds a node has a way of its own.
     const first = table[lanes.parameterRow(0)];
     const is_plain = count == 1 and first.nodesets.len + first.held.len == 0;
-    const start = if (is_plain and outcome.starts.len > 0) outcome.starts[lanes.rows[0].index() * n ..][0..n] else &.{};
-    const nearby = if (start.len > 0 and !std.math.isNan(start[0])) try operating_point.near.solve(T, gpa, context, first, start) else null;
+    const start = if (count == 1 and first.held.len == 0 and outcome.starts.len > 0) outcome.starts[lanes.rows[0].index() * n ..][0..n] else &.{};
+    // Who begins at an answer has no use for a nodeset, which says where to look for one.
+    var begun = first;
+    begun.nodesets = &.{};
+    const nearby = if (start.len > 0 and !std.math.isNan(start[0])) try operating_point.near.solve(T, gpa, context, begun, start) else null;
     var batch: Batch(T) = nearby orelse try fromNothing(T, gpa, context, lanes, table);
     errdefer batch.deinit(gpa);
 

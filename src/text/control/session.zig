@@ -188,8 +188,11 @@ pub const Asker = struct {
             .moments => _ = try moments.read(evaluator, arena, asker.control),
             .optimize => _ = try search.read(evaluator, arena, asker.control),
             .dcmatch, .dcsens, .acmatch => {
-                _ = try asker.quantity(cursor);
-                try causes.readRest(evaluator, cursor);
+                // What it says was read before its circuits run.
+                if (!asker.is_spread) {
+                    _ = try asker.quantity(cursor);
+                    try causes.readRest(evaluator, cursor);
+                }
                 const over = if (control.kind != .acmatch) null else evaluator.outline.about(.ac, asker.control) orelse return asker.refuse(.form, control.card, "an '.acmatch' goes over the '.ac' of the deck, and there is none", .{});
                 if (!asker.is_spread) return;
                 if (over) |row| {

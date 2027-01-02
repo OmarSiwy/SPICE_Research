@@ -226,7 +226,7 @@ fn Side(comptime Setup: type) type {
             if (row > side.failed.load(.monotonic)) return;
             const slot = &side.slots[row];
             const at = row + (side.nominal_of.len - side.groups.len);
-            side.fill(slot, side.workers[which], side.nominal_of[at], at == 0 or side.nominal_of[at] != side.nominal_of[at - 1], side.groups[row]) catch |failure| {
+            side.fill(slot, side.workers[which], side.nominal_of[at], side.setting.is_whole and (at == 0 or side.nominal_of[at] != side.nominal_of[at - 1]), side.groups[row]) catch |failure| {
                 slot.failure = failure;
                 _ = side.failed.fetchMin(row, .monotonic);
             };

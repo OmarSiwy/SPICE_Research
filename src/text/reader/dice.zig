@@ -10,7 +10,7 @@
 //!
 //! Contents:
 //! - `pub const Draw = struct`: which run, of which seed.
-//!     - `pub fn repeats(draw: Draw) bool`
+//!     - `pub fn isMove(draw: Draw) bool`, `pub fn repeats(draw: Draw) bool`
 //! - `pub const Dice = struct`
 //!     - `pub fn own(dice: *Dice, path: u64, what: What, name: Key) Owner`: what is drawn next is for `name`.
 //!     - `pub fn even(dice: *Dice) f64`: from -1 to 1.
@@ -48,9 +48,14 @@ pub const Draw = struct {
     names: ?*Names = null,
     given: ?*const Given = null,
 
+    /// Whether one number alone is moved.
+    pub fn isMove(draw: Draw) bool {
+        return if (draw.given) |given| given.all.len == 0 else false;
+    }
+
     /// Whether other runs draw the same values for the devices of a size.
     pub fn repeats(draw: Draw) bool {
-        return draw.is_leveled or if (draw.given) |given| given.all.len == 0 else false;
+        return draw.is_leveled or draw.isMove();
     }
 };
 
