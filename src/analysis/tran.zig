@@ -220,8 +220,7 @@ pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis
             defer gpa.free(again);
             again[index].trace = 0;
             outcome.waveforms[id].clear();
-            var alone = lanes;
-            alone.rows = row[0..1];
+            const alone: registry.analysis.Lanes = .{ .rows = row[0..1], .queries = lanes.queries, .prerequisite_starts = lanes.prerequisite_starts, .prerequisites = lanes.prerequisites };
             try once(technique, gpa, context, alone, again, outcome, placed);
         }
     };
@@ -231,14 +230,12 @@ pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis
 
 /// `run`, each row from where its `trace` lets it begin; one row alone with the nodes at 0 V `placed`.
 fn once(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome, placed: bool) Allocator.Error!void {
-    assert(!placed or lanes.count() == 1);
     const site, const count, const n: usize = .{ context.site, lanes.count(), context.system.unknown_count };
     if (!placed and (try runWindow(T, gpa, context, lanes, table, outcome) or context.backend != .cpu)) return;
 
     const gathered = probe.begin(site.io, site.ledger);
-    var batch: Batch(T) = try .init(gpa, context, lanes, table);
+    var batch: Batch(T) = try .init(gpa, context, lanes, table, placed);
     defer batch.deinit(gpa);
-    batch.places = placed;
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
 
     try batch.start(context, lanes, table, outcome);
@@ -396,12 +393,11 @@ fn Batch(comptime T: type) type {
         /// Allocates the planes and sets each lane's run: its parameters,
         /// breakpoints and first step. Errors: `OutOfMemory`, with nothing
         /// left allocated.
-        fn init(gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params) Allocator.Error!Self {
-            const count = lanes.count();
-            const n: usize = context.system.unknown_count;
+        fn init(gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, places: bool) Allocator.Error!Self {
+            const count, const n: usize = .{ lanes.count(), context.system.unknown_count };
             const plane = n * count;
             var self: Self = undefined;
-            self.lane_count = count;
+            self.lane_count, self.places = .{ count, places };
             self.arena = .init(gpa);
             errdefer self.arena.deinit();
             const own = self.arena.allocator();
@@ -439,8 +435,7 @@ fn Batch(comptime T: type) type {
             self.starts = try own.alloc(u32, count + 1);
             self.breakpoints = try events.breakpoints.gather(own, context.circuit, runs, self.starts);
             self.clock = try .init(own, self.lanes, self.breakpoints, self.starts);
-            self.charges = try .init(own, @intCast(n), count);
-            self.unknowns = try .init(own, @intCast(n), count);
+            self.charges, self.unknowns = .{ try .init(own, @intCast(n), count), try .init(own, @intCast(n), count) };
             self.bounding = try .init(own, context.circuit, context.layout, count);
             self.stage = try .init(own, context.circuit, context.layout, count, context.bypass);
             self.stage.leaveRest(context.circuit, context.layout);
@@ -577,18 +572,10 @@ fn Batch(comptime T: type) type {
             // The updated point is moved by the last iteration, so both run where it is published. And in the first step from given
             // voltages, whose balance is read from the residual of an iteration's start (`refuseUnbalanced`): alone it is those voltages'.
             const options: nonlinear.newton.Options = if ((self.room.len == 0 or std.mem.min(u32, self.clock.column(.accepted)) > 0) and (if (renewed) linear and self.numeric.member == .held_factor else self.cache.confirmed) and std.mem.findScalar(Published, self.published, .updated) == null) .linear else .of(context.accuracy);
-            const places = self.places and self.clock.column(.accepted)[0] == 0;
-            if (places) {
-                @memcpy(self.interpolated[0..unknowns.len], unknowns);
-                @memset(unknowns, 0);
-            }
+            if (self.places and self.clock.column(.accepted)[0] == 0) for (unknowns, self.interpolated[0..unknowns.len]) |*value, *given| { given.*, value.* = .{ value.*, 0 }; };
             for (0..@max(context.accuracy.itl1, context.accuracy.itl4)) |iteration| {
                 if (!self.state.running()) break;
-                if (places and iteration == 1) {
-                    for (unknowns, self.interpolated[0..unknowns.len]) |*value, given| value.* = if (given == 0) value.* else given;
-                    // They stood there before, or the next step would be sent as far on.
-                    self.unknowns.start(unknowns);
-                }
+                if (iteration == 1 and self.places and self.clock.column(.accepted)[0] == 0) self.unknowns.startPlaced(unknowns, self.interpolated[0..unknowns.len]);
                 for (self.flags[1], self.state.verdicts) |*running, verdict| running.* = verdict == .active;
                 assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
                 if (!linear and std.mem.findScalar(bool, self.flags[0], true) != null) assembly.carryCharges(context.circuit, context.layout, &self.stage, .stored, self.flags[0]);

@@ -15,6 +15,7 @@
 //!     - `pub fn init(gpa: Allocator, entry_count: u32, lane_count: u32) Allocator.Error!Past`
 //!     - `pub fn deinit(past: *Past, gpa: Allocator) void`
 //!     - `pub fn start(past: *Past, values: []const f64) void`
+//!     - `pub fn startPlaced(past: *Past, values: []f64, given: []const f64) void`
 //!     - `pub fn reads(past: Past) [3][]const f64`
 //!     - `pub fn rate(past: *Past, current: []const f64, history: []const f64, pool: *exec.Pool, width: exec.Width) void`
 //!     - `pub fn accept(past: *Past, lanes: []const bool) void`
@@ -74,6 +75,13 @@ pub const Past = struct {
         assert(values.len == past.at[0].len);
         for (past.at) |plane| @memcpy(plane, values);
         for (past.rates) |plane| @memset(plane, 0);
+    }
+
+    /// `start` at `given` but for what is zero there and so is not known: that is at `values`, which the rest is written into. Asserts one lane and one plane's length.
+    pub fn startPlaced(past: *Past, values: []f64, given: []const f64) void {
+        assert(past.lane_count == 1);
+        for (values, given) |*value, known| value.* = if (known == 0) value.* else known;
+        past.start(values);
     }
 
     /// The planes an attempt's history reads, in the order of its weights:
