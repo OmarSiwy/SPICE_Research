@@ -356,6 +356,8 @@ What a mixer does to a small signal depends on where in its period it is, so a s
 .hbnoise v(out) vin dec 5 10k 10meg
 ```
 
+A faint side band wants more harmonics of the blocker than the steady state does, and no sentence says so. In a balanced mixer beside 50 mV five of them had the gain to 2e-4, and the side bands 45 to 60 dB under it to 0.4 to 4% of themselves; eight had those to 0.3%, eleven to 0.02%. So where one matters, ask twice.
+
 Every side band of the box is in the sums. 1/f noise is in this `.hbnoise` as white noise is, moved by every product of the tones.
 
 `.pac 1meg dec 5 1k 100k 3` and `.pnoise v(out) vin dec 5 1k 100k 1meg` are the same with the tone on the card and no `.hb`. About an oscillator neither is built. Where a source has corners, or there is a switch, their period is a `.pss`'s, and the small signal sees it at 65 to 201 equal points: the gain of four converters for a slow ripple of their supply came out 0.001% to 0.3% from the slope of their settled output, and that of a fifth, whose transistor is caught at the very edge, 4% from it, with a warning that said 16% at the most.

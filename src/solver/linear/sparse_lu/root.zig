@@ -50,7 +50,7 @@
 //! - `pub fn solveShared(comptime orientation: Orientation, numeric: anytype, rhs: @TypeOf(numeric.*).Plane, work: @TypeOf(numeric.*).Plane, lane_count: u32, pool: *exec.Pool, width: exec.Width) bool`
 //! - `pub fn solveTransposed(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn solveLane(comptime orientation: Orientation, numeric: anytype, lane: u32, rhs: @TypeOf(numeric.*).Plane) void`
-//! - `pub const refactorLanes`, `pub const solveLanes`, `pub const solveTransposedLanes`: the column walks, the oracle of
+//! - `pub const refactorLanes`, `pub const solveLanes`, `pub const solveTransposedReplay`: the column walks, the oracle of
 //! - `pub const refactorSupernodes`: the lane-group body the host runs, a supernode's run at a time.
 
 const std = @import("std");
@@ -133,7 +133,7 @@ pub const solveLanes = replay.solveLanes;
 /// The replay of one group of lanes a supernode's run at a time, bitwise `refactorLanes`: the host's.
 pub const refactorSupernodes = replay.refactorSupernodes;
 /// The transposed solve of one group of lanes on a replay's planes.
-pub const solveTransposedLanes = replay.solveTransposedLanes;
+pub const solveTransposedReplay = solve_forms.solveTransposedReplay;
 /// What one entry of a factor is: real or complex.
 pub const Element = element.Kind;
 /// A complex value plane: its real and imaginary parts, each a real plane's layout.
@@ -450,7 +450,7 @@ comptime {
 inline fn orientedLanes(comptime orientation: Orientation, comptime F: type, structure: *const Symbolic, planes: anytype, right_hand_sides: anytype, count: usize, lane_count: usize, first: usize) void {
     switch (orientation) {
         .direct => @call(.always_inline, replay.solveLanes, .{ F, structure.*, planes, right_hand_sides, count, lane_count, first }),
-        .transposed => replay.solveTransposedLanes(F, structure, planes, right_hand_sides, count, lane_count, first),
+        .transposed => solve_forms.solveTransposedReplay(F, .per_lane, structure, planes, right_hand_sides, lane_count, first),
     }
 }
 

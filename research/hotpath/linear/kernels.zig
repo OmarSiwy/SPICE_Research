@@ -210,7 +210,7 @@ fn sweepOf(comptime Plane: type, comptime W: usize, comptime body: Body) fn (*co
                 .factor_columns => std.mem.doNotOptimizeAway(sparse_lu.refactorLanes(F, s, batch.values, batch.planes, batch.estimates, batch.estimates[batch.lanes..], n, batch.lanes, first, 1e-3, 1e-13)),
                 .factor_supernodes => std.mem.doNotOptimizeAway(sparse_lu.refactorSupernodes(F, s, batch.values, batch.planes, batch.estimates, batch.estimates[batch.lanes..], n, batch.lanes, first, 1e-3, 1e-13)),
                 .solve_columns => sparse_lu.solveLanes(F, s, batch.planes, batch.rhs, n, batch.lanes, first),
-                .solve_transposed => sparse_lu.solveTransposedLanes(F, s, batch.planes, batch.rhs, n, batch.lanes, first),
+                .solve_transposed => sparse_lu.solveTransposedReplay(F, .per_lane, s, batch.planes, batch.rhs, batch.lanes, first),
             };
         }
     }.sweep;

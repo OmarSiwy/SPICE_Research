@@ -188,6 +188,9 @@ fn sweep(gpa: Allocator, context: Context(technique), lanes: registry.analysis.L
         .room = room,
     };
     state.into(order, &box, harmonics);
+    const places = try gpa.alloc(u32, box.mixes.len);
+    defer gpa.free(places);
+    for (places, box.mixes) |*place, mix| place.* = fine.find(mix).?;
     var about: periodic.About(technique) = try .init(gpa, context, &box, harmonics);
     defer about.deinit(gpa);
 
@@ -227,7 +230,7 @@ fn sweep(gpa: Allocator, context: Context(technique), lanes: registry.analysis.L
         for (0..n) |unknown| {
             var scratch = folded.rooms[0..room];
             const pair = [2][]f64{ take(&scratch, 2 * fine.mixes.len), take(&scratch, 2 * fine.mixes.len) };
-            about.wavesOf(unknown, &fine, pair);
+            about.wavesOf(unknown, places, pair);
             for (pair, folded.answer) |wave, plane| fine.waves(.value, wave, plane[unknown * all ..][0..all], scratch);
         }
         folded.omega, folded.into = .{ 2 * std.math.pi * hertz, into[2..] };

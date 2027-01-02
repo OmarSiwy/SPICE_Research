@@ -10,7 +10,7 @@
 //!     - `pub fn init(gpa: Allocator, context: anytype, box: *Box, harmonics: []const f64) Allocator.Error!Self`
 //!     - `pub fn deinit(about: *Self, gpa: Allocator) void`
 //!     - `pub fn sides(about: *const Self) usize`, `pub fn sideOf(about: *const Self, mix: Mix) ?usize`, `pub fn productOf(about: *const Self, side: usize) struct { usize, f64 }`
-//!     - `pub fn wavesOf(about: *const Self, unknown: usize, other: *const Box, pair: [2][]f64) void`
+//!     - `pub fn wavesOf(about: *const Self, unknown: usize, places: []const u32, pair: [2][]f64) void`
 //!     - `pub fn solve(about: *Self, gpa: Allocator, context: anytype, omega: f64, direction: Direction, rhs: []const f64) Allocator.Error!bool`
 
 const std = @import("std");
@@ -28,7 +28,7 @@ const Direction = @import("march.zig").Direction;
 const Box = @import("steady").box.Box;
 const Mix = @import("steady").box.Mix;
 
-/// The share of an answer at which a solve ends, in the unknowns' own units (`conversion.share`).
+/// The share of an answer at which a solve ends, in the unknowns' own units, as about one tone.
 const share = 1e-12;
 /// The most Krylov steps of one solve.
 const depth = 128;
@@ -119,14 +119,13 @@ pub fn About(comptime T: type) type {
             return if (side < count) .{ side, 1 } else .{ side + 1 - count, -1 };
         }
 
-        /// The two real waves of `unknown` in `answer`, at the products of `other`, which has at least those of the box: `2 H` numbers each.
-        pub fn wavesOf(about: *const Self, unknown: usize, other: *const Box, pair: [2][]f64) void {
-            const both, const half = .{ about.omega.len, other.mixes.len };
+        /// The two real waves of `unknown` in `answer`, at the products of another box, where `places` has those of this one: `2 H` numbers each.
+        pub fn wavesOf(about: *const Self, unknown: usize, places: []const u32, pair: [2][]f64) void {
+            const both, const half = .{ about.omega.len, pair[0].len / 2 };
             const from = about.answer[2 * unknown * both ..][0 .. 2 * both];
             for (pair) |wave| @memset(wave, 0);
-            for (about.box.mixes, 0..) |mix, product| {
-                const into = other.find(mix).?;
-                // Which of the two signs `other` keeps is that of a frequency, and the same.
+            for (places, 0..) |into, product| {
+                // Which of the two signs the other keeps is that of a frequency, and the same.
                 for (pair, pairOf(from, product, null)) |wave, value| wave[into], wave[half + into] = value;
             }
         }

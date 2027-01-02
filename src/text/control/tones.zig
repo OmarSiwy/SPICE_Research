@@ -309,7 +309,7 @@ pub fn sidebands(arena: Allocator, shape: Sidebands, result: Result) Allocator.E
     return .{ .plotname = shape.name, .varnames = varnames, .is_complex = true, .npoints = rows, .data = data };
 }
 
-/// Says of a steady state under several tones that was not found that it was not, and of one whose products the phases still move which, by how much and by what tone.
+/// Says of a steady state under several tones that was not found that it was not, and of one whose products the phases still move which, by how much and how many harmonics to take; and down to which level they are settled.
 pub fn tell(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
     for (report.statuses, report.refusals, report.strayed, report.results, job.asks) |status, refusal, strayed, result, asked| {
         if (asked.shape != .products or refusal != null) continue;
