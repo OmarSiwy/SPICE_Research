@@ -146,6 +146,8 @@ pub fn finer(comptime T: type, gpa: Allocator, context: anytype, hold: Hold, flo
     for (mismatch, run.point(run.steps), start) |*miss, end, begun| miss.* = end - begun;
     update.start(mismatch, context.pool, context.width);
     while (update.running()) update.take(flow.carry(context, update.by, update.stretch, false), context.pool, context.width);
+    // A map of a period that outgrows a number says nothing of it.
+    if (!std.math.isFinite(update.krylov.estimate[0])) return .{ .unsolved = true };
     for (0..points) |at| @memcpy(found[at * n ..][0..n], flow.point(at));
     _ = flow.carry(context, update.by, update.stretch, true);
     // From the found orbit to the halves' own, and to where both go by the map.
