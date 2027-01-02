@@ -428,6 +428,9 @@ test "a point that a module rejects is none, in a deck and beside a point that i
         const told = try answerWith(arena, &notes, try arena.print("bench\n{s}v1 a 0 {d}\nr1 a b 1k\nn1 b 0 {s}\n.op\n", .{ case[0], volts, case[1] }));
         try testing.expectEqual(volts < 4, told.statuses[0] == .complete);
         if (volts < 4) try testing.expectApproxEqRel(volts / 2, try only(told.results[0], "v(b)"), 1e-9) else try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "no operating point was found") != null);
+        // And no sample of a period is one.
+        const period = try answerWith(arena, &notes, try arena.print("bench\n{s}v1 a 0 sin(0 {d} 1meg)\nr1 a b 1k\nn1 b 0 {s}\n.hb 1meg nharms=7\n", .{ case[0], volts, case[1] }));
+        try testing.expectEqual(volts < 4, period.statuses[0] == .complete);
     };
 }
 

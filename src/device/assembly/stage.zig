@@ -373,7 +373,7 @@ pub const Stage = struct {
     /// Whether each lane had a branch voltage moved, or a NaN iterate, in
     /// the last `linearize`; what it says only while `moved_known`.
     moved_lanes: []bool,
-    moved_known: bool = false,
+    moved_known: enum { no, but_for_rejected, yes } = .no,
     /// Whether the model of some batch may say that an iterate is no solution (`abi.Layout.rejects`).
     rejects: bool = false,
     /// Whether `linearize` takes `limited` as the points to evaluate at, not

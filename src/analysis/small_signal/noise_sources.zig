@@ -155,7 +155,7 @@ pub const Sources = struct {
 
     /// Writes every source's density at each operating point: `x` holds
     /// the points, `x[unknown * point_count + point]`, then ground at zero
-    /// (`Linearized.x`), `stage` what the devices remember and are told there, a lane a point
+    /// (`Linearized.x`), `stage` what the devices remember there, a lane a point, and are told at all of them
     /// (`Linearized.stage`). Each device generator is the model's `noise` at
     /// its instance's unknowns, evaluated one point at a time (a production
     /// model's through its library); a linear resistor's is `4 k T G`. The devices
@@ -334,8 +334,9 @@ const Of = struct {
         var out: [columns_max][*]f64 = undefined;
         for (0..inputs) |column| in[column] = values[column..].ptr;
         for (0..2 * generators) |column| out[column] = densities[column..].ptr;
+        // Alike at every point: what it was built with, and what the analysis tells it.
+        for (values[n..][0..record.field_count], 0..) |*value, field| value.* = of.pass.stage.fields[laneIndex(of.offsets.first_field + field * of.offsets.instance_count + instance, 0, of.pass.sources.point_count)];
         for (0..of.pass.sources.point_count) |point| {
-            for (values[n..][0..record.field_count], 0..) |*value, field| value.* = of.pass.stage.fields[laneIndex(of.offsets.first_field + field * of.offsets.instance_count + instance, point, of.pass.sources.point_count)];
             for (values[n + record.field_count ..][0..record.state_count], 0..) |*value, state| {
                 value.* = of.pass.stage.state.committed[laneIndex(of.offsets.first_state + state * of.offsets.instance_count + instance, point, of.pass.sources.point_count)];
             }
