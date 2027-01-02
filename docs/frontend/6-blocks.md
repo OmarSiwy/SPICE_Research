@@ -34,14 +34,14 @@ Operating Point: 1 point
 ```
 
 - The nodes on the `.subckt` line are its connections, matched by position with those of the call.
-- All other nodes inside are its own. From outside, `mid` in `xb` is `xb.mid`, and an element inside is `xb.x1.mn`.
+- All other nodes inside are its own. From outside, `mid` in `xb` is `xb.mid`, and an element inside is `xb.x1.mn`, or with its letter before the path, as ngspice and ESpice write it: `i(v.xb.v1)` is the current of `v1` in `xb`. A `.save`, a `.meas` and a formula may name both. An element outside cannot stand at a node inside: list that node on the `.subckt`.
 - `wn=1u` on the `.subckt` line is a parameter with a default. A call may give another value. A `.param` inside the body is a parameter too, and a call may give it as well.
 - A value on a call may name the call's others: `xm d g s b nfet w=2u nf=4 ad='w/nf*0.2u'`, the way layout tools write it. It means the block's plain numbers first, given or default, then what the call computes before it in the block's order, and only then what the caller calls so.
 - A name that a body does not define is its caller's, or the caller's caller's, and at last the deck's: a `{w}` in a block without a `w` of its own is that of whoever calls it.
 - `m=4` on a call makes four of it side by side; on a call inside a call the two multiply.
 - A subcircuit may call others and define its own. It may not call itself.
 - `.model` cards inside a subcircuit belong to it alone.
-- `.ic` and `.nodeset` inside a subcircuit are of each of its calls, with the values of that call: `.ic v(q)={vdd}`. A card outside for the same node, `.ic v(xb.q)=0`, goes before it; ngspice takes whichever comes later in the deck, so where the two differ the program says so. Every other card that asks for something stands outside.
+- `.ic` and `.nodeset` inside a subcircuit are of each of its calls, with the values of that call: `.ic v(q)={vdd}`. A card outside for the same node, `.ic v(xb.q)=0`, goes before it; ngspice takes whichever comes later in the deck, so where the two differ the program says so. A `.save` inside has every node and current kept, with a warning. Every other card that asks for something stands outside.
 
 `.global vdd` makes one node the same everywhere, so that it need not be on every list. Use it for supplies, if at all: a list you can read is worth more than a line saved.
 

@@ -71,7 +71,7 @@ the noise of each element, `.ac dec`'s grid, `mos6`, `mos2`'s gate charge, `jfet
 
 | Missing | Decks refused for it, or why it matters |
 |---|---|
-| Analyses: `.hb`, `.disto`, `.four`, `.mc` and more; Verilog-A at run time (`.hdl`) | 243 |
+| Analyses: `.hb`, `.disto`, `.four`, `.mc` and more; Verilog-A at run time (`.hdl`; there since 1 January 2027, NL47) | 243 |
 | **Not the engine's lack but the reader's**: a card for `.sp`, `.pss`, `.pac`, `.pnoise` and `.trannoise` | 69: the next step |
 | Expressions in a source (`B`), delays and lines (`T`, `O`, `W`, `P`, `Y`), switches (`S`), `K` | 82 |
 | Noise at the circuit's temperature | 7 |
@@ -92,6 +92,7 @@ const told = try deck.simulate(&memory, arena, io, &pool, &notes, machine, setup
 
 | File | In to out |
 |---|---|
+| `brought` | a source of Verilog-A to a model of the core: VerA's text, Zig's library, the user's cache folder |
 | `files`, `index`, `cursor` | paths to bytes, each file once; bytes to bit masks of words and cards, 64 at a time; a word where it is asked for |
 | `walk`, `outline` | the dot cards to scopes, models and what is asked |
 | `template` | a body's cards to columns, one table a letter, node names to numbers by first appearance |

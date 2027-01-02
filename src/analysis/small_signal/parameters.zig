@@ -148,13 +148,13 @@ pub fn name(arena: Allocator, circuit: *const Circuit, named: []const Named, par
             const kind = device.kindOf(circuit.batches[parameter.batch]);
             if (parameter.kind == .instance_field) {
                 const field = device.layoutOf(kind).field_names[parameter.field];
-                return std.fmt.allocPrint(arena, "{s}.{d}.{d}.{s}", .{ @tagName(kind), parameter.batch, parameter.row, std.mem.span(field) });
+                return std.fmt.allocPrint(arena, "{s}.{d}.{d}.{s}", .{ device.nameOf(kind), parameter.batch, parameter.row, std.mem.span(field) });
             }
             switch (device.handWrittenOf(kind).?) {
                 inline else => |model| {
                     const fields = @typeInfo(device.Device(model).Model).@"struct".field_names;
                     // A model with an empty card (the cubic conductance) has no card field to name.
-                    if (fields.len == 0) unreachable else return std.fmt.allocPrint(arena, "{s}.{d}.{s}", .{ @tagName(kind), parameter.batch, fields[parameter.field] });
+                    if (fields.len == 0) unreachable else return std.fmt.allocPrint(arena, "{s}.{d}.{s}", .{ device.nameOf(kind), parameter.batch, fields[parameter.field] });
                 },
             }
         },
@@ -162,7 +162,7 @@ pub fn name(arena: Allocator, circuit: *const Circuit, named: []const Named, par
             const one = named[parameter.row];
             // A row refused for naming no batch of the circuit still names its columns.
             if (one.batch >= circuit.batches.len) return std.fmt.allocPrint(arena, "{d}.{s}", .{ one.batch, one.name });
-            const model = @tagName(device.modelOfKernel(device.kindOf(circuit.batches[one.batch])));
+            const model = device.nameOf(device.modelOfKernel(device.kindOf(circuit.batches[one.batch])));
             if (one.instance) |instance| return std.fmt.allocPrint(arena, "{s}.{d}.{d}.{s}", .{ model, one.batch, instance, one.name });
             return std.fmt.allocPrint(arena, "{s}.{d}.{s}", .{ model, one.batch, one.name });
         },
