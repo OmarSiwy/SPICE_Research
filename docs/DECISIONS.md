@@ -1970,7 +1970,7 @@ would be sent as far on again. What the start names keeps its volts, and so a la
 *Why last, and no better start for all:* no run that has an answer comes there, so none has another. A start at the models' own for all devices (`given-cold`) gave memory cells the wrong state.
 *Where:* in the simulator, in the loop. A window hands such a run to the loop; a card, which takes no formula, has it not.
 *Where it sat:* the formulas have the same current as ngspice's at every volt.
-*Held by* `tests/frontend/hard_steps.zig`: 400 V beside such a core, by its closed form, one step at a time and with a window asked for. STATES
+*Held by* `tests/frontend/hard_steps.zig`: 400 V beside such a core, by its closed form, one step at a time and with a window asked for. Of 380 runs of `states.py` and 2,761 of `latches.py` none ends in another state than before and none is lost; the circuit it was found on ends with 142,712 points for ngspice 47's 142,673, its waves within 2.3e-4 of their swings (rms).
 **C19. The level of an island is its charge, found without time; and what nobody feels does not move the rest.** (26 December 2026.)
 *What went wrong* (found by `rivals`). C13 took for rest the first point of its settling that balances and stands still. Its first steps are 10 ns, and in those a slow node has not moved either: 4 V through 10 megohm onto 1 uF, with 1 ohm in series, stood at 4.3e-7 V as soon as some other node of the circuit hung on capacitors alone, exit 0 and no word.
 Of 1,500 drawn linear circuits (`research/stranger/transient/islands.py`, the truth by exact fractions) 55 of 628 with an island were wrong, 36 not found, and 108 of 258 without any point were told one.
