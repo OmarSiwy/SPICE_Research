@@ -58,14 +58,25 @@ pub fn device(elaborator: *Elaborator, from: usize, letter: u8, name: Key, model
         const stray = try strayOf(elaborator, row, at, size[0..count]);
         if (!stray.is_share and hasUnits(kind, parameter)) return evaluator.refuse(.unsupported, at, "the engine has '{s}' in other units than the card: give its sigma as a share, '5%'", .{row.parameter});
         if (Reached.behind(evaluator)) |reached| {
-            // What moves by itself as well is left to a reading of the deck.
-            for (reached.noted.entries.items[from..]) |entry| if (entry.into == .geometry and entry.into.geometry == own) {
-                reached.is_whole = false;
+            // A sigma that goes by a size which is drawn is another in each run.
+            if (isWritten(elaborator, at)) for (reached.noted.entries.items[from..]) |entry| if (entry.into == .geometry) {
+                const side = names.of(geometry.items[entry.into.geometry].name);
+                reached.is_whole = reached.is_whole and side != (comptime names.of("w")) and side != (comptime names.of("l"));
             };
-            if (own == null and model.is_moved) for (reached.noted.entries.items) |entry| if (entry.into == .model and std.ascii.eqlIgnoreCase(entry.into.model.name, parameter)) {
-                reached.is_whole = false;
-            };
-            try reached.noted.note(evaluator.frame, .{ .place = null, .value = base, .into = .{ .geometry = @intCast(own orelse geometry.items.len) }, .strays = stray });
+            const known = for (reached.noted.entries.items[from..]) |*entry| {
+                if (entry.into == .geometry and entry.into.geometry == own) break entry;
+            } else null;
+            if (known) |entry| {
+                // One that the option's scale multiplies does so once it has strayed: that is left to a reading of the deck.
+                reached.is_whole = reached.is_whole and (entry.scales == 0 or elaborator.settings.scale == 1);
+                try reached.addTo(entry, stray);
+            } else {
+                // And so is one that the model's card has moved already.
+                if (own == null and model.is_moved) for (reached.noted.entries.items) |entry| if (entry.into == .model and std.ascii.eqlIgnoreCase(entry.into.model.name, parameter)) {
+                    reached.is_whole = false;
+                };
+                try reached.noted.note(evaluator.frame, .{ .place = null, .value = base, .into = .{ .geometry = @intCast(own orelse geometry.items.len) }, .strays = try reached.noted.arena.allocator().dupe(Stray, &.{stray}) });
+            }
         }
         const value = stray.from(base, evaluator.dice.?);
         if (own) |nth| geometry.items[nth].value = value else try geometry.append(elaborator.arena, .{ .name = parameter, .value = value });
@@ -127,8 +138,8 @@ fn strayOf(elaborator: *Elaborator, row: *const Variation, at: Place, size: []co
     var stray: Stray = .{ .owner = .{ .hash = hash }, .sigma = 1, .is_share = false };
     if (row.sigma == null) return stray;
     var cursor = elaborator.outline.files.at(at);
-    const first = cursor.peek();
-    if (std.ascii.isDigit(first) or first == '.') {
+    _ = cursor.peek();
+    if (!isWritten(elaborator, at)) {
         stray.sigma = number.read(cursor.text, &cursor.at) orelse return evaluator.refuse(.form, at, "this is no number", .{});
     } else {
         const root = elaborator.undrawn orelse made: {
@@ -148,6 +159,13 @@ fn strayOf(elaborator: *Elaborator, row: *const Variation, at: Place, size: []co
     if (cursor.peek() == '%') stray.sigma, stray.is_share = .{ stray.sigma.? / 100, true };
     if (!(stray.sigma.? >= 0)) return evaluator.refuse(.value, at, "a sigma of {d}", .{stray.sigma.?});
     return stray;
+}
+
+/// Whether the sigma at `at` is an expression, and no number.
+fn isWritten(elaborator: *const Elaborator, at: Place) bool {
+    var cursor = elaborator.outline.files.at(at);
+    const first = cursor.peek();
+    return !std.ascii.isDigit(first) and first != '.';
 }
 
 /// Whether the reader turns `parameter` of the model `kind` into the units of the engine's.

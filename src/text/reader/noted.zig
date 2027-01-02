@@ -40,9 +40,9 @@ pub const Into = union(enum) {
 };
 
 /// A value noted: where its expression stands, null where it is the plain number `value`; what it is drawn for, what it came to,
-/// and what becomes of it once it is multiplied `scales` times by the option's scale. `strays`: it
-/// does so once it is read. `tape`: the same value without its text, for a run that draws.
-pub const Entry = struct { place: ?Place, owner: Owner = .{}, value: f64, into: Into = .none, scales: u8 = 0, frame: u32 = 0, strays: ?Stray = null, tape: ?*const Tape = null };
+/// and what becomes of it once it is multiplied `scales` times by the option's scale. `strays`: how,
+/// one after the other, once it is read. `tape`: the same value without its text, for a run that draws.
+pub const Entry = struct { place: ?Place, owner: Owner = .{}, value: f64, into: Into = .none, scales: u8 = 0, frame: u32 = 0, strays: []const Stray = &.{}, tape: ?*const Tape = null };
 
 /// What was noted, in the order it was read.
 pub const Noted = struct {
