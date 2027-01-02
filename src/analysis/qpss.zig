@@ -47,6 +47,9 @@ pub const family = .periodic;
 /// An estimate for the planner, never a limit: the rounds of the orbit and of the box.
 pub const iterations_estimate = 12;
 
+/// What one lane batch runs on.
+pub const Context = small_signal.Context;
+
 /// One steady state.
 pub const Params = struct {
     /// The tones in hertz, two at least, and as many counts of harmonics.
@@ -57,6 +60,10 @@ pub const Params = struct {
     /// The row of the session's `op` table it starts from.
     start: u32 = 0,
 };
+
+/// How far the orbit may be off where the box begins, in volts and in amperes.
+const orbit_volts = 1e-3;
+const orbit_amperes = 1e-6;
 
 /// It starts from an operating point.
 pub fn depends(params: Params) registry.analysis.Prerequisites {
@@ -93,9 +100,6 @@ pub fn holds(circuit: *const Circuit, params: Params) u64 {
     const n: u64 = circuit.unknown_count;
     return @sizeOf(f64) *| (25 * 2 * n *| productsOf(params) +| (4 * n + slopes / 2) *| phasesOf(params) +| staged *| strong);
 }
-
-/// What one lane batch runs on.
-pub const Context = small_signal.Context;
 
 /// Runs one lane batch on `technique`, one lane after the other: lane `l` is session row `lanes.rows[l]` at its row of `table`. Writes into that row of `outcome` a point a
 /// product by rising frequency, as `publish` has them, whether it ended, what it took and how far the phases still move it. Allocates its planes from `gpa` and
@@ -157,13 +161,7 @@ fn solve(gpa: Allocator, context: Context(technique), lanes: registry.analysis.L
     outcome.steps[session_row] = .{ .iterations = result.steps, .rounds = orbit_rounds + result.rounds, .factors = @intCast(tones.behind.ends.items.len), .evaluations = result.evaluated };
 
     if (outcome.strayed.len != 0 and result.converged and result.moved.share >= several.told) {
-        // The tone whose last harmonic is the largest part of that unknown's wave.
-        var edges: [box_of.axes_max]f64 = @splat(0);
-        const wave = tones.harmonics[result.moved.unknown.index() * tones.span ..][0..tones.span];
-        for (box.mixes, 0..) |mix, product| for (edges[0..count], box.axes[0..count], mix[0..count]) |*edge, axis, k| {
-            if (@abs(k) == axis.harmonics) edge.* = @max(edge.*, std.math.hypot(wave[product], wave[box.mixes.len + product]));
-        };
-        outcome.strayed[session_row] = .{ .unknown = result.moved.unknown, .share = result.moved.share, .product = .{ .mix = order.byTone(box.mixes[result.moved.product]), .tone = order.tone_of[std.mem.findMax(f64, edges[0..count])] } };
+        outcome.strayed[session_row] = .{ .unknown = result.moved.unknown, .share = result.moved.share, .product = order.byTone(box.mixes[result.moved.product]) };
     }
 
     const published = probe.begin(context.site.io, context.site.ledger);
@@ -245,7 +243,3 @@ fn begin(gpa: Allocator, context: Context(technique), arena: Allocator, box: *Bo
     if (!found.converged) return null;
     return .{ try .init(gpa, context, box, drives, &orbit), found.iterations };
 }
-
-/// How far the orbit may be off where the box begins, in volts and in amperes.
-const orbit_volts = 1e-3;
-const orbit_amperes = 1e-6;

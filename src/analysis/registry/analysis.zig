@@ -287,8 +287,8 @@ pub const Strayed = struct {
     /// A step of its own transient did not converge: nothing was compared.
     unsolved: bool = false,
     push: Push = .{},
-    /// Under several tones: the product that `share` of itself is still moved of, by its harmonic of each tone, and the tone whose harmonics fall the least there.
-    product: ?struct { mix: [8]i16, tone: u8 } = null,
+    /// Under several tones: the product that `share` of itself is still moved of, by its harmonic of each tone.
+    product: ?[8]i16 = null,
 
     /// From here on the period does not stand: its samples are too few.
     pub const told = 3e-3;

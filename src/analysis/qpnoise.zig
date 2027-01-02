@@ -65,34 +65,6 @@ pub const Params = struct {
     sweep: small_signal.Sweep,
 };
 
-/// A sweep needs its steady state first.
-pub fn depends(params: Params) registry.analysis.Prerequisites {
-    return .{ .analyses = .{ "qpss", "", "", "" }, .params = .{ params.state, 0, 0, 0 }, .count = 1 };
-}
-
-/// Runs one lane batch on `technique`, one lane after the other: lane `l` is session row `lanes.rows[l]` at its row of `table`. Writes into that row of `outcome` a point a
-/// frequency (the frequency, the output's density per root hertz, each source's share in the output's unit squared per hertz), up to the first frequency whose solve did not
-/// end, and whether there was none. Allocates its planes from `gpa` and frees them before it returns; the points are grown with `gpa`. Errors: `OutOfMemory`. Asserts an
-/// output of the circuit.
-pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void {
-    assert(outcome.waveforms.len == outcome.converged.len);
-    for (0..lanes.count()) |lane| try sweep(gpa, context, lanes, lane, table[lanes.parameterRow(lane)], outcome);
-}
-
-/// The result of one sweep: per frequency the output's density and each source's share, named `onoise_spectrum` and by source. Copies `points` into `arena`. Asserts whole points.
-pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result {
-    _ = params;
-    _ = names;
-    const columns = 2 + noise_sources.count(circuit, carried_noise);
-    assert(points.len % columns == 0);
-    const varnames = try arena.alloc([]const u8, columns);
-    varnames[0..2].* = .{ "frequency", "onoise_spectrum" };
-    try noise_sources.names(arena, circuit, carried_noise, "", varnames[2..]);
-    return .{ .plotname = "QPNOISE Analysis", .varnames = varnames, .is_complex = false, .npoints = points.len / columns, .data = try arena.dupe(f64, points) };
-}
-
-// ---- private ----
-
 /// The sources along the steady state, at the phases of a box of their own.
 const Folded = struct {
     box: *const Box,
@@ -148,6 +120,34 @@ const Folded = struct {
         return if (unknown == folded.sources.ground) folded.still else plane[unknown * @as(usize, folded.box.all) ..][0..folded.box.all];
     }
 };
+
+/// A sweep needs its steady state first.
+pub fn depends(params: Params) registry.analysis.Prerequisites {
+    return .{ .analyses = .{ "qpss", "", "", "" }, .params = .{ params.state, 0, 0, 0 }, .count = 1 };
+}
+
+/// Runs one lane batch on `technique`, one lane after the other: lane `l` is session row `lanes.rows[l]` at its row of `table`. Writes into that row of `outcome` a point a
+/// frequency (the frequency, the output's density per root hertz, each source's share in the output's unit squared per hertz), up to the first frequency whose solve did not
+/// end, and whether there was none. Allocates its planes from `gpa` and frees them before it returns; the points are grown with `gpa`. Errors: `OutOfMemory`. Asserts an
+/// output of the circuit.
+pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void {
+    assert(outcome.waveforms.len == outcome.converged.len);
+    for (0..lanes.count()) |lane| try sweep(gpa, context, lanes, lane, table[lanes.parameterRow(lane)], outcome);
+}
+
+/// The result of one sweep: per frequency the output's density and each source's share, named `onoise_spectrum` and by source. Copies `points` into `arena`. Asserts whole points.
+pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result {
+    _ = params;
+    _ = names;
+    const columns = 2 + noise_sources.count(circuit, carried_noise);
+    assert(points.len % columns == 0);
+    const varnames = try arena.alloc([]const u8, columns);
+    varnames[0..2].* = .{ "frequency", "onoise_spectrum" };
+    try noise_sources.names(arena, circuit, carried_noise, "", varnames[2..]);
+    return .{ .plotname = "QPNOISE Analysis", .varnames = varnames, .is_complex = false, .npoints = points.len / columns, .data = try arena.dupe(f64, points) };
+}
+
+// ---- private ----
 
 fn sweep(gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, lane: usize, row: Params, outcome: registry.analysis.Outcome) Allocator.Error!void {
     const system, const site = .{ context.system, context.site };

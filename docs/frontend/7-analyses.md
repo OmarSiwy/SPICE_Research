@@ -335,8 +335,8 @@ Give the strongest tone, a mixer's oscillator, the harmonics that its edges want
 
 **What is told.** Each round looks at the tones' phases in other places, and what the harmonics are too few for goes on moving with them. Two sentences say how far the rows hold:
 
-- *the product at 700 Hz of v(2) is held to 3% by 3 harmonics of 1300 Hz*: a product within 80 dB of the largest of its output still moves by that much, which is mostly more than it is off. It is said from half a hundredth on.
-- *products under -107 dB of the largest of their output are not all settled to 1%, the one at 1030 MHz the loudest*: what is louder is settled, and of the fainter ones each may be or may not. The far harmonics of one tone alone are left out of this, as in a `.hb` of one tone, and so is what lies 130 dB down. `.option reltol=1e-6` goes one round further.
+- *the product at 700 Hz of v(2) is held to 3.0% by 7 and 3 harmonics of the tones: take 14 and 6 where it matters*: a product within 80 dB of the largest of its output still moves by that much, which is mostly more than it is off. It is said from half a hundredth on. Twice as many of two tones take four times as long, and brought 13 of 17 drawn circuits that had been told so under 2%; the four others switch.
+- *products under -107 dB of the largest of their output are not all settled to 1%, the one at 1030 MHz the loudest*: what is louder is settled, and of the fainter ones each may be or may not. `.option reltol=1e-6` goes one round further. Nothing is said of a tone's own harmonics from the fourth on, as a `.hb` of one tone says nothing of them, and nothing of what lies 130 dB down.
 
 A transistor amplifier under two small tones has its third order right to a few thousandths of a dB at the default `reltol`, down to 125 dB under the tones. `.save` the outputs that matter: then these decide when it ends, and not every node there is. A switch has a corner where its current turns round, and its third order stays at 10 to 20% with any number of harmonics: that is told too.
 

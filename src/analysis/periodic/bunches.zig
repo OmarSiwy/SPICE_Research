@@ -24,18 +24,6 @@ const alone = @import("alone.zig");
 const Direction = @import("march.zig").Direction;
 const Split = sparse_lu.Split;
 
-/// The share by which the frequencies of a bunch differ.
-const near = 0.1;
-/// The products one solve takes side by side.
-const lanes = 8;
-/// A product whose part of a plane is no more than this of the largest has nothing to be answered.
-const silent = 1e-12;
-
-/// The values `answer` wants of a worker's room, of `n` unknowns.
-pub fn roomOf(n: usize) usize {
-    return 4 * lanes * n;
-}
-
 /// The factors of one circuit's mean at the frequencies of its products, `n` unknowns and `S` products.
 pub const Bunches = struct {
     /// The mean's pivot order.
@@ -191,3 +179,15 @@ pub const Bunches = struct {
         }
     };
 };
+
+/// The share by which the frequencies of a bunch differ.
+const near = 0.1;
+/// The products one solve takes side by side.
+const lanes = 8;
+/// A product whose part of a plane is no more than this of the largest has nothing to be answered.
+const silent = 1e-12;
+
+/// The values `answer` wants of a worker's room, of `n` unknowns.
+pub fn roomOf(n: usize) usize {
+    return 4 * lanes * n;
+}

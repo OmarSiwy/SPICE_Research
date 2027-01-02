@@ -8,7 +8,9 @@ const std = @import("std");
 const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const exec = @import("exec");
 const frontend = @import("frontend");
+const run = @import("run");
 const asks = @import("asked.zig");
 const answer = asks.answer;
 const at = asks.at;
@@ -115,6 +117,25 @@ test "a switched mixer has the products of a balance at the tone its two share, 
     }
 }
 
+test "a box evaluates five phases of a weak tone of three harmonics, none in its first round, and has one factor for products near each other" {
+    // Oracle: by hand. `2 16 + 1` phases of the first tone and `3 + 2` of the second a round, and five rounds are enough, of which the first stands on the slopes of the first tone alone.
+    // The 116 products lie within 30 MHz of the 20 multiples of 1 GHz that they reach, 0 to 19, those at 0 a few MHz apart; from 10 GHz on two and more multiples share a factor.
+    const text = mixer ++ ".param a=5m f=1.01g\n.save v(d)\n.hb tones=1g 1.01g nharms=16 3\n";
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var pool: exec.Pool = try .init(testing.allocator, testing.io, 1);
+    defer pool.deinit(testing.allocator);
+    var deck = try frontend.readText(testing.allocator, testing.io, &pool, &notes, "deck", text);
+    defer deck.deinit();
+    var job = try deck.build(testing.allocator, &pool, &notes, &asks.machine, .{});
+    defer job.deinit();
+    const steps = (try run.run(testing.allocator, arena.allocator(), testing.io, &pool, null, job.session)).steps[0];
+    try testing.expectEqual(4 * 33 * 5, steps.evaluations);
+    try testing.expect(steps.factors <= 20);
+}
+
 test "one tone written as several is the one, and a tone in parts or left to a small signal gives the rest" {
     // Oracle: the card's other spelling, to the bit; and by hand the cube of a sine of half the tone.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -136,7 +157,7 @@ test "one tone written as several is the one, and a tone in parts or left to a s
     try testing.expectEqual(11, both.npoints);
 }
 
-test "a product that the phases still move is told by its frequency and the tone that wants more harmonics, and what is held is not" {
+test "a product that the phases still move is told by its frequency and the harmonics to take, and what is held is not" {
     // Oracle: that a diode under 0.3 V of a second tone has far more harmonics of it than two, and under 20 mV of it no more than eight that matter.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
@@ -147,7 +168,7 @@ test "a product that the phases still move is told by its frequency and the tone
     try testing.expectEqual(2, notes.rows.items.len);
     try testing.expect(std.mem.find(u8, notes.rows.items[1].text, "dB of the largest of their output are not all settled to 1%") != null);
     try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "of v(2) is held to") != null);
-    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "by 2 harmonics of 1300 Hz") != null);
+    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "by 8 and 2 harmonics of the tones: take 16 and 4 where it matters") != null);
     var quiet: frontend.Notes = .init(testing.allocator);
     defer quiet.deinit();
     errdefer for (quiet.rows.items) |note| std.debug.print("{s}\n", .{note.text});

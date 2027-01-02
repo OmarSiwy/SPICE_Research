@@ -13,7 +13,13 @@
 //!
 //! Contents:
 //! - `pub const Order = struct`: the tones in the order of the axes.
+//!     - `pub fn init(harmonics: []const u16, strongest: usize) Order`
+//!     - `pub fn box(order: Order, gpa: Allocator, tones: []const f64, harmonics: []const u16, last: boxes.Last) Allocator.Error!Box`
+//!     - `pub fn byTone(order: Order, mix: Mix) Mix`, `pub fn byAxis(order: Order, mix: Mix) Mix`
 //! - `pub const Published = struct`: a steady state as its analysis gives it.
+//!     - `pub fn stride(count: usize, n: usize) usize`, `pub fn leading(count: usize) usize`
+//!     - `pub fn orderOf(published: Published, harmonics: []const u16, voltage: []const bool) Order`
+//!     - `pub fn into(published: Published, order: Order, box: *const Box, harmonics: []f64) void`
 //! - `pub const Drive = struct`: what a source puts at a product.
 //! - `pub fn drivesOf(arena: Allocator, circuit: *const Circuit, rows: []const u32, box: *const Box) Allocator.Error!?[]const Drive`
 //! - `pub const told`: from what share on a product that the phases move is told.
@@ -156,6 +162,9 @@ pub const Result = struct {
     solves: u32 = 0,
 };
 
+/// What the phases move of a loud product by this share or more is told.
+pub const told = 5e-3;
+
 /// The rounds one solve takes: 4 to 6 on all circuits but one of sixty.
 const rounds_max = 12;
 /// The most Krylov steps of a round.
@@ -167,7 +176,6 @@ const faint = 1e-5;
 /// loud one by `doubted`, another round says which. What the phases move of a loud one by `told` or more is told; of the others `Tones.unsettled` says.
 const loud_from = 1e-4;
 const doubted = 1e-2;
-pub const told = 5e-3;
 /// A solve ends where the next round would still find less than `reltol`, and less than this share whatever that is.
 const ends_most = 1e-3;
 /// A product is settled whose next move, as the last two foretell it, is under this share of it.

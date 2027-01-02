@@ -767,6 +767,14 @@ So a step begins at the point that the run's own last points foretell, as many o
 - **On a card.** See [ES-HBS](08a-gpu-runtime-and-evaluation.md): the phases are lanes as samples are.
 - **Evidence.** built. [DECISIONS P36](../../DECISIONS.md); `tests/frontend/tones.zig`.
 
+### hb-asleep Devices that sleep along a weak tone of a box: DISCARDED
+
+- **What it is.** A clock's buffers and the bias do not feel a mixer's weak input. After the first evaluated round a device whose current's and charge's bend along the last axis is under 1e-4 of the largest of any is evaluated once for all phases of that axis, at the mean wave, and gives its currents along its own slopes from there. Its slopes stay its own.
+- **Result, 2 January 2027, in core, nineteen decks of 20 to 2,000 transistors.** 0.74 to 0.95 of the evaluations, as the prototype had it, and 1.04 to 1.30 of the instructions. The devices' own kernel is 7 to 12% of a box's instructions; the sums between products and phases are some 40. So a fifth less of it gives 2%, and the sleepers' slopes, read term by term in every step of every solve, cost more than that.
+- **And a fault.** On the balanced mixer products above -60 dBc were off by more than themselves, and nothing was told. The prototype's form was right on it; why ours was not was not looked for, since the price had settled it.
+- **Improve or reopen.** Where devices take over half of a box: models ten times BSIM4's, or a third tone with many harmonics.
+- **Evidence.** measured; commit 0414c52d8 on the branch `tones`, taken out in the next but two.
+
 ### hb-beside Small signals and noise about several tones: TAKEN
 
 - **What it is.** `.hbac`, `.hbxf` and `.hbnoise` behind such a card, for a receiver beside a blocker. The operator of [hb-tones](#hb-tones-several-tones-as-a-box-of-phases-taken) at `k.w + w`, its mean's factors by frequency, GMRES to 1e-12, and its transposed for a noise. One sum over the side bands for white noise and 1/f noise alike, each where it comes from.

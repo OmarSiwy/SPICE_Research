@@ -39,16 +39,6 @@ const Error = Notes.Error;
 const Result = core.Result;
 const waveform = core.circuit.waveform;
 
-/// The most harmonics of a tone, which may be the one that is solved alone first (`steady.spectral.samples_max`).
-const harmonics_max = (@import("steady").spectral.samples_max - 1) / 2;
-
-/// Under this share of the largest nobody is told of a product, 130 dB: a good amplifier's third order is looked for down to 120.
-const silent = 3e-7;
-
-/// Harmonics of a `.qpss` that names none, as in ESpice, and of a `.hb` of one tone.
-const qpss_default = 5;
-const one_default = 8;
-
 /// The products of a box that a card gives: of several tones those up to `order`, where `subharmonics` steps of the lowest tone are one; or, `two_sided`, all of them.
 pub const Shape = struct {
     tones: []const f64,
@@ -149,6 +139,16 @@ pub const Card = struct {
         return card;
     }
 };
+
+/// The most harmonics of a tone, which may be the one that is solved alone first (`steady.spectral.samples_max`).
+const harmonics_max = (@import("steady").spectral.samples_max - 1) / 2;
+
+/// Under this share of the largest nobody is told of a product, 130 dB: a good amplifier's third order is looked for down to 120.
+const silent = 3e-7;
+
+/// Harmonics of a `.qpss` that names none, as in ESpice, and of a `.hb` of one tone.
+const qpss_default = 5;
+const one_default = 8;
 
 /// Puts the row and the query of `card`, of two tones or more, into `asker`.
 pub fn ask(asker: *Asker, control: Control, card: Card) Error!void {
@@ -322,9 +322,10 @@ pub fn tell(deck: *const Deck, notes: *Notes, job: *const Job, report: *const ru
         const arena = notes.arena.allocator();
         if (strayed) |found| if (found.product) |product| {
             var hertz: f64 = 0;
-            for (shape.tones, product.mix[0..shape.tones.len]) |tone, k| hertz += tone * @as(f64, @floatFromInt(k));
+            for (shape.tones, product[0..shape.tones.len]) |tone, k| hertz += tone * @as(f64, @floatFromInt(k));
             const node = job.built.circuit.nodeName(.from(found.unknown.index()));
-            try notes.warn(files, .unsettled, card, "the product at {s} of v({s}) is held to {d:.1}% by {d} harmonics of {s}: ask for more of them where it matters", .{ try written(arena, @abs(hertz)), node, 100 * @min(1, found.share), shape.harmonics[product.tone], try written(arena, shape.tones[product.tone]) });
+            // Twice as many of every tone: which of them is short is not seen, for the phases of all move at once.
+            try notes.warn(files, .unsettled, card, "the product at {s} of v({s}) is held to {d:.1}% by {s} harmonics of the tones: take {s} where it matters", .{ try written(arena, @abs(hertz)), node, 100 * @min(1, found.share), try counted(arena, shape, 1), try counted(arena, shape, 2) });
         };
         // The loudest row that is given and not settled. Of a far harmonic of one tone alone, which its own count of harmonics makes, nothing is said, as in a `.hb` of one.
         const count, const stride = .{ shape.tones.len, 2 * result.varnames.len };
@@ -390,6 +391,16 @@ fn mixOf(row: []const f64, count: usize) boxes.Mix {
 fn written(arena: Allocator, hertz: f64) Allocator.Error![]const u8 {
     const is_high = hertz >= 1e6;
     return arena.print("{d} {s}", .{ @round(if (is_high) hertz else 1e6 * hertz) / 1e6, if (is_high) "MHz" else "Hz" });
+}
+
+/// `times` the harmonics of each tone as the card has them, one after the other: "32 and 10".
+fn counted(arena: Allocator, shape: Shape, times: u16) Allocator.Error![]const u8 {
+    var text: []const u8 = "";
+    for (shape.harmonics, 0..) |harmonics, tone| {
+        const typed = @min(harmonics_max, times * harmonics) / if (tone == shape.lowest) shape.subharmonics else 1;
+        text = try arena.print("{s}{s}{d}", .{ text, if (tone == 0) "" else if (tone + 1 == shape.harmonics.len) " and " else ", ", typed });
+    }
+    return text;
 }
 
 /// A frequency above zero.

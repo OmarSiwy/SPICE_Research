@@ -59,29 +59,6 @@ pub const Axis = struct { hertz: f64, harmonics: u16 };
 /// The phases of the last axis: `K + 2` with the slopes as samples, or `2 K + 1` without.
 pub const Last = enum { slopes, plain };
 
-/// The strong harmonics or phases that one pass makes, and the padding of their rows.
-const width = 8;
-const F = core.lanes.Lanes(f64, width);
-
-/// The product of lowest order `sum |k_a|` of `axes` that stands at `hertz`, which is not zero, up to the digits that are typed; null where the box has none.
-pub fn productOf(axes: []const Axis, hertz: f64) ?Mix {
-    var mix: Mix = @splat(0);
-    for (axes, mix[0..axes.len]) |axis, *k| k.* = -@as(i16, @intCast(axis.harmonics));
-    var found: ?Mix = null;
-    var least: u32 = std.math.maxInt(u32);
-    while (true) {
-        var at: f64 = 0;
-        for (axes, mix[0..axes.len]) |axis, k| at += @as(f64, @floatFromInt(k)) * axis.hertz;
-        if (orderOf(&mix) < least and @abs(at - hertz) <= 1e-6 * @abs(hertz)) found, least = .{ mix, orderOf(&mix) };
-        // The first axis turns the fastest.
-        for (axes, mix[0..axes.len]) |axis, *k| {
-            k.* += 1;
-            if (k.* <= axis.harmonics) break;
-            k.* = -@as(i16, @intCast(axis.harmonics));
-        } else return found;
-    }
-}
-
 /// The products and the sums of one box. A wave is real, so of a product and its conjugate one stands for both, that at a frequency of zero or more. An entry's
 /// harmonics are `2 H` numbers side by side, the real parts of `H` products and then the imaginary ones; its values `P`, the first axis's phases the fastest and the last's the slowest.
 pub const Box = struct {
@@ -122,7 +99,7 @@ pub const Box = struct {
     /// Asserts two axes at least, each of a harmonic and a frequency above zero.
     pub fn init(gpa: Allocator, axes: []const Axis, last_axis: Last) Allocator.Error!Box {
         assert(axes.len >= 2 and axes.len <= axes_max);
-        for (axes) |axis| assert(axis.harmonics >= 1 and axis.hertz > 0);
+        if (std.debug.runtime_safety) for (axes) |axis| assert(axis.harmonics >= 1 and axis.hertz > 0);
         var box: Box = undefined;
         box.arena = .init(gpa);
         errdefer box.arena.deinit();
@@ -375,7 +352,9 @@ pub const Box = struct {
     }
 };
 
-// ---- private ----
+/// The strong harmonics or phases that one pass makes, and the padding of their rows.
+const width = 8;
+const F = core.lanes.Lanes(f64, width);
 
 /// A complex matrix along one axis, by rows.
 const Matrix = struct {
@@ -413,6 +392,27 @@ const Matrix = struct {
         };
     }
 };
+
+/// The product of lowest order `sum |k_a|` of `axes` that stands at `hertz`, which is not zero, up to the digits that are typed; null where the box has none.
+pub fn productOf(axes: []const Axis, hertz: f64) ?Mix {
+    var mix: Mix = @splat(0);
+    for (axes, mix[0..axes.len]) |axis, *k| k.* = -@as(i16, @intCast(axis.harmonics));
+    var found: ?Mix = null;
+    var least: u32 = std.math.maxInt(u32);
+    while (true) {
+        var at: f64 = 0;
+        for (axes, mix[0..axes.len]) |axis, k| at += @as(f64, @floatFromInt(k)) * axis.hertz;
+        if (orderOf(&mix) < least and @abs(at - hertz) <= 1e-6 * @abs(hertz)) found, least = .{ mix, orderOf(&mix) };
+        // The first axis turns the fastest.
+        for (axes, mix[0..axes.len]) |axis, *k| {
+            k.* += 1;
+            if (k.* <= axis.harmonics) break;
+            k.* = -@as(i16, @intCast(axis.harmonics));
+        } else return found;
+    }
+}
+
+// ---- private ----
 
 /// `count` values in whole lanes.
 fn rowOf(count: usize) usize {

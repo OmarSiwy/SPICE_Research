@@ -1253,6 +1253,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | fault of ngspice: currents lost to rounding beside 1e10 siemens | two of SkyWater's transistors | NL16 |
 | in (tones): several tones that share no useful period, `.hb tones=` and `.qpss`, refused until now | a phase a tone, Newton on all products at once from the strongest tone's orbit: 0.26 to 0.50 of a plain box's evaluations with an oscillator; 17 decks of the corpus pass | DECISIONS P36 |
 | in (tones): `.hbac`, `.hbxf` and `.hbnoise` about several tones, 1/f noise in them | the same box, forward and transposed; one tone's noise to 1e-9 where the second is nothing | DECISIONS P37 |
+| out (tones): devices that sleep along the weakest tone | 0.74 to 0.95 of the evaluations, 1.04 to 1.30 of the instructions, for the devices are 7 to 12% of a box's; and a balanced mixer's third order was wrong, untold | DECISIONS P36 |
 | out (tones): a step of the box cut at 0.3 V | a source of 1 V behind it ran out of rounds; the devices limit their own volts, from where the wave stood at that phase | DECISIONS P36 |
 
 What was learned about working, from the same day: [lessons 23 to 35](lessons-machine.md).
