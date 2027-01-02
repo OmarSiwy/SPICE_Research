@@ -35,26 +35,26 @@
    "expected": "by the cleanup's first merge (c8a36f95); by the cleanup's first merge (c8a36f95); how many runs go at a time is the machine's and no longer told; a run without a ledger reads no clock (SI2), by the merge of quiet-probe; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149; whole models by four elements of a card, and kernels of VerA dd5cf04f (ML21), by batch-152; a transient begins a trace of 1e-13 beside its start (T19): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, by batch-153; a kernel serves cards of level 1 that say little (ML22): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, by batch-154; a step asks whether a node stands over 26 V (T23) and the clock keeps what Newton left (T20, T22): some 200 instructions a step, which show in circuits of a dozen unknowns alone, by batch-157"
   },
   "typed.kit": {
-   "instructions": 140377773,
-   "memory": 25.4453125,
-   "faults": 6115,
+   "instructions": 141411062,
+   "memory": 26.69921875,
+   "faults": 6152,
    "counts": {
     "prints": "27035d22f21e",
     "exit": 0
    },
-   "answers": "dda52c1a47f2",
-   "expected": "a run without a ledger reads no clock (SI2), by the merge of quiet-probe; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149; whole models by four elements of a card, and kernels of VerA dd5cf04f (ML21), by batch-152; a transient begins a trace of 1e-13 beside its start (T19): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, by batch-153; the answers move by at most 1.4e-11 V: an inner node starts at its terminal's volts (ST17), by batch-162"
+   "answers": "5ba20bdabf12",
+   "expected": "a run without a ledger reads no clock (SI2), by the merge of quiet-probe; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149; whole models by four elements of a card, and kernels of VerA dd5cf04f (ML21), by batch-152; a transient begins a trace of 1e-13 beside its start (T19): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, by batch-153; the answers move by at most 1.4e-11 V: an inner node starts at its terminal's volts (ST17), by batch-162; the answers move where a kit's transistor has no areas: its junctions have 1e-14 A, as in ngspice's 4.5 (M29), by batch-165"
   },
   "typed.rare": {
-   "instructions": 1921264,
-   "memory": 17.76953125,
-   "faults": 1919,
+   "instructions": 1934442,
+   "memory": 17.9765625,
+   "faults": 1937,
    "counts": {
     "prints": "6575b68e71ef",
     "exit": 0
    },
    "answers": "a1329a04ca73",
-   "expected": "by the cleanup's first merge (c8a36f95); ten analyses take their settings from one place, 199 lines less for 0.7% on the shortest line; the clock could not tell it on a full machine (0.999, its copy 0.957), by cleanup package 3a; a supply node leaves the matrix before anybody asks for the torn solver, and the reader is of one language: 0.5% fewer, the answers are the same; by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a small deck's start pays for nothing it does not use (KM9), the same answers, by batch-115; a noise gives a single source's share only where asked (NO6): the answers have fewer columns, those that stay have their bits, by batch-116; a noise's integrals add up in another order (SS16): the answers move by 3.7e-14 at most, by batch-117; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; a plan walks only the rows it needs (VK19), by batch-126; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149; a bare .pz solves one pencil and not two, by batch-162"
+   "expected": "by the cleanup's first merge (c8a36f95); ten analyses take their settings from one place, 199 lines less for 0.7% on the shortest line; the clock could not tell it on a full machine (0.999, its copy 0.957), by cleanup package 3a; a supply node leaves the matrix before anybody asks for the torn solver, and the reader is of one language: 0.5% fewer, the answers are the same; by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a small deck's start pays for nothing it does not use (KM9), the same answers, by batch-115; a noise gives a single source's share only where asked (NO6): the answers have fewer columns, those that stay have their bits, by batch-116; a noise's integrals add up in another order (SS16): the answers move by 3.7e-14 at most, by batch-117; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; a plan walks only the rows it needs (VK19), by batch-126; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149; a bare .pz solves one pencil and not two, by batch-162; how numbers are written and a run's room is told (KM11, KM12), and a wire's sign is asked for (C27), by batch-165"
   },
   "typed.periodic": {
    "instructions": 9251670,
@@ -211,15 +211,15 @@
    "expected": "by the cleanup's first merge (c8a36f95); 0.15 M instructions of 20 to 112, in reading cards: HiSIM2 stands among the models and a refused word of PSpice says where it is read, by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the reader notes what a draw may reach (KR16), the same answers, by batch-120; a call's path is folded once, by batch-152"
   },
   "typed.names": {
-   "instructions": 10473318,
-   "memory": 17.51171875,
-   "faults": 2147,
+   "instructions": 10529280,
+   "memory": 17.8359375,
+   "faults": 2150,
    "counts": {
     "prints": "b679c1f57ba8",
     "exit": 0
    },
    "answers": "f0b2d2ad0e7e",
-   "expected": "by the cleanup's first merge (c8a36f95); the device interface without what nobody reads (clean-values): a card is prepared with less; a supply node leaves the matrix before anybody asks for the torn solver; the answers move by 5e-19 A of a current at the most (mesh-asked), by batch-111; a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; each prepared card is held once and without the room of a larger kernel's table (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149; whole models by four elements of a card, and kernels of VerA dd5cf04f (ML21), by batch-152; a kernel serves cards of level 1 that say little (ML22): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, by batch-154"
+   "expected": "by the cleanup's first merge (c8a36f95); the device interface without what nobody reads (clean-values): a card is prepared with less; a supply node leaves the matrix before anybody asks for the torn solver; the answers move by 5e-19 A of a current at the most (mesh-asked), by batch-111; a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; each prepared card is held once and without the room of a larger kernel's table (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149; whole models by four elements of a card, and kernels of VerA dd5cf04f (ML21), by batch-152; a kernel serves cards of level 1 that say little (ML22): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, by batch-154; how numbers are written and a run's room is told (KM11, KM12), and a wire's sign is asked for (C27), by batch-165"
   },
   "typed.found": {
    "instructions": 6067570775,
@@ -288,15 +288,15 @@
    "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe; a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a small deck's start pays for nothing it does not use (KM9), the same answers, by batch-115; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; a plan walks only the rows it needs (VK19), by batch-126; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse; what admit, a vector of four that is not full, and level 2 cost more is told there, by batch-149; whole models by four elements of a card, and kernels of VerA dd5cf04f (ML21): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-152; 0.37% of it in merges before this one, 0.25% by the words of ESpice's reader (NL49), 0.15% by modules of the deck's own (NL47), on a deck of some lines, by batch-163"
   },
   "typed.filter_bank_1k.noise": {
-   "instructions": 285230985,
-   "memory": 41.94921875,
-   "faults": 10951,
+   "instructions": 286945671,
+   "memory": 43.70703125,
+   "faults": 10957,
    "counts": {
     "prints": "eda9df471766",
     "exit": 0
    },
    "answers": "032f56c35a51",
-   "expected": "by the cleanup's first merge (c8a36f95); a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a noise's integrals add up in another order (SS16): the answers move by 3.7e-14 at most, by batch-117; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; a noise is named by its nodes, and its name kept from the column before; the same answers; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse; what admit, a vector of four that is not full, and level 2 cost more is told there, by batch-149; whole models by four elements of a card, and kernels of VerA dd5cf04f (ML21): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-152; each part of a noise has its total (NL44): the deck asks for every part, 20,000 numbers more among its answers, the others the same, by batch-156"
+   "expected": "by the cleanup's first merge (c8a36f95); a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a noise's integrals add up in another order (SS16): the answers move by 3.7e-14 at most, by batch-117; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; a noise is named by its nodes, and its name kept from the column before; the same answers; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse; what admit, a vector of four that is not full, and level 2 cost more is told there, by batch-149; whole models by four elements of a card, and kernels of VerA dd5cf04f (ML21): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-152; each part of a noise has its total (NL44): the deck asks for every part, 20,000 numbers more among its answers, the others the same, by batch-156; how numbers are written and a run's room is told (KM11, KM12), and a wire's sign is asked for (C27), by batch-165"
   },
   "typed.sense_amp_column.tran": {
    "instructions": 3834570221,
@@ -590,9 +590,9 @@
    "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); off on main since the merges of 27 December (a supply mesh is reduced before the torn solver is asked, gates that capacitors hold), found by two branches against builds of main, whose answers these are; the cause of schmitfast.dc's 1.4% was not looked for; by batch-114; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149; whole models by four elements of a card, and kernels of VerA dd5cf04f (ML21): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-152; a transient begins a trace of 1e-13 beside its start (T19): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, by batch-153"
   },
   "ecl_chain_1k.tran": {
-   "instructions": 5302317014,
-   "memory": 17.671875,
-   "faults": 3711,
+   "instructions": 5384775779,
+   "memory": 17.77734375,
+   "faults": 3968,
    "counts": {
     "unknowns": "4348,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -603,7 +603,7 @@
     "exit": 0
    },
    "answers": "0c1ec2803f63",
-   "expected": "the closing over inner nodes is cut over all batches together, no search a batch (UC1's rule): 1% on bipolars in one batch, a quarter to a fifth of SkyWater's unlike transistors; the same answers, by batch-120; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149; whole models by four elements of a card, and kernels of VerA dd5cf04f (ML21): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-152; a transient begins a trace of 1e-13 beside its start (T19): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, by batch-153; a junction's stored charge is carried to the iterate in a step that Newton left before (T20): fewer iterations, and the answers move with them, 0 of 1,097 decks of the corpus worse, by batch-157; the answers move within the tolerances and the way to them is another: a bipolar starts as in ngspice (C26), by batch-162"
+   "expected": "the closing over inner nodes is cut over all batches together, no search a batch (UC1's rule): 1% on bipolars in one batch, a quarter to a fifth of SkyWater's unlike transistors; the same answers, by batch-120; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149; whole models by four elements of a card, and kernels of VerA dd5cf04f (ML21): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-152; a transient begins a trace of 1e-13 beside its start (T19): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, by batch-153; a junction's stored charge is carried to the iterate in a step that Newton left before (T20): fewer iterations, and the answers move with them, 0 of 1,097 decks of the corpus worse, by batch-157; the answers move within the tolerances and the way to them is another: a bipolar starts as in ngspice (C26), by batch-162; the answers move by at most 0.05 mV: wires that only a leak holds stand by their sum of currents (C27), and every device is looked at once for them, by batch-165"
   },
   "logic_10k_mos1.tran": {
    "instructions": 15873075523,
@@ -771,9 +771,9 @@
    "expected": "the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149; whole models by four elements of a card, and kernels of VerA dd5cf04f (ML21): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-152"
   },
   "schmitfast.dc": {
-   "instructions": 94270350,
-   "memory": 17.4140625,
-   "faults": 2162,
+   "instructions": 95286539,
+   "memory": 17.921875,
+   "faults": 2165,
    "counts": {
     "unknowns": "19,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -784,7 +784,7 @@
     "exit": 0
    },
    "answers": "6246685179e4",
-   "expected": "off on main since the merges of 27 December (a supply mesh is reduced before the torn solver is asked, gates that capacitors hold), found by two branches against builds of main, whose answers these are; the cause of schmitfast.dc's 1.4% was not looked for; by batch-114; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse; what admit, a vector of four that is not full, and level 2 cost more is told there, by batch-149; whole models by four elements of a card, and kernels of VerA dd5cf04f (ML21): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-152"
+   "expected": "off on main since the merges of 27 December (a supply mesh is reduced before the torn solver is asked, gates that capacitors hold), found by two branches against builds of main, whose answers these are; the cause of schmitfast.dc's 1.4% was not looked for; by batch-114; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse; what admit, a vector of four that is not full, and level 2 cost more is told there, by batch-149; whole models by four elements of a card, and kernels of VerA dd5cf04f (ML21): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-152; the answers move by at most 0.05 mV: wires that only a leak holds stand by their sum of currents (C27), and every device is looked at once for them, by batch-165"
   },
   "ladder_20.tran": {
    "instructions": 2100850,
@@ -1221,9 +1221,9 @@
    "expected": "by the cleanup's first merge (c8a36f95); a stretch of frequencies asks for no memory of its own (SS16), the same answers, by batch-117; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149; less is copied of a run's report since a model may be the deck's own (NL47), by batch-163"
   },
   "one_transistor.tran": {
-   "instructions": 2990069,
-   "memory": 17.29296875,
-   "faults": 1922,
+   "instructions": 2974532,
+   "memory": 18.0,
+   "faults": 1927,
    "counts": {
     "unknowns": "6,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1234,7 +1234,7 @@
     "exit": 0
    },
    "answers": "50aacd009aab",
-   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse; what admit, a vector of four that is not full, and level 2 cost more is told there, by batch-149; whole models by four elements of a card, and kernels of VerA dd5cf04f (ML21): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-152; a transient begins a trace of 1e-13 beside its start (T19): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, by batch-153; a step asks whether a node stands over 26 V (T23) and the clock keeps what Newton left (T20, T22): some 200 instructions a step, which show in circuits of a dozen unknowns alone, by batch-157"
+   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse; what admit, a vector of four that is not full, and level 2 cost more is told there, by batch-149; whole models by four elements of a card, and kernels of VerA dd5cf04f (ML21): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-152; a transient begins a trace of 1e-13 beside its start (T19): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, by batch-153; a step asks whether a node stands over 26 V (T23) and the clock keeps what Newton left (T20, T22): some 200 instructions a step, which show in circuits of a dozen unknowns alone, by batch-157; how numbers are written and a run's room is told (KM11, KM12), and a wire's sign is asked for (C27), by batch-165"
   },
   "adder_monte_carlo.op": {
    "instructions": 4220778,
@@ -1591,9 +1591,9 @@
    "expected": "the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149; whole models by four elements of a card, and kernels of VerA dd5cf04f (ML21): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-152; a transient begins a trace of 1e-13 beside its start (T19): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, by batch-153"
   },
   "e1480.tran": {
-   "instructions": 67017248,
-   "memory": 17.7265625,
-   "faults": 2125,
+   "instructions": 73146961,
+   "memory": 17.80078125,
+   "faults": 2240,
    "counts": {
     "unknowns": "204,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1603,8 +1603,8 @@
     "evaluation": "diode vera 49 diode, mos2 vera 28 mos2",
     "exit": 0
    },
-   "answers": "6ad87085d653",
-   "expected": "by the cleanup's first merge (c8a36f95); the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149; a transient begins a trace of 1e-13 beside its start (T19): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, by batch-153"
+   "answers": "495ce1700237",
+   "expected": "by the cleanup's first merge (c8a36f95); the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149; a transient begins a trace of 1e-13 beside its start (T19): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, by batch-153; the answers move by at most 0.05 mV: wires that only a leak holds stand by their sum of currents (C27), and every device is looked at once for them, by batch-165"
   },
   "clock_tree.tran": {
    "instructions": 1975431059,
@@ -1752,26 +1752,26 @@
    "expected": "the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the look for equal parts before a run (FO1), the same answers, by batch-121; a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse; what admit, a vector of four that is not full, and level 2 cost more is told there, by batch-149; whole models by four elements of a card, and kernels of VerA dd5cf04f (ML21): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-152"
   },
   "typed.digital_pll.tran": {
-   "instructions": 9126719213,
-   "memory": 72.6328125,
-   "faults": 18420,
+   "instructions": 9412322514,
+   "memory": 76.328125,
+   "faults": 19150,
    "counts": {
     "prints": "af01d8e54486",
     "exit": 0
    },
-   "answers": "9710523ef0b8",
-   "expected": "a layout's operating point begun without its wires (C21): the line is new with it, its answers the right ones, by batch-114; the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149; whole models by four elements of a card, and kernels of VerA dd5cf04f (ML21): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-152; a transient begins a trace of 1e-13 beside its start (T19): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, by batch-153"
+   "answers": "c266b75bd550",
+   "expected": "a layout's operating point begun without its wires (C21): the line is new with it, its answers the right ones, by batch-114; the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149; whole models by four elements of a card, and kernels of VerA dd5cf04f (ML21): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-152; a transient begins a trace of 1e-13 beside its start (T19): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, by batch-153; the answers move by at most 0.05 mV: wires that only a leak holds stand by their sum of currents (C27), and every device is looked at once for them, by batch-165"
   },
   "typed.monte_carlo_kit": {
-   "instructions": 136670211,
-   "memory": 28.7109375,
-   "faults": 6369,
+   "instructions": 137627978,
+   "memory": 29.48046875,
+   "faults": 6402,
    "counts": {
     "prints": "b1684bb73cd2",
     "exit": 0
    },
-   "answers": "0279648a237d",
-   "expected": "new with batch-120: a Monte Carlo at rest on SkyWater's kit, a run made of what its draws reach (KR16); a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; a plan walks only the rows it needs (VK19), by batch-126; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149; whole models by four elements of a card, and kernels of VerA dd5cf04f (ML21), by batch-152; the answers move by at most 1.4e-11 V: an inner node starts at its terminal's volts (ST17), by batch-162"
+   "answers": "daa78765fd8b",
+   "expected": "new with batch-120: a Monte Carlo at rest on SkyWater's kit, a run made of what its draws reach (KR16); a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; a plan walks only the rows it needs (VK19), by batch-126; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149; whole models by four elements of a card, and kernels of VerA dd5cf04f (ML21), by batch-152; the answers move by at most 1.4e-11 V: an inner node starts at its terminal's volts (ST17), by batch-162; the answers move where a kit's transistor has no areas: its junctions have 1e-14 A, as in ngspice's 4.5 (M29), by batch-165"
   },
   "typed.unlike.kit": {
    "instructions": 1768064220,
