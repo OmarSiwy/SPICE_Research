@@ -157,11 +157,11 @@ const depth = 80;
 /// The products that are asked for: up to this harmonic of the strongest tone and this order in the others, down to this share of their output's largest.
 const order_asked = 3;
 const faint = 1e-5;
-/// Above this share of the largest a product counts as loud. What a round moves by `told` or more may be the phases' or the last of Newton's: of a loud one that is told,
-/// and from `doubted` on another round says which. Under it the next round's promise will do.
+/// Above this share of the largest a product counts as loud. What a round moves may be the last of Newton's or the phases' own, which no round takes away: where it still moves a
+/// loud one by `doubted`, another round says which. What the phases move by `told` or more is told.
 const loud_from = 1e-4;
+const doubted = 1e-2;
 pub const told = 5e-3;
-const doubted = 2e-2;
 /// A solve ends where the next round would still find less than this share.
 const ends_at = 1e-3;
 
@@ -383,7 +383,7 @@ pub fn Tones(comptime T: type) type {
                     // Newton's square, and what the linear solve left.
                     const ahead = move * @max(left, @min(1, move / moved * move / moved));
                     if (ahead < ends_at and loud.share < doubted) {
-                        result.converged, result.moved = .{ true, if (loud.share >= told) loud else .{} };
+                        result.converged, result.moved = .{ true, .{} };
                         return true;
                     }
                     if ((moved < 0.1 and move > 0.2 * moved) or (round > 3 and move > 0.5 * moved)) {
