@@ -105,7 +105,7 @@ pub const Stepping = enum(u8) {
     /// As many equal ones as the row says.
     equal,
     /// As many where they serve: where no source has a corner in the period and a transient's own test of its steps passes every one. Else those that a transient
-    /// takes, its longest an equal one, with a point at the end of each equal one too; and a period that twice as many move is told (DECISIONS P36).
+    /// takes, its longest an equal one, with a point at the end of each equal one too; what is published is by twice as many, and told where they move it (DECISIONS P36).
     chosen,
 };
 
@@ -118,7 +118,7 @@ pub const Params = struct {
     /// Steps of the shooting flow's fixed grid per period.
     steps: u32 = 100,
     stepping: Stepping = .equal,
-    /// The equal parts of the period whose ends alone shooting publishes, a divisor of `steps`; 0 for every step's.
+    /// The equal parts of the period whose ends alone shooting publishes, a divisor of `steps`; 0 for every point.
     samples: u32 = 0,
     /// Harmonics `K` of harmonic balance; its period has `2K + 1` samples.
     harmonics: u16 = 8,
@@ -500,12 +500,13 @@ fn onSteps(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
             if (!outcome.converged[id]) break;
             outcome.steps[id] = totals;
             points.clearRetainingCapacity();
-            if (row.checked and outcome.strayed.len != 0) {
-                var strayed = try kept.finer(T, gpa, context, holdOf(row), &flow, &steps, starts, &length, pinOf(row));
-                strayed.push = try flow.growing(gpa, context, 0, outcome.iterations[id], row.oscillator != null);
-                outcome.strayed[id] = strayed;
-            }
-            return give(T, gpa, context, lanes, table, outcome, &flow, (&length)[0..1]);
+            if (!row.checked or outcome.strayed.len == 0) return give(T, gpa, context, lanes, table, outcome, &flow, (&length)[0..1]);
+            var half = try steps.halved(gpa);
+            defer half.deinit(gpa);
+            outcome.strayed[id], var nearer = try kept.finer(T, gpa, context, holdOf(row), &flow, &half, starts, &length, pinOf(row));
+            defer if (nearer) |*own| own.deinit(gpa);
+            outcome.strayed[id].?.push = try flow.growing(gpa, context, 0, outcome.iterations[id], row.oscillator != null);
+            return give(T, gpa, context, lanes, table, outcome, if (nearer) |*own| own else &flow, (&length)[0..1]);
         }
     }
     outcome.converged[id] = is_known;

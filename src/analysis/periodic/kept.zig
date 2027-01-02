@@ -13,7 +13,7 @@
 //! Contents:
 //! - `pub fn strayedFrom(comptime T: type, gpa: Allocator, context: anytype, hold: Hold, start: []const f64, length: f64, found: []const f64, samples: usize, patient: bool) Allocator.Error!Strayed`
 //! - `pub fn sourcesStray(circuit: *const Circuit, samples: usize, length: f64, share: f64) bool`
-//! - `pub fn finer(comptime T: type, gpa: Allocator, context: anytype, hold: Hold, flow: *Flow(T), steps: *const Steps, start: []f64, length: *f64, pinned: u32) Allocator.Error!Strayed`
+//! - `pub fn finer(comptime T: type, gpa: Allocator, context: anytype, hold: Hold, flow: *Flow(T), half: *const Steps, start: []f64, length: *f64, pinned: u32) Allocator.Error!struct { Strayed, ?Flow(T) }`
 //! - `pub fn patience(accuracy: core.Accuracy) u16`
 
 const std = @import("std");
@@ -119,25 +119,21 @@ pub fn sourcesStray(circuit: *const Circuit, samples: usize, length: f64, share:
     } else false;
 }
 
-/// How far the period that `flow` found on `steps` is from the one on steps half as long: the unknown that is furthest off, by its mean or its first harmonic over
+/// How far the period that `flow` found is from the one on `half`, its steps cut in two: the unknown that is furthest off, by its mean or its first harmonic over
 /// its swing, or that a step fails. From `start` one period runs on the halves; what its end leaves of a period is carried through the found one's map, as a round of
-/// shooting does, and the whole orbit with it: the points of `flow`, `start` and `length` become those of the halves' own period by that round, of whose error
-/// what they moved by is the larger part or all. `pinned` is the unknown of the phase condition, or `shooting.driven`.
+/// shooting does, and the whole orbit with it. So the flow that is returned, `start` and `length` are the halves' own period by that round, of whose error what they
+/// moved by is the larger part or all. `pinned` is the unknown of the phase condition, or `shooting.driven`. Caller owns the flow and keeps `half`; null where a step failed.
 /// Errors: `OutOfMemory`. Asserts a flow of one lane with the map of its last period, which is `length` long from `start`.
-pub fn finer(comptime T: type, gpa: Allocator, context: anytype, hold: Hold, flow: *Flow(T), steps: *const Steps, start: []f64, length: *f64, pinned: u32) Allocator.Error!Strayed {
+pub fn finer(comptime T: type, gpa: Allocator, context: anytype, hold: Hold, flow: *Flow(T), half: *const Steps, start: []f64, length: *f64, pinned: u32) Allocator.Error!struct { Strayed, ?Flow(T) } {
     const n = start.len;
-    const grid = steps.grid();
-    const points = grid.places.len;
-    assert(flow.lane_count == 1 and points == @as(usize, flow.steps) + 1);
-    var half = try steps.halved(gpa);
-    defer half.deinit(gpa);
+    const points = @as(usize, flow.steps) + 1;
+    assert(flow.lane_count == 1 and half.places.items.len == 2 * points - 1);
     var run: Flow(T) = try .init(gpa, context, 1, 2 * flow.steps, false, half.grid());
-    defer run.deinit(gpa);
+    errdefer run.deinit(gpa);
     run.hold(0, hold.source, hold.volts);
     run.limit = patience(context.accuracy);
     run.foretells = true;
     try run.period(gpa, context, start, length[0..1]);
-    if (run.failed[0]) return .{ .unsolved = true };
     var update: shooting.Update = try .init(gpa, @intCast(n), &.{pinned});
     defer update.deinit(gpa);
     const memory = try gpa.alloc(f64, n * (points + 1));
@@ -145,33 +141,37 @@ pub fn finer(comptime T: type, gpa: Allocator, context: anytype, hold: Hold, flo
     const mismatch, const found = .{ memory[0..n], memory[n..] };
     for (mismatch, run.point(run.steps), start) |*miss, end, begun| miss.* = end - begun;
     update.start(mismatch, context.pool, context.width);
-    while (update.running()) update.take(flow.carry(context, update.by, update.stretch, false), context.pool, context.width);
+    while (!run.failed[0] and update.running()) update.take(flow.carry(context, update.by, update.stretch, false), context.pool, context.width);
     // A map of a period that outgrows a number says nothing of it.
-    if (!std.math.isFinite(update.krylov.estimate[0])) return .{ .unsolved = true };
+    if (run.failed[0] or !std.math.isFinite(update.krylov.estimate[0])) {
+        run.deinit(gpa);
+        return .{ .{ .unsolved = true }, null };
+    }
     for (0..points) |at| @memcpy(found[at * n ..][0..n], flow.point(at));
     _ = flow.carry(context, update.by, update.stretch, true);
-    // From the found orbit to the halves' own, and to where both go by the map.
-    for (0..points) |at| for (flow.orbit[at * n ..][0..n], run.point(2 * at), found[at * n ..][0..n]) |*value, halves, had| {
-        value.* += halves - had;
-    };
     for (start, update.by) |*value, by| value.* += by;
     length.* += update.stretch[0] * length.*;
     var furthest: Strayed = .{};
     for (0..n) |unknown| {
         var had: Wave = .{};
         var moved: Wave = .{};
+        var before: f64 = 0;
         for (0..points) |at| {
             const value = found[at * n + unknown];
-            const part = ((if (at > 0) grid.shareOf(at) else 0) + (if (at + 1 < points) grid.shareOf(at + 1) else 0)) / 2;
-            had.add(grid.places[at], part, value);
-            moved.add(grid.places[at], part, flow.point(at)[unknown]);
+            const by = flow.point(at)[unknown] - value;
+            run.orbit[2 * at * n + unknown] += by;
+            if (at > 0) run.orbit[(2 * at - 1) * n + unknown] += (before + by) / 2;
+            before = by;
+            const part = ((if (at > 0) flow.grid.shareOf(at) else 0) + (if (at + 1 < points) flow.grid.shareOf(at + 1) else 0)) / 2;
+            had.add(flow.grid.places[at], part, value);
+            moved.add(flow.grid.places[at], part, run.point(2 * at)[unknown]);
         }
         // What is left of a level behind Newton's last round, whose error goes with the square.
         const floor = context.accuracy.reltol * context.accuracy.reltol * @max(@abs(had.low), @abs(had.high)) + floorOf(context, unknown);
         const share = had.apart(moved, floor);
         if (!(share <= furthest.share)) furthest = .{ .unknown = .from(@intCast(unknown)), .share = share };
     }
-    return furthest;
+    return .{ furthest, run };
 }
 
 /// The iterations a step gets where there is patience.
