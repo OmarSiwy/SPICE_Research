@@ -16,6 +16,8 @@
 //!     - `pub fn normal(dice: *Dice) f64`: of mean 0 and sigma 1.
 //! - `pub const What = enum(u64)`: the kinds of thing that have names.
 //! - `pub const Owner = struct`: what is drawn for, and how many were.
+//! - `pub const Stray = struct`: how far a value strays about what it would be.
+//!     - `pub fn from(stray: Stray, value: f64, dice: *Dice) f64`
 //! - `pub fn pathOf(up: u64, name: Key) u64`: the path of a call named `name` inside `up`.
 
 const std = @import("std");
@@ -24,13 +26,28 @@ const Key = @import("names.zig").Key;
 /// Run `run` of the seed `seed`; `sigma`: how far every element strays, over its own value, where the deck asks for that.
 /// `is_still`: the circuit that the runs spread about: every number drawn is a billionth of itself, so that what is drawn
 /// apart stays apart, as two cards do that would else be one, by an amount that moves no answer.
-pub const Draw = struct { seed: u64 = 1, run: u32, sigma: f64 = 0, is_still: bool = false };
+/// `by_units`: every source and every resistor strays by one unit of its value, for a deck that draws nothing (`variation.units`).
+pub const Draw = struct { seed: u64 = 1, run: u32, sigma: f64 = 0, is_still: bool = false, by_units: bool = false };
 
 /// A resistor, a parameter and a model may have one name, and are not one.
 pub const What = enum(u64) { call = 0, parameter = 1, element = 2, model = 3 };
 
 /// What is drawn for, and how many were drawn for it.
 pub const Owner = struct { hash: u64 = 0, drawn: u32 = 0 };
+
+/// A value that strays by a normal number drawn for `owner`: by `sigma`, or `is_share` of itself; without one by the share of the run (`.mc runs sigma`).
+pub const Stray = struct {
+    owner: Owner,
+    sigma: ?f64 = null,
+    is_share: bool = true,
+
+    /// `value` in the run of `dice`, which draw for the owner from here on.
+    pub fn from(stray: Stray, value: f64, dice: *Dice) f64 {
+        dice.owner = stray.owner;
+        const sigma = stray.sigma orelse dice.draw.sigma;
+        return if (stray.is_share) value * (1 + sigma * dice.normal()) else value + sigma * dice.normal();
+    }
+};
 
 /// The numbers of one run.
 pub const Dice = struct {

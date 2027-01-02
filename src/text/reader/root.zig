@@ -9,7 +9,7 @@
 //! - `pub const index`, `pub const number`, `pub const names`: words and cards by bit masks, numbers as ngspice reads them, names as keys.
 //! - `pub const files`, `pub const cursor`, `pub const notes`: a deck's files, one card read byte by byte, what is said to the user.
 //! - `pub const outline`, `pub const walk`, `pub const template`: the structure, the walk that finds it, a body's elements.
-//! - `pub const builtin`, `pub const dice`, `pub const range`, `pub const expression`: ngspice's functions, drawn numbers, the range of a search, the evaluator.
+//! - `pub const builtin`, `pub const dice`, `pub const variation`, `pub const range`, `pub const expression`: ngspice's functions, drawn numbers, what strays by a block, the range of a search, the evaluator.
 //! - `pub const formula`, `pub const polynomial`: an expression that follows the circuit, written down.
 //! - `pub const measured`: an expression that computes with results, written down.
 //! - `pub const noted`: the values that a draw or a step reaches.
@@ -37,6 +37,8 @@ pub const template = @import("template.zig");
 pub const builtin = @import("builtin.zig");
 /// Numbers drawn at random for a Monte Carlo.
 pub const dice = @import("dice.zig");
+/// The rows of a `.variation` block.
+pub const variation = @import("variation.zig");
 /// Where a search may move a parameter.
 pub const range = @import("range.zig");
 /// The value of an expression in the names of a frame.

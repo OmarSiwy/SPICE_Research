@@ -10,7 +10,7 @@
 //!     - `pub fn behind(evaluator: *const Evaluator) ?*Reached`
 //!     - `pub fn toCard(reached: *Reached, from: usize, card: u32, geometry: []const device.Parameter) void`
 //!     - `pub fn toElement(reached: *Reached, from: usize, at: usize, amount: f64) Allocator.Error!void`
-//!     - `pub fn toStrayed(reached: *Reached, from: usize, frame: *Frame, value: f64, owner: Owner) Allocator.Error!void`
+//!     - `pub fn toStrayed(reached: *Reached, from: usize, frame: *Frame, value: f64, stray: Stray) Allocator.Error!void`
 //!     - `pub fn toSpot(reached: *Reached, at: *const anyopaque, table: Table, rows: usize) Allocator.Error!void`
 //!     - `pub fn toCall(reached: *Reached, evaluator: *Evaluator, variant: *const Variant, frame: *Frame, place: Place) Notes.Error!void`
 //!     - `pub fn toModel(reached: *Reached, from: usize, model: *Model, version: f64) Allocator.Error!void`
@@ -46,7 +46,7 @@ const Settings = @import("elaborate.zig").Settings;
 const Frame = @import("reader").expression.Frame;
 const Noted = @import("reader").noted.Noted;
 const Notes = @import("reader").notes.Notes;
-const Owner = @import("reader").dice.Owner;
+const Stray = @import("reader").dice.Stray;
 const Place = @import("reader").cursor.Place;
 
 /// An element that a card of its own computes, a source of a gain or one that follows the circuit by formula: what reads it again.
@@ -125,10 +125,13 @@ pub const Reached = struct {
         try reached.elements.put(reached.noted.arena.allocator(), at, found.?);
     }
 
-    /// The element whose value is read from `from` on, `value` before it strayed, strays by what is drawn for `owner`.
-    pub fn toStrayed(reached: *Reached, from: usize, frame: *Frame, value: f64, owner: Owner) Allocator.Error!void {
+    /// The element whose value is read from `from` on, `value` before it strayed, does so by `stray`. One that strays twice is left to a reading of the deck.
+    pub fn toStrayed(reached: *Reached, from: usize, frame: *Frame, value: f64, stray: Stray) Allocator.Error!void {
         if (reached.noted.count() == from) try reached.noted.note(frame, .{ .place = null, .value = value, .into = .value });
-        for (reached.noted.entries.items[from..]) |*entry| entry.strays = owner;
+        for (reached.noted.entries.items[from..]) |*entry| {
+            reached.is_whole = reached.is_whole and entry.strays == null;
+            entry.strays = stray;
+        }
     }
 
     /// The element that the elaborator keeps at `at` has just become the last of the `rows` rows of `table` in the circuit.
@@ -404,11 +407,7 @@ pub const Reached = struct {
                 var cursor = evaluator.outline.files.at(place);
                 value.* = try evaluator.value(&cursor);
             }
-            if (entry.strays) |strays| {
-                const dice = evaluator.dice.?;
-                dice.owner = strays;
-                value.* *= 1 + dice.draw.sigma * dice.normal();
-            }
+            if (entry.strays) |stray| value.* = stray.from(value.*, evaluator.dice.?);
             if (entry.into == .formula) computed[entry.into.formula] = try reached.compute(arena, evaluator, &reached.formulas.items[entry.into.formula]) orelse return null;
             for (0..entry.scales) |_| value.* *= reached.settings.scale;
             switch (entry.into) {

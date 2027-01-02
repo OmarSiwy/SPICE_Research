@@ -49,6 +49,7 @@ const source = @import("source.zig");
 const starts_module = @import("starts.zig");
 const templates = @import("reader").template;
 const values_module = @import("values.zig");
+const variation = @import("variation.zig");
 const Cards = cards_module.Cards;
 const Cursor = cursors.Cursor;
 const Evaluator = expression.Evaluator;
@@ -173,6 +174,9 @@ pub const Elaborator = struct {
     inner: std.ArrayList(Inner) = .empty,
     /// The card of `rshunt` in a deck that asks for noise: ngspice's makes none, so each is a source that follows its own node.
     shunt: u32 = outlines.none,
+    /// Which rows of the deck's `.variation` moved something, and the deck's own parameters as they are undrawn, for the sigmas.
+    heard: u64 = 0,
+    undrawn: ?*Frame = null,
 
     /// Evaluates the deck's body and all it calls. The deck's own is the last of `order`.
     pub fn run(elaborator: *Elaborator) Error!void {
@@ -180,6 +184,7 @@ pub const Elaborator = struct {
         _ = try elaborator.vary(elaborator.evaluator.frame, null, 1, .{ .scope = 0, .hash = 0 });
         const everywhere = elaborator.outline.scopes.items[0].place;
         if (elaborator.settings.noise and elaborator.settings.shunt > 0) elaborator.shunt = try elaborator.linear('g', elaborator.settings.shunt, 1, everywhere, everywhere);
+        try variation.sayIdle(elaborator);
         try elaborator.evaluator.notes.settled();
     }
 
@@ -468,6 +473,7 @@ pub const Elaborator = struct {
         const kind = model.kind.?;
         if (unnamed) |at| if (std.mem.eql(u8, @tagName(kind), "mes")) try evaluator.notes.once(&elaborator.outline.files, .ignored, at, "ngspice 47 forgets the area of a MESFET of level 1 that is written without its name: with 'area=' both have it");
         for (geometry.items) |*given| given.name = models.synonymOf(@tagName(kind), given.name) orelse given.name;
+        try variation.device(elaborator, from, letter, name, model, &geometry, placed.parallel);
         const settings = &elaborator.settings;
         const degrees = own orelse settings.temperature + warmer;
         if (!(degrees > absolute_zero)) return elaborator.refuse(.value, place, "a temperature of {d} degrees Celsius", .{degrees});

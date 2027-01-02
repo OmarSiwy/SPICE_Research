@@ -25,6 +25,7 @@ const Files = @import("files.zig").Files;
 const Key = @import("names.zig").Key;
 const Module = @import("brought.zig").Module;
 const Place = cursor.Place;
+const Variation = @import("variation.zig").Variation;
 
 /// No row of whatever table is asked.
 pub const none = std.math.maxInt(u32);
@@ -98,6 +99,8 @@ pub const Outline = struct {
     turns: std.ArrayList(bool) = .empty,
     /// The random numbers these conditions asked for that may matter.
     drawn: u64 = 0,
+    /// What the `.variation` blocks draw.
+    variations: std.ArrayList(Variation) = .empty,
 
     /// A copy for one who adds bodies to it beside others: what it grows by is its own, all else the same memory.
     pub fn copied(outline: *const Outline, arena: std.mem.Allocator) std.mem.Allocator.Error!*Outline {
