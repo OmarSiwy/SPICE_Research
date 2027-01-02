@@ -19,6 +19,8 @@
 //!     - `pub fn read(answers: *const Answers, cards: []const core.Measure, into: []f64) Allocator.Error!void`
 //!     - `pub fn clear(answers: *Answers) void`, `pub fn release(answers: *const Answers, report: *const run.Report) void`
 //!     - `pub fn rowsRead(answers: *const Answers, arena: Allocator, cards: []const core.Measure, values: []const f64, of: []const []const u32, into: ?[][]const u32) Allocator.Error!bool`
+//!     - `pub fn give(answers: *const Answers, taken: *passes.Taken) Allocator.Error!void`
+//!     - `pub fn addSpread(answers: *Answers, pass: passes.Pass, control: u32, measured: []const core.Measure, result: Result) Allocator.Error!void`
 //!     - `pub fn addSpectra(answers: *Answers, files: *const Files, notes: *Notes, card: *const spectra.Card) Allocator.Error!void`
 //!     - `pub fn addMoments(answers: *Answers, card: *const moments.Card) Allocator.Error!void`
 //!     - `pub fn finish(answers: *Answers, evaluator: *Evaluator) Error![]core.Result`
@@ -302,6 +304,48 @@ pub const Answers = struct {
             needed.* = rows.items;
         }
         return stands;
+    }
+
+    /// What these hold of the outputs that a circuit of a spread is asked for; nothing where one of them is not there whole.
+    pub fn give(answers: *const Answers, taken: *passes.Taken) Allocator.Error!void {
+        const values = try taken.arena.alloc([]const f64, taken.outputs.len);
+        for (values, taken.outputs) |*into, asked| {
+            const row = for (answers.rows.items) |*row| {
+                if (if (asked.control) |control| row.control == control else std.mem.eql(u8, row.result.plotname, "Operating Point")) break row;
+            } else return;
+            const result = row.whole();
+            if (row.status != .complete or result.npoints == 0) return;
+            const stride = result.varnames.len * plots.width(result);
+            const told = try taken.arena.alloc(f64, if (asked.control == null) 1 else 3 * result.npoints);
+            @memset(told, 0);
+            if (asked.control != null) for (0..result.npoints) |k| {
+                told[3 * k] = result.data[k * stride];
+            };
+            for (asked.columns, [_]f64{ 1, -1 }) |name, sign| if (name.len > 0) {
+                const at = for (result.varnames, 0..) |known, at| {
+                    if (std.mem.eql(u8, known, name)) break at;
+                } else return;
+                if (asked.control == null) told[0] += sign * result.data[at] else for (0..result.npoints) |k| for (0..2) |part| {
+                    told[3 * k + 1 + part] += sign * result.data[k * stride + 2 * at + part];
+                };
+            };
+            into.* = told;
+            if (!taken.has_nodes or asked.control != null or taken.nodes.len > 0) continue;
+            var names: std.ArrayList([]const u8) = .empty;
+            var nodes: std.ArrayList(f64) = .empty;
+            for (result.varnames, result.data) |name, volts| if (name[0] == 'v') {
+                try names.append(taken.arena, name);
+                try nodes.append(taken.arena, volts);
+            };
+            taken.nodes, taken.names = .{ nodes.items, try namesIn(taken.arena, names.items) };
+        }
+        for (values) |value| for (value) |one| if (!std.math.isFinite(one)) return;
+        taken.values = values;
+    }
+
+    /// Puts `result` among them, which the card in row `control` has of the spread of `pass`; the deck measures `measured` of it.
+    pub fn addSpread(answers: *Answers, pass: passes.Pass, control: u32, measured: []const core.Measure, result: Result) Allocator.Error!void {
+        try answers.rows.append(answers.arena, .{ .step = pass.step, .control = control, .label = pass.label, .status = .complete, .is_table = true, .result = result, .measures = measured });
     }
 
     /// The spectra `card` asks of its transient, a set a step.

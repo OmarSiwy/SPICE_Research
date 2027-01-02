@@ -97,7 +97,9 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 
 | Card | |
 |---|---|
-| `.mc runs [sigma] [seed=1] [first=0]` | [Monte Carlo](8-test-benches.md#monte-carlo); `sigma`: every element strays by that share of itself |
+| `.mc runs [sigma] [seed=1] [first=0] [levels=3]` | [Monte Carlo](8-test-benches.md#monte-carlo); `sigma`: every element strays by that share of itself; `levels=3`: three values a number, for a sigma in less time |
+| `.variation` ... `.end_variation`, with `.local_variation`, `.global_variation`, `.element_variation` inside | [how far each thing strays](8-test-benches.md#how-far-each-thing-strays-in-one-place): `nmos nch vto='avt*1u/sqrt(w*l)'`, `r r=10%` |
+| `.dcmatch v(out[,ref])`, `.dcsens v(out)`, `.acmatch v(out)` | [who makes the spread](8-test-benches.md#who-makes-the-spread): sigma and its causes, the causes alone, over the `.ac` |
 | `.step [lin\|dec\|oct] [param] name start stop step`, `.step [param] name list value ...` | `dec` and `oct`: the last number is points a decade or octave |
 | `.save v(a) v(a,b) i(v1) node v1#branch` | |
 | `.probe v(a) i(v1)` | beside a `.save` its names are kept too |
@@ -106,7 +108,7 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 | `.param x=name(guess, least, most [, step [, grid]])` | what it moves; the name begins with `opt`, and `optrange` belongs to all |
 | `.model how opt [itropt=400] [relin=1e-4] [relout=1e-4] [method=bisection\|passfail]` | `level=2`, `level=3` are the two methods |
 | `.meas ... goal=x\|<x\|>x [weight=1] [minval=1e-12]` | what a search wants of it |
-| `.meas tran\|ac\|dc\|noise name trig ... targ ...` | `trig v(a) val=x rise\|fall\|cross=n\|last [td=]`, or `at=x` |
+| `.meas tran\|ac\|dc\|noise\|dcmatch\|acmatch name trig ... targ ...` | `trig v(a) val=x rise\|fall\|cross=n\|last [td=]`, or `at=x` |
 | `.meas ... name find q at=x`, `find q when q=x` | |
 | `.meas ... name when q=x\|q [rise= fall= cross= td=]` | |
 | `.meas ... name avg\|rms\|min\|max\|min_at\|max_at\|pp\|integ q [from= to=]` | |

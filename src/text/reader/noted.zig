@@ -15,7 +15,9 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Frame = @import("expression.zig").Frame;
 const Owner = @import("dice.zig").Owner;
+const Stray = @import("dice.zig").Stray;
 const Place = @import("cursor.zig").Place;
+const Tape = @import("tape.zig").Tape;
 
 /// What becomes of a value. A place in a list that is still being made is resolved once it stands (`netlist/reached.zig`).
 pub const Into = union(enum) {
@@ -38,9 +40,9 @@ pub const Into = union(enum) {
 };
 
 /// A value noted: where its expression stands, null where it is the plain number `value`; what it is drawn for, what it came to,
-/// and what becomes of it once it is multiplied `scales` times by the option's scale. `strays`: its element strays by a share of
-/// itself, drawn for that.
-pub const Entry = struct { place: ?Place, owner: Owner = .{}, value: f64, into: Into = .none, scales: u8 = 0, frame: u32 = 0, strays: ?Owner = null };
+/// and what becomes of it once it is multiplied `scales` times by the option's scale. `strays`: how,
+/// one after the other, once it is read. `tape`: the same value without its text, for a run that draws.
+pub const Entry = struct { place: ?Place, owner: Owner = .{}, value: f64, into: Into = .none, scales: u8 = 0, frame: u32 = 0, strays: []const Stray = &.{}, tape: ?*const Tape = null };
 
 /// What was noted, in the order it was read.
 pub const Noted = struct {

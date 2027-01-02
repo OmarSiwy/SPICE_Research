@@ -89,6 +89,10 @@ fn check(gpa: Allocator, example: Example) !u32 {
         for (told.fits) |fit| for (fit.card.parameters, fit.at) |parameter, value| {
             if (std.mem.eql(u8, parameter.spelled, name)) try found.append(arena.allocator(), value);
         };
+        for (told.causes) |of| if (of.spread) |spread| {
+            if (std.mem.eql(u8, name, "mean")) try found.append(arena.allocator(), spread.mean);
+            if (std.mem.eql(u8, name, "sigma")) try found.append(arena.allocator(), spread.sigma);
+        };
         for (told.results) |result| {
             if (is_measured) {
                 const values = try arena.allocator().alloc(f64, cards.len);

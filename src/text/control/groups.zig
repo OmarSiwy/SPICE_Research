@@ -34,6 +34,8 @@ pub const Asked = struct {
     pub fn read(deck: *Deck, gpa: Allocator, arena: Allocator, notes: *Notes, pass: Pass) Notes.Error!Asked {
         var asked: Asked = .{ .way = .init(gpa) };
         errdefer asked.deinit();
+        // A circuit of a spread is no run of the deck's own.
+        if (pass.trial) |trial| if (trial.taken != null) return asked;
         for (deck.outline.controls.items) |control| switch (control.kind) {
             .measure, .four, .fft, .moments => break,
             else => {},

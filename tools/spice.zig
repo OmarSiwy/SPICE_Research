@@ -351,6 +351,7 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
     }
     try answers.printSpreads(writer);
     try answers.printFits(writer);
+    try answers.printCauses(writer);
     try answers.printMeasures(writer);
     return status;
 }

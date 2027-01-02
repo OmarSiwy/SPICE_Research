@@ -92,6 +92,8 @@ pub fn when(w: Wave, c: Clause) Error!f64 {
 /// Returns the vector interpolated at scale value `at`; NaN outside the
 /// sweep (ngspice measure_at).
 pub fn valueAt(w: Wave, c: Clause, at: f64) Error!f64 {
+    // A spread at rest has one point, and no scale.
+    if (w.analysis == .dcmatch) return if (w.len() == 0) nan else (try w.waveform(c.vec, c.ops, c.vectype)).get(0);
     return w.segment(c, .{ .at = at, .dc = w.analysis == .dc });
 }
 

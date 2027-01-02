@@ -333,6 +333,7 @@ A module of Verilog-A that a deck brings (branch `own-verilog`).
 |---|---|---|
 | `.hdl`, and an `.include` of a `.va`, a `.vams` or a `.veriloga`, as the same card; a port left out floats; an unknown parameter of an element is an error | ESpice's main of 1 January 2027, `docs/using/devices.md`, `docs/using/reference.md` | the language |
 | `src/text/reader/brought.zig` | the same, `src/device/loader.zig` (that a build hangs on every file the source includes; `ZIG` for the compiler) | the idea; written here: VerA's text and a library of it, where ESpice has Zig compile VerA's Zig |
+| `.variation`, `.dcmatch`, `.dcsens`, `.acmatch`, `.meas dcmatch`, `.meas acmatch`: what each card means, the plots `DC Mismatch`, `DC Sensitivity`, `AC Mismatch` and their columns `<element>@<parameter>` | ESpice's main of 1 January 2027, `docs/using/analyses.md`, `docs/using/reference.md`; `src/frontend/reader_sweeps.zig` and `variant_mismatch.zig` (whom a row is drawn for, what a sigma may name) | the language; written here, by another method (`src/text/control/spread.zig`) |
 
 A smaller circuit out of a circuit (branch `build-reduced`).
 

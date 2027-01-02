@@ -15,6 +15,9 @@ const machine = @import("asked.zig").machine;
 const cards = ".model n nmos level=54 version=4.8 toxe={4n*kt} vth0={agauss(0.45,0.02,3)} u0={350*kg} rdsw=150\n" ++
     ".model p pmos level=54 version=4.8 toxe=4n vth0=-0.45 u0=0.012\n.param kt=gauss(1,0.03,3) kg=gauss(1,0.05,3)\nvdd d 0 {gauss(1.8,0.02,3)}\n";
 
+/// The same with a model that nothing moves.
+const plain = ".model n nmos level=54 version=4.8 toxe=4n vth0=0.45 u0=350 rdsw=150\n.param kg=gauss(1,0.05,3)\nvdd d 0 1.8\n";
+
 /// A deck, how many runs it has, and how many of them are made of the list.
 const Case = struct { what: []const u8, text: []const u8, runs: usize = 4, listed: usize = 4 };
 
@@ -44,6 +47,12 @@ const cases = [_]Case{
     .{ .what = "coils that a step parts", .runs = 6, .listed = 6, .text = "t\n" ++ cards ++ ".param k=1\nr1 d a {5k*kg}\nl1 a b {10n*k}\nl2 b o 10n\nr2 o 0 5k\n.op\n.step param k list 1 2\n.mc 3\n" },
     .{ .what = "a corner of a wave", .listed = 0, .text = "t\n" ++ cards ++ "vg g 0 pulse(0 {gauss(1,0.1,3)} 0 1n 1n 5n 20n)\nr1 d a 5k\nm1 a g 0 0 n w=8u l=0.2u\n.tran 1n 10n\n.mc 4\n" },
     .{ .what = "the sheet of a resistor's model", .listed = 0, .text = "t\n" ++ cards ++ ".model rr r rsh={gauss(100,0.1,3)}\nr1 d a rr w=1u l=50u\nm1 a a 0 0 n w=8u l=0.2u\n.op\n.mc 4\n" },
+    .{ .what = "rows of a .variation", .text = "t\n" ++ plain ++ "r1 d a {5k*kg}\nr2 d b 5k\nc1 a 0 1p\nm1 a a 0 0 n w=8u l=0.2u\nm2 b b 0 0 n w=8u l=0.2u\nm3 b b 0 0 n w=2u l=0.2u m=2\n.param avt=4m\n" ++
+        ".variation\n.local_variation\nnmos n vth0='avt*1u/sqrt(w*l*m)' u0=2% w=1%\n.end_local_variation\n.global_variation\nnmos n toxe=1 % vth0=2m w=3%\n.end_global_variation\n.element_variation\nr r=3\nc c=2%\nv dc=1%\n.end_element_variation\n.end_variation\n.op\n.mc 4\n" },
+    .{ .what = "a row about a size that is drawn", .text = "t\n" ++ plain ++ "r1 d a 5k\nm1 a a 0 0 n w={8u*kg} l=0.2u\n.variation\n.local_variation\nnmos n w=2% l=1n\n.end_variation\n.op\n.mc 4\n" },
+    .{ .what = "a sigma by a size that is drawn", .listed = 0, .text = "t\n" ++ plain ++ "r1 d a 5k\nm1 a a 0 0 n w={8u*kg} l=0.2u\n.variation\n.local_variation\nnmos n vth0='4n/sqrt(w*l)'\n.end_variation\n.op\n.mc 4\n" },
+    .{ .what = "a row about what moves by itself", .listed = 0, .text = "t\n" ++ cards ++ "r1 d a 5k\nm1 a a 0 0 n w=8u l=0.2u\n.variation\n.local_variation\nnmos n vth0=3m\n.end_variation\n.op\n.mc 4\n" },
+    .{ .what = "a sigma that a step moves", .runs = 6, .listed = 0, .text = "t\n" ++ plain ++ ".param s=1m\nr1 d a 5k\nm1 a a 0 0 n w=8u l=0.2u\n.variation\n.local_variation\nnmos n vth0={s}\n.end_variation\n.step param s list 1m 2m\n.op\n.mc 3\n" },
     .{ .what = "devices side by side", .listed = 0, .text = "t\n" ++ cards ++ "r1 d a 5k\nm1 a a 0 0 n w=8u l=0.2u m={2*kg}\n.op\n.mc 4\n" },
 };
 
@@ -52,6 +61,30 @@ const cases = [_]Case{
 /// Bit for bit.
 fn same(expected: []const f64, actual: []const f64) !void {
     try testing.expectEqualSlices(u64, @ptrCast(expected), @ptrCast(actual));
+}
+
+/// The circuit of `job` has every word that the one of `whole` has.
+fn sameCircuit(rooms: *[2][core.circuit.held_words_max]f64, job: *const frontend.Job, whole: *const frontend.Job) !void {
+    const one, const other = .{ &job.built.circuit, &whole.built.circuit };
+    try testing.expectEqual(other.batches.len, one.batches.len);
+    for (one.batches, other.batches) |a, b| {
+        try same(b.card, a.card);
+        try same(b.values, a.values);
+        try testing.expectEqual(b.parts.len, a.parts.len);
+        for (a.parts, b.parts) |x, y| try same(y.words(&rooms[0]), x.words(&rooms[1]));
+        // What is said to be one class is: a fold runs one device for all of it.
+        for (0..a.field_count) |index| for (a.field(@intCast(index)), a.class_of) |value, class| {
+            const first = std.mem.findScalar(u32, a.class_of, class).?;
+            try testing.expectEqual(a.field(@intCast(index))[first], value);
+        };
+    }
+    for (one.parts, other.parts) |x, y| try same(y.words(&rooms[0]), x.words(&rooms[1]));
+    try same(other.resistors.siemens, one.resistors.siemens);
+    try same(other.grounded_capacitors.farads, one.grounded_capacitors.farads);
+    try same(other.coupling_capacitors.farads, one.coupling_capacitors.farads);
+    try same(other.voltage_sources.volts, one.voltage_sources.volts);
+    try same(other.voltage_sources.parameters, one.voltage_sources.parameters);
+    for (whole.built.signals, job.built.signals) |b, a| try testing.expectEqual(b.constant, a.constant);
 }
 
 // ---- tests ----
@@ -77,6 +110,8 @@ test "a run made of the values it reaches is its deck read whole" {
         var still = passes[0];
         still.draw.?.run, still.draw.?.is_still = .{ 0, true };
         var reached: frontend.Reached = .{ .noted = .{ .arena = .init(gpa) } };
+        var names: frontend.numbers.Names = .{ .arena = arena.allocator(), .noted = &reached.noted };
+        still.draw.?.names = &names;
         defer reached.noted.arena.deinit();
         var noted = try deck.buildNoting(&reached, gpa, &pool, &notes, &machine, still);
         defer noted.deinit();
@@ -87,28 +122,47 @@ test "a run made of the values it reaches is its deck read whole" {
             var job = try deck.buildFrom(&reached, &noted, gpa, &notes, &machine, pass) orelse continue;
             defer job.deinit();
             listed += 1;
-            const one, const other = .{ &job.built.circuit, &whole.built.circuit };
-            try testing.expectEqual(other.batches.len, one.batches.len);
-            for (one.batches, other.batches) |a, b| {
-                try same(b.card, a.card);
-                try same(b.values, a.values);
-                try testing.expectEqual(b.parts.len, a.parts.len);
-                for (a.parts, b.parts) |x, y| try same(y.words(&rooms[0]), x.words(&rooms[1]));
-                // What is said to be one class is: a fold runs one device for all of it.
-                for (0..a.field_count) |index| for (a.field(@intCast(index)), a.class_of) |value, class| {
-                    const first = std.mem.findScalar(u32, a.class_of, class).?;
-                    try testing.expectEqual(a.field(@intCast(index))[first], value);
-                };
-            }
-            for (one.parts, other.parts) |x, y| try same(y.words(&rooms[0]), x.words(&rooms[1]));
-            try same(other.resistors.siemens, one.resistors.siemens);
-            try same(other.grounded_capacitors.farads, one.grounded_capacitors.farads);
-            try same(other.coupling_capacitors.farads, one.coupling_capacitors.farads);
-            try same(other.voltage_sources.volts, one.voltage_sources.volts);
-            try same(other.voltage_sources.parameters, one.voltage_sources.parameters);
-            for (whole.built.signals, job.built.signals) |b, a| try testing.expectEqual(b.constant, a.constant);
+            try sameCircuit(rooms, &job, &whole);
         }
         try testing.expectEqual(case.listed, listed);
+        // One number moved by itself, the rest as in the circuit that was noted; and every number given, as the run draws it.
+        if (case.listed < case.runs) continue;
+        var given: frontend.numbers.Given = .{ .names = &names, .at = 0.5 };
+        var pass = still;
+        pass.draw.?.names, pass.draw.?.given = .{ null, &given };
+        for (0..names.rows.count()) |row| {
+            given.row = @intCast(row);
+            var whole = try deck.build(gpa, &pool, &notes, &machine, pass);
+            defer whole.deinit();
+            var job = (try deck.buildFrom(&reached, &noted, gpa, &notes, &machine, pass)).?;
+            defer job.deinit();
+            try sameCircuit(rooms, &job, &whole);
+        }
+        // Three values a number: a card that was set up for another run or transistor, against one that is set up each time.
+        for (0..2) |_| for (passes) |leveled| {
+            var three = leveled;
+            three.draw.?.is_leveled = true;
+            const hoard = reached.hoard;
+            reached.hoard = null;
+            // A value that is one to the bit may have another kernel.
+            var plain_job = try deck.buildFrom(&reached, &noted, gpa, &notes, &machine, three);
+            reached.hoard = hoard;
+            defer if (plain_job) |*job| job.deinit();
+            var kept = try deck.buildFrom(&reached, &noted, gpa, &notes, &machine, three);
+            defer if (kept) |*job| job.deinit();
+            try testing.expectEqual(plain_job == null, kept == null);
+            if (kept) |*job| try sameCircuit(rooms, job, &plain_job.?);
+        };
+        const all = try arena.allocator().alloc(f64, names.rows.count());
+        for (all, names.rows.keys()) |*z, owner| z.* = frontend.numbers.normalOf(passes[1].draw.?.seed, 1, owner);
+        given = .{ .names = &names, .all = all };
+        pass = passes[1];
+        pass.draw.?.given = &given;
+        var drawn = try deck.build(gpa, &pool, &notes, &machine, passes[1]);
+        defer drawn.deinit();
+        var put = (try deck.buildFrom(&reached, &noted, gpa, &notes, &machine, pass)).?;
+        defer put.deinit();
+        try sameCircuit(rooms, &put, &drawn);
     }
 }
 

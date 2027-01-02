@@ -92,7 +92,10 @@ pub const Nominal = struct {
             if (leads) session.keep = &nominal.kept;
             return session;
         };
-        if (under.holds(session)) session.beside = .{ .kept = under, .starts = if (nominal.isAt(job.pass)) nominal.kept.points else &.{} };
+        if (!under.holds(session)) return session;
+        // One number moved by a part of its sigma leaves the circuit in the state in which it rests, also where it has another.
+        const is_move = if (job.pass.draw) |draw| draw.isMove() else false;
+        session.beside = .{ .kept = under, .starts = if (!nominal.isAt(job.pass)) &.{} else if (is_move) nominal.kept.rests else nominal.kept.points };
         return session;
     }
 
@@ -110,6 +113,9 @@ pub const Nominal = struct {
         if (nominal.base != null) return deck.build(system, setting.pool, notes, setting.machine, pass);
         if (nominal.reached) |*reached| reached.noted.arena.deinit();
         nominal.reached = .{ .noted = .{ .arena = .init(system) } };
+        if (pass.draw) |draw| if (draw.names) |names| {
+            names.noted = &nominal.reached.?.noted;
+        };
         return deck.buildNoting(&nominal.reached.?, system, setting.pool, notes, setting.machine, pass);
     }
 
