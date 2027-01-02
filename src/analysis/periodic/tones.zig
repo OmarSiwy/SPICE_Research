@@ -26,17 +26,11 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const take = core.take;
-const exec = @import("exec");
 const probe = @import("probe");
 const matrix = @import("matrix");
-const sparse_lu = @import("sparse_lu");
-const device = @import("device");
-const assembly = @import("assembly");
-const small_signal = @import("small_signal");
-const Split = sparse_lu.Split;
 const Balance = @import("balance.zig").Balance;
-const Rows = @import("rows.zig").Rows;
-const alone = @import("alone.zig");
+const Phases = @import("phases.zig").Phases;
+const bunches = @import("bunches.zig");
 const boxes = @import("steady").box;
 const Box = boxes.Box;
 const Circuit = core.circuit.Circuit;
@@ -74,9 +68,6 @@ const loud_from = 1e-4;
 pub const told = 5e-3;
 /// A solve ends where the next round would still find less than this share.
 const ends_at = 1e-3;
-/// The products one solve takes side by side, and the entries a worker takes at a time.
-const lanes = 8;
-const stretch = 16;
 
 /// The harmonics of every source of `circuit` at the products of `box`, whose rows are `rows`, in `arena`; null where one moves with a tone that the box does not hold.
 pub fn drivesOf(arena: Allocator, circuit: *const Circuit, rows: []const u32, box: *const Box) Allocator.Error!?[]const Drive {
@@ -119,143 +110,85 @@ pub fn drivesOf(arena: Allocator, circuit: *const Circuit, rows: []const u32, bo
 }
 
 /// One query's box on technique `T`. `context` names the circuit, its layout, the system, the linear solver's symbolic part (sparse LU), the accuracy options,
-/// the pool, the width and the site. A plane has an entry's values side by side: `2 H` numbers of its products, or `P` of its phases.
+/// the pool, the width and the site.
 pub fn Tones(comptime T: type) type {
     return struct {
         box: *Box,
         drives: []const Drive,
+        phases: Phases(T),
+        /// The orbit's mean at each bunch of products.
+        behind: bunches.Bunches,
         n: usize,
-        /// Reals of an entry's products.
+        /// Reals of an unknown's products: the real parts of all, then the imaginary ones.
         span: usize,
         memory: []align(64) f64,
-        /// The wave, the orbit it starts from, a round's residual and step, and what the operator makes of a direction.
+        /// The wave, the orbit it starts from, a round's residual and step, and what the operator makes of a direction: `span` numbers an unknown.
         harmonics: []f64,
         start: []f64,
         residual: []f64,
         step: []f64,
         image: []f64,
-        /// At the phases: a wave and its slope along the last axis; the currents and the charges there.
-        values: []f64,
-        slopes: []f64,
-        currents: []f64,
-        charges: []f64,
-        /// `G` and `C` at the phases, `[slot * P + phase]`, and by rows.
-        slots: [2][]f64,
-        rows: [2]Rows,
-        /// The devices at one row of the strongest tone's phases at a time, whatever the box.
-        stage: assembly.Stage,
-        planes: T.Planes,
-        point: []f64,
-        point_charge: []f64,
-        limited: []bool,
-        /// Whether some model limits its own volts.
-        limits: bool,
-        /// The orbit's mean at each bunch of products.
-        order: small_signal.Order,
-        factors: []sparse_lu.ComplexNumeric,
         /// What a residual is weighed by: of a product, by the block of its weak harmonics; of a row that says a source's volts, by what a volt there drives.
         weight: []f64,
         scale: []f64,
+        sizes: []f64,
         block_of: []u32,
-        /// The products that have something to be answered, a few at a time.
-        live: []u32,
-        tasks: std.ArrayList(Task),
         krylov: matrix.gmres.Space,
-        solo: exec.Pool,
-        /// A worker's own, `room` values each.
-        rooms: []f64,
-        room: usize,
         result: Result,
 
         const Self = @This();
-        /// Products `live[first..][0..count]`, all of bunch `bunch`.
-        const Task = struct { bunch: u32, first: u32, count: u32 };
 
         /// Allocates the planes, and takes from `orbit`, the strongest tone alone solved on the box's first axis, its wave, its slopes and their mean, which is
         /// factored. `box` and `drives` must outlive it. Caller owns it and must `deinit` it with `gpa`. Errors: `OutOfMemory`, with nothing left allocated.
         pub fn init(gpa: Allocator, context: anytype, box: *Box, drives: []const Drive, orbit: *const Balance(T)) Allocator.Error!Self {
-            const system = context.system;
-            const n: usize = system.unknown_count;
-            const strong: usize = box.phases[0];
-            assert(orbit.sample_count == strong);
-            const phases, const span = .{ @as(usize, box.all), 2 * box.mixes.len };
-            const counts = [2]usize{ system.conductance.pattern.slotCount(), system.capacitance.pattern.slotCount() };
-            const room = @max(box.room + 4 * phases + 2 * span, 4 * lanes * n);
-            var tones: Self = undefined;
-            tones.box, tones.drives, tones.n, tones.span, tones.result = .{ box, drives, n, span, .{} };
-            tones.memory = try gpa.alignedAlloc(f64, .@"64", 5 * n * span + (4 * n + counts[0] + counts[1]) * phases + (2 * n + 1) * strong + box.mixes.len + n + room * context.pool.workerCount());
-            errdefer gpa.free(tones.memory);
-            var rest: []f64 = tones.memory;
-            inline for (.{ "harmonics", "start", "residual", "step", "image" }) |field| @field(tones, field) = take(&rest, n * span);
-            inline for (.{ "values", "slopes", "currents", "charges" }) |field| @field(tones, field) = take(&rest, n * phases);
-            for (&tones.slots, counts) |*slots, count| slots.* = take(&rest, count * phases);
-            tones.point, tones.point_charge = .{ take(&rest, (n + 1) * strong), take(&rest, n * strong) };
-            tones.weight, tones.scale = .{ take(&rest, box.mixes.len), take(&rest, n) };
-            tones.rooms, tones.room = .{ rest, room };
-            const words = try gpa.alloc(u32, 2 * box.mixes.len);
-            errdefer gpa.free(words);
-            tones.block_of, tones.live = .{ words[0..box.mixes.len], words[box.mixes.len..] };
-            tones.limited = try gpa.alloc(bool, strong);
-            errdefer gpa.free(tones.limited);
-            tones.tasks = try .initCapacity(gpa, box.bunches.len + box.mixes.len / lanes);
-            errdefer tones.tasks.deinit(gpa);
-            tones.rows[0] = try .init(gpa, system.conductance.pattern);
-            errdefer tones.rows[0].deinit(gpa);
-            tones.rows[1] = try .init(gpa, system.capacitance.pattern);
-            errdefer tones.rows[1].deinit(gpa);
-            tones.stage = try .init(gpa, context.circuit, context.layout, @intCast(strong), .none);
-            errdefer tones.stage.deinit(gpa);
-            tones.planes = try .init(gpa, system, @intCast(strong));
-            errdefer tones.planes.deinit(gpa);
-            tones.krylov = try .init(gpa, @intCast(n * span), depth, 1);
-            errdefer tones.krylov.deinit(gpa);
-            tones.solo = exec.Pool.init(gpa, context.site.io, 1) catch return error.OutOfMemory;
-            errdefer tones.solo.deinit(gpa);
-
-            tones.limits = for (context.circuit.batches) |batch| {
-                if (device.layoutOf(device.kindOf(batch)).limits) break true;
-            } else false;
-            // The step-size planes at zero, with every source at zero: the sources are at the products.
-            @memset(tones.point, 0);
-            tones.stage.leaveRest(context.circuit, context.layout);
-            assembly.linearize(.step_size, context.circuit, context.layout, &tones.stage, tones.point, context.pool, context.width, context.site);
-            const still = try gpa.alloc(f64, context.circuit.voltage_sources.volts.len * strong);
-            defer gpa.free(still);
-            @memset(still, 0);
-            T.stampLinear(system, context.circuit, tones.stage, &tones.planes, still, context.pool, context.width, context.site);
-
+            const n: usize = context.system.unknown_count;
+            const count = box.mixes.len;
+            const plane = 2 * n * count;
+            assert(orbit.sample_count == box.phases[0]);
+            const memory = try gpa.alignedAlloc(f64, .@"64", 5 * plane + 2 * count + n);
+            errdefer gpa.free(memory);
+            const block_of = try gpa.alloc(u32, count);
+            errdefer gpa.free(block_of);
+            var phases: Phases(T) = try .init(gpa, context, box, bunches.roomOf(n));
+            errdefer phases.deinit(gpa);
+            var behind: bunches.Bunches = try .init(gpa, context, count, orbit.mean[0]);
+            errdefer behind.deinit(gpa);
+            const factored = probe.begin(context.site.io, context.site.ledger);
+            try behind.factor(gpa, context, orbit.mean, box.omega);
+            probe.end(factored, context.site.io, context.site.ledger, context.site.worker, context.site.query, .factor, behind.ends.items.len);
+            var rest: []f64 = memory;
+            var tones: Self = .{
+                .box = box,
+                .drives = drives,
+                .phases = phases,
+                .behind = behind,
+                .n = n,
+                .span = 2 * count,
+                .memory = memory,
+                .harmonics = take(&rest, plane),
+                .start = take(&rest, plane),
+                .residual = take(&rest, plane),
+                .step = take(&rest, plane),
+                .image = take(&rest, plane),
+                .weight = take(&rest, count),
+                .sizes = take(&rest, count),
+                .scale = rest,
+                .block_of = block_of,
+                .krylov = try .init(gpa, @intCast(plane), depth, 1),
+                .result = .{},
+            };
             tones.takeOrbit(context, orbit);
             tones.blocks();
-            tones.sourceScales(system, orbit.mean);
-            tones.order = try .init(gpa, context.linear.member.sparse_lu.symbolic, orbit.mean[0], 0, 1, context.accuracy, context.pool);
-            errdefer tones.order.deinit(gpa);
-            tones.factors = try gpa.alloc(sparse_lu.ComplexNumeric, box.bunches.len);
-            errdefer gpa.free(tones.factors);
-            var made: usize = 0;
-            errdefer for (tones.factors[0..made]) |*factor| factor.deinit(gpa);
-            for (tones.factors) |*factor| {
-                factor.* = try .init(gpa, 1);
-                made += 1;
-            }
-            const factored = probe.begin(context.site.io, context.site.ledger);
-            try alone.each(gpa, context, @intCast(box.bunches.len), &Behind{ .tones = &tones, .gpa = gpa, .mean = orbit.mean }, Behind.factor);
-            probe.end(factored, context.site.io, context.site.ledger, context.site.worker, context.site.query, .factor, box.bunches.len);
+            tones.sourceScales(context.system, orbit.mean);
             return tones;
         }
 
         /// Frees everything with the `gpa` that `init` used.
         pub fn deinit(tones: *Self, gpa: Allocator) void {
-            for (tones.factors) |*factor| factor.deinit(gpa);
-            gpa.free(tones.factors);
-            tones.order.deinit(gpa);
-            tones.solo.deinit(gpa);
             tones.krylov.deinit(gpa);
-            tones.planes.deinit(gpa);
-            tones.stage.deinit(gpa);
-            for (&tones.rows) |*rows| rows.deinit(gpa);
-            tones.tasks.deinit(gpa);
-            gpa.free(tones.limited);
-            gpa.free(tones.block_of.ptr[0 .. 2 * tones.block_of.len]);
+            tones.behind.deinit(gpa);
+            tones.phases.deinit(gpa);
+            gpa.free(tones.block_of);
             gpa.free(tones.memory);
             tones.* = undefined;
         }
@@ -265,9 +198,7 @@ pub fn Tones(comptime T: type) type {
         pub fn solve(tones: *Self, context: anytype, outputs: Outputs) Result {
             if (!tones.rounds(context, outputs, 1, true)) {
                 @memcpy(tones.harmonics, tones.start);
-                _ = for ([_]f64{ 0.25, 0.5, 1 }) |share| {
-                    if (!tones.rounds(context, outputs, share, false)) break;
-                };
+                for ([_]f64{ 0.25, 0.5, 1 }) |share| if (!tones.rounds(context, outputs, share, false)) break;
             }
             return tones.result;
         }
@@ -276,22 +207,20 @@ pub fn Tones(comptime T: type) type {
 
         /// The orbit's wave as the products of the strongest tone alone, and its slopes at every row of the box.
         fn takeOrbit(tones: *Self, context: anytype, orbit: *const Balance(T)) void {
-            const box, const strong = .{ tones.box, @as(usize, tones.box.phases[0]) };
-            tones.box.turn(0);
-            const wave = orbit.solution();
-            for (0..tones.n) |unknown| for (0..box.rows) |row| {
-                @memcpy(tones.values[unknown * box.all + row * strong ..][0..strong], wave[unknown * strong ..][0..strong]);
-            };
-            @memset(tones.slopes, 0);
-            tones.each(context, tones.n, struct {
+            const phases, const box, const strong = .{ &tones.phases, tones.box, @as(usize, tones.box.phases[0]) };
+            box.turn(0);
+            for ([_][]f64{ phases.values, phases.slots[0], phases.slots[1] }, [_][]const f64{ orbit.solution(), orbit.planes.jacobian, orbit.planes.capacitance }) |into, from| {
+                for (0..into.len / box.all) |entry| for (0..box.rows) |row| {
+                    @memcpy(into[entry * box.all + row * strong ..][0..strong], from[entry * strong ..][0..strong]);
+                };
+            }
+            @memset(phases.slopes, 0);
+            phases.each(context.pool, tones, struct {
                 fn one(own: *const Self, unknown: usize, room: []f64) void {
-                    own.box.project(own.plane(own.values, unknown), own.plane(own.slopes, unknown), own.start[unknown * own.span ..][0..own.span], room);
+                    own.box.project(own.phases.at(own.phases.values, unknown), own.phases.at(own.phases.slopes, unknown), own.start[unknown * own.span ..][0..own.span], room);
                 }
             }.one);
             @memcpy(tones.harmonics, tones.start);
-            for (tones.slots, [2][]const f64{ orbit.planes.jacobian, orbit.planes.capacitance }) |into, from| for (0..into.len / box.all) |slot| for (0..box.rows) |row| {
-                @memcpy(into[slot * box.all + row * strong ..][0..strong], from[slot * strong ..][0..strong]);
-            };
         }
 
         /// Numbers the blocks: products whose weak harmonics are the same, or all turned over.
@@ -311,7 +240,7 @@ pub fn Tones(comptime T: type) type {
             const omega = 2 * std.math.pi * tones.box.axes[1].hertz;
             for (system.source_rows) |row| {
                 var drives: f64 = 0;
-                const rows = tones.rows[0];
+                const rows = tones.phases.rows[0];
                 for (rows.slots[rows.starts[row]..rows.starts[row + 1]], rows.columns[rows.starts[row]..rows.starts[row + 1]]) |slot, node| {
                     if (mean[0][slot] == 0) continue;
                     for ([2]core.pattern.Pattern{ system.conductance.pattern, system.capacitance.pattern }, mean, [2]f64{ 1, omega }) |pattern, values, by| {
@@ -325,30 +254,6 @@ pub fn Tones(comptime T: type) type {
             }
         }
 
-        /// The orbit's mean at the bunches, factored one by one.
-        const Behind = struct {
-            tones: *Self,
-            gpa: Allocator,
-            mean: [2][]const f64,
-
-            fn factor(job: *const Behind, context: anytype, bunch: usize) Allocator.Error!void {
-                const gpa, const system = .{ job.gpa, context.system };
-                const values = try sparse_lu.allocatePlane(gpa, .complex, job.mean[0].len);
-                defer sparse_lu.freePlane(gpa, values);
-                const omega = job.tones.box.bunches[bunch].omega;
-                const points: small_signal.admittance.Points = .{ .point_count = 1, .conductance_slots = @intCast(job.mean[0].len), .conductance = job.mean[0], .capacitance = job.mean[1], .capacitance_slots = system.capacitance_slots };
-                small_signal.admittance.fill(points, &.{0}, &.{omega}, values);
-                const own = &job.tones.factors[bunch];
-                const pivoting: sparse_lu.Pivoting = .{ .relative = context.accuracy.pivrel, .absolute = 0 };
-                _ = try sparse_lu.factor(job.tones.order.symbolic(), own, .{ .re = values.re, .im = values.im }, pivoting, gpa, context.pool, context.width);
-                if (!own.singular[0]) return;
-                // A node that only capacitors hold keeps its charge, whatever the rest does: a trace of them says so.
-                const trace = 1e-3 * job.tones.box.omega[1];
-                for (system.capacitance_slots, job.mean[1]) |slot, farads| values.re[slot] += trace * farads;
-                _ = try sparse_lu.factor(job.tones.order.symbolic(), own, .{ .re = values.re, .im = values.im }, pivoting, gpa, context.pool, context.width);
-            }
-        };
-
         /// Newton from `harmonics` on with the weak tones at `share` of theirs, the slopes those of the orbit in the first round where it stands on it. Whether it ends, with
         /// what it reached in `result`.
         fn rounds(tones: *Self, context: anytype, outputs: Outputs, share: f64, on_orbit: bool) bool {
@@ -360,8 +265,8 @@ pub fn Tones(comptime T: type) type {
                 tones.box.turn(@as(f64, @floatFromInt(round % 3)) / 3);
                 const first = on_orbit and round == 0;
                 // A limited device stands beside its own volts, and such a round is not the last.
-                const whole = first or !tones.evaluate(context, round > 0);
-                if (first) @memset(tones.residual, 0);
+                const whole = first or !tones.phases.evaluate(context, tones.harmonics, if (round > 0) tones.step else null, tones.residual);
+                if (first) @memset(tones.residual, 0) else result.evaluated += tones.box.all;
                 for (tones.drives) |drive| {
                     const order = tones.box.weakOrder(drive.product);
                     if (first and order != 1) continue;
@@ -397,68 +302,6 @@ pub fn Tones(comptime T: type) type {
             return false;
         }
 
-        /// The devices at the box's phases, and the residual of every product without the sources. Whether one of them was limited, as it is from where the wave
-        /// stood at that phase before its last `step`; from where it stands for no such.
-        fn evaluate(tones: *Self, context: anytype, has_step: bool) bool {
-            const box, const system = .{ tones.box, context.system };
-            const strong, const all, const n = .{ @as(usize, box.phases[0]), @as(usize, box.all), tones.n };
-            // The step at these phases, whose place the currents take afterwards.
-            @memset(tones.currents, 0);
-            if (has_step and tones.limits) {
-                tones.spread(context, tones.step);
-                @memcpy(tones.currents, tones.values);
-            }
-            tones.spread(context, tones.harmonics);
-            var limited = false;
-            for (0..box.rows) |row| {
-                const at = row * strong;
-                for (0..n) |unknown| for (tones.point[unknown * strong ..][0..strong], tones.values[unknown * all + at ..][0..strong], tones.currents[unknown * all + at ..][0..strong]) |*value, here, moved| {
-                    value.* = here - moved;
-                };
-                assembly.seedLimits(context.circuit, context.layout, &tones.stage, tones.point, context.pool);
-                for (0..n) |unknown| @memcpy(tones.point[unknown * strong ..][0..strong], tones.values[unknown * all + at ..][0..strong]);
-                assembly.linearize(.iteration, context.circuit, context.layout, &tones.stage, tones.point, context.pool, context.width, context.site);
-                assembly.limitedLanes(context.circuit, context.layout, &tones.stage, tones.limited);
-                limited = limited or std.mem.findScalar(bool, tones.limited, true) != null;
-                T.assemble(system, tones.stage, &tones.planes, tones.point[0 .. n * strong], context.pool, context.width, context.site);
-                T.capacitance(system, &tones.stage, &tones.planes, context.pool, context.width);
-                T.charges(system, &tones.stage, &tones.planes, tones.point[0 .. n * strong], tones.point_charge, context.pool, context.width);
-                for ([_][]f64{ tones.currents, tones.charges, tones.slots[0], tones.slots[1] }, [_][]const f64{ tones.planes.residual, tones.point_charge, tones.planes.jacobian, tones.planes.capacitance }) |into, from| {
-                    for (0..into.len / all) |entry| @memcpy(into[entry * all + at ..][0..strong], from[entry * strong ..][0..strong]);
-                }
-            }
-            tones.result.evaluated += box.all;
-            const projected = probe.begin(context.site.io, context.site.ledger);
-            tones.each(context, n, struct {
-                fn one(own: *const Self, row: usize, whole: []f64) void {
-                    var room = whole;
-                    const by = take(&room, own.box.all);
-                    const both = [2][]f64{ take(&room, own.span), take(&room, own.span) };
-                    for (own.rows, own.slots, [2][]const f64{ own.currents, own.charges }, both) |rows, slots, samples, into| {
-                        rows.times(row, slots, own.slopes, by);
-                        own.box.project(own.plane(samples, row), by, into, room);
-                    }
-                    own.withRates(both, own.residual[row * own.span ..][0..own.span]);
-                }
-            }.one);
-            probe.end(projected, context.site.io, context.site.ledger, context.site.worker, context.site.query, .assemble, n * box.all);
-            return limited;
-        }
-
-        /// `values` and `slopes`, those of the wave `harmonics` at the phases.
-        fn spread(tones: *Self, context: anytype, harmonics: []const f64) void {
-            const Wave = struct { tones: *const Self, harmonics: []const f64 };
-            const wave: Wave = .{ .tones = tones, .harmonics = harmonics };
-            over(context.pool, tones.rooms, tones.room, tones.n, &wave, struct {
-                fn one(own: *const Wave, unknown: usize, room: []f64) void {
-                    const of = own.tones;
-                    const from = own.harmonics[unknown * of.span ..][0..of.span];
-                    of.box.waves(.value, from, of.plane(of.values, unknown), room);
-                    of.box.waves(.slope, from, of.plane(of.slopes, unknown), room);
-                }
-            }.one);
-        }
-
         /// Solves `J dY = -R` into `step` until `part` of the weighed residual is left, and returns what part is.
         fn linear(tones: *Self, context: anytype, part: f64) f64 {
             const site = context.site;
@@ -476,8 +319,8 @@ pub fn Tones(comptime T: type) type {
             krylov.start(tones.image, context.pool, context.width);
             var j: u16 = 0;
             while (krylov.running()) : (j += 1) {
-                tones.behind(context, krylov.vector(j), krylov.direction(j));
-                tones.apply(context, krylov.direction(j), tones.residual);
+                tones.preconditioned(context, krylov.vector(j), krylov.direction(j));
+                tones.phases.apply(context, krylov.direction(j), tones.residual);
                 _ = tones.weighed(tones.residual, tones.image, 1 / tolerance);
                 krylov.arnoldi(j, tones.image, context.pool, context.width);
             }
@@ -490,7 +333,7 @@ pub fn Tones(comptime T: type) type {
         /// The weight of each product by the residual of its block: what is above the third order, which nobody asks for, by no less than the smallest of those below.
         fn weigh(tones: *Self) void {
             const box, const count = .{ tones.box, tones.box.mixes.len };
-            const sizes = tones.rooms[0..count];
+            const sizes = tones.sizes;
             @memset(sizes, 0);
             for (0..tones.n) |row| for (tones.block_of, tones.residual[row * tones.span ..][0..count], tones.residual[row * tones.span + count ..][0..count], 0..) |block, re, im, product| {
                 sizes[block] += pairOf(product) * (re * re + im * im) * tones.scale[row] * tones.scale[row];
@@ -523,104 +366,13 @@ pub fn Tones(comptime T: type) type {
             return @sqrt(sum);
         }
 
-        /// `out`, the orbit's mean's answer to the weighed residual `in`: every product on its bunch's factor. One with next to nothing in it is not solved.
-        fn behind(tones: *Self, context: anytype, in: []const f64, out: []f64) void {
-            const box, const count = .{ tones.box, tones.box.mixes.len };
-            const sizes = tones.rooms[0..count];
-            @memset(sizes, 0);
-            for (0..tones.n) |row| for (sizes, in[row * tones.span ..][0..count], in[row * tones.span + count ..][0..count]) |*size, re, im| {
-                size.* += (re * re + im * im) / (tones.scale[row] * tones.scale[row]);
+        /// `out`, the orbit's mean's answer to the weighed residual `in`.
+        fn preconditioned(tones: *Self, context: anytype, in: []const f64, out: []f64) void {
+            const count = tones.weight.len;
+            for (0..tones.n) |row| for ([2]usize{ 0, count }) |half| {
+                for (out[row * tones.span + half ..][0..count], in[row * tones.span + half ..][0..count], tones.weight) |*into, value, weight| into.* = value / (weight * tones.scale[row]);
             };
-            var top: f64 = 0;
-            for (sizes, tones.weight) |*size, weight| {
-                size.* /= weight * weight;
-                top = @max(top, size.*);
-            }
-            var next: u32 = 0;
-            tones.tasks.clearRetainingCapacity();
-            for (box.bunches, 0..) |bunch, index| {
-                for (bunch.first..bunch.end) |product| if (sizes[product] > 1e-24 * top) {
-                    const last = if (tones.tasks.items.len > 0) &tones.tasks.items[tones.tasks.items.len - 1] else null;
-                    if (last == null or last.?.bunch != index or last.?.count == lanes) tones.tasks.appendAssumeCapacity(.{ .bunch = @intCast(index), .first = next, .count = 1 }) else last.?.count += 1;
-                    tones.live[next] = @intCast(product);
-                    next += 1;
-                };
-            }
-            tones.result.solves += next;
-            @memset(out, 0);
-            const Shared = struct { tones: *Self, in: []const f64, out: []f64, width: exec.Width };
-            context.pool.run(@intCast(tones.tasks.items.len), &Shared{ .tones = tones, .in = in, .out = out, .width = context.width }, struct {
-                fn one(shared: *const Shared, index: u32, worker: u32) void {
-                    const own, const task = .{ shared.tones, shared.tones.tasks.items[index] };
-                    const size, const products = .{ own.n * task.count, own.live[task.first..][0..task.count] };
-                    var room = own.rooms[worker * own.room ..][0..own.room];
-                    const sides: Split([]f64) = .{ .re = take(&room, size), .im = take(&room, size) };
-                    const work: Split([]f64) = .{ .re = take(&room, size), .im = take(&room, size) };
-                    const half = own.box.mixes.len;
-                    for (0..own.n) |row| for (products, 0..) |product, lane| {
-                        const by = 1 / (own.weight[product] * own.scale[row]);
-                        sides.re[row * task.count + lane] = by * shared.in[row * own.span + product];
-                        sides.im[row * task.count + lane] = by * shared.in[row * own.span + half + product];
-                    };
-                    // One without a factor stays as it is: a preconditioner may live with that.
-                    _ = sparse_lu.solveShared(&own.factors[task.bunch], sides, work, task.count, &own.solo, shared.width);
-                    for (0..own.n) |row| for (products, 0..) |product, lane| {
-                        shared.out[row * own.span + product] = sides.re[row * task.count + lane];
-                        shared.out[row * own.span + half + product] = sides.im[row * task.count + lane];
-                    };
-                }
-            }.one);
-        }
-
-        /// `out = J in`: the projection of the products with the slopes at the phases, and of their derivative along the last axis.
-        fn apply(tones: *Self, context: anytype, in: []const f64, out: []f64) void {
-            tones.spread(context, in);
-            const Product = struct { tones: *const Self, out: []f64 };
-            over(context.pool, tones.rooms, tones.room, tones.n, &Product{ .tones = tones, .out = out }, struct {
-                fn one(shared: *const Product, row: usize, whole: []f64) void {
-                    const own = shared.tones;
-                    var room = whole;
-                    const made, const sloped = .{ take(&room, own.box.all), take(&room, own.box.all) };
-                    const both = [2][]f64{ take(&room, own.span), take(&room, own.span) };
-                    for (own.rows, own.slots, both) |rows, slots, into| {
-                        @memset(made, 0);
-                        @memset(sloped, 0);
-                        for (rows.slots[rows.starts[row]..rows.starts[row + 1]], rows.columns[rows.starts[row]..rows.starts[row + 1]]) |slot, column| {
-                            own.times(own.plane(slots, slot), own.plane(own.values, column), own.plane(own.slopes, column), made, sloped);
-                        }
-                        own.box.project(made, sloped, into, room);
-                    }
-                    own.withRates(both, shared.out[row * own.span ..][0..own.span]);
-                }
-            }.one);
-        }
-
-        /// Adds `g a` to `made`, and its derivative along the last axis, `g b + g' a`, to `sloped`: `b` that of `a`, and `g'` by the values of `g` at all phases of that axis,
-        /// which lie in the first cache by then.
-        fn times(tones: *const Self, g: []const f64, a: []const f64, b: []const f64, made: []f64, sloped: []f64) void {
-            const count: usize = tones.box.phases[tones.box.count - 1];
-            const inner = g.len / count;
-            var at: usize = 0;
-            inline for (.{ 8, 1 }) |width| {
-                const F = core.lanes.Lanes(f64, width);
-                while (at + width <= inner) : (at += width) for (0..count) |to| {
-                    var slope = F.splat(0);
-                    for (tones.box.derivative[to * count ..][0..count], 0..) |by, from| slope += F.splat(by) * F.load(g, from * inner + at);
-                    const place = to * inner + at;
-                    const value, const wave = .{ F.load(g, place), F.load(a, place) };
-                    F.store(made, place, F.load(made, place) + value * wave);
-                    F.store(sloped, place, F.load(sloped, place) + value * F.load(b, place) + slope * wave);
-                };
-            }
-        }
-
-        /// `out`, currents and the rates of charges: `I_k + j (k.w) Q_k`.
-        fn withRates(tones: *const Self, both: [2][]f64, out: []f64) void {
-            const half = tones.box.mixes.len;
-            for (tones.box.omega, 0..) |omega, product| {
-                out[product] = both[0][product] - omega * both[1][half + product];
-                out[half + product] = both[0][half + product] + omega * both[1][product];
-            }
+            tones.result.solves += tones.behind.answer(context, out, tones.phases.rooms, tones.phases.room);
         }
 
         /// Takes the step, and returns what it moves the most of `outputs`, as a share of itself: of the products above `loud` of their output's largest, and of all others
@@ -645,15 +397,6 @@ pub fn Tones(comptime T: type) type {
             }
             return most;
         }
-
-        /// Entry `entry` of a plane of phases.
-        fn plane(tones: *const Self, values: anytype, entry: usize) @TypeOf(values) {
-            return values[entry * tones.box.all ..][0..tones.box.all];
-        }
-
-        fn each(tones: *Self, context: anytype, entries: usize, comptime one: anytype) void {
-            over(context.pool, tones.rooms, tones.room, entries, tones, one);
-        }
     };
 }
 
@@ -667,16 +410,4 @@ fn pairOf(product: usize) f64 {
 /// Whether anybody looks at `product`.
 fn isAsked(box: *const Box, product: usize) bool {
     return @abs(box.mixes[product][0]) <= order_asked and box.weakOrder(product) <= order_asked;
-}
-
-/// Calls `one(context, entry, room)` for every entry, some at a time, `room` the worker's own part of `rooms`: an entry reads none that another writes.
-fn over(pool: *exec.Pool, rooms: []f64, room: usize, entries: usize, context: anytype, comptime one: anytype) void {
-    const Shared = struct { rooms: []f64, each: usize, entries: usize, context: @TypeOf(context) };
-    const shared: Shared = .{ .rooms = rooms, .each = room, .entries = entries, .context = context };
-    pool.run(@intCast(@divCeil(entries, stretch)), &shared, struct {
-        fn chunk(of: *const Shared, index: u32, worker: u32) void {
-            const first = index * @as(usize, stretch);
-            for (first..@min(of.entries, first + stretch)) |entry| one(of.context, entry, of.rooms[worker * of.each ..][0..of.each]);
-        }
-    }.chunk);
 }

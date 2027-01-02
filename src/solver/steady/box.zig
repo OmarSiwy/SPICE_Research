@@ -22,7 +22,6 @@
 //! - `pub const axes_max`: the most tones.
 //! - `pub const Axis = struct`, `pub const Mix`: a tone, and a product by its harmonic of each.
 //! - `pub fn productOf(axes: []const Axis, hertz: f64) ?Mix`: the product of lowest order at a frequency.
-//! - `pub const Bunch = struct`: products of nearly one frequency.
 //! - `pub const Box = struct`: the products and the sums of one box.
 //!     - `pub fn init(gpa: Allocator, axes: []const Axis) Allocator.Error!Box`
 //!     - `pub fn deinit(box: *Box, gpa: Allocator) void`
@@ -48,12 +47,6 @@ pub const Mix = [axes_max]i16;
 
 /// A tone: its frequency, and how many of its harmonics there are.
 pub const Axis = struct { hertz: f64, harmonics: u16 };
-
-/// Products `first .. end`, whose angular frequencies lie within `near` of each other about `omega`.
-pub const Bunch = struct { first: u32, end: u32, omega: f64 };
-
-/// The share by which the frequencies of a bunch differ.
-const near = 0.1;
 
 /// The strong harmonics or phases that one pass makes, and the padding of their rows.
 const width = 8;
@@ -92,7 +85,6 @@ pub const Box = struct {
     /// The products by rising frequency, the mean first: the harmonic of each axis, and the angular frequency.
     mixes: []const Mix,
     omega: []const f64,
-    bunches: []const Bunch,
     /// For each cell of the harmonics' grid, `[band][k]`, its product and the sign of its imaginary part there; for each product a cell of its own.
     product_of: []const u32,
     sign_of: []const f64,
@@ -163,16 +155,6 @@ pub const Box = struct {
         const mixes, const omegas = .{ try arena.alloc(Mix, next), try arena.alloc(f64, next) };
         for (products, mixes, omegas) |product, *mix, *omega| mix.*, omega.* = .{ product.mix, product.omega };
         box.mixes, box.omega = .{ mixes, omegas };
-
-        var bunches: std.ArrayList(Bunch) = .empty;
-        var first: usize = 0;
-        while (first < next) {
-            var end = first + 1;
-            while (end < next and omegas[end] <= omegas[first] * (1 + near)) end += 1;
-            try bunches.append(arena, .{ .first = @intCast(first), .end = @intCast(end), .omega = (omegas[first] + omegas[end - 1]) / 2 });
-            first = end;
-        }
-        box.bunches = bunches.items;
 
         const columns = @as(usize, axes[0].harmonics) + 1;
         const product_of, const sign_of, const cell_of = .{ try arena.alloc(u32, box.bands * columns), try arena.alloc(f64, box.bands * columns), try arena.alloc(u32, next) };
@@ -506,7 +488,7 @@ test "with slopes K + 2 phases tell K + 1 harmonics, which they mistake for othe
     for (harmonics) |value| try testing.expectApproxEqAbs(0, value, 1e-15);
 }
 
-test "the products stand by rising frequency, one for each pair, in bunches of one tenth" {
+test "the products stand by rising frequency, one for each pair" {
     // Oracle: by hand, 1 and 1.3 kHz with two harmonics each: the frequencies |k1 1000 + k2 1300|, and every product or its conjugate once.
     const gpa = testing.allocator;
     var box: Box = try .init(gpa, &.{ .{ .hertz = 1e3, .harmonics = 2 }, .{ .hertz = 1.3e3, .harmonics = 2 } });
@@ -517,11 +499,6 @@ test "the products stand by rising frequency, one for each pair, in bunches of o
         try testing.expectApproxEqAbs(hertz, omega / (2 * std.math.pi), 1e-9);
         try testing.expectApproxEqAbs(hertz, 1e3 * @as(f64, @floatFromInt(mix[0])) + 1.3e3 * @as(f64, @floatFromInt(mix[1])), 1e-9);
     }
-    for (box.bunches, 0..) |bunch, at| {
-        try testing.expectEqual(if (at == 0) 0 else box.bunches[at - 1].end, bunch.first);
-        try testing.expect(box.omega[bunch.end - 1] <= 1.1 * box.omega[bunch.first]);
-    }
-    try testing.expectEqual(due.len, box.bunches[box.bunches.len - 1].end);
     // A sine between them: 2 f2 - f1, and one that no product has.
     try testing.expectEqual(Mix{ -1, 2, 0, 0, 0, 0, 0, 0 }, productOf(box.axes[0..2], 1600).?);
     try testing.expectEqual(null, productOf(box.axes[0..2], 1550));

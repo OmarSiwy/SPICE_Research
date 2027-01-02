@@ -15,10 +15,10 @@ index f5b23a1e2..1cc64eecb 100644
          break :every .{ .unknowns = all, .least = context.accuracy.vntol };
      };
      const result = tones.solve(context, outputs);
-+    std.debug.print("COUNT orbit {d} {d} {d} {d} box {d} {d} {d} {d} {d} move {e:.1}\n", .{ orbit_rounds, 1 + (orbit_rounds - 1) * box.phases[0], orbit_steps, orbit_steps * (box.axes[0].harmonics + 1), result.rounds, result.evaluated, result.steps, result.solves, box.bunches.len, result.moved.share }); // COUNT
++    std.debug.print("COUNT orbit {d} {d} {d} {d} box {d} {d} {d} {d} {d} move {e:.1}\n", .{ orbit_rounds, 1 + (orbit_rounds - 1) * box.phases[0], orbit_steps, orbit_steps * (box.axes[0].harmonics + 1), result.rounds, result.evaluated, result.steps, result.solves, tones.behind.ends.items.len, result.moved.share }); // COUNT
      outcome.converged[session_row] = result.converged;
      outcome.iterations[session_row] = @intCast(result.rounds);
-     outcome.steps[session_row] = .{ .iterations = result.steps, .rounds = orbit_rounds + result.rounds, .factors = @intCast(box.bunches.len), .evaluations = result.evaluated };
+     outcome.steps[session_row] = .{ .iterations = result.steps, .rounds = orbit_rounds + result.rounds, .factors = @intCast(tones.behind.ends.items.len), .evaluations = result.evaluated };
 @@ -228,7 +229,7 @@ fn strongestOf(gpa: Allocator, context: Context(technique), rest: []const f64, b
  }
  

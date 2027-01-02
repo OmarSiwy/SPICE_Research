@@ -156,7 +156,7 @@ fn solve(gpa: Allocator, context: Context(technique), lanes: registry.analysis.L
     const result = tones.solve(context, outputs);
     outcome.converged[session_row] = result.converged;
     outcome.iterations[session_row] = @intCast(result.rounds);
-    outcome.steps[session_row] = .{ .iterations = result.steps, .rounds = orbit_rounds + result.rounds, .factors = @intCast(box.bunches.len), .evaluations = result.evaluated };
+    outcome.steps[session_row] = .{ .iterations = result.steps, .rounds = orbit_rounds + result.rounds, .factors = @intCast(tones.behind.ends.items.len), .evaluations = result.evaluated };
 
     if (outcome.strayed.len != 0 and result.converged and result.moved.share >= several.told) {
         // The tone whose last harmonic is the largest part of that unknown's wave.
