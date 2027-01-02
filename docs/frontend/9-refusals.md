@@ -59,6 +59,8 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 | `.meas fft` | the figures `.fft` gives by itself |
 | HSPICE's `sweep monte=200` | `.mc 200` |
 | `ic=` on a transistor or a diode, under `uic` | `.ic` with its nodes |
+| HSPICE's words behind `.dcmatch`, `.dcsens` and `.acmatch` about a listing | nothing: every cause has its column, and a warning says that they do nothing |
+| `dev/gauss=` and `lot/gauss=` on a `.model` | a `.variation`: a row under `.local_variation`, or `.global_variation` |
 | a negative resistance | `G` with its own nodes as control |
 | a MOS of level 1, 2, 3, 6 or 9 with `tox`, a MESFET or a JFET of level 2 with `cgs` or `cgd`, or a HEMT in `.hb`, what rests on it, or the `.sens` of an `.ac`: their gate charge is a sum along a path, and these walk none | `.pss`, or a long `.tran`; a BSIM or a JFET of level 1 |
 | more than one tone in `.hb`; small signals and noise about an oscillator | none yet |

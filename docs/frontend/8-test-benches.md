@@ -216,6 +216,8 @@ Monte Carlo: 200 runs
 
 `.mc 200 0.05`, with a second number, lets every resistor, capacitor, coil and source of a deck stray by 5% of itself: a quick look, with no expressions.
 
+`.mc 4000 levels=3` gives every normal number one of three values: its mean, in two runs of three, or 1.73 sigmas to either side. The mean and the sigma of a result are the same as with normal numbers, and a run with a kit takes some two thirds of the time, for equal transistors share their cards. **Its ends are not the same:** an output that two or three numbers decide has a few values alone, so do not read the least, the greatest or a yield from such a run.
+
 ### How far each thing strays, in one place
 
 A `.variation` block says it beside the circuit, as in HSPICE, and the circuit keeps its plain numbers. Each row is drawn for by `.mc`, and by the cards of the [next section](#who-makes-the-spread):

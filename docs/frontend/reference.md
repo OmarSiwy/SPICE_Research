@@ -97,7 +97,7 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 
 | Card | |
 |---|---|
-| `.mc runs [sigma] [seed=1] [first=0]` | [Monte Carlo](8-test-benches.md#monte-carlo); `sigma`: every element strays by that share of itself |
+| `.mc runs [sigma] [seed=1] [first=0] [levels=3]` | [Monte Carlo](8-test-benches.md#monte-carlo); `sigma`: every element strays by that share of itself; `levels=3`: three values a number, for a sigma in less time |
 | `.variation` ... `.end_variation`, with `.local_variation`, `.global_variation`, `.element_variation` inside | [how far each thing strays](8-test-benches.md#how-far-each-thing-strays-in-one-place): `nmos nch vto='avt*1u/sqrt(w*l)'`, `r r=10%` |
 | `.dcmatch v(out[,ref])`, `.dcsens v(out)`, `.acmatch v(out)` | [who makes the spread](8-test-benches.md#who-makes-the-spread): sigma and its causes, the causes alone, over the `.ac` |
 | `.step [lin\|dec\|oct] [param] name start stop step`, `.step [param] name list value ...` | `dec` and `oct`: the last number is points a decade or octave |
