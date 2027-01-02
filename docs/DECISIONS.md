@@ -5977,21 +5977,21 @@ A transient is asked before it begins: where 2^-53 of the strongest resistor, ov
 | 2,000 wires with one leak of 1e8 to 1e13 ohm (`weak`) | 1,046 right, 568 wrong and silent, 386 without a point | 2,000 right | all |
 | 600 drawn wires on shut transistors, diodes, bipolars, switches (`held_wires.py`), 570 of which have a point | 273 right, 89 wrong, 208 none | 570 right | none wrong |
 | `.ac`, `.tf`, `.noise`, `.tran`, `.dc`, `.step` and a turned deck behind them | | 7 of 600 off: draw 171, as before, and six at a transistor's threshold | 171 alone: **missed by six** |
-| 400 hard circuits beside two bare capacitors (`beside`) | 92 of 384 lost | 1 lost, 1 in another of its states | none: **missed by one** |
+| 400 hard circuits beside two bare capacitors (`beside`) | 92 of 384 lost | 1 lost (draw 161), 1 in another of its states | none: **missed by one** |
 | 4,000 circuits with floating nodes and 16 decks (`floating_nodes.py`) | 5 decks without a point | none wrong, every deck right | deck 12 at most |
 | 546 wires with a battery, a coil or an `E` inside (`exotic`) | 341 right, 46 wrong, 159 none | 546 right | 544 |
-| 600 BSIM4 stages on such wires (`bsim`) | 19 without a point | 7, and every point that stands is main's or right by the current | the 19 found: **missed by seven** |
+| 600 BSIM4 stages on such wires (`bsim`) | 570 right, 9 wrong, 2 off their charge, 19 none | 587 right, 5 and 1 at main's own points, 7 none | the 19 found: **missed by seven** |
 | `plain_gates.py`, `gate_level.py`, `three_ways.py`, `options`, `.hb` and `.sens` behind a floating gate (`behind`) | right | the same | the same |
 | BSIM-CMG with `nqsmod=2` on a floating gate | none | 0.8374 V, and 1.1369 behind 2 fF | 0.837 and 1.137 within 2 mV |
 | 1,097 decks of the corpus | | 0 worse, 0 moved | 0 worse |
 | `digital_pll`, `caravel_clocking`, its `_use`, `smult20`, `pc_frame`, `dac` at rest | | the same point within 1e-9 V, in 1.066, 1.049, 1.052, 1.039, 1.000 and 1.000 of the instructions | 1 mV, 1.2 |
 | `digital_pll_use` at rest | none | one, in 3.1 times the instructions | **missed:** with its inputs still that circuit swings, so no run holds it |
 
-*What it costs.* A circuit without the sign pays 1,600 instructions a run, 0.2% of the smallest lines of the ledger and under 0.1% of any run over two million; its bytes stay. One with the sign pays one solve, and a look at every device where that leaves a doubt: a thousand bipolars that amplify in a row do, +1.5% on `ecl_chain_1k.tran`. `typed.digital_pll.tran` +3.1%, which has five such wires.
+*What it costs.* A circuit without the sign pays 1,600 instructions a run, 0.2% of the smallest lines of the ledger and under 0.1% of any run over two million; its bytes stay. One with the sign pays one solve, and a look at every device where that leaves a doubt: a thousand bipolars that amplify in a row do, +1.5% on `ecl_chain_1k.tran`; a sweep of a Schmitt trigger pays one solve a point, +0.8% on `schmitfast.dc`. `typed.digital_pll.tran` +3.1%, which has five such wires.
 *Not covered:*
 - *A card, replay and folding.* A card refuses a run that wants these rows, by its sentence; the processor has it. A folded circuit has them in its folded form.
 - *The stop at a threshold.* Newton takes a point whose last step is under `reltol` where a transistor just shuts and gives less than `abstol`; six of the 600 draws of `held_wires.py` stand there, five of them as one node too, where no wire is (`ISSUES.md`).
-- *BSIM4 cards with `igcmod` and without `pigcd`:* they have more than one rest by BSIM4's own formula (ST17). Of 600 drawn stages nine points that the judge calls wrong are such, each the one main tells, and seven have none, as on main.
+- *BSIM4 cards with `igcmod` and without `pigcd`:* they have more than one rest by BSIM4's own formula (ST17). Of 600 drawn stages the five points that the judge calls wrong are such, each the one main tells, and six of the seven without a point: that formula has a pole where their gate would stand. The seventh leaks so little near 0 V that Newton goes to and fro between the charge's equation and the leak's.
 - A sensitivity at a frequency behind such a point, which only the core's own interface has, stands on the circuit's own rows.
 - `.hb`, `.pss` and what stands on a period keep their own way (C20, `periodic/islands.zig`), and so does a gate whose charge is summed along a path, of level 1, 2, 3, 6 and 9 with an oxide, where the slow rise of the sources finds a point (C14).
 *Cited:* Vavasis, SIAM J. Matrix Anal. Appl. 15(4), 1994, 1108, on networks whose conductances lie decades apart; Gomory and Hu 1961 for the cuts.
