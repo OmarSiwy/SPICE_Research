@@ -25,11 +25,12 @@ pub fn encode(w: *Io.Writer, plot: Plot) Io.Writer.Error!void {
     try w.writeAll("\n-----");
     for (0..plot.stride()) |_| try w.writeAll("\t---------------");
     try w.writeByte('\n');
-    for (0..plot.result.npoints) |pt| {
+    var stretches = plot.result.stretches();
+    while (stretches.next()) |of| for (of[0]..of[1]) |pt| {
         try w.print("{d}", .{pt});
         for (plot.point(pt)) |x| try w.print("\t{e}", .{x});
         try w.writeByte('\n');
-    }
+    };
 }
 
 // ---- tests ----

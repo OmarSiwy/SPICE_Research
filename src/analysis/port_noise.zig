@@ -22,6 +22,7 @@
 //!
 //! Contents:
 //! - `pub const name`, `pub const requires`, `pub const family`
+//! - `pub const sums_wires`: that its matrix may have the sums of wires.
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const carried_noise: device.Carried`: the kinds of source it reads.
 //! - `pub const Port = struct`: two nodes.
@@ -60,6 +61,9 @@ pub const carried_noise: device.Carried = .white_and_flicker;
 
 /// The lane family the planner prices a batch of sweeps as.
 pub const family = .frequency;
+
+/// Its rows may stand on a matrix with the sums of weakly held wires in some of its own (`technique.Wires`).
+pub const sums_wires = true;
 
 /// No Newton iteration: one complex factor and one transposed solve a port per frequency.
 pub const iterations_estimate = 0;
@@ -169,6 +173,7 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
     for (0..ports) |index| {
         const from = index * stride;
         sparse_lu.solveTransposed(&factors.numeric, .{ .re = @alignCast(adjoint.re[from..][0 .. n * frequencies]), .im = @alignCast(adjoint.im[from..][0 .. n * frequencies]) }, context.pool, context.width);
+        if (context.system.summed) |*rows| for ([_][]f64{ adjoint.re, adjoint.im }) |plane| rows.wires.spread(plane[from..][0 .. n * frequencies], frequencies);
     }
     probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, @as(u64, frequencies) * ports);
 

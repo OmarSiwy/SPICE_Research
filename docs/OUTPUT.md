@@ -6,7 +6,7 @@ It reads an analysis only through plain data in `core`. That data is the result 
 
 ## What an analysis fills
 
-One type, `core.Result` (`src/base/core/result.zig`): `plotname`, `varnames`, `is_complex`, `npoints`, `data`.
+One type, `core.Result` (`src/base/core/result.zig`): `plotname`, `varnames`, `is_complex`, `npoints`, `data`, and `spool` where the data lie on a disk (DECISIONS KM12): take them in their order, by `stretches`.
 
 - `data` is point-major: `npoints * varnames.len` samples, and a complex variable takes two adjacent f64s (real, imaginary). A length that disagrees with the shape is refused (`error.DataLengthMismatch`) before a byte is written.
 - Column 0 is the scale: `time`, `frequency`, or the swept name. PSF writes it as the sweep, and every `.meas` pass reads it as x.

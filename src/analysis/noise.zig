@@ -26,6 +26,7 @@
 //!
 //! Contents:
 //! - `pub const name`, `pub const requires`, `pub const family`
+//! - `pub const sums_wires`: that its matrix may have the sums of wires.
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const carried_noise: device.Carried`: the kinds of source it reads.
@@ -66,6 +67,9 @@ pub const carried_noise: device.Carried = .white_and_flicker;
 /// The lane family the planner prices a batch of noise sweeps as.
 pub const family = .frequency;
 
+/// Its rows may stand on a matrix with the sums of weakly held wires in some of its own (`technique.Wires`).
+pub const sums_wires = true;
+
 /// No Newton iteration: one complex factor and one transposed solve per frequency.
 pub const iterations_estimate = 0;
 
@@ -102,6 +106,8 @@ const Heard = struct {
     /// The operating point.
     lane: usize,
     unknowns: usize,
+    /// Whose sums stand in some rows of the matrix, or null.
+    wires: ?*const technique.Wires,
     /// The output, and what it is measured against.
     ends: [2]core.UnknownId,
     /// The input source's branch.
@@ -128,6 +134,7 @@ const Heard = struct {
         for (heard.ends, [_]f64{ 1, -1 }) |end, sign| if (end != .none) @memset(adjoint.re[end.index() * lanes ..][0..lanes], sign);
         const unknowns = heard.unknowns * lanes;
         sparse_lu.solveTransposed(stretch.numeric, .{ .re = adjoint.re[0..unknowns], .im = adjoint.im[0..unknowns] }, stretch.pool, stretch.width);
+        if (heard.wires) |wires| for ([_][]f64{ adjoint.re, adjoint.im }) |plane| wires.spread(plane, lanes);
         probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, lanes);
 
         const summed = probe.begin(site.io, site.ledger);
@@ -272,6 +279,7 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
         .sources = &sources,
         .lane = lane,
         .unknowns = context.system.unknown_count,
+        .wires = if (context.system.summed) |*summed| summed.wires else null,
         .ends = .{ row.output, row.against },
         .branch = if (row.source == .none) null else context.system.source_rows[row.source.index()],
         .hertz = hertz,

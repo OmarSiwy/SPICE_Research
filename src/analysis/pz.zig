@@ -20,6 +20,7 @@
 //!
 //! Contents:
 //! - `pub const name`, `pub const requires`, `pub const family`
+//! - `pub const sums_wires`: that its matrix may have the sums of wires.
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const Context`: what one lane batch runs on (`small_signal`).
@@ -52,6 +53,9 @@ pub const requires: core.requirements.Set = .initMany(&.{ .fq_split, .analytic_j
 
 /// The lane family the planner prices a batch as: small-signal.
 pub const family = .frequency;
+
+/// Its rows may stand on a matrix with the sums of weakly held wires in some of its own (`technique.Wires`).
+pub const sums_wires = true;
 
 /// No Newton iteration: two eigenproblems.
 pub const iterations_estimate = 0;
@@ -242,11 +246,12 @@ fn pencilOf(comptime T: type, arena: Allocator, context: Context(T), linearized:
     const slots = conductance.slotCount();
     // The pencil bordered by the free input and the output held at zero; the poles' is what stands before the border.
     const starts = try arena.alloc(u32, n + 2);
-    const rows = try arena.alloc(u32, slots + 4);
-    const values = try arena.alloc(f64, 2 * (@as(usize, slots) + 4));
+    const room = slots + 4 + if (system.summed) |rested| rested.wires.list.len else 0;
+    const rows = try arena.alloc(u32, room);
+    const values = try arena.alloc(f64, 2 * room);
     assert(!bordered or row.against != row.output);
-    const a = values[0 .. slots + 4];
-    const b = values[slots + 4 ..];
+    const a = values[0..room];
+    const b = values[room..];
     @memset(b, 0);
     var entry: u32 = 0;
     for (0..n) |column| {
@@ -279,13 +284,17 @@ fn pencilOf(comptime T: type, arena: Allocator, context: Context(T), linearized:
             entry += 1;
         } else {
             // By rows, ascending, as every column. Which way round the current goes moves no root.
-            const ends = row.current;
-            for (if (@backingInt(ends[0]) < @backingInt(ends[1])) ends else .{ ends[1], ends[0] }, [_]f64{ -1, 1 }) |end, sign| {
-                if (end == .none) continue;
-                rows[entry] = @intCast(end.index());
-                a[entry] = sign;
+            const currents = try arena.alloc(f64, n);
+            @memset(currents, 0);
+            for (row.current, [_]f64{ -1, 1 }) |end, sign| if (end != .none) {
+                currents[end.index()] = sign;
+            };
+            if (system.summed) |rested| rested.wires.gather(currents);
+            for (currents, 0..) |current, index| if (current != 0) {
+                rows[entry] = @intCast(index);
+                a[entry] = current;
                 entry += 1;
-            }
+            };
         }
         starts[n + 1] = entry;
     }

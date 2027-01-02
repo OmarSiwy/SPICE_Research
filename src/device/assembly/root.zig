@@ -37,6 +37,7 @@
 //! - `pub const inner`: its inner nodes, taken out of the matrix inside it.
 //! - `pub const seed_inner`: those a start leaves at zero, at the volts of their terminals (`seed_inner.zig`).
 //! - `pub const loosen`: a start with a trace beside every free node, so that a point that does not hold is left (`loosen.zig`).
+//! - `pub const drawn`: volts at which a device is asked what it links (`drawn.zig`).
 //! - `pub const carryCharges`, `pub const startCharges`, `pub const moveCharges`: staged charges moved along their linear models (`moved_charges.zig`).
 //! - `pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
 //! - `pub fn zeroLimits(stage: *Stage, lane: usize) void`
@@ -70,6 +71,8 @@ const blocks = @import("blocks.zig");
 pub const inner = @import("inner.zig");
 /// Puts those a transient's start leaves at zero at the volts of their terminals.
 pub const seed_inner = @import("seed_inner.zig");
+/// Volts at which a device is asked what it links.
+pub const drawn = @import("drawn.zig");
 /// Moves the nodes of a transient's start by a trace.
 pub const loosen = @import("loosen.zig");
 const kept_shape = @import("kept_shape.zig");

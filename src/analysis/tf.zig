@@ -16,6 +16,7 @@
 //!
 //! Contents:
 //! - `pub const name`, `pub const requires`, `pub const family`
+//! - `pub const sums_wires`: that its matrix may have the sums of wires.
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const Drive = struct`: what makes a current source of one.
@@ -49,6 +50,9 @@ pub const requires: core.requirements.Set = .initMany(&.{ .analytic_jacobians, .
 
 /// The lane family the planner prices a batch of transfer functions as.
 pub const family = .operating_point;
+
+/// Its rows may stand on a matrix with the sums of weakly held wires in some of its own (`technique.Wires`).
+pub const sums_wires = true;
 
 /// A transfer function iterates nothing: one factor of `G`.
 pub const iterations_estimate = 0;
@@ -134,6 +138,7 @@ pub fn run(
 
     const solved = probe.begin(site.io, site.ledger);
     sparse_lu.solveTransposed(&numeric, adjoint[0 .. n * count], context.pool, context.width);
+    if (system.summed) |*rows| rows.wires.spread(adjoint[0 .. n * count], count);
     sparse_lu.solve(&numeric, response, context.pool, context.width);
     for (lanes.rows, 0..) |_, lane| {
         // Beside nodes that only capacitors hold, or a loop of coils, `G` has no factor, or one of its rounding.
@@ -158,6 +163,7 @@ pub fn run(
         if (resting.isShort(context, forth)) continue;
         // By a current, not by the island's charge; and one that lasts goes nowhere from an island.
         _ = resting.charges(back, held);
+        if (system.summed) |*rows| rows.wires.spread(back, 1);
         if (!resting.takesCurrent(row.output, row.against)) back[row.output.index()] = std.math.inf(f64);
         for (back, forth, 0..) |by, moved, unknown| {
             adjoint[laneIndex(unknown, lane, count)] = by;

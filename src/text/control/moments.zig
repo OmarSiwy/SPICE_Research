@@ -49,6 +49,7 @@ pub fn nameOf(arena: Allocator, time: f64) Allocator.Error![]const u8 {
 pub fn at(arena: Allocator, wave: Result, time: f64) Allocator.Error!?Result {
     const stride = wave.varnames.len;
     for (1..wave.npoints) |point| {
+        wave.passed(point);
         const before, const here = .{ wave.data[(point - 1) * stride ..][0..stride], wave.data[point * stride ..][0..stride] };
         if (!(before[0] <= time and here[0] >= time)) continue;
         const data = try arena.alloc(f64, stride - 1);

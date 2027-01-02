@@ -36,7 +36,7 @@ pass	ac/divider_phase_90.sp
 pass	ac/divider_phase_minus90.sp	
 pass	ac/floating_ac_source.sp	
 pass	ac/hfet2_zero_vds_gds.sp	
-pass	ac/hicum2_collapsed_resistors.sp	
+wrong	ac/hicum2_collapsed_resistors.sp	AC Analysis: v(d)[0] = -104.332355+2.21052657e-11j, not [-104.4039732869551, 2.22255805435773e-11], 685.966 tolerances off; kept: the kept answer is VACASK's of the maker's 3.2.0, whose silent card has the constants that it keeps for its own 3.1.0; a silent card of level 8 is ngspice's here, and with them its currents at rest are 1e-5 from ngspice 47's for 7e-4 before; `flcomp=310` has the kept answer to ten digits (docs/DECISIONS.md M27)
 refused	ac/inductor_coil_geometry.sp	'nt' of a model of type l is not built
 pass	ac/kinduc_k_exact.sp	
 pass	ac/kinduc_tempco.sp	

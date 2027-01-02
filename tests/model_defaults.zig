@@ -215,7 +215,8 @@ test "a HEMT or a MESFET is the same transistor with its drain and source exchan
             if (std.mem.eql(u8, card.model, model)) break true;
         } else false;
         const kind = std.meta.stringToEnum(device.Kind, card.model) orelse continue;
-        if (!alike) continue;
+        // A thermionic gate keeps its two currents at the ends they had forward, in `hfetload.c` and here (ISSUES.md).
+        if (!alike or gives(card, "gatemod")) continue;
         compared += 1;
         var turned = card;
         const points = try arena.allocator().alloc(Point, card.points.len);
