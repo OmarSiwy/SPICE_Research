@@ -47,7 +47,7 @@
 //! - `pub fn factor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: Pivoting, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
 //! - `pub fn solve(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn solveStep(numeric: *Numeric, residual: []const f64, places: []const u32, x: []f64) bool`
-//! - `pub fn solveShared(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, work: @TypeOf(numeric.*).Plane, lane_count: u32, pool: *exec.Pool, width: exec.Width) bool`
+//! - `pub fn solveShared(comptime orientation: Orientation, numeric: anytype, rhs: @TypeOf(numeric.*).Plane, work: @TypeOf(numeric.*).Plane, lane_count: u32, pool: *exec.Pool, width: exec.Width) bool`
 //! - `pub fn solveTransposed(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn solveLane(comptime orientation: Orientation, numeric: anytype, lane: u32, rhs: @TypeOf(numeric.*).Plane) void`
 //! - `pub const refactorLanes`, `pub const solveLanes`, `pub const solveTransposedLanes`: the column walks, the oracle of
@@ -380,12 +380,12 @@ pub fn solveStep(numeric: *Numeric, residual: []const f64, places: []const u32, 
 /// with the one factor of the single-lane batch `numeric`, real or complex: B4's shared
 /// nominal factor (request 19), the replay's sums with one factor value
 /// feeding every lane (`solve_forms.Ownership.shared`), so each lane's
-/// bits are a single-lane solve's of its own right-hand side. `work` is
+/// bits are a single-lane solve's of its own right-hand side; or `A^T y = rhs`, as `orientation` says. `work` is
 /// scratch of `n` entries per lane. Returns false, `rhs` untouched, when
 /// the lane is singular or holds a factor of its own, off the planes.
 /// Allocates nothing.
 /// Asserts a single-lane batch and the sizes of `rhs` and `work`.
-pub fn solveShared(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, work: @TypeOf(numeric.*).Plane, lane_count: u32, pool: *exec.Pool, width: exec.Width) bool {
+pub fn solveShared(comptime orientation: Orientation, numeric: anytype, rhs: @TypeOf(numeric.*).Plane, work: @TypeOf(numeric.*).Plane, lane_count: u32, pool: *exec.Pool, width: exec.Width) bool {
     assert(numeric.lane_count == 1);
     assert(lengthOf(rhs) == lengthOf(work));
     if (numeric.singular[0] or numeric.epoch_of_lane[0] != shared) return false;
@@ -397,7 +397,11 @@ pub fn solveShared(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, work: @TypeO
         fn group(comptime F: type, shared_context: *const Context, first: usize) void {
             const one = shared_context.numeric;
             const planes = .{ .lower = one.lower, .upper = one.upper, .diagonal = one.diagonal, .work = shared_context.work };
-            solve_forms.solveReplay(F, .shared, shared_context.structure, planes, shared_context.rhs, shared_context.lane_count, first);
+            const solveOne = switch (orientation) {
+                .direct => solve_forms.solveReplay,
+                .transposed => solve_forms.solveTransposedReplay,
+            };
+            solveOne(F, .shared, shared_context.structure, planes, shared_context.rhs, shared_context.lane_count, first);
         }
     }.group);
     return true;
@@ -1241,7 +1245,7 @@ test "one lane's factor shared by many right-hand sides gives each the bits of i
         defer pool.deinit(gpa);
         for ([_]exec.Width{ .w1, .w2, .w4, .w8 }) |width| {
             @memcpy(shared_rhs, rhs);
-            try testing.expect(solveShared(&nominal, shared_rhs, work, lane_count, &pool, width));
+            try testing.expect(solveShared(.direct, &nominal, shared_rhs, work, lane_count, &pool, width));
             try expectSameBits(expected, shared_rhs);
         }
     }
@@ -1252,7 +1256,7 @@ test "one lane's factor shared by many right-hand sides gives each the bits of i
     for (pattern.column_starts[2]..pattern.column_starts[3]) |slot| values[slot] = 0;
     _ = try factor(&ordered, &broken, values, .of(.{}), gpa, &single, .w1);
     @memcpy(shared_rhs, rhs);
-    try testing.expect(!solveShared(&broken, shared_rhs, work, lane_count, &single, .w1));
+    try testing.expect(!solveShared(.direct, &broken, shared_rhs, work, lane_count, &single, .w1));
     try expectSameBits(rhs, shared_rhs);
 }
 

@@ -20,13 +20,15 @@
 //!
 //! Contents:
 //! - `pub const axes_max`: the most tones.
+//! - `pub const Last = enum`: how many phases the last axis has.
 //! - `pub const Axis = struct`, `pub const Mix`: a tone, and a product by its harmonic of each.
 //! - `pub fn productOf(axes: []const Axis, hertz: f64) ?Mix`: the product of lowest order at a frequency.
 //! - `pub const Box = struct`: the products and the sums of one box.
-//!     - `pub fn init(gpa: Allocator, axes: []const Axis) Allocator.Error!Box`
+//!     - `pub fn init(gpa: Allocator, axes: []const Axis, last_axis: Last) Allocator.Error!Box`
 //!     - `pub fn deinit(box: *Box, gpa: Allocator) void`
 //!     - `pub fn find(box: *const Box, mix: Mix) ?u32`
 //!     - `pub fn weakOrder(box: *const Box, product: usize) u32`
+//!     - `pub fn taperOf(box: *const Box, product: usize) f64`
 //!     - `pub fn turn(box: *Box, shift: f64) void`
 //!     - `pub fn angle(box: *const Box, axis: usize, phase: usize) f64`
 //!     - `pub fn waves(box: *const Box, kind: Kind, harmonics: []const f64, out: []f64, room: []f64) void`
@@ -47,6 +49,9 @@ pub const Mix = [axes_max]i16;
 
 /// A tone: its frequency, and how many of its harmonics there are.
 pub const Axis = struct { hertz: f64, harmonics: u16 };
+
+/// The phases of the last axis: `K + 2` with the slopes as samples, or `2 K + 1` without.
+pub const Last = enum { slopes, plain };
 
 /// The strong harmonics or phases that one pass makes, and the padding of their rows.
 const width = 8;
@@ -109,7 +114,7 @@ pub const Box = struct {
 
     /// The box of `axes`, its phases at no shift. Caller owns it and must `deinit` it with `gpa`. Errors: `OutOfMemory`.
     /// Asserts two axes at least, each of a harmonic and a frequency above zero.
-    pub fn init(gpa: Allocator, axes: []const Axis) Allocator.Error!Box {
+    pub fn init(gpa: Allocator, axes: []const Axis, last_axis: Last) Allocator.Error!Box {
         assert(axes.len >= 2 and axes.len <= axes_max);
         for (axes) |axis| assert(axis.harmonics >= 1 and axis.hertz > 0);
         var box: Box = undefined;
@@ -122,7 +127,7 @@ pub const Box = struct {
         var most: usize = 1;
         for (axes, box.phases[0..axes.len], 0..) |axis, *phases, at| {
             const harmonics = 2 * @as(u32, axis.harmonics) + 1;
-            phases.* = if (at + 1 == axes.len) axis.harmonics + 2 else harmonics;
+            phases.* = if (at + 1 == axes.len and last_axis == .slopes) axis.harmonics + 2 else harmonics;
             box.all *= phases.*;
             if (at > 0) box.bands *= harmonics;
             if (at > 0) most *= @max(phases.*, harmonics);
@@ -202,6 +207,12 @@ pub const Box = struct {
     /// The order of `product` in all tones but the first.
     pub fn weakOrder(box: *const Box, product: usize) u32 {
         return orderOf(box.mixes[product][1..]);
+    }
+
+    /// What `project` gives of `product` where its `slopes` are zero, as a share of the plain mean over the phases.
+    pub fn taperOf(box: *const Box, product: usize) f64 {
+        const last = box.count - 1;
+        return 1 - @as(f64, @floatFromInt(@abs(box.mixes[product][last]))) / @as(f64, @floatFromInt(box.phases[last]));
     }
 
     /// Has the phases of every axis begin at `shift` of a spacing.
@@ -441,7 +452,7 @@ test "a box's waves are the sums over its products, and the projection gives the
         &.{ .{ .hertz = 1e9, .harmonics = 9 }, .{ .hertz = 1.01e9, .harmonics = 1 }, .{ .hertz = 13e6, .harmonics = 3 } },
         &.{ .{ .hertz = 1, .harmonics = 1 }, .{ .hertz = std.math.sqrt2, .harmonics = 1 }, .{ .hertz = 3.3, .harmonics = 2 }, .{ .hertz = 0.17, .harmonics = 2 } },
     }) |axes| {
-        var box: Box = try .init(gpa, axes);
+        var box: Box = try .init(gpa, axes, .slopes);
         defer box.deinit(gpa);
         box.turn(1.0 / 3.0);
         const harmonics = try gpa.alloc(f64, 4 * box.mixes.len);
@@ -471,7 +482,7 @@ test "a box's waves are the sums over its products, and the projection gives the
 test "with slopes K + 2 phases tell K + 1 harmonics, which they mistake for others without" {
     // Oracle: by hand. `cos(3 p)` has no harmonic up to 2, and on the 4 phases of an axis of 2 harmonics it has the values of `cos(p)`.
     const gpa = testing.allocator;
-    var box: Box = try .init(gpa, &.{ .{ .hertz = 1, .harmonics = 1 }, .{ .hertz = 0.1, .harmonics = 2 } });
+    var box: Box = try .init(gpa, &.{ .{ .hertz = 1, .harmonics = 1 }, .{ .hertz = 0.1, .harmonics = 2 } }, .slopes);
     defer box.deinit(gpa);
     try testing.expectEqual(4, box.phases[1]);
     const room = try gpa.alloc(f64, box.room);
@@ -491,7 +502,7 @@ test "with slopes K + 2 phases tell K + 1 harmonics, which they mistake for othe
 test "the products stand by rising frequency, one for each pair" {
     // Oracle: by hand, 1 and 1.3 kHz with two harmonics each: the frequencies |k1 1000 + k2 1300|, and every product or its conjugate once.
     const gpa = testing.allocator;
-    var box: Box = try .init(gpa, &.{ .{ .hertz = 1e3, .harmonics = 2 }, .{ .hertz = 1.3e3, .harmonics = 2 } });
+    var box: Box = try .init(gpa, &.{ .{ .hertz = 1e3, .harmonics = 2 }, .{ .hertz = 1.3e3, .harmonics = 2 } }, .slopes);
     defer box.deinit(gpa);
     const due = [_]f64{ 0, 300, 600, 700, 1000, 1300, 1600, 2000, 2300, 2600, 3300, 3600, 4600 };
     try testing.expectEqual(due.len, box.omega.len);

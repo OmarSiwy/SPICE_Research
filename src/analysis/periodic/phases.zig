@@ -13,6 +13,8 @@
 //!     - `pub fn evaluate(phases: *Self, context: anytype, harmonics: []const f64, step: ?[]const f64, out: []f64) bool`
 //!     - `pub fn spread(phases: *Self, context: anytype, harmonics: []const f64) void`
 //!     - `pub fn apply(phases: *Self, context: anytype, in: []const f64, out: []f64) void`
+//!     - `pub fn split(phases: *Self, context: anytype, in: []const f64, parts: [2][]f64) void`
+//!     - `pub fn transposed(phases: *Self, context: anytype, part: u1, columns: *const Rows, in: []const f64, out: []f64) void`
 //!     - `pub fn each(phases: *const Self, pool: *exec.Pool, context: anytype, comptime one: anytype) void`
 
 const std = @import("std");
@@ -70,7 +72,7 @@ pub fn Phases(comptime T: type) type {
             const counts = [2]usize{ system.conductance.pattern.slotCount(), system.capacitance.pattern.slotCount() };
             var phases: Self = undefined;
             phases.box, phases.n, phases.span = .{ box, n, 2 * box.mixes.len };
-            phases.room = @max(box.room + 4 * all + 2 * phases.span, least);
+            phases.room = @max(box.room + 4 * all + 3 * phases.span, least);
             const sources = context.circuit.voltage_sources.volts.len;
             phases.memory = try gpa.alignedAlloc(f64, .@"64", (4 * n + counts[0] + counts[1]) * all + (2 * n + 1 + sources) * strong + phases.room * context.pool.workerCount());
             errdefer gpa.free(phases.memory);
@@ -181,23 +183,62 @@ pub fn Phases(comptime T: type) type {
 
         /// `out = J in`: the projection of the products with the slopes at the phases, and of their derivative along the last axis.
         pub fn apply(phases: *Self, context: anytype, in: []const f64, out: []f64) void {
-            phases.spread(context, in);
-            const Shared = struct { phases: *const Self, out: []f64 };
-            phases.each(context.pool, &Shared{ .phases = phases, .out = out }, struct {
-                fn one(shared: *const Shared, row: usize, whole: []f64) void {
-                    const own = shared.phases;
+            phases.pass(context, in, .{ .rates = out });
+        }
+
+        /// The two parts of `J in` at each product, the currents' and the charges' before they turn: `J(w) in` is `parts[0] + j (k.w + w) parts[1]`.
+        pub fn split(phases: *Self, context: anytype, in: []const f64, parts: [2][]f64) void {
+            phases.pass(context, in, .{ .split = parts });
+        }
+
+        /// Adds to `out` the transpose of the currents' part (`part` 0) or the charges' (1) of what `split` does, on `in`. Both stand at the products' conjugates: an answer `y` to
+        /// the transposed equations has `y_k` at `-k`, where it is a wave of the phases as any other. `columns` are those of `rows`' patterns.
+        pub fn transposed(phases: *Self, context: anytype, part: u1, columns: *const Rows, in: []const f64, out: []f64) void {
+            const Shared = struct { phases: *const Self, slots: []const f64, columns: *const Rows, in: []const f64, out: []f64 };
+            const shared: Shared = .{ .phases = phases, .slots = phases.slots[part], .columns = columns, .in = in, .out = out };
+            // The projection turned round: a mean gives each phase its share, by the taper, and the slopes' half the sign of `k`.
+            phases.each(context.pool, &shared, struct {
+                fn one(of: *const Shared, unknown: usize, whole: []f64) void {
+                    const own, const box = .{ of.phases, of.phases.box };
+                    const half = box.mixes.len;
                     var room = whole;
-                    const made, const sloped = .{ take(&room, own.box.all), take(&room, own.box.all) };
-                    const both = [2][]f64{ take(&room, own.span), take(&room, own.span) };
-                    for (own.rows, own.slots, both) |rows, slots, into| {
-                        @memset(made, 0);
-                        @memset(sloped, 0);
-                        for (rows.slots[rows.starts[row]..rows.starts[row + 1]], rows.columns[rows.starts[row]..rows.starts[row + 1]]) |slot, column| {
-                            own.times(own.at(slots, slot), own.at(own.values, column), own.at(own.slopes, column), made, sloped);
-                        }
-                        own.box.project(made, sloped, into, room);
+                    const turned = take(&room, own.span);
+                    const from = of.in[unknown * own.span ..][0..own.span];
+                    const last, const count = .{ box.count - 1, @as(f64, @floatFromInt(box.phases[box.count - 1])) };
+                    for (0..half) |product| {
+                        const taper = box.taperOf(product);
+                        turned[product], turned[half + product] = .{ taper * from[product], taper * from[half + product] };
                     }
-                    own.withRates(both, shared.out[row * own.span ..][0..own.span]);
+                    box.waves(.value, turned, own.at(own.slopes, unknown), room);
+                    for (0..half) |product| {
+                        const sign = @as(f64, @floatFromInt(std.math.sign(box.mixes[product][last]))) / count;
+                        turned[product], turned[half + product] = .{ -sign * from[half + product], sign * from[product] };
+                    }
+                    box.waves(.value, turned, own.at(own.values, unknown), room);
+                }
+            }.one);
+            phases.each(context.pool, &shared, struct {
+                fn one(of: *const Shared, column: usize, whole: []f64) void {
+                    const own, const box, const list = .{ of.phases, of.phases.box, of.columns };
+                    const half = box.mixes.len;
+                    var room = whole;
+                    const made, const sloped = .{ take(&room, box.all), take(&room, box.all) };
+                    const none = take(&room, box.all);
+                    const both = [2][]f64{ take(&room, own.span), take(&room, own.span) };
+                    @memset(made, 0);
+                    @memset(sloped, 0);
+                    @memset(none, 0);
+                    for (list.slots[list.starts[column]..list.starts[column + 1]], list.columns[list.starts[column]..list.starts[column + 1]]) |slot, row| {
+                        own.times(own.at(of.slots, slot), own.at(own.values, row), own.at(own.slopes, row), made, sloped);
+                    }
+                    for ([2][]const f64{ sloped, made }, both) |samples, into| box.project(samples, none, into, room);
+                    const into = of.out[column * own.span ..][0..own.span];
+                    for (0..half) |product| {
+                        const k: f64 = @floatFromInt(box.mixes[product][box.count - 1]);
+                        const by = 1 / box.taperOf(product);
+                        into[product] += by * (both[0][product] + k * both[1][half + product]);
+                        into[half + product] += by * (both[0][half + product] - k * both[1][product]);
+                    }
                 }
             }.one);
         }
@@ -215,6 +256,32 @@ pub fn Phases(comptime T: type) type {
         }
 
         // ---- private ----
+
+        /// `J in` as `into` wants it: its parts, or both as one at the products' own frequencies.
+        fn pass(phases: *Self, context: anytype, in: []const f64, into: union(enum) { rates: []f64, split: [2][]f64 }) void {
+            phases.spread(context, in);
+            const Shared = struct { phases: *const Self, into: @TypeOf(into) };
+            phases.each(context.pool, &Shared{ .phases = phases, .into = into }, struct {
+                fn one(shared: *const Shared, row: usize, whole: []f64) void {
+                    const own = shared.phases;
+                    var room = whole;
+                    const made, const sloped = .{ take(&room, own.box.all), take(&room, own.box.all) };
+                    var both = [2][]f64{ take(&room, own.span), take(&room, own.span) };
+                    if (shared.into == .split) for (&both, shared.into.split) |*part, plane| {
+                        part.* = plane[row * own.span ..][0..own.span];
+                    };
+                    for (own.rows, own.slots, both) |rows, slots, out| {
+                        @memset(made, 0);
+                        @memset(sloped, 0);
+                        for (rows.slots[rows.starts[row]..rows.starts[row + 1]], rows.columns[rows.starts[row]..rows.starts[row + 1]]) |slot, column| {
+                            own.times(own.at(slots, slot), own.at(own.values, column), own.at(own.slopes, column), made, sloped);
+                        }
+                        own.box.project(made, sloped, out, room);
+                    }
+                    if (shared.into == .rates) own.withRates(both, shared.into.rates[row * own.span ..][0..own.span]);
+                }
+            }.one);
+        }
 
         /// Adds `g a` to `made`, and its derivative along the last axis, `g b + g' a`, to `sloped`: `b` that of `a`, and `g'` by the values of `g` at all phases of that axis.
         fn times(phases: *const Self, g: []const f64, a: []const f64, b: []const f64, made: []f64, sloped: []f64) void {

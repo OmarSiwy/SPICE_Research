@@ -6,6 +6,7 @@
 //! Contents:
 //! - `pub const Ownership = enum(u8)`: a factor per lane, or one all lanes share.
 //! - `pub fn solveReplay(comptime F: type, comptime ownership: Ownership, tables: anytype, planes: anytype, rhs: anytype, lane_count: usize, first: usize) void`
+//! - `pub fn solveTransposedReplay(comptime F: type, comptime ownership: Ownership, tables: anytype, planes: anytype, rhs: anytype, lane_count: usize, first: usize) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -49,6 +50,34 @@ pub fn solveReplay(comptime F: type, comptime ownership: Ownership, tables: anyt
         }
     }
     for (0..n) |at| E.store(rhs, laneIndex(@as(usize, tables.column_of_step[at]), first, lane_count), E.load(work, laneIndex(at, first, lane_count)));
+}
+
+/// `replay.solveTransposedLanes` with the factor's ownership a parameter, as `solveReplay` has it: the plain transpose's solve.
+/// Asserts that the group lies inside `rhs`.
+pub fn solveTransposedReplay(comptime F: type, comptime ownership: Ownership, tables: anytype, planes: anytype, rhs: anytype, lane_count: usize, first: usize) void {
+    assert(first + F.width <= lane_count);
+    const E = element.Of(F, @TypeOf(planes.work));
+    comptime assert(element.kindOf(@TypeOf(rhs)) == E.kind);
+    const work = planes.work;
+    const n = tables.n;
+    for (0..n) |at| E.store(work, laneIndex(at, first, lane_count), E.load(rhs, laneIndex(@as(usize, tables.column_of_step[at]), first, lane_count)));
+    for (0..n) |step| {
+        var sum = E.load(work, laneIndex(step, first, lane_count));
+        for (tables.upper_starts[step]..tables.upper_starts[step + 1]) |entry| {
+            sum = E.sub(sum, E.mul(factorAt(E, ownership, planes.upper, entry, first, lane_count), E.load(work, laneIndex(@as(usize, tables.upper_steps[entry]), first, lane_count))));
+        }
+        E.store(work, laneIndex(step, first, lane_count), E.div(sum, factorAt(E, ownership, planes.diagonal, step, first, lane_count)));
+    }
+    var step: usize = n;
+    while (step > 0) {
+        step -= 1;
+        var sum = E.load(work, laneIndex(step, first, lane_count));
+        for (tables.lower_starts[step]..tables.lower_starts[step + 1]) |entry| {
+            sum = E.sub(sum, E.mul(factorAt(E, ownership, planes.lower, entry, first, lane_count), E.load(work, laneIndex(@as(usize, tables.lower_steps[entry]), first, lane_count))));
+        }
+        E.store(work, laneIndex(step, first, lane_count), sum);
+    }
+    for (0..n) |row| E.store(rhs, laneIndex(row, first, lane_count), E.load(work, laneIndex(@as(usize, tables.step_of_row[row]), first, lane_count)));
 }
 
 // ---- private ----
@@ -163,6 +192,11 @@ fn checkShared(comptime kind: element.Kind, gpa: Allocator, random: std.Random, 
     replay.solveLanes(F, symbolic, planes, solved[0], n, lanes, 0);
     solveReplay(F, .per_lane, symbolic, planes, solved[1], lanes, 0);
     solveReplay(F, .shared, symbolic, single, solved[2], lanes, 0);
+    try expectSameBits(kind, solved[0], solved[1]);
+    try expectSameBits(kind, solved[0], solved[2]);
+    replay.solveTransposedLanes(F, symbolic, planes, solved[0], n, lanes, 0);
+    solveTransposedReplay(F, .per_lane, symbolic, planes, solved[1], lanes, 0);
+    solveTransposedReplay(F, .shared, symbolic, single, solved[2], lanes, 0);
     try expectSameBits(kind, solved[0], solved[1]);
     try expectSameBits(kind, solved[0], solved[2]);
 }

@@ -63,9 +63,11 @@ const depth = 80;
 /// The products that are asked for: up to this harmonic of the strongest tone and this order in the others, down to this share of their output's largest.
 const order_asked = 3;
 const faint = 1e-5;
-/// Above this share a product is not left to what the rounds promise: the last one moved it by less than `told`.
+/// Above this share of the largest a product counts as loud. What a round moves by `told` or more may be the phases' or the last of Newton's: of a loud one that is told,
+/// and from `doubted` on another round says which. Under it the next round's promise will do.
 const loud_from = 1e-4;
 pub const told = 5e-3;
+const doubted = 2e-2;
 /// A solve ends where the next round would still find less than this share.
 const ends_at = 1e-3;
 
@@ -286,8 +288,8 @@ pub fn Tones(comptime T: type) type {
                 if (whole and round > 1) {
                     // Newton's square, and what the linear solve left.
                     const ahead = move * @max(left, @min(1, move / moved * move / moved));
-                    if (ahead < ends_at and loud.share < told) {
-                        result.converged, result.moved = .{ true, .{} };
+                    if (ahead < ends_at and loud.share < doubted) {
+                        result.converged, result.moved = .{ true, if (loud.share >= told) loud else .{} };
                         return true;
                     }
                     if ((moved < 0.1 and move > 0.2 * moved) or (round > 3 and move > 0.5 * moved)) {
@@ -372,7 +374,7 @@ pub fn Tones(comptime T: type) type {
             for (0..tones.n) |row| for ([2]usize{ 0, count }) |half| {
                 for (out[row * tones.span + half ..][0..count], in[row * tones.span + half ..][0..count], tones.weight) |*into, value, weight| into.* = value / (weight * tones.scale[row]);
             };
-            tones.result.solves += tones.behind.answer(context, out, tones.phases.rooms, tones.phases.room);
+            tones.result.solves += tones.behind.answer(context, .forward, out, tones.phases.rooms, tones.phases.room);
         }
 
         /// Takes the step, and returns what it moves the most of `outputs`, as a share of itself: of the products above `loud` of their output's largest, and of all others

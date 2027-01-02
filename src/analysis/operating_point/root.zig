@@ -579,7 +579,7 @@ pub fn Batch(comptime T: type) type {
                 T.assemble(context.system, batch.stage, &batch.planes, unknowns, context.pool, context.width, site);
                 const solved = probe.begin(site.io, site.ledger);
                 for (batch.step, batch.planes.residual) |*entry, residual| entry.* = -residual;
-                const shared = @import("sparse_lu").solveShared(factor, batch.step, work, lanes, context.pool, context.width);
+                const shared = @import("sparse_lu").solveShared(.direct, factor, batch.step, work, lanes, context.pool, context.width);
                 probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, lanes);
                 if (!shared) return false;
                 const converged = probe.begin(site.io, site.ledger);

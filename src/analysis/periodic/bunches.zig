@@ -9,7 +9,7 @@
 //!     - `pub fn init(gpa: Allocator, context: anytype, products: usize, conductance: []const f64) Allocator.Error!Bunches`
 //!     - `pub fn deinit(bunches: *Bunches, gpa: Allocator) void`
 //!     - `pub fn factor(bunches: *Bunches, gpa: Allocator, context: anytype, mean: [2][]const f64, omega: []const f64) Allocator.Error!void`
-//!     - `pub fn answer(bunches: *Bunches, context: anytype, plane: []f64, rooms: []f64, room: usize) u32`
+//!     - `pub fn answer(bunches: *Bunches, context: anytype, direction: Direction, plane: []f64, rooms: []f64, room: usize) u32`
 //! - `pub fn roomOf(n: usize) usize`
 
 const std = @import("std");
@@ -21,6 +21,7 @@ const exec = @import("exec");
 const sparse_lu = @import("sparse_lu");
 const small_signal = @import("small_signal");
 const alone = @import("alone.zig");
+const Direction = @import("march.zig").Direction;
 const Split = sparse_lu.Split;
 
 /// The share by which the frequencies of a bunch differ.
@@ -103,9 +104,9 @@ pub const Bunches = struct {
         try alone.each(gpa, context, @intCast(bunches.ends.items.len), &Job{ .bunches = bunches, .mean = mean, .gpa = gpa }, Job.one);
     }
 
-    /// `plane`, `[unknown * 2 S + product]` real parts and then the imaginary ones of each unknown, becomes the mean's answer to it. A product with next to nothing in it is
+    /// `plane`, `[unknown * 2 S + product]` real parts and then the imaginary ones of each unknown, becomes the mean's answer to it, or its transpose's. A product with next to nothing in it is
     /// not solved and has none. `rooms` is a room of `room` values, `roomOf(n)` at the least, for each worker. Returns the products solved. Allocates nothing.
-    pub fn answer(bunches: *Bunches, context: anytype, plane: []f64, rooms: []f64, room: usize) u32 {
+    pub fn answer(bunches: *Bunches, context: anytype, direction: Direction, plane: []f64, rooms: []f64, room: usize) u32 {
         const count = bunches.omega.len;
         const n = plane.len / (2 * count);
         assert(plane.len == 2 * n * count and room >= roomOf(n));
@@ -135,8 +136,8 @@ pub const Bunches = struct {
         for (bunches.sizes, 0..) |size, product| if (!(size > least)) for (0..2 * n) |line| {
             plane[line * count + product] = 0;
         };
-        const Shared = struct { bunches: *Bunches, plane: []f64, n: usize, rooms: []f64, room: usize, width: exec.Width };
-        context.pool.run(@intCast(bunches.tasks.items.len), &Shared{ .bunches = bunches, .plane = plane, .n = n, .rooms = rooms, .room = room, .width = context.width }, struct {
+        const Shared = struct { bunches: *Bunches, direction: Direction, plane: []f64, n: usize, rooms: []f64, room: usize, width: exec.Width };
+        context.pool.run(@intCast(bunches.tasks.items.len), &Shared{ .bunches = bunches, .direction = direction, .plane = plane, .n = n, .rooms = rooms, .room = room, .width = context.width }, struct {
             fn one(shared: *const Shared, index: u32, worker: u32) void {
                 const own = shared.bunches;
                 const task, const all = .{ own.tasks.items[index], own.omega.len };
@@ -150,7 +151,10 @@ pub const Bunches = struct {
                     sides.im[row * task.count + lane] = std.math.copysign(@as(f64, 1), own.omega[product]) * shared.plane[(2 * row + 1) * all + product];
                 };
                 // One without a factor stays as it is: a preconditioner may live with that.
-                _ = sparse_lu.solveShared(&own.factors.items[task.bunch], sides, work, task.count, &own.solo, shared.width);
+                _ = switch (shared.direction) {
+                    .forward => sparse_lu.solveShared(.direct, &own.factors.items[task.bunch], sides, work, task.count, &own.solo, shared.width),
+                    .transposed => sparse_lu.solveShared(.transposed, &own.factors.items[task.bunch], sides, work, task.count, &own.solo, shared.width),
+                };
                 for (0..shared.n) |row| for (products, 0..) |product, lane| {
                     shared.plane[2 * row * all + product] = sides.re[row * task.count + lane];
                     shared.plane[(2 * row + 1) * all + product] = std.math.copysign(@as(f64, 1), own.omega[product]) * sides.im[row * task.count + lane];

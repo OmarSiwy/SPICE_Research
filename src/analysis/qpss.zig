@@ -186,7 +186,7 @@ fn solve(gpa: Allocator, context: Context(technique), lanes: registry.analysis.L
 fn boxOf(gpa: Allocator, row: Params, tone_of: []const u8) Allocator.Error!Box {
     var axes: [box_of.axes_max]Axis = undefined;
     for (axes[0..tone_of.len], tone_of) |*axis, tone| axis.* = .{ .hertz = row.tones[tone], .harmonics = row.harmonics[tone] };
-    return .init(gpa, axes[0..tone_of.len]);
+    return .init(gpa, axes[0..tone_of.len], .slopes);
 }
 
 /// The axis of `box` whose first harmonic moves some node the most, each alone, by the slopes at the operating point `rest`; the first of those that do as much.
