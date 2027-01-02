@@ -6,13 +6,15 @@
 //! Cites: HSPICE's `.hb` as ESpice reads it; docs/DECISIONS.md P36.
 //!
 //! Contents:
-//! - `pub const Shape = struct`: which products a result gives, and how.
+//! - `pub const Shape = struct`, `pub const Sidebands = struct`: which products a result gives, and how.
 //! - `pub const Card = struct`: a card of several tones, or of one written as such.
 //!     - `pub fn read(evaluator: *Evaluator, control: Control, cursor: *Cursor) Error!?Card`
 //! - `pub fn ask(asker: *Asker, control: Control, card: Card) Error!void`
+//! - `pub fn askAbout(asker: *Asker, control: Control, cursor: *Cursor) Error!void`
 //! - `pub fn checkCard(deck: *const Deck, notes: *Notes, job: *const Job) Error!void`
 //! - `pub fn checkRoom(deck: *const Deck, notes: *Notes, job: *const Job, free: u64) Error!void`
 //! - `pub fn shaped(arena: Allocator, shape: Shape, result: Result) Allocator.Error!Result`
+//! - `pub fn sidebands(arena: Allocator, shape: Sidebands, result: Result) Allocator.Error!Result`
 //! - `pub fn tell(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void`
 
 const std = @import("std");
@@ -43,7 +45,28 @@ const qpss_default = 5;
 const one_default = 8;
 
 /// The products of a box that a card gives: of several tones those up to `order`, where `subharmonics` steps of the lowest tone are one; or, `two_sided`, all of them.
-pub const Shape = struct { tones: []const f64, harmonics: []const u16, order: u32 = 0, lowest: u8 = 0, subharmonics: u16 = 1, two_sided: bool = false };
+pub const Shape = struct {
+    tones: []const f64,
+    harmonics: []const u16,
+    order: u32 = 0,
+    lowest: u8 = 0,
+    subharmonics: u16 = 1,
+    two_sided: bool = false,
+
+    /// Whether the product `mix` is given: one of several tones up to the order, and every harmonic of one alone.
+    fn gives(shape: Shape, mix: boxes.Mix) bool {
+        var order: u32 = 0;
+        var mixed: u32 = 0;
+        for (mix, 0..) |k, tone| {
+            order += if (tone == shape.lowest) @divCeil(@abs(k), shape.subharmonics) else @abs(k);
+            mixed += @intFromBool(k != 0);
+        }
+        return order <= shape.order or mixed <= 1;
+    }
+};
+
+/// The products of `count` tones at which a small signal is given, as columns: of each output, or of the transfers from each node and source.
+pub const Sidebands = struct { count: u8, products: []const boxes.Mix, name: []const u8, is_transfer: bool };
 
 /// A card's tones and their harmonics, `subharms` already in them.
 pub const Card = struct {
@@ -132,11 +155,41 @@ pub fn ask(asker: *Asker, control: Control, card: Card) Error!void {
     var axes: [boxes.axes_max]boxes.Axis = undefined;
     for (axes[0..card.tones.len], card.tones, card.harmonics) |*axis, tone, harmonics| axis.* = .{ .hertz = tone, .harmonics = harmonics };
     try mustFit(asker, control, axes[0..card.tones.len]);
-    asker.above = .several;
-    asker.balance = null;
+    const shape: Shape = .{ .tones = card.tones, .harmonics = card.harmonics, .order = card.order, .lowest = card.lowest, .subharmonics = card.subharmonics, .two_sided = control.kind == .qpss };
+    asker.above, asker.balance = .{ .several, null };
+    // A small signal's card is about the last '.hb'.
+    if (control.kind == .hb) asker.several = .{ .row = @intCast(asker.qpss.items.len), .shape = shape };
     try asker.qpss.append(asker.arena, .{ .tones = card.tones, .harmonics = card.harmonics, .outputs = try outputsOf(asker) });
     try asker.query("qpss", asker.qpss.items.len - 1);
-    asker.last().shape = .{ .products = .{ .tones = card.tones, .harmonics = card.harmonics, .order = card.order, .lowest = card.lowest, .subharmonics = card.subharmonics, .two_sided = control.kind == .qpss } };
+    asker.last().shape = .{ .products = shape };
+}
+
+/// Puts the rows and queries of `control`, a `.hbac`, a `.hbxf` or a `.hbnoise` without a tone of its own, into `asker`: it is about the last `.hb`, whose tones are several.
+pub fn askAbout(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
+    const evaluator, const arena = .{ asker.evaluator, asker.arena };
+    const state = asker.several.?;
+    const tones, const harmonics = .{ state.shape.tones, state.shape.harmonics };
+    if (control.kind == .hbnoise) {
+        const output, const against = try asker.quantity(cursor);
+        _ = try asker.source(cursor);
+        try asker.qpnoise.append(arena, .{ .state = state.row, .tones = tones, .harmonics = harmonics, .output = output, .against = against, .sweep = try asker.sweepOf(control, cursor) });
+        try asker.query("qpnoise", asker.qpnoise.items.len - 1);
+        asker.last().shape = .{ .named = "Harmonic Balance Noise Analysis" };
+        return;
+    }
+    const is_transfer = control.kind == .hbxf;
+    const heard: [2]core.UnknownId = if (is_transfer) try asker.quantity(cursor) else @splat(.none);
+    const sweep = try asker.sweepOf(control, cursor);
+    const shape: Sidebands = .{ .count = @intCast(tones.len), .products = try productsOf(arena, state.shape), .name = if (is_transfer) "Harmonic Balance Transfer Function Analysis" else "Harmonic Balance AC Analysis", .is_transfer = is_transfer };
+    const before = asker.qpac.items.len;
+    // Each source is asked alone, and `Answers` turns and sums them.
+    for (asker.built.signals, 0..) |signal, source| {
+        if (if (is_transfer) source > 0 else signal.magnitude == 0) continue;
+        try asker.qpac.append(arena, .{ .state = state.row, .tones = tones, .harmonics = harmonics, .source = if (is_transfer) .none else .from(source), .magnitude = signal.magnitude, .output = heard[0], .against = heard[1], .sweep = sweep, .products = shape.products });
+        try asker.query("qpac", asker.qpac.items.len - 1);
+        asker.last().phase, asker.last().shape = .{ if (is_transfer) 0 else signal.phase, .{ .mixed = shape } };
+    }
+    if (asker.qpac.items.len == before) return evaluator.refuse(.form, control.card, "no source has a small signal ('ac 1')", .{});
 }
 
 /// Refuses `job` where a user has put it on a graphics card, which has no such analysis: one that a program chose runs its transients, and this here.
@@ -198,16 +251,9 @@ pub fn shaped(arena: Allocator, shape: Shape, result: Result) Allocator.Error!Re
     var data: std.ArrayList(f64) = .empty;
     for (0..result.npoints) |point| {
         const from = result.data[2 * point * stride ..][0 .. 2 * stride];
-        var order: u32 = 0;
-        var mixed: u32 = 0;
-        for (from[2..], 0..) |k, part| {
-            if (part == 2 * count) break;
-            if (k == 0) continue;
-            const own: u32 = @intFromFloat(@abs(k));
-            order += if (part / 2 == shape.lowest) @divCeil(own, shape.subharmonics) else own;
-            mixed += 1;
-        }
-        if (order > shape.order and mixed > 1) continue;
+        var mix: boxes.Mix = @splat(0);
+        for (mix[0..count], 1..) |*k, column| k.* = @intFromFloat(from[2 * column]);
+        if (!shape.gives(mix)) continue;
         const width = 2 * varnames.len;
         // Products by rising frequency: one at that of the last is its row's, up to the rounding of a sum of tones.
         const last = if (data.items.len == 0) std.math.nan(f64) else data.items[data.items.len - width];
@@ -217,10 +263,43 @@ pub fn shaped(arena: Allocator, shape: Shape, result: Result) Allocator.Error!Re
         }
         const into = data.items[data.items.len - width ..][2..];
         // At no frequency the conjugate is there as well, and is the same.
-        const share: f64 = if (order == 0) 1 else 2;
+        const share: f64 = if (std.mem.allEqual(i16, &mix, 0)) 1 else 2;
         for (into, from[2 * (1 + count) ..], 0..) |*value, more, part| value.* += if (data.items.len == width and part % 2 == 1) 0 else share * more;
     }
     return .{ .plotname = plotname, .varnames = varnames, .is_complex = true, .npoints = data.items.len / (2 * varnames.len), .data = data.items };
+}
+
+/// The rows of `result`, a product each, as columns of one row a frequency: `v(out)_h[1,-1]`, one column for each of the tones' harmonics. In `arena`.
+pub fn sidebands(arena: Allocator, shape: Sidebands, result: Result) Allocator.Error!Result {
+    const width, const stride = .{ shape.products.len, result.varnames.len };
+    assert(result.is_complex and result.npoints % width == 0);
+    const varnames = try arena.alloc([]const u8, 1 + (stride - 1) * width);
+    varnames[0] = result.varnames[0];
+    const marks = try arena.alloc([]const u8, width);
+    for (marks, shape.products) |*mark, mix| {
+        var text: std.ArrayList(u8) = .empty;
+        for (mix[0..shape.count], 0..) |k, tone| try text.print(arena, "{s}{d}", .{ if (tone > 0) "," else "", k });
+        mark.* = text.items;
+    }
+    for (result.varnames[1..], 0..) |name, column| {
+        // `v(out)` is a node that an ampere enters, `i(v1)` a source that is a volt more.
+        const inside = if (std.mem.findScalar(u8, name, '(')) |open| std.mem.trimEnd(u8, name[open + 1 ..], ")") else name;
+        for (marks, varnames[1 + column * width ..][0..width]) |mark, *into| into.* = try if (shape.is_transfer) arena.print("pxf_h[{s}]({s}{s})", .{ mark, inside, if (name[0] == 'i') "#branch" else "" }) else arena.print("{s}_h[{s}]", .{ name, mark });
+    }
+    const still = for (shape.products, 0..) |mix, at| {
+        if (std.mem.allEqual(i16, &mix, 0)) break at;
+    } else unreachable; // no order is under that of none
+    const rows = result.npoints / width;
+    const data = try arena.alloc(f64, 2 * rows * varnames.len);
+    for (0..rows) |row| {
+        const into = data[2 * row * varnames.len ..][0 .. 2 * varnames.len];
+        const from = result.data[2 * row * width * stride ..][0 .. 2 * width * stride];
+        into[0..2].* = from[2 * still * stride ..][0..2].*;
+        for (0..stride - 1) |column| for (0..width) |band| {
+            into[2 * (1 + column * width + band) ..][0..2].* = from[2 * (band * stride + 1 + column) ..][0..2].*;
+        };
+    }
+    return .{ .plotname = shape.name, .varnames = varnames, .is_complex = true, .npoints = rows, .data = data };
 }
 
 /// Says of a steady state under several tones that was not found that it was not, and of one whose products the phases still move which, by how much and by what tone.
@@ -244,6 +323,21 @@ pub fn tell(deck: *const Deck, notes: *Notes, job: *const Job, report: *const ru
 }
 
 // ---- private ----
+
+/// The products that `shape` gives, of either sign, the first tone the fastest.
+fn productsOf(arena: Allocator, shape: Shape) Allocator.Error![]const boxes.Mix {
+    var products: std.ArrayList(boxes.Mix) = .empty;
+    var mix: boxes.Mix = @splat(0);
+    for (mix[0..shape.harmonics.len], shape.harmonics) |*k, most| k.* = -@as(i16, @intCast(most));
+    while (true) {
+        if (shape.gives(mix)) try products.append(arena, mix);
+        for (mix[0..shape.harmonics.len], shape.harmonics) |*k, most| {
+            k.* += 1;
+            if (k.* <= most) break;
+            k.* = -@as(i16, @intCast(most));
+        } else return products.items;
+    }
+}
 
 /// A frequency as one reads it, without the last digits of a sum.
 fn written(arena: Allocator, hertz: f64) Allocator.Error![]const u8 {

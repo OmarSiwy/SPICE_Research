@@ -66,6 +66,8 @@ pub const Shape = union(enum) {
     products: several.Shape,
     /// Rows of a frequency's sidebands `-k .. k`, as columns: of each output, or of the transfers from each node and source.
     sidebands: struct { count: u16, name: []const u8, is_transfer: bool = false },
+    /// Those of several tones.
+    mixed: several.Sidebands,
     /// A noise, under this name.
     named: []const u8,
     /// A noise at this time of the period: its density in the square of the output's unit.
@@ -107,7 +109,6 @@ const steps_max = 1 << 20;
 const sidebands_default: u16 = 3;
 
 const about_oscillator = "small signals and noise about an oscillator are not built";
-const about_several = "small signals and noise about several tones are not built";
 
 /// Whether a card of `kind` is about a circuit that repeats.
 pub fn is(kind: Control.Kind) bool {
@@ -164,6 +165,7 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
     if (many) |card_| if (card_.tones.len > 1) return several.ask(asker, control, card_);
     const tone = if (many) |card_| card_.tones[0] else try toneOf(evaluator, control);
     if (control.kind != .pss and control.kind != .hb) try sayAlternating(asker, control);
+    if (tone == null and control.kind != .ptdnoise and asker.several != null) return several.askAbout(asker, control, cursor);
     switch (control.kind) {
         .pss, .hb => {
             var row: Row("pss") = .{ .period = 1 / tone.?, .solver = if (control.kind == .pss) .shooting else .harmonic_balance, .steps = steps_default, .harmonics = harmonics_default };
@@ -179,7 +181,7 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
             const given = row.harmonics;
             row.harmonics = solvedWith(given);
             try mustRepeat(asker, control, if (row.oscillator == null) tone.? else null, if (control.kind == .hb) 2 * @as(u32, row.harmonics) + 1 else row.steps);
-            if (control.kind == .hb) asker.balance = .{ .row = @intCast(asker.pss.items.len), .given = given };
+            if (control.kind == .hb) asker.balance, asker.several = .{ .{ .row = @intCast(asker.pss.items.len), .given = given }, null };
             asker.above = if (row.oscillator != null) .oscillator else if (asker.above == .nothing or std.meta.eql(asker.above, .{ .tone = tone.? })) .{ .tone = tone.? } else .unlike;
             try asker.pss.append(asker.arena, row);
             try asker.query("pss", asker.pss.items.len - 1);
@@ -297,6 +299,7 @@ pub fn shaped(arena: Allocator, shape: Shape, result: Result) Allocator.Error!Re
         },
         .harmonics => |given| return harmonicsOf(arena, result, given),
         .products => |given| return several.shaped(arena, given, result),
+        .mixed => |given| return several.sidebands(arena, given, result),
         .sidebands => |told| {
             const width = 2 * @as(usize, told.count) + 1;
             const stride = result.varnames.len;
@@ -452,7 +455,7 @@ fn toneAbove(asker: *Asker, control: Control) Error!f64 {
         .tone => |tone| tone,
         .nothing => asker.evaluator.refuse(.form, control.card, "this card is about the period of a '.pss' or a '.hb' above it, and there is none", .{}),
         .oscillator => asker.evaluator.refuse(.unsupported, control.card, about_oscillator, .{}),
-        .several => asker.evaluator.refuse(.unsupported, control.card, about_several, .{}),
+        .several => asker.evaluator.refuse(.unsupported, control.card, "the tones above this card are several, and share no period that a moment could be of", .{}),
         .unlike => asker.evaluator.refuse(.form, control.card, "the periods above this card have different tones, and it does not say which it is about: give it a deck of its own", .{}),
     };
 }
@@ -485,7 +488,6 @@ fn momentsOf(asker: *Asker, control: Control, cursor: *Cursor) Error!@FieldType(
 /// sweep, and behind that of an `.hb...` its harmonics.
 fn orbitOf(asker: *Asker, control: Control, tone: ?f64, cursor: *Cursor) Error!Orbit {
     const own = tone orelse {
-        if (asker.above == .several) return asker.evaluator.refuse(.unsupported, control.card, about_several, .{});
         const balance = asker.balance orelse return asker.evaluator.refuse(.form, control.card, "this card is about the period of a '.hb' above it, and there is none", .{});
         if (asker.pss.items[balance.row].oscillator != null) return asker.evaluator.refuse(.unsupported, control.card, about_oscillator, .{});
         return balance;

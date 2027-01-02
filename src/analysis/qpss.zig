@@ -29,7 +29,6 @@ const small_signal = @import("small_signal");
 const several = periodic.tones;
 const Tones = several.Tones;
 const box_of = @import("steady").box;
-const Axis = box_of.Axis;
 const Box = box_of.Box;
 const Circuit = core.circuit.Circuit;
 
@@ -127,21 +126,14 @@ fn solve(gpa: Allocator, context: Context(technique), lanes: registry.analysis.L
     defer memory.deinit();
     const arena = memory.allocator();
 
-    // The tones in the box's order, first as they are asked for.
-    var tone_of: [box_of.axes_max]u8 = undefined;
-    for (tone_of[0..count], 0..) |*tone, at| tone.* = @intCast(at);
-    var box = try boxOf(gpa, row, tone_of[0..count]);
+    // The tones first as they are asked for, then in the box's order.
+    var order: several.Order = .init(row.harmonics, 0);
+    var box = try order.box(gpa, row.tones, row.harmonics, .slopes);
     defer box.deinit(gpa);
     var drives = (try several.drivesOf(arena, context.circuit, context.system.source_rows, &box)).?;
-    const strongest = try strongestOf(gpa, context, rest, &box, drives);
-    std.mem.swap(u8, &tone_of[0], &tone_of[strongest]);
-    std.mem.sort(u8, tone_of[1..count], row.harmonics, struct {
-        fn fewer(harmonics: []const u16, a: u8, b: u8) bool {
-            return if (harmonics[a] != harmonics[b]) harmonics[a] < harmonics[b] else a < b;
-        }
-    }.fewer);
+    order = .init(row.harmonics, order.tone_of[try strongestOf(gpa, context, rest, &box, drives)]);
     box.deinit(gpa);
-    box = try boxOf(gpa, row, tone_of[0..count]);
+    box = try order.box(gpa, row.tones, row.harmonics, .slopes);
     drives = (try several.drivesOf(arena, context.circuit, context.system.source_rows, &box)).?;
 
     outcome.converged[session_row] = false;
@@ -165,28 +157,19 @@ fn solve(gpa: Allocator, context: Context(technique), lanes: registry.analysis.L
         for (box.mixes, 0..) |mix, product| for (edges[0..count], box.axes[0..count], mix[0..count]) |*edge, axis, k| {
             if (@abs(k) == axis.harmonics) edge.* = @max(edge.*, std.math.hypot(wave[product], wave[box.mixes.len + product]));
         };
-        var mix: box_of.Mix = @splat(0);
-        for (tone_of[0..count], box.mixes[result.moved.product][0..count]) |tone, k| mix[tone] = k;
-        outcome.strayed[session_row] = .{ .unknown = result.moved.unknown, .share = result.moved.share, .product = .{ .mix = mix, .tone = tone_of[std.mem.findMax(f64, edges[0..count])] } };
+        outcome.strayed[session_row] = .{ .unknown = result.moved.unknown, .share = result.moved.share, .product = .{ .mix = order.byTone(box.mixes[result.moved.product]), .tone = order.tone_of[std.mem.findMax(f64, edges[0..count])] } };
     }
 
     const published = probe.begin(context.site.io, context.site.ledger);
     const points = &outcome.waveforms[session_row].points;
     const half = box.mixes.len;
-    try points.ensureTotalCapacity(gpa, 2 * half * (1 + count + n));
+    try points.ensureTotalCapacity(gpa, half * several.Published.stride(count, n));
     for (box.mixes, box.omega, 0..) |mix, omega, product| {
         points.appendSliceAssumeCapacity(&.{ omega / (2 * std.math.pi), 0 });
-        for (0..count) |tone| points.appendSliceAssumeCapacity(&.{ @floatFromInt(mix[std.mem.findScalar(u8, &tone_of, @intCast(tone)).?]), 0 });
+        for (order.byTone(mix)[0..count]) |k| points.appendSliceAssumeCapacity(&.{ @floatFromInt(k), 0 });
         for (0..n) |unknown| points.appendSliceAssumeCapacity(&.{ tones.harmonics[unknown * tones.span + product], tones.harmonics[unknown * tones.span + half + product] });
     }
     probe.end(published, context.site.io, context.site.ledger, context.site.worker, context.site.query, .output, points.items.len * @sizeOf(f64));
-}
-
-/// The box of `row`'s tones in the order `tone_of`.
-fn boxOf(gpa: Allocator, row: Params, tone_of: []const u8) Allocator.Error!Box {
-    var axes: [box_of.axes_max]Axis = undefined;
-    for (axes[0..tone_of.len], tone_of) |*axis, tone| axis.* = .{ .hertz = row.tones[tone], .harmonics = row.harmonics[tone] };
-    return .init(gpa, axes[0..tone_of.len], .slopes);
 }
 
 /// The axis of `box` whose first harmonic moves some node the most, each alone, by the slopes at the operating point `rest`; the first of those that do as much.

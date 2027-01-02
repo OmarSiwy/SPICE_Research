@@ -98,11 +98,15 @@ pub const Asker = struct {
     pz: std.ArrayList(Row("pz")) = .empty,
     pss: std.ArrayList(Row("pss")) = .empty,
     qpss: std.ArrayList(Row("qpss")) = .empty,
+    qpac: std.ArrayList(Row("qpac")) = .empty,
+    qpnoise: std.ArrayList(Row("qpnoise")) = .empty,
     pac: std.ArrayList(Row("pac")) = .empty,
     pnoise: std.ArrayList(Row("pnoise")) = .empty,
     tnoise: std.ArrayList(Row("tnoise")) = .empty,
     /// The period of the last `.hb`, and what all periods so far have in common.
     balance: ?periodic.Orbit = null,
+    /// The state of the last `.hb` where its tones are several.
+    several: ?struct { row: u32, shape: @import("tones.zig").Shape } = null,
     /// Whether this is a circuit of a spread, and whether it is asked for its rest.
     is_spread: bool = false,
     rests: bool = false,

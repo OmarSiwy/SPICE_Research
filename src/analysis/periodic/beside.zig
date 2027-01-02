@@ -10,6 +10,7 @@
 //!     - `pub fn init(gpa: Allocator, context: anytype, box: *Box, harmonics: []const f64) Allocator.Error!Self`
 //!     - `pub fn deinit(about: *Self, gpa: Allocator) void`
 //!     - `pub fn sides(about: *const Self) usize`, `pub fn sideOf(about: *const Self, mix: Mix) ?usize`, `pub fn productOf(about: *const Self, side: usize) struct { usize, f64 }`
+//!     - `pub fn wavesOf(about: *const Self, unknown: usize, other: *const Box, pair: [2][]f64) void`
 //!     - `pub fn solve(about: *Self, gpa: Allocator, context: anytype, omega: f64, direction: Direction, rhs: []const f64) Allocator.Error!bool`
 
 const std = @import("std");
@@ -118,6 +119,18 @@ pub fn About(comptime T: type) type {
             return if (side < count) .{ side, 1 } else .{ side + 1 - count, -1 };
         }
 
+        /// The two real waves of `unknown` in `answer`, at the products of `other`, which has at least those of the box: `2 H` numbers each.
+        pub fn wavesOf(about: *const Self, unknown: usize, other: *const Box, pair: [2][]f64) void {
+            const both, const half = .{ about.omega.len, other.mixes.len };
+            const from = about.answer[2 * unknown * both ..][0 .. 2 * both];
+            for (pair) |wave| @memset(wave, 0);
+            for (about.box.mixes, 0..) |mix, product| {
+                const into = other.find(mix).?;
+                // Which of the two signs `other` keeps is that of a frequency, and the same.
+                for (pair, pairOf(from, product, null)) |wave, value| wave[into], wave[half + into] = value;
+            }
+        }
+
         /// Solves `J(omega) y = rhs`, or of its transpose, into `answer`. Returns whether GMRES came to its end. Errors: `OutOfMemory`. Asserts the right-hand side's size.
         pub fn solve(about: *Self, gpa: Allocator, context: anytype, omega: f64, direction: Direction, rhs: []const f64) Allocator.Error!bool {
             const site = context.site;
@@ -190,13 +203,20 @@ pub fn About(comptime T: type) type {
                 const from = in[2 * row * both ..][0 .. 2 * both];
                 const a, const b = .{ about.waves[0][2 * row * count ..][0 .. 2 * count], about.waves[1][2 * row * count ..][0 .. 2 * count] };
                 for (0..count) |product| {
-                    const pair = [2][2]f64{ valueOf(from, product, omega), valueOf(from, if (product == 0) 0 else count - 1 + product, omega) };
-                    const own, const other = pair;
-                    // Of no product at all both signs are one.
-                    a[product], a[count + product] = if (product == 0) .{ own[0], 0 } else .{ (own[0] + other[0]) / 2, (own[1] - other[1]) / 2 };
-                    b[product], b[count + product] = if (product == 0) .{ own[1], 0 } else .{ (own[1] + other[1]) / 2, (other[0] - own[0]) / 2 };
+                    const pair = pairOf(from, product, omega);
+                    a[product], a[count + product] = pair[0];
+                    b[product], b[count + product] = pair[1];
                 }
             }
+        }
+
+        /// What the two real waves `a` and `b` have at `product`, of the sides `from` of `a + jb`.
+        fn pairOf(from: []const f64, product: usize, omega: ?[]const f64) [2][2]f64 {
+            const own = valueOf(from, product, omega);
+            // Of no product at all both signs are one.
+            if (product == 0) return .{ .{ own[0], 0 }, .{ own[1], 0 } };
+            const other = valueOf(from, from.len / 4 + product, omega);
+            return .{ .{ (own[0] + other[0]) / 2, (own[1] - other[1]) / 2 }, .{ (own[1] + other[1]) / 2, (other[0] - own[0]) / 2 } };
         }
 
         /// Side `side` of an unknown, times `j omega` where there are some.

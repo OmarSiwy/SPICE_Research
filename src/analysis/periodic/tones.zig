@@ -12,6 +12,8 @@
 //! Cites: as `steady.box`; Y. Saad, SIAM J. Sci. Comput. 14(2), 1993 (flexible GMRES); docs/DECISIONS.md P36.
 //!
 //! Contents:
+//! - `pub const Order = struct`: the tones in the order of the axes.
+//! - `pub const Published = struct`: a steady state as its analysis gives it.
 //! - `pub const Drive = struct`: what a source puts at a product.
 //! - `pub fn drivesOf(arena: Allocator, circuit: *const Circuit, rows: []const u32, box: *const Box) Allocator.Error!?[]const Drive`
 //! - `pub const told`: from what share on a product that the phases move is told.
@@ -33,8 +35,100 @@ const Phases = @import("phases.zig").Phases;
 const bunches = @import("bunches.zig");
 const boxes = @import("steady").box;
 const Box = boxes.Box;
+const Mix = boxes.Mix;
 const Circuit = core.circuit.Circuit;
 const waveform = core.circuit.waveform;
+
+/// The tones as a box's axes have them: the strongest first, and the others by their harmonics, so that the last, whose slopes are samples, has the most.
+pub const Order = struct {
+    tone_of: [boxes.axes_max]u8,
+    count: u8,
+
+    /// The order of tones of `harmonics` harmonics each.
+    pub fn init(harmonics: []const u16, strongest: usize) Order {
+        var order: Order = .{ .tone_of = @splat(0), .count = @intCast(harmonics.len) };
+        for (order.tone_of[0..harmonics.len], 0..) |*tone, at| tone.* = @intCast(at);
+        std.mem.swap(u8, &order.tone_of[0], &order.tone_of[strongest]);
+        std.mem.sort(u8, order.tone_of[1..harmonics.len], harmonics, struct {
+            fn fewer(of: []const u16, a: u8, b: u8) bool {
+                return if (of[a] != of[b]) of[a] < of[b] else a < b;
+            }
+        }.fewer);
+        return order;
+    }
+
+    /// The box of `tones`, in hertz. Caller owns it.
+    pub fn box(order: Order, gpa: Allocator, tones: []const f64, harmonics: []const u16, last: boxes.Last) Allocator.Error!Box {
+        var axes: [boxes.axes_max]boxes.Axis = undefined;
+        for (axes[0..order.count], order.tone_of[0..order.count]) |*axis, tone| axis.* = .{ .hertz = tones[tone], .harmonics = harmonics[tone] };
+        return .init(gpa, axes[0..order.count], last);
+    }
+
+    /// A product of the box by its harmonic of each tone, and back.
+    pub fn byTone(order: Order, mix: Mix) Mix {
+        var other: Mix = @splat(0);
+        for (order.tone_of[0..order.count], mix[0..order.count]) |tone, k| other[tone] = k;
+        return other;
+    }
+    pub fn byAxis(order: Order, mix: Mix) Mix {
+        var other: Mix = @splat(0);
+        for (order.tone_of[0..order.count], other[0..order.count]) |tone, *k| k.* = mix[tone];
+        return other;
+    }
+};
+
+/// A steady state as `qpss` publishes it, a point a product: its frequency, its harmonic of each of `count` tones and every unknown, two numbers each.
+pub const Published = struct {
+    points: []const f64,
+    count: usize,
+    n: usize,
+
+    /// The numbers of a point.
+    pub fn stride(count: usize, n: usize) usize {
+        return 2 * (1 + count + n);
+    }
+
+    /// The product of a point, by its harmonic of each tone.
+    fn mixOf(published: Published, point: []const f64) Mix {
+        var mix: Mix = @splat(0);
+        for (mix[0..published.count], 1..) |*k, column| k.* = @intFromFloat(point[2 * column]);
+        return mix;
+    }
+
+    /// The order of the tones whose first harmonics move some unknown that is `voltage` the most: as the solve had it, but where two are as strong.
+    pub fn orderOf(published: Published, harmonics: []const u16, voltage: []const bool) Order {
+        var largest: [boxes.axes_max]f64 = @splat(0);
+        var rows = std.mem.window(f64, published.points, stride(published.count, published.n), stride(published.count, published.n));
+        while (rows.next()) |point| {
+            const mix = published.mixOf(point);
+            for (largest[0..published.count], 0..) |*most, tone| {
+                var first: Mix = @splat(0);
+                first[tone] = 1;
+                if (!std.meta.eql(mix, first)) continue;
+                for (voltage, 1 + published.count..) |is, column| if (is) {
+                    most.* = @max(most.*, std.math.hypot(point[2 * column], point[2 * column + 1]));
+                };
+            }
+        }
+        return .init(harmonics, std.mem.findMax(f64, largest[0..published.count]));
+    }
+
+    /// Every unknown's harmonics at the products of `box`, `2 H` numbers each, which has at least as many of each tone; none where the state has no such product.
+    pub fn into(published: Published, order: Order, box: *const Box, harmonics: []f64) void {
+        const half = box.mixes.len;
+        @memset(harmonics, 0);
+        var rows = std.mem.window(f64, published.points, stride(published.count, published.n), stride(published.count, published.n));
+        while (rows.next()) |point| {
+            const mix = order.byAxis(published.mixOf(point));
+            const product = box.find(mix).?;
+            const sign: f64 = if (std.meta.eql(box.mixes[product], mix)) 1 else -1;
+            for (0..published.n) |unknown| {
+                const own = point[2 * (1 + published.count + unknown) ..][0..2];
+                harmonics[unknown * 2 * half + product], harmonics[(unknown * 2 + 1) * half + product] = .{ own[0], sign * own[1] };
+            }
+        }
+    }
+};
 
 /// What a source puts at a product of the box: its complex amplitude there, in the row that says its volts.
 pub const Drive = struct { row: u32, product: u32, re: f64, im: f64 };

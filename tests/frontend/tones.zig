@@ -154,6 +154,48 @@ test "a product that the phases still move is told by its frequency and the tone
     try testing.expectEqual(0, quiet.rows.items.len);
 }
 
+test "a multiplier under two tones turns a small signal into each tone's side bands, and folds a resistor's noise by them" {
+    // Oracle: by hand. The gain is `cos w1 t + cos w2 t`: a half into the side bands of one harmonic of one tone, none elsewhere; an ampere into the node behind 1 kohm is 1,000 V there and half of that in
+    // those bands. The noise of 1 kohm and 1 uF, `S(f) = 4kTR / (1 + (2 pi f RC)^2)`, comes from either side of either tone: a quarter of the sum of the four (Scouren/Conformance-Suite, hbnoise/multitone_multiplier).
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const pumped = "multiplier\nvlo1 lo1 0 sin(0 1 1k 0 0 90)\nvlo2 lo2 0 sin(0 1 1.3k 0 0 90)\nbout out 0 v=v(rf)*(v(lo1)+v(lo2))\nr1 out 0 1k\nvin in 0 ac 1\nr2 in rf 1k\n";
+    const about = (try answer(arena.allocator(), pumped ++ ".hb tones=1k 1.3k nharms=2 1\n.hbac lin 2 100 200\n")).results[1];
+    try testing.expectEqualStrings("Harmonic Balance AC Analysis", about.plotname);
+    for (0..2) |point| {
+        try testing.expectApproxEqAbs(@as(f64, @floatFromInt(100 * (point + 1))), (try at(about, "frequency", point)).re, 1e-9);
+        for ([_]struct { []const u8, f64 }{ .{ "v(out)_h[1,0]", 0.5 }, .{ "v(out)_h[-1,0]", 0.5 }, .{ "v(out)_h[0,1]", 0.5 }, .{ "v(out)_h[0,-1]", 0.5 }, .{ "v(out)_h[0,0]", 0 }, .{ "v(out)_h[2,0]", 0 }, .{ "v(out)_h[1,-1]", 0 }, .{ "v(rf)_h[0,0]", 1 } }) |line| {
+            errdefer std.debug.print("{s}\n", .{line[0]});
+            try expectNear(.init(line[1], 0), try at(about, line[0], point), 1e-9);
+        }
+    }
+    const from = (try answer(arena.allocator(), pumped ++ ".hb tones=1k 1.3k nharms=2 1\n.hbxf v(out) lin 1 100 100\n")).results[1];
+    try expectNear(.init(500, 0), try at(from, "pxf_h[1,0](rf)", 0), 1e-6);
+    try expectNear(.init(0.5, 0), try at(from, "pxf_h[0,-1](vin#branch)", 0), 1e-9);
+    try expectNear(.init(0, 0), try at(from, "pxf_h[0,0](rf)", 0), 1e-6);
+    const noise = (try answer(arena.allocator(), pumped ++ "c1 rf 0 1u\n.hb tones=1k 1.3k nharms=1 1\n.hbnoise v(out) vin dec 3 10 100\n")).results[1];
+    try testing.expectEqualStrings("Harmonic Balance Noise Analysis", noise.plotname);
+    for ([_]f64{ 3.2722039585283256e-19, 3.2750800537532886e-19, 3.28846716252365e-19, 3.3514208403177653e-19 }, 0..) |density, point| {
+        try testing.expectApproxEqRel(@sqrt(density), (try at(noise, "onoise_spectrum", point)).re, 1e-4);
+    }
+}
+
+test "small signals and noise about two tones are those about the one they share" {
+    // Oracle: `.hbac`, `.hbxf` and `.hbnoise` about 250 MHz of the same mixer under 1 and 1.25 GHz, whose side bands `k` are all `4 k1 + 5 k2`.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const given = ".param a=20m f=1.25g\n.save v(d) v(x)\n";
+    const signal = "rs d s 10k\nvs s 0 0.9 ac 1\n";
+    const one = (try answer(arena.allocator(), mixer ++ signal ++ given ++ ".hb tones=1g 1.25g nharms=24 4 intmodmax=3\n.hbac lin 1 30meg 30meg\n.hbnoise v(d) vs lin 1 30meg 30meg\n"));
+    const shared = (try answer(arena.allocator(), mixer ++ signal ++ given ++ ".hb 250meg 90\n.hbac lin 1 30meg 30meg\n.hbnoise v(d) vs lin 1 30meg 30meg\n"));
+    for ([_]struct { []const u8, []const u8 }{ .{ "v(d)_h[0,0]", "v(d)_h0" }, .{ "v(d)_h[1,0]", "v(d)_h4" }, .{ "v(d)_h[0,1]", "v(d)_h5" }, .{ "v(x)_h[-1,1]", "v(x)_h1" }, .{ "v(x)_h[0,0]", "v(x)_h0" } }) |names| {
+        errdefer std.debug.print("{s}\n", .{names[0]});
+        const want = try at(shared.results[1], names[1], 0);
+        try expectNear(want, try at(one.results[1], names[0], 0), 1e-3 * (try at(shared.results[1], "v(d)_h0", 0)).magnitude());
+    }
+    try testing.expectApproxEqRel((try at(shared.results[2], "onoise_spectrum", 0)).re, (try at(one.results[2], "onoise_spectrum", 0)).re, 1e-3);
+}
+
 test "what such a card cannot mean is refused by what is wrong with it" {
     // Oracle: the sentence each has to have.
     const circuit = "refused\nv1 a 0 sin(0 1 1k)\nv2 b a sin(0 1 1.3k)\nr1 b 0 1k\n";
