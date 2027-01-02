@@ -22,6 +22,9 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 - **A diode with a transit time that an `.ic` puts far forward under `uic`** (31 December): it starts with the charge of its current there. 10 V over `tt=40n` beside a coil say 7.91 V for 9.39 after 0.2 us, complete; ngspice stops. With `ic=10` on the capacitor in place of the `.ic` it is right since T21, which leaves
   named nodes alone for the sake of latches that are given on. A warning names the device since T29.
 
+- **An `nhfet` of level 5 with `gatemod=1`, run backwards:** the currents of its two gate diodes stay at the ends they have forwards, in ngspice's C too (`hfetload.c:303` turns the channel and the capacitances round and not these). 1 mA of gate is then drawn
+  at the drain for the source. In `hfet1.va`: exchange `igs` and `igd` under `inv`. Found 1 January 2027 by the test that exchanges drain and source.
+
 ## Ours: no answer, and said so
 
 - **Hard circuits beside two bare capacitors** find no operating point: 74 of 192 drawn.
@@ -43,6 +46,9 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 ## Ours: slow, and by much
 
 - **The operating point of 10,000 FinFETs of logic is most of their transient** (28 December, engine 0d8e62a7): 227 factors of some 33 M products each, 41 G instructions where the same circuit in BSIM4 takes 3 with its transient. The gates leak (`igcmod=1`), so at rest nothing parts the logic. Deck: `research/tran/finfets.py` on `logic_10k`.
+
+- **SkyWater's transistors drawn without areas have no kernel** (1 January 2027): a chain of 100 inverters takes 14,300 instructions a transistor and point where the same with `ad`, `as`, `pd` and `ps` takes 6,700. Their junctions without a bottom and
+  a side are another shape. In `bsim4va.va` the two charges could be worked out where the junction has a current (`czbs > 0.0 || SourceSatCurrent > 0.0`, four places): the kernels would take them as they are, and GlobalFoundries' cards, which have no kernel at all, would pay a few per cent.
 
 - **Transistors that are all unlike lose most of our speed** (28 December, engine 7040abab and 230f9ee8). A geometry is part of a card, and the kernels take eight transistors of one card at a time, so a transistor with a width, an area, a stress or a `delvto`
   of its own is evaluated alone. The suite's clock tree of 666 transistors with every width off by up to 2%: 10 times the instructions (607 M, then 6,191 M; ngspice's stay at 2.5 to 2.9 G by the build), and slower than ngspice. `logic_10k` so: 35 times (2.9 G, then
