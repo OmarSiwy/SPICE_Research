@@ -178,10 +178,10 @@ pub const Waveform = struct {
         if (waveform.stream == null) waveform.stream = spool.begin();
         const stream = if (waveform.stream) |*made| made else return false;
         if (!stream.write(points)) {
-            // What lies there comes back where memory has room for all of it; else the run ends.
+            // What lies there comes back for good where memory has room for all of it, for the disk would take it once more and not a block behind it; else the run ends.
             if (stream.length > 0 and !waveform.recall(gpa)) waveform.lacks = .disk else {
                 stream.drop();
-                waveform.stream = null;
+                waveform.stream, waveform.stays = .{ null, true };
             }
             return false;
         }

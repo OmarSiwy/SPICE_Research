@@ -241,6 +241,7 @@ test "where the disk has no more the points come back into memory, and where tha
         var steps = [1]registry.analysis.Steps{.{}};
         const outcome: registry.analysis.Outcome = .{ .values = &.{}, .converged = &converged, .iterations = &.{}, .continuation = &.{}, .waveforms = (&wave)[0..1], .steps = &steps };
         outcome.end(.from(0));
+        try testing.expectEqual(has_room, wave.stays);
         const points = if (has_room) wave.points.items else wave.whole;
         try testing.expectEqual(3 * last, points.len);
         for (points, 0..) |value, at| try testing.expectEqual(@as(f64, @floatFromInt(at)), value);
