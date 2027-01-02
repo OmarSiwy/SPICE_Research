@@ -190,10 +190,10 @@ const Walker = struct {
             return;
         }
         if (walker.block) |*block| {
-            if (block.turn(lower)) return;
-            if (std.mem.eql(u8, lower, ".end_variation")) {
-                walker.block = null;
-                return;
+            const ends = std.mem.eql(u8, lower, ".end_variation");
+            if (ends or block.turn(lower)) {
+                if (ends) walker.block = null;
+                return walker.alone(&cursor);
             }
         }
         const meaning: Meaning = meanings.get(lower) orelse .{ .structure = .unsupported };
@@ -226,6 +226,11 @@ const Walker = struct {
                 },
             },
         }
+    }
+
+    /// Refuses what stands behind a card of one word.
+    fn alone(walker: *Walker, cursor: *Cursor) Error!void {
+        if (cursor.peek() != 0) return walker.refuse(.form, cursor.place(), "nothing stands behind this card's own word: its rows are lines of their own", .{});
     }
 
     /// A `.save` in a body, which names nodes of each of its calls: all there is holds them.
@@ -297,6 +302,7 @@ const Walker = struct {
             .variation => {
                 if (walker.scope != 0) return walker.refuse(.unsupported, card, "a '.variation' inside a subcircuit: it is the whole deck's", .{});
                 walker.block = .{};
+                return walker.alone(cursor);
             },
             .silent => {},
             .unsupported => return walker.refuse(.unsupported, card, "'{s}' is no card this reader knows{s}", .{ word, if (std.ascii.findIgnoreCase(word, "osdi") != null) ": bring the source of the model, '.hdl \"file.va\"'" else "" }),

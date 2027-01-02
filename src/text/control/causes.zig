@@ -42,8 +42,8 @@ pub const Told = struct {
     pub fn write(told: *const Told, writer: *std.Io.Writer) std.Io.Writer.Error!void {
         try writer.print("\n{s}{s}{s}: {d} number{s} drawn, {d} moves, {d} whole circuits\n", .{ told.card, if (told.label.len > 0) ", " else "", told.label, told.drawn, if (told.drawn == 1) "" else "s", told.runs - told.circuits, told.circuits });
         if (told.spread) |spread| {
-            try writer.print("  {s:<24} {e:.6}\n  {s:<24} {e:.6} (known to {d:.1}%)\n", .{ "mean", spread.mean, "sigma", spread.sigma, 100 * spread.off });
-            try writer.print("  {s:<24} {e:.6}\n  {s:<24} {e:.6}\n", .{ "at -3 sigmas", spread.ends[0], "at +3 sigmas", spread.ends[1] });
+            try writer.print("  {s:<24} {e:.6}\n  {s:<24} {e:.6} (known to {d:.1}%)\n", .{ "mean", spread.mean, "sigma", spread.sigma, @max(0.1, 100 * spread.off) });
+            try writer.print("  {s:<24} {e:.6}\n  {s:<24} {e:.6}\n", .{ "-3 sigmas", spread.ends[0], "+3 sigmas", spread.ends[1] });
         }
         if (told.causes.len == 0) return;
         try writer.print("  {s:<24} {s:<14} {s}\n", .{ "by", "per sigma", "part" });

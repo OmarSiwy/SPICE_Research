@@ -261,7 +261,6 @@ Monte Carlo: 200 runs
 
 ```spice
 Who makes the offset of a follower
-.param avt=5m
 .model n nmos level=1 vto=0.5 kp=200u lambda=0.1
 .model p pmos level=1 vto=-0.5 kp=80u lambda=0.1
 vdd vdd 0 1.8
@@ -275,15 +274,39 @@ m3 d d vdd vdd p w=8u l=1u
 m4 out d vdd vdd p w=8u l=1u
 .variation
 .local_variation
-nmos n vto='avt*1u/sqrt(w*l)'
-pmos p vto='avt*1u/sqrt(w*l)'
+nmos n vto='5m*1u/sqrt(w*l)'
+pmos p vto='5m*1u/sqrt(w*l)'
 .end_local_variation
 .end_variation
 .dcmatch v(out)
 .end
 ```
 
-PRINTED
+```text
+DC Mismatch: 1 point
+  total_3sigma             9.867330e-3
+  m2@vto                   2.216055e-3
+  m1@vto                   -2.216003e-3
+  m4@vto                   7.132584e-4
+  m3@vto                   -6.976558e-4
+  mb@vto                   -1.783653e-5
+  mt@vto                   1.269363e-5
+
+.dcmatch v(out): 6 numbers drawn, 12 moves, 8 whole circuits
+  mean                     1.000549e0
+  sigma                    3.289110e-3 (known to 0.1%)
+  -3 sigmas                9.906796e-1
+  +3 sigmas                1.010417e0
+  by                       per sigma      part
+  m2@vto                   2.216055e-3    45.4%
+  m1@vto                   -2.216003e-3   45.4%
+  m4@vto                   7.132584e-4    4.7%
+  m3@vto                   -6.976558e-4   4.5%
+  mb@vto                   -1.783653e-5   0.0%
+  mt@vto                   1.269363e-5    0.0%
+```
+
+The pair makes nine tenths of it and the mirror above the rest; the tail does nothing. Twenty thousand runs of an `.mc` of the same deck have a sigma of 3.30 mV.
 
 Every number that the deck draws, by `agauss(...)` and the others or by a `.variation`, is first moved by itself, and the operating point solved for it: that gives its column, `m1@vto`, the volts by which the output moves for one sigma of it. Then some whole circuits are drawn and solved, and the sigma is read from them, so that an output which bends, jumps or stands at a supply has its right one too, where the columns alone would not say it.
 
