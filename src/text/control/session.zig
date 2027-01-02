@@ -542,7 +542,7 @@ pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, 
 
 /// Whether any card asks for an analysis; refused where none does.
 pub fn asksAny(evaluator: *Evaluator) Error!void {
-    for (evaluator.outline.controls.items) |control| if (control.kind == .scatter or causes.isOf(control.kind) or asks(control.kind)) return;
+    for (evaluator.outline.controls.items) |control| if (control.kind == .scatter or control.isOfSpread() or asks(control.kind)) return;
     return evaluator.refuse(.form, .{ .at = 0, .file = evaluator.outline.scopes.items[0].place.file }, "the deck asks for no analysis (.op, .dc, .ac, .tran, ...; a control block is not run)", .{});
 }
 

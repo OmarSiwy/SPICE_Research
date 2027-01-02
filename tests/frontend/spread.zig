@@ -55,6 +55,15 @@ test "a line has the sigma and the columns of its slopes, the largest first" {
     try testing.expectApproxEqRel(12.5e-3, try worth(alone, "rv"), 1e-3);
 }
 
+test "two calls of one text draw two numbers each" {
+    // Oracle: by hand. Two cells of 1 mA into 1 k that strays by 5%: what lies between them strays by root 2 of one's 50 mV; were they one it would be nothing.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const told = try plotOf(arena.allocator(), "DC Mismatch", "cells\n.subckt cell a\ni1 0 a 1m\nr1 a 0 {agauss(1k,50,1)}\n.ends\nx1 a cell\nx2 b cell\n.op\n.dcmatch v(a,b)\n");
+    try testing.expectApproxEqRel(150e-3 * @sqrt(2.0), told.data[0], 1e-6);
+    try testing.expectApproxEqRel(-50e-3, try worth(told, "x2.r1@r"), 1e-6);
+}
+
 test "numbers that are even or one of two count by their own sigma" {
     // Oracle: by hand. An even number of half width 30 mV has the sigma 30 / root 3, one of two values 20 mV off has 20 mV.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);

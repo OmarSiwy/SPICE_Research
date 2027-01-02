@@ -7,7 +7,6 @@
 //! - `pub const Told = struct`: what a card came to.
 //!     - `pub fn write(told: *const Told, writer: *std.Io.Writer) std.Io.Writer.Error!void`
 //! - `pub const Card = struct`: a card and the output it is about.
-//! - `pub fn isOf(kind: outlines.Control.Kind) bool`
 //! - `pub fn readRest(evaluator: *Evaluator, cursor: *Cursor) Error!void`
 //! - `pub fn read(evaluator: *Evaluator, arena: Allocator) Error![]const Card`
 
@@ -55,11 +54,6 @@ pub const Told = struct {
 /// A card and the output it is about.
 pub const Card = struct { row: u32, kind: outlines.Control.Kind, place: Place, written: []const u8, output: Output };
 
-/// Whether `kind` is a card of this file.
-pub fn isOf(kind: outlines.Control.Kind) bool {
-    return kind == .dcmatch or kind == .dcsens or kind == .acmatch;
-}
-
 /// Reads what stands behind the output on such a card: HSPICE's words about its listing. Every cause is given out, so they do nothing.
 pub fn readRest(evaluator: *Evaluator, cursor: *Cursor) Error!void {
     while (cursor.item()) |item| {
@@ -74,7 +68,7 @@ pub fn readRest(evaluator: *Evaluator, cursor: *Cursor) Error!void {
 pub fn read(evaluator: *Evaluator, arena: Allocator) Error![]const Card {
     var cards: std.ArrayList(Card) = .empty;
     const outline = evaluator.outline;
-    for (outline.controls.items, 0..) |control, row| if (isOf(control.kind)) {
+    for (outline.controls.items, 0..) |control, row| if (control.isOfSpread()) {
         var cursor = outline.files.at(control.rest);
         const at = cursor.nextPlace();
         const word = cursor.word();

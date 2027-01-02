@@ -86,9 +86,7 @@ const parts = 4;
 
 /// Answers the cards of this kind for each of `steps`, and puts their plots among `answers`, behind what `passes`, the deck's own runs, gave.
 pub fn all(deck: *Deck, setting: runs.Setting, notes: *Notes, setup: anytype, steps: []const Pass, passes: []const Pass, answers: *Answers) (Error || run.Error)![]const Told {
-    for (deck.outline.controls.items) |control| {
-        if (causes_module.isOf(control.kind)) break;
-    } else return &.{};
+    if (!deck.outline.hasSpread()) return &.{};
     var told: std.ArrayList(Told) = .empty;
     var crew: Crew = .{ .system = setting.memory.system };
     defer crew.deinit();
