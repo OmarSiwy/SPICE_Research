@@ -455,14 +455,14 @@ fn onSteps(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
     const n: usize = context.system.unknown_count;
     const id = lanes.rows[0].index();
     const row = table[lanes.parameterRow(0)];
-    const points = &outcome.waveforms[id].points;
-    const known = try gpa.dupe(f64, if (is_known) points.items else &.{});
-    defer gpa.free(known);
+    // The period that is known: its points may lie on a disk, but for the last of them.
+    const points = outcome.waveforms[id].points.items;
+    const known = if (is_known) points[points.len - n - 1] else row.period;
     const memory = try gpa.alloc(f64, 3 * n);
     defer gpa.free(memory);
     // Where the circuit has come by itself is the last.
     const starts, const trial, const walked = .{ memory[0..n], memory[n..][0..n], memory[2 * n ..] };
-    for (walked, 0..) |*value, unknown| value.* = if (is_known) known[1 + unknown] else startValue(row, outcome, lanes, 0, unknown, n);
+    for (walked, 0..) |*value, unknown| value.* = if (is_known) outcome.values[id * n + unknown] else startValue(row, outcome, lanes, 0, unknown, n);
     var walker = try flowOf(T, gpa, context, lanes, table, 1, false, .{});
     defer walker.deinit(gpa);
     var steps: stepped.Steps = .{};
@@ -473,7 +473,7 @@ fn onSteps(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
     var totals = if (is_known) outcome.steps[id] else registry.analysis.Steps{};
     const tries: usize = if (is_known or context.circuit.isLinear()) 1 else behind.len;
     for (behind[0..tries], 0..) |settle, turn| {
-        var length = if (is_known) known[known.len - n - 1] else row.period;
+        var length = known;
         for (if (turn == 0) 0 else behind[turn - 1]..settle) |_| {
             if (!try stepped.walk(gpa, context, &walker, walked, length, .{ .longest = coarse, .trtol = trtol_way * trtol }, &steps)) break;
         }
@@ -509,12 +509,12 @@ fn onSteps(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
             return give(T, gpa, context, lanes, table, outcome, if (nearer) |*own| own else &flow, (&length)[0..1]);
         }
     }
-    outcome.converged[id] = is_known;
+    outcome.converged[id] = false;
     outcome.steps[id] = totals;
     if (!is_known) return;
     outcome.waveforms[id].clear();
-    try points.appendSlice(gpa, known);
-    @memcpy(outcome.values[id * n ..][0..n], known[1..][0..n]);
+    try shoot(T, gpa, context, lanes, table, outcome, 0, false, &.{});
+    if (!outcome.converged[id]) try searchAgain(T, gpa, context, lanes, table, outcome);
     if (outcome.strayed.len != 0) outcome.strayed[id] = .{ .unsolved = true };
 }
 
