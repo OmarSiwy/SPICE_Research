@@ -3183,6 +3183,27 @@ The entry `noise` gets the fields of the stage it follows, where it got those th
 a transient of few parts pays less for its source. `rc.tran` at -0.52% is the one line that passes the ledger's half a percent, by costing less; the clock was not asked. The command with all models is 0.05% smaller.
 *Held* by `tests/stops.zig` (three texts of our own in `tests/models/`, each test red without its line), `tests/models.zig` (the start check) and, for the place of every field, `abi.zig` at compile time; C gives the same numbers for VerA's `vams_core.h` and our `docs/model_abi.h`. A compiler of version 14 ends the build in a sentence.
 
+**ML25. VerA at 1875f488: the record says what four hand-written lines did.** (2 January 2027)
+The pin moves from ad8133c3, in version 15 as before; its `--version` says 0.30.3, for it stands behind that release. *Its texts:* of the 169 that a build with all models asks for 138 are the same bytes and 15 have another hash in a name.
+The last 16 differ in the hash and in one number of the record: `copies` is 1 now in `hisim2_va`, `hisimhv`, `psp103`, `psp103_nqs`, `psp103t` and the four kernels of `psp103`, and `remembers` is 1 for 3 in `bsim4va`. No function of any text has another line, so no evaluation has another bit.
+*Gone from `build/properties.zig`:* the three lines `copies` with their field, for the compiler tells a `$mfactor` that is only printed or shown from one that a current hangs on; and `aside` of `bsim4va`, which the compiler sees by the numbers that `igcmod` can have. `aside` of MEXTRAM stays: 2 is right of its text, and that the charge stands at a node of 0 V only somebody who knows the model can say.
+*What folds now:* equal parts of a circuit with `psp103_nqs` and, where a build takes it, `hisimhv_va`; the test of every model that promises copies holds them (`src/session/run/folded.zig`).
+*A warning that is new*, VA0913, names each `$discontinuity` that runs by no event, which nobody hears of. For a module of the deck's own (NL47) we read as much out of VerA's intermediate form, 59 lines that are gone.
+
+**ML26. A deck's own module is compiled by VerA alone.** (2 January 2027; the owner: "When we use VerA we shouldn't need zig")
+NL47 had VerA write two texts and Zig make a library of them. `vera --emit=core --shared --values --messages` writes that library itself, in one run, with the LLVM that is in it and the linker that it brings.
+*Gone:* Zig from what a user has to have, the search for it, the environment that gave each `zig cc` a cache of its own, and the question for VerA's version ahead of a run: a program that knows no `--shared`, and one whose device is of another version, are known by what they answer.
+What stays is a folder for each first use, for a library has its last name only when it is whole; so eight at once end, and nobody opens half of one.
+*The processor* is the one that this program was built for, as before, now in LLVM's words (`processor` in `brought.zig`, made by the compiler of this program: a run has no work with it). VerA's LLVM is 23 and the one in Zig 22. Of the 194 names that Zig has for the features of x86-64 it knows all but two, `amx-tf32` and `false-deps-lzcnt-tzcnt`; a program built for one of these is told so by VerA.
+*A library is named by its own bytes*, which are the same from run to run and at any `-j`. `--messages` goes along, in the same time, so that what a module prints is there to be read.
+*Without `-DINSIDE`*, a word of our own `bsim4va.va` (NL14): a deck that brings that very file has no `@n1[gm]` of it, and the built-in has.
+*What is said:* VerA's own line, with the file and the line, where the text is wrong; and where a folder cannot be written or a disk is full, this program's cache or VerA's own temporary files, what to do about it.
+*Judged:* against NL47's way with ad8133c3, each with a cache of its own, and VerA's program alone on the PATH here. 252 decks of the corpus and of our own (176 with an answer, 76 refused by both) and 56 more, a chain of 400 BSIM4 and a stage for each of 55 files of `models/`, which brings that file:
+the same bytes at 1, 4 and 16 threads and the same words, but for one. A `.dc` of a `bsim4va` that the deck brings was refused for a hysteresis that it has not, and runs (ML25). A chain of 400 BSIM4 of the deck's own takes 0.986 of the instructions, a PSP103 0.995.
+The corpus 0 worse and 0 moved; 1,043 circuits with the same bytes at the three counts of threads, 316 without an answer by both; the ledger's 122 lines with the same answers, between -0.01 and +0.02% of the instructions.
+*A first use* of a resistor takes 0.155 s for 0.180 (ten pairs on four cores of their own), of a BSIM4 10.4 s for 12.5 (four pairs, with others at work on those cores; 0.83 to 0.89 in four such sets). `-j3` compiles the device, its values and its texts side by side, so a BSIM4 costs 16.5 s of a processor for 14.7. A second use is as it was, some 3 ms.
+*The models of the build* go on as they did (ML18): VerA's text, compiled by the Zig that compiles this program.
+
 ## Straight-line kernels (round-5 plan, item 1A)
 
 **VK1. A card shape's model as one straight line, generated by VerA.**

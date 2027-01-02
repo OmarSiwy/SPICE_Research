@@ -311,18 +311,17 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### own-module A module of the deck's own, compiled and opened while the program runs: TAKEN
 
-- **What it is.** `.hdl "x.va"` brings a module of Verilog-A. VerA writes it as LLVM IR text, as for the build; Zig makes a library of the text; the program opens that and has one more model.
+- **What it is.** `.hdl "x.va"` brings a module of Verilog-A. VerA makes a library of it; the program opens that and has one more model.
 - **Reasoning.** The model interface is a table of entries, so an opened library is called as a linked one is. Seconds of one core to a first use, and what a user needs beside our one file, weighed on 1 January 2027 on a shared machine:
 
 | Way | A resistor, BSIM4 | At the user's place | The model's speed |
 |---|---|---|---|
-| **taken:** VerA's text, `zig cc`, `dlopen` | 0.20, 15.8 | VerA with its LLVM (213 MB), Zig (411 MB) | the built-in's: the same text, the same LLVM |
-| VerA writes the library itself: **as soon as it can** | 0.18, 3.0, by its other library output | VerA alone | the same |
+| taken first, for a day: VerA's text, `zig cc`, `dlopen` | 0.20, 15.8 | VerA with its LLVM (213 MB), Zig (411 MB) | the built-in's: the same text, the same LLVM |
+| **taken:** VerA writes the library itself (`--shared`) | 0.16, 10.4 (the first way beside it: 0.18, 12.5) | VerA alone | the same, to the bit |
 | LLVM opened by us, the text compiled in our process | 0.19, 11.5 | VerA, an LLVM of one version | the same |
 | an interpreter in our program | 0.04, 2.0 | VerA | hundreds of times slower |
 
-- **What would improve it.** The second way: nothing changes here but one function, `libraryOf`.
-- **Lesson.** What a compiler leaves out without a word is the danger, not what it refuses: four such things were found by asking for every function of the language one by one, and two more by a stranger's decks (a wire between two terminals, a value inside a module that asks for the time). **Where:** [DECISIONS NL47](../../DECISIONS.md).
+- **Lesson.** What a compiler leaves out without a word is the danger, not what it refuses: four such things were found by asking for every function of the language one by one, and two more by a stranger's decks (a wire between two terminals, a value inside a module that asks for the time). **Where:** [DECISIONS NL47, ML26](../../DECISIONS.md).
 
 ### vdmos-ladder The power MOS transistor limited as MOS1 is: DISCARDED
 

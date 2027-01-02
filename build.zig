@@ -252,7 +252,7 @@ fn suites(b: *std.Build, instance: *const Modules, in: bool, own: bool) *Module 
 /// `root`'s tests: type-checked by `check`, run by `test` and by
 /// `test-<name>`, `shards` processes of one binary at a time. The runner
 /// chooses the tests, so a filter compiles nothing. A deck of theirs that brings a module has it
-/// compiled by the build's own two programs, `compiler` or what the environment calls `VERA` and this Zig, and kept in the build's cache.
+/// compiled by `compiler` or what the environment calls `VERA`, and kept in the build's cache.
 fn addTests(b: *std.Build, compiler: []const u8, check: *std.Build.Step, tests: *std.Build.Step, filters: []const []const u8, every_model: bool, name: []const u8, root: *Module, shards: usize) void {
     const options: std.Build.TestOptions = .{ .name = name, .root_module = root, .test_runner = .{ .path = b.path("tests/runner.zig"), .mode = .simple } };
     check.dependOn(&b.addTest(options).step);
@@ -263,7 +263,6 @@ fn addTests(b: *std.Build, compiler: []const u8, check: *std.Build.Step, tests: 
         run.addArg(b.fmt("shard={d}/{d}", .{ shard, shards }));
         const said = &b.graph.environ_map;
         run.setEnvironmentVariable("VERA", said.get("VERA") orelse compiler);
-        run.setEnvironmentVariable("ZIG", b.graph.zig_exe);
         run.setEnvironmentVariable("XDG_CACHE_HOME", b.fmt("{s}/modules", .{said.get("ZIG_LOCAL_CACHE_DIR") orelse ".zig-cache"}));
         for (filters) |filter| run.addArg(b.fmt("filter={s}", .{filter}));
         if (every_model) run.addArg("every-model");

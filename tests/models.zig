@@ -221,7 +221,7 @@ fn valueOf(record: *const abi.Layout, output: abi.Output) usize {
 test "a model without a line promises nothing, and those that replay are the two judged" {
     // Oracle: docs/DECISIONS.md RB5, RB11 and RB12, which name them; what is new in a build has been judged for nothing (M21).
     const nothing = @import("model_properties").of("nobody_registered_this");
-    try testing.expect(!nothing.replays and !nothing.spares_ground and !nothing.gate and !nothing.copies);
+    try testing.expect(!nothing.replays and !nothing.spares_ground and !nothing.gate);
     try testing.expect(!nothing.aside and nothing.remembers_by.len == 0 and nothing.bounded_by == .nodes);
     for (std.enums.values(device.Kind)) |kind| {
         errdefer std.debug.print("{t}\n", .{kind});
@@ -231,7 +231,6 @@ test "a model without a line promises nothing, and those that replay are the two
         try testing.expectEqual(is_bsim4, device.propertiesOf(kind).spares_ground);
         // What its record says itself nobody says again: a line goes once the compiler sees as much.
         const own = device.layoutOf(device.modelOfKernel(kind));
-        try testing.expect(!device.propertiesOf(kind).copies or !own.copies);
         try testing.expect(!device.propertiesOf(kind).aside or own.remembers == .charge or own.remembers == .position);
         try testing.expect(device.productionOf(kind) == null or (own.state_count == 0) == (own.remembers == .none));
     }

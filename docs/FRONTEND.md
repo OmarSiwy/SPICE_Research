@@ -92,7 +92,7 @@ const told = try deck.simulate(&memory, arena, io, &pool, &notes, machine, setup
 
 | File | In to out |
 |---|---|
-| `brought` | a source of Verilog-A to a model of the core: VerA's text, Zig's library, the user's cache folder |
+| `brought` | a source of Verilog-A to a model of the core: VerA's library, the user's cache folder |
 | `files`, `index`, `cursor` | paths to bytes, each file once; bytes to bit masks of words and cards, 64 at a time; a word where it is asked for |
 | `walk`, `outline` | the dot cards to scopes, models and what is asked |
 | `template` | a body's cards to columns, one table a letter, node names to numbers by first appearance |
