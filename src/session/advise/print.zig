@@ -13,6 +13,7 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const core = @import("core");
+const device = @import("device");
 const exec = @import("exec");
 const forecast = @import("forecast");
 const plan = @import("plan");
@@ -132,7 +133,7 @@ pub fn printRefusal(why: @FieldType(Answer, "refusal"), writer: *std.Io.Writer) 
         .not_built => |field| try writer.print("this build has no body for that {t}", .{field}),
         .published => |point| try writer.print("no such run publishes the {t} point", .{point}),
         .parameter => |fault| try writer.print("no derivative by {s} of batch {d}: {t}", .{ fault.name, fault.batch, fault.why }),
-        .charge => |kind| try writer.print("a charge of {t} is a sum along a transient's path, which this analysis does not walk", .{kind}),
+        .charge => |kind| try writer.print("a charge of {s} is a sum along a transient's path, which this analysis does not walk", .{device.nameOf(kind)}),
         .held => |clash| if (std.math.isNan(clash.stands)) try writer.print("unknown {d} cannot be held at {d} V: a controlled source gives its volts", .{ clash.node.index(), clash.asked }) else try writer.print("unknown {d} cannot be held at {d} V: it stands at {d} V, by a source or by another held node", .{ clash.node.index(), clash.asked, clash.stands }),
         .excess => |one| switch (one.what) {
             .harmonics => try writer.print("a period is solved with at most {d} harmonics, twice what a '.hb' may give out, not with {d}", .{ one.most, one.asked }),
@@ -140,8 +141,9 @@ pub fn printRefusal(why: @FieldType(Answer, "refusal"), writer: *std.Io.Writer) 
             .sidebands => try writer.print("a period of these samples has {d} sidebands on each side, not {d}", .{ one.most, one.asked }),
         },
         .delay => |batch| try writer.print("batch {d} is of transmission lines, and this analysis has no way to say a delay", .{batch.index()}),
-        .hysteresis => |kind| try writer.print("{t} has hysteresis: it stands where the points before left it, and the points of this sweep do not know one another", .{kind}),
-        .position => |kind| try writer.print("{t} keeps a position from one point of time to the next, which this analysis does not carry; a transient does", .{kind}),
+        .hysteresis => |kind| try writer.print("{s} has hysteresis: it stands where the points before left it, and the points of this sweep do not know one another", .{device.nameOf(kind)}),
+        .position => |kind| try writer.print("{s} keeps a position from one point of time to the next, which this analysis does not carry; a transient does", .{device.nameOf(kind)}),
+        .module => |kind| try writer.print("{s} {s}, and this analysis does not go from one point of time to the next: a transient does", .{ device.nameOf(kind), if (device.timeField(kind) != null) "asks for the time" else "remembers something of the points before" }),
         .steps => |steps| try writer.print("steps of {e} s at the longest{s} cannot be taken to {e} s: they are no numbers beside it", .{ steps.longest, if (steps.line != null) ", half the shortest delay of a line," else "", steps.end }),
         .structurally_singular => try writer.writeAll("its matrix is singular whatever its values"),
         .off_card => |bar| switch (bar) {
@@ -149,8 +151,9 @@ pub fn printRefusal(why: @FieldType(Answer, "refusal"), writer: *std.Io.Writer) 
             .matrix => try writer.writeAll("a card solves behind a held factor, which this matrix has none of, or is too large for"),
             .current => try writer.writeAll("a card solves for node voltages alone, and a current is an unknown here: a coil's, a controlled voltage's, or that of a source between two nodes"),
             .transistor => try writer.writeAll("no transistor of it has a kernel made for a card"),
-            .state => |kind| try writer.print("{t} keeps something from one step to the next, and a card takes many steps at once", .{kind}),
-            .charge => |kind| try writer.print("{t} holds a charge by constants, which the host beside a card does not evaluate", .{kind}),
+            .state => |kind| try writer.print("{s} keeps something from one step to the next, and a card takes many steps at once", .{device.nameOf(kind)}),
+            .module => |kind| try writer.print("{s} came with the deck, and a card runs the models of the build alone", .{device.nameOf(kind)}),
+            .charge => |kind| try writer.print("{s} holds a charge by constants, which the host beside a card does not evaluate", .{device.nameOf(kind)}),
             .wire => try writer.writeAll("a wire of resistors is held by so small a capacitance that it needs an equation of its own, which a card has no place for"),
         },
         .card => |room| try writer.print("the card {f}", .{room}),

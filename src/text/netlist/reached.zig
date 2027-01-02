@@ -158,7 +158,7 @@ pub const Reached = struct {
             .parameter => |written| {
                 model.is_moved = true;
                 entry.into = if (std.ascii.eqlIgnoreCase(written, "level")) .none else .nothing;
-                const name = models.synonymOf(@tagName(model.kind.?), written) orelse written;
+                const name = models.synonymOf(device.nameOf(model.kind.?), written) orelse written;
                 for (model.parameters) |parameter| if (std.ascii.eqlIgnoreCase(parameter.name, name)) {
                     entry.into = .{ .model = .{ .model = model, .name = parameter.name } };
                 };
@@ -353,7 +353,7 @@ pub const Reached = struct {
             .model => |of| try list.append(arena, .{ .name = of.name, .value = value }),
             else => {},
         };
-        models.inUnits(@tagName(units.kind), units.version, list.items);
+        models.inUnits(device.nameOf(units.kind), units.version, list.items);
         var row: usize = 0;
         for (reached.noted.entries.items[units.first..units.end], values[units.first..units.end]) |entry, *value| if (entry.into == .model) {
             value.* = list.items[row].value;

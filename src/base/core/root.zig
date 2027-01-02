@@ -13,7 +13,7 @@
 //! - classes (`levers.zig`): `LeverClass`
 //! - queries (`queries.zig`): `Query`, `Dependency`
 //! - the result boundary (`result.zig`, `measure_card.zig`): `Result`, `Measure`, `MeasureAnalysis`,
-//!   `MeasureClause`, `MeasureFunc`, `MeasureOp`, `MeasureRef`, `MeasureVector`, `measure_unset`, `measure_last`,
+//!   `MeasureCall`, `MeasureClause`, `MeasureFunc`, `MeasureOp`, `MeasureRef`, `MeasureVector`, `measure_stack`, `measure_unset`, `measure_last`,
 //!   `measure_no_at`
 
 const std = @import("std");
@@ -61,7 +61,9 @@ pub const MeasureAnalysis = measure_card.MeasureAnalysis;
 pub const MeasureClause = measure_card.MeasureClause;
 pub const MeasureFunc = measure_card.MeasureFunc;
 pub const MeasureOp = measure_card.MeasureOp;
+pub const MeasureCall = measure_card.MeasureCall;
 pub const MeasureVector = measure_card.MeasureVector;
+pub const measure_stack = measure_card.measure_stack;
 pub const MeasureRef = measure_card.MeasureRef;
 pub const measure_unset = measure_card.measure_unset;
 pub const measure_last = measure_card.measure_last;

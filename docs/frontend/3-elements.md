@@ -200,7 +200,7 @@ Operating Point: 1 point
   i(h1)                    -5.000000e-4
 ```
 
-`e1` is twice `v(in)`. `g1` drives 1 mA for each volt of `v(in)`, out of its second node like any current source. `f1` and `h1` follow the current of a voltage source, here the ammeter `vs`, which must stand in the same body. `m=` counts them side by side. The factor may be named, `gain=2`, and the element may say what it is before what it follows: `e1 e 0 vcvs in 0 2`, and so `vccs`, `cccs` and `ccvs`.
+`e1` is twice `v(in)`. `g1` drives 1 mA for each volt of `v(in)`, out of its second node like any current source. `f1` and `h1` follow the current of a voltage source, here the ammeter `vs`, which stands in the same body or, named by its path, inside a call of it: `f2 b 0 v.x1.vs 2`. `m=` counts them side by side. The factor may be named, `gain=2`, and the element may say what it is before what it follows: `e1 e 0 vcvs in 0 2`, and so `vccs`, `cccs` and `ccvs`.
 
 Makers write their op-amps with `poly` and `table`, and both are read:
 
@@ -269,7 +269,7 @@ Operating Point: 1 point
   i(b1)                    -4.000000e-3
 ```
 
-A `B` gives volts (`v=`) or amperes (`i=`, from its first node through itself to its second) by a formula of the circuit's voltages, `v(a)` or `v(a,b)`, and of currents, `i(v1)`. `E` with `value={...}` or `vol='...'` and `G` with `value={...}` or `cur='...'` do the same. After the formula may stand `m`, `tc1`, `tc2`, `temp`, `dtemp` and `reciproctc`. All of ngspice's functions but `pwl`, `table` and the ones that round (`nint`, `int`) are known. A formula may be of any length. It may not follow the time. `i(x)` is the current through a `V`, `E`, `H`, `L` or `B` of the same body, from its first node to its second; for any other element put a `V` of 0 volts in series. Each element whose current a formula or a `poly` follows costs the solver four unknowns, however many follow it; a voltage costs none. So does each part of a formula that is too long for one source, 64 operations, 32 numbers or 8 nodes: two unknowns.
+A `B` gives volts (`v=`) or amperes (`i=`, from its first node through itself to its second) by a formula of the circuit's voltages, `v(a)` or `v(a,b)`, and of currents, `i(v1)`. `E` with `value={...}` or `vol='...'` and `G` with `value={...}` or `cur='...'` do the same. After the formula may stand `m`, `tc1`, `tc2`, `temp`, `dtemp` and `reciproctc`. All of ngspice's functions but `pwl`, `table` and the ones that round (`nint`, `int`) are known. A formula may be of any length. It may not follow the time. What stands inside a call has the call's name before it: `v(x1.mid)` is a node in `x1`, `i(v.x1.vs)` a current there. `i(x)` is the current through a `V`, `E`, `H`, `L` or `B`, from its first node to its second; for any other element put a `V` of 0 volts in series. Each element whose current a formula or a `poly` follows costs the solver four unknowns, however many follow it; a voltage costs none. So does each part of a formula that is too long for one source, 64 operations, 32 numbers or 8 nodes: two unknowns.
 
 A build that names its models itself needs `bsource`, `bsource_i` and `bsource_q` among them; a plain one has all three.
 
@@ -334,5 +334,9 @@ m1 d g s b nch w=1u l=0.1u [m=2] [nf=1] [ad= as= pd= ps= nrd= nrs= sa= sb= sd=]
 ```
 
 Sizes are in metres. Any other key is handed to the model as it is, and one it does not have is refused. `m=2` is two devices side by side.
+
+## N, a module of your own
+
+`n1 a b c name [parameter=value ...]` is also an element of a module of Verilog-A that the deck brings with `.hdl` ([your own Verilog-A](5-models.md#your-own-verilog-a)): as many nodes as the module has ports, in their order, and those at the end may be left out. `name` is the module's, or that of a `.model` of it.
 
 Next: [sources](4-sources.md).

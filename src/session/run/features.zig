@@ -70,7 +70,7 @@ pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, 
         const kind = device.kindOf(batch);
         const model = device.modelOfKernel(kind);
         // The model's outputs, whatever kernel serves the card: the proxy ranks models.
-        const own: plan.ModelCount = .{ .kernel = kernelName(batch), .instances = 0, .outputs = device.layoutOf(model).linearize_count, .gated = device.gated(batch), .model = if (model == kind) "" else @tagName(model), .in_lanes = device.inLanes(kind), .replays = assembly.canReplay(batch), .on_card = window.card.hasImage(kind) };
+        const own: plan.ModelCount = .{ .kernel = kernelName(batch), .instances = 0, .outputs = device.layoutOf(model).linearize_count, .gated = device.gated(batch), .model = if (model == kind) "" else device.nameOf(model), .in_lanes = device.inLanes(kind), .replays = assembly.canReplay(batch), .on_card = window.card.hasImage(kind) };
         row.* = for (kernels[0..count], 0..) |known, at| {
             if (known.kernel.ptr == own.kernel.ptr and known.gated == own.gated and known.replays == own.replays) break @intCast(at);
         } else count;
@@ -152,5 +152,5 @@ fn longestColumn(pattern: Pattern) u32 {
 
 /// The kernel name of a device batch: its model's name, the key of its machine-file rows.
 fn kernelName(batch: core.circuit.Batch) []const u8 {
-    return @tagName(device.kindOf(batch));
+    return device.nameOf(device.kindOf(batch));
 }

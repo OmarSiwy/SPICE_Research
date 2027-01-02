@@ -335,7 +335,7 @@ test "the start cards of a subcircuit are of each of its calls, with that call's
     for ([_]struct { []const u8, []const u8 }{
         .{ ".ic v(q)=1", "no element of this subcircuit is at a node called 'q'" },
         .{ ".nodeset m=1", "this card is 'v(node)=value ...'" },
-        .{ ".save v(m)", "'.save' inside a subcircuit" },
+        .{ ".print tran v(m)", "'.print' inside a subcircuit" },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});
         var notes: frontend.Notes = .init(testing.allocator);

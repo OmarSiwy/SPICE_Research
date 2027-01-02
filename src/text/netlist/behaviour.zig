@@ -79,6 +79,9 @@ const Input = [2]Key;
 /// The letters whose elements have a current that a formula may follow, as in ngspice.
 const measured = "vehlb";
 
+/// Of an element inside a call: of whichever letter, the path says.
+const any_letter = '*';
+
 /// The most a POLY follows.
 const inputs_max = 64;
 
@@ -226,9 +229,9 @@ fn controlledAt(elaborator: *Elaborator, template: *const Template, letter: u8, 
             var formula: Formula = .{};
             return tabled(elaborator, template, letter, &formula, try formula.voltage(elaborator.arena, third, fourth), corner_narrow, &beyond, place, together);
         }
-    } else {
-        placed.sensed = try followed(elaborator, template, third, place);
-    }
+    } else if (try elaborator.rowOf(template, 'v', third)) |row| {
+        placed.sensed = row;
+    } else if (template.of('x').place.len == 0) return elaborator.refuse(.unknown, place, "no voltage source of this body is called '{s}'", .{names.spelled(&third)});
     const at = cursor.nextPlace();
     var ahead = cursor;
     if (ahead.item()) |item| cursor = if (item.key == comptime names.of("gain")) ahead else cursor;
@@ -239,7 +242,13 @@ fn controlledAt(elaborator: *Elaborator, template: *const Template, letter: u8, 
         parallel = together * try evaluator.value(&cursor);
     }
     // Side by side, voltages are one and currents add.
-    placed.card = try elaborator.linear(letter, gain, if (givenBy(letter) == .amperes) parallel else 1, at, place);
+    const several = if (givenBy(letter) == .amperes) parallel else 1;
+    if ((letter == 'f' or letter == 'h') and placed.sensed == outlines.none) {
+        // Of a source inside a call, whose line another body has: by formula.
+        var formula: Formula = .{};
+        return cardOf(elaborator, template, givenBy(letter), &formula, try formula.record(elaborator.arena, .times, &.{ gain * several, try formula.current(elaborator.arena, third) }), place);
+    }
+    placed.card = try elaborator.linear(letter, gain, several, at, place);
     return placed;
 }
 
@@ -416,7 +425,7 @@ fn cardOf(elaborator: *Elaborator, template: *const Template, gives: Quantity, f
     const tape = fitting orelse return elaborator.refuse(.unsupported, place, "this formula has no room in one source and no part of it that has", .{});
     const controls = try arena.alloc(u32, tape.controls.len);
     for (controls, tape.controls) |*control, one| control.* = switch (one.what) {
-        .volts => try elaborator.nodeOf(template, one.name) orelse return elaborator.refuse(.unknown, place, "its formula follows node '{s}', which no element of this body is at", .{names.spelled(&one.name)}),
+        .volts => try elaborator.nodeOf(template, one.name) orelse try insideOf(elaborator, template, 0, one.name, place) orelse return elaborator.refuse(.unknown, place, "its formula follows node '{s}', which no element of this body is at", .{names.spelled(&one.name)}),
         .amperes => try feltAt(elaborator, template, one.name, place),
         .part => templates.inner_bit | @as(u32, @intCast(one.name)),
     };
@@ -428,10 +437,21 @@ fn cardOf(elaborator: *Elaborator, template: *const Template, gives: Quantity, f
 fn feltAt(elaborator: *Elaborator, template: *const Template, called: Key, place: Place) Error!u32 {
     const letter: u8, const row: u32 = for (measured) |letter| {
         if (try elaborator.rowOf(template, letter, called)) |row| break .{ letter, row };
-    } else return elaborator.refuse(.unknown, place, "no V, E, H, L or B of this body is called '{s}', whose current its formula follows", .{names.spelled(&called)});
+    } else return try insideOf(elaborator, template, any_letter, called, place) orelse elaborator.refuse(.unknown, place, "no V, E, H, L or B of this body is called '{s}', whose current its formula follows", .{names.spelled(&called)});
     // ponytail: one followed current after the other, here and in `Placer.metered`; a table if a body ever has thousands.
     for (elaborator.inner.items, 0..) |known, at| if (known.letter == letter and known.row == row) return templates.inner_bit | @as(u32, @intCast(at));
     const there = template.of(letter).place[row];
     try elaborator.inner.append(elaborator.arena, .{ .letter = letter, .row = row, .placed = .{ .card = try elaborator.linear('h', 1, 1, there, there), .parallel = 1 }, .place = there });
+    return templates.inner_bit | @as(u32, @intCast(elaborator.inner.items.len - 1));
+}
+
+/// The number of the node `called` inside a call of this body, or with a `letter` of the one whose volts are the amperes of that element, as
+/// `x1.n` or `v.x1.v2`; null in a body that calls nothing. Where the calls are placed it is looked for (`inside.zig`).
+fn insideOf(elaborator: *Elaborator, template: *const Template, letter: u8, called: Key, place: Place) Error!?u32 {
+    if (template.of('x').place.len == 0) return null;
+    for (elaborator.inner.items, 0..) |known, at| if (known.inside == called and known.letter == letter) return templates.inner_bit | @as(u32, @intCast(at));
+    var one: elaborate.Inner = .{ .letter = letter, .inside = called, .place = place };
+    if (letter != 0) one.placed.card = try elaborator.linear('h', 1, 1, place, place);
+    try elaborator.inner.append(elaborator.arena, one);
     return templates.inner_bit | @as(u32, @intCast(elaborator.inner.items.len - 1));
 }

@@ -64,6 +64,8 @@ pub const Bar = union(enum) {
     charge: device.Kind,
     /// A wire of it is held by so little that its steps want the sum of its nodes' equations, which the tables of a card have no row for.
     wire,
+    /// This model came with the deck.
+    module: device.Kind,
 };
 
 /// What the tables are made of; `lanes` steps in the window.
@@ -304,7 +306,7 @@ pub fn barOf(circuit: *const Circuit, split: *const Reduction) ?Bar {
 /// Whether a card has the kernel `kind`.
 pub fn hasImage(kind: device.Kind) bool {
     return for (production.on_card) |name| {
-        if (std.mem.eql(u8, name, @tagName(kind))) break true;
+        if (std.mem.eql(u8, name, device.nameOf(kind))) break true;
     } else false;
 }
 
