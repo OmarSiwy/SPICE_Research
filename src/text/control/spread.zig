@@ -69,7 +69,7 @@ const circuits_max = 256;
 const small_first = 16;
 const small_max = 64;
 
-/// The most numbers that are moved one by one: their runs then take some 9,000 circuits' time, and `.mc` is the shorter way.
+/// The most numbers that are moved one by one: that takes as long as some 1,600 runs of an `.mc`, which is the shorter way.
 const numbers_max = 4096;
 
 /// From how many on that is said.
@@ -184,7 +184,8 @@ fn Study(comptime Setup: type) type {
                 study.nominal.reached = null;
             };
             study.setting.nominal = &study.nominal;
-            study.setting.seen = .{};
+            // What one of them takes at the most, for how many go at once: as `runs.zig` reckons for a run that nobody has seen.
+            study.setting.seen = .{ .taken = 4 * study.nominal.bytes() };
         }
 
         /// Makes the undrawn circuit the one that the others stand on. What the deck has to say is said by one that is read for it before.
