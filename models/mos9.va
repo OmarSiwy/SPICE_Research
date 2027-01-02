@@ -120,7 +120,7 @@ module mos9(d, g, s, b);
     real isatd, isats, czbd, czbdsw, czbs, czbssw, cgsov, cgdov, cgbov;
     real gdrain, gsource;
     // bias-dependent
-    real vcrits, vcritd, vbs, vgs, vds, vbd, vgd, ibs, ibd;
+    real vcrits, vcritd, far, vbs, vgs, vds, vbd, vgd, ibs, ibd;
     real mode, vbx, vgsx, vdsx, sqphbs, phibs, fshort, wponxj, wconxj;
     real arga, argb, argc, gammas, fbody, qbonco, vbix, vth, von, xn;
     real vgsc, vgst, onfg, us, vdsc, vdsat, vdse, cdo, fdrain, id;
@@ -134,12 +134,12 @@ module mos9(d, g, s, b);
     // slope on evals at unlimited x: LTE probes, sweep warm starts), and the
     // diode-style cubic (3*vt/(v*e))^3 reverse expansion below -3*vt.
     analog function real jcur;
-        input v, isat, vth, gm, vcrit;
-        real v, isat, vth, gm, vcrit;
+        input v, isat, vth, gm, far;
+        real v, isat, vth, gm, far;
         real arg, u;
         begin
             if (v > -3.0 * vth) begin
-                u = min(v / vth, min(300.0, max(80.0, vcrit / vth + 34.0)));
+                u = min(v / vth, far);
                 jcur = isat * (exp(u) * (1.0 + (v / vth - u)) - 1.0) + gm * v;
             end else begin
                 arg = 3.0 * vth / (v * 2.718281828459045);
@@ -275,6 +275,8 @@ module mos9(d, g, s, b);
         // frame sign (PMOS limits type*v).
         vcrits = vt * ln(vt / (1.4142135623730951 * isats));
         vcritd = vt * ln(vt / (1.4142135623730951 * isatd));
+        // One bound for both: their areas part them by a few kT/q.
+        far = min(300.0, max(80.0, vcrits / vt + 34.0));
         // pnjlimds on both bulk legs: ngspice's rung limits one junction,
         // picked by the LIMITED vds, and moves only the bulk. The argument
         // after the frame sign is the MODEINITJCT seed: vgs = type*tVto,
@@ -291,8 +293,8 @@ module mos9(d, g, s, b);
         vbd = ty * $limit(V(b, di), "pnjlimds", vt, vcritd, ty);
 
         // ============ bulk junctions ======================================
-        ibs = jcur(vbs, isats, vt, gmin, vcrits);
-        ibd = jcur(vbd, isatd, vt, gmin, vcritd);
+        ibs = jcur(vbs, isats, vt, gmin, far);
+        ibd = jcur(vbd, isatd, vt, gmin, far);
 
         // ============ mode swap ===========================================
         mode = (vds >= 0.0) ? 1.0 : -1.0;

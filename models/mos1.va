@@ -102,7 +102,7 @@ module mos1(d, g, s, b);
     real gdrain, gsource;
     real gmn, sid, alpha, coxn, fln;
     // bias-dependent
-    real vgs, vds, vbs, vbd, vgd, mode, vdsx, vgsx, vbx, vcrits, vcritd;
+    real vgs, vds, vbs, vbd, vgd, mode, vdsx, vgsx, vbx, vcrits, vcritd, far;
     real vonp, sarg, von, vgst, vdsat, bp, id, ibs, ibd, qbs, qbd;
     real vdsp, vddif, vddif1, vddif2, cgsp, cgsh, cgdh, cgbh, chgs, chgd;
     real capgs, capgd, capgb;
@@ -114,12 +114,12 @@ module mos1(d, g, s, b);
     // but LTE probes and sweep warm starts evaluate unlimited, and a flat
     // clamp there would zero the restoring slope.
     analog function real jcur;
-        input v, isat, vtx, gm, vcrit;
-        real v, isat, vtx, gm, vcrit;
+        input v, isat, vtx, gm, far;
+        real v, isat, vtx, gm, far;
         real u;
         begin
             if (v > -3.0 * vtx) begin
-                u = min(v / vtx, min(300.0, max(80.0, vcrit / vtx + 34.0)));
+                u = min(v / vtx, far);
                 jcur = isat * (exp(u) * (1.0 + (v / vtx - u)) - 1.0) + gm * v;
             end else jcur = gm * v - isat;
         end
@@ -302,6 +302,8 @@ module mos1(d, g, s, b);
         // vgs = type*tVto, vds = 0, vbs = -1.
         vcrits = vt * ln(vt / (1.4142135623730951 * isats));
         vcritd = vt * ln(vt / (1.4142135623730951 * isatd));
+        // One bound for both: their areas part them by a few kT/q.
+        far = min(300.0, max(80.0, vcrits / vt + 34.0));
         // fetlim's threshold is the von the previous load stored (:351, :535):
         // VerA evaluates a solve-dependent limiter argument at that iterate.
         if (type * V(di, si) >= 0.0) vbx = type * V(b, si);
@@ -316,8 +318,8 @@ module mos1(d, g, s, b);
         vbd = type * $limit(V(b, di), "pnjlimds", vt, vcritd, type);
 
         // ============ bulk junctions ======================================
-        ibs = jcur(vbs, isats, vt, gmin, vcrits);
-        ibd = jcur(vbd, isatd, vt, gmin, vcritd);
+        ibs = jcur(vbs, isats, vt, gmin, far);
+        ibd = jcur(vbd, isatd, vt, gmin, far);
 
         // ============ mode swap ===========================================
         // Work in the swapped frame, sign the result with mode.

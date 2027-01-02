@@ -117,7 +117,7 @@ module mos3(d, g, s, b);
     real ldxj, xjleff, cscox, rdt, rst, gdrain, gsource, cgsov, cgdov, cgbov;
     real czbs, czbd, czbssw, czbdsw, isats, isatd;
     // bias-dependent
-    real ty, vcrits, vcritd, vgs, vgd, vds, vbs, vbd, vbsr, mode, vgsx, vdsx, vbx;
+    real ty, vcrits, vcritd, far, vgs, vgd, vds, vbs, vbd, vbsr, mode, vgsx, vdsx, vbx;
     real sarg, phibs, wps, wpxj, wcxj, arga, argb, argc, fshort;
     real gammas, fbody, qbonco, vbix, vth, xn, von, vgseff;
     real onfg, fgate, avds, vdsc, vdsat, vdson, cdo, id, fdrain;
@@ -132,12 +132,12 @@ module mos3(d, g, s, b);
     // tiny: a flat clamp there would zero the restoring slope on evals at
     // unlimited x (LTE probes, sweep warm starts).
     analog function real jcur;
-        input v, isat, vtx, gm, vcrit;
-        real v, isat, vtx, gm, vcrit;
+        input v, isat, vtx, gm, far;
+        real v, isat, vtx, gm, far;
         real arg, u;
         begin
             if (v > -3.0 * vtx) begin
-                u = min(v / vtx, min(300.0, max(80.0, vcrit / vtx + 34.0)));
+                u = min(v / vtx, far);
                 jcur = isat * (exp(u) * (1.0 + (v / vtx - u)) - 1.0) + gm * v;
             end else begin
                 arg = 3.0 * vtx / (v * 2.718281828459045);
@@ -320,6 +320,8 @@ module mos3(d, g, s, b);
         ty     = type;
         vcrits = vt * ln(vt / (1.4142135623730951 * isats));
         vcritd = vt * ln(vt / (1.4142135623730951 * isatd));
+        // One bound for both: their areas part them by a few kT/q.
+        far = min(300.0, max(80.0, vcrits / vt + 34.0));
         // pnjlimds on both bulk legs: ngspice's rung limits one junction,
         // picked by the LIMITED vds, and moves only the bulk. The argument
         // after the frame sign is the MODEINITJCT seed: vgs = type*tVto,
@@ -338,8 +340,8 @@ module mos3(d, g, s, b);
         vbsr = type * V(b, si);
 
         // ============ bulk junctions ======================================
-        ibs = jcur(vbs, isats, vt, gmin, vcrits);
-        ibd = jcur(vbd, isatd, vt, gmin, vcritd);
+        ibs = jcur(vbs, isats, vt, gmin, far);
+        ibd = jcur(vbd, isatd, vt, gmin, far);
 
         // ============ mode swap ===========================================
         // A reversed device runs the same algebra with d/s exchanged.
