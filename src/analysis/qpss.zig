@@ -77,17 +77,21 @@ pub fn phasesOf(params: Params) u64 {
 }
 
 /// The bytes that a row on `circuit` holds while it is solved, sooner too few than too many: its waves at the products, with the directions of a round of ten steps, and at the phases, and there
-/// the devices' slopes, of which half fall on one entry of the matrix with others.
+/// the devices' slopes, of which half fall on one entry of the matrix with others, and what they stage.
 pub fn holds(circuit: *const Circuit, params: Params) u64 {
     var slopes: u64 = 0;
+    var staged: u64 = 0;
     for (circuit.batches) |batch| {
         const record = device.layoutOf(device.kindOf(batch));
         var own: u64 = 0;
         for (record.outputs[0..record.linearize_count]) |output| own += @intFromBool(output.plane == .g or output.plane == .c);
         slopes += batch.instance_count * own;
+        staged += batch.instance_count * @as(u64, record.linearize_count);
     }
+    // Two stages of the strongest tone's phases are there while its orbit is handed over, and that it has the most harmonics is not said: one of the most.
+    const strong = 2 * @as(u64, std.mem.max(u16, params.harmonics)) + 1;
     const n: u64 = circuit.unknown_count;
-    return @sizeOf(f64) *| (25 * 2 * n *| productsOf(params) +| (4 * n + slopes / 2) *| phasesOf(params));
+    return @sizeOf(f64) *| (25 * 2 * n *| productsOf(params) +| (4 * n + slopes / 2) *| phasesOf(params) +| staged *| strong);
 }
 
 /// What one lane batch runs on.

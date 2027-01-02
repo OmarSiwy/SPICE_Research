@@ -280,7 +280,7 @@ pass	hb/dc_offset.sp
 pass	hb/diode_clipper.sp	
 pass	hb/diode_rectifier_rc.sp	
 pass	hb/fast_rc.sp	
-refused	hb/kinduc_pair.sp	'sweep' on this card is not read
+refused	hb/kinduc_pair.sp	no parameter is called 'sweep'
 pass	hb/lc_oscillator.sp	
 pass	hb/negative_dc.sp	
 pass	hb/one_harmonic.sp	
@@ -289,27 +289,27 @@ pass	hb/polynomial_3.sp
 pass	hb/rc.sp	
 pass	hb/rc_amplitude.sp	
 pass	hb/ring_oscillator.sp	
-refused	hb/subharms_cubic.sp	'subharms' on this card is not read
-refused	hb/subharms_two_tone_square.sp	a circuit driven by more than one tone is not built
-refused	hb/sweep_two_tone_cubic.sp	a circuit driven by more than one tone is not built
-refused	hb/three_tone_cubic.sp	a circuit driven by more than one tone is not built
-refused	hb/two_tone_box_square.sp	a circuit driven by more than one tone is not built
-refused	hb/two_tone_cubic_im3.sp	a circuit driven by more than one tone is not built
-refused	hb/two_tone_diode.sp	a circuit driven by more than one tone is not built
-refused	hb/two_tone_diode_vacask.sp	a circuit driven by more than one tone is not built
+pass	hb/subharms_cubic.sp	
+pass	hb/subharms_two_tone_square.sp	
+refused	hb/sweep_two_tone_cubic.sp	'intmodmax' is one number, said once
+pass	hb/three_tone_cubic.sp	
+pass	hb/two_tone_box_square.sp	
+pass	hb/two_tone_cubic_im3.sp	
+pass	hb/two_tone_diode.sp	
+pass	hb/two_tone_diode_vacask.sp	
 pass	hbac/ideal_multiplier.sp	
-refused	hbac/multitone_multiplier.sp	a circuit driven by more than one tone is not built
-refused	hbac/multitone_rc.sp	a circuit driven by more than one tone is not built
+pass	hbac/multitone_multiplier.sp	
+pass	hbac/multitone_rc.sp	
 pass	hbac/rc.sp	
-refused	hbac/ss_tone_multiplier.sp	a circuit driven by more than one tone is not built
+pass	hbac/ss_tone_multiplier.sp	
 pass	hbac/two_poles_hspice.sp	
 pass	hbnoise/differential_rc.sp	
 pass	hbnoise/lti_rc.sp	
 pass	hbnoise/lti_rc_hspice.sp	
 pass	hbnoise/multiplier_1.sp	
 pass	hbnoise/multiplier_2.sp	
-refused	hbnoise/multitone_multiplier.sp	a circuit driven by more than one tone is not built
-refused	hbxf/multitone_rc.sp	a circuit driven by more than one tone is not built
+pass	hbnoise/multitone_multiplier.sp	
+pass	hbxf/multitone_rc.sp	
 pass	hbxf/rc.sp	
 pass	hbxf/two_poles_hspice.sp	
 refused	hdl/a09_absdelay_accepted_only.sp	module a09_delayed_ramp waits for something in time, an event or a delay, which this program does not watch for yet
@@ -323,9 +323,9 @@ pass	hdl/a09_idt_ramp_clean.sp
 refused	hdl/a09_idt_self_reject.sp	module a09_idt_latched waits for something in time, an event or a delay, which this program does not watch for yet
 pass	hdl/a09_limit_root_transient.sp	
 refused	hdl/verilog_adder_op.sp	'verilog_adder_op.assets/v_add.v' is not brought in: this program refuses it: a Verilog design beside a circuit is not built, a module of Verilog-A is ('.va')
-refused	hdl/verilog_d2a_rc.sp	'verilog_d2a_rc.assets/v_pulse.v' is not brought in: this program refuses it: a Verilog design beside a circuit is not built, a module of Verilog-A is ('.va')
+refused	hdl/verilog_d2a_rc.sp	'/home/omare/Documents/Projects/Ongoing/spice-work/conformance/tests/netlist/hdl/verilog_d2a_rc.assets/v_pulse.v' is not brought in: this program refuses it: a Verilog design beside a circuit is not b
 refused	hdl/verilog_inverter.sp	'verilog_inverter.assets/v_inv.v' is not brought in: this program refuses it: a Verilog design beside a circuit is not built, a module of Verilog-A is ('.va')
-refused	hdl/verilog_tff_hysteresis.sp	'verilog_tff_hysteresis.assets/v_tff.v' is not brought in: this program refuses it: a Verilog design beside a circuit is not built, a module of Verilog-A is ('.va')
+refused	hdl/verilog_tff_hysteresis.sp	'/home/omare/Documents/Projects/Ongoing/spice-work/conformance/tests/netlist/hdl/verilog_tff_hysteresis.assets/v_tff.v' is not brought in: this program refuses it: a Verilog design beside a circuit is
 pass	hdl/veriloga_diode_clamp.sp	
 pass	hdl/veriloga_idt_ac.sp	
 pass	hdl/veriloga_idt_uic.sp	
@@ -344,7 +344,7 @@ pass	hdl/veriloga_trailing_port_floats.sp
 refused	hdl/veriloga_transition_reject.sp	module va_cmp waits for something in time, an event or a delay, which this program does not watch for yet
 pass	hdl/veriloga_unknown_param.sp	'RR' is no parameter of module va_rh
 refused	hdl/veriloga_vpi_app.sp	'veriloga_vpi_app.assets/va_vpi_gain.va' is not brought in: VerA refuses it: veriloga_vpi_app.assets/va_vpi_gain.va:7:23: error[VA0636]: no VPI application registered the analog system function `$espi
-refused	hdl/veriloga_vpi_callbacks.sp	'veriloga_vpi_callbacks.assets/va_vpi_scaled.va' is not brought in: VerA refuses it: veriloga_vpi_callbacks.assets/va_vpi_scaled.va:8:23: error[VA0636]: no VPI application registered the analog system
+refused	hdl/veriloga_vpi_callbacks.sp	'/home/omare/Documents/Projects/Ongoing/spice-work/conformance/tests/netlist/hdl/veriloga_vpi_callbacks.assets/va_vpi_scaled.va' is not brought in: VerA refuses it: /home/omare/Documents/Projects/Ongo
 refused	hdl/veriloga_wide_ladder.sp	'veriloga_wide_ladder.assets/ladder70.va' is not brought in: VerA refuses it: error[VA0908]: module `ladder70` cannot be a device of --emit=core: it has more than 63 unknowns, or a card of more than 6
 pass	hdl/veriloga_wrong_node_count.sp	module va_rh has 2 nodes and this element names 3
 refused	hspice/ac_poi.sp	a sweep is 'dec', 'oct' or 'lin', its points, and two frequencies
@@ -765,11 +765,11 @@ pass	pz/two_equal_uncoupled.sp
 pass	pz/unbuffered_ladder.sp	
 pass	pz/unstable_negative_conductance.sp	
 pass	pz/widely_separated_modes.sp	
-refused	qpss/idt_lowpass_two_tone.sp	'.qpss' is no card this reader knows
-refused	qpss/linear_two_tone_1_1.sp	'.qpss' is no card this reader knows
-refused	qpss/linear_two_tone_2_2.sp	'.qpss' is no card this reader knows
-refused	qpss/linear_two_tone_3_2.sp	'.qpss' is no card this reader knows
-refused	qpss/square_mixer.sp	'.qpss' is no card this reader knows
+pass	qpss/idt_lowpass_two_tone.sp	
+pass	qpss/linear_two_tone_1_1.sp	
+pass	qpss/linear_two_tone_2_2.sp	
+pass	qpss/linear_two_tone_3_2.sp	
+pass	qpss/square_mixer.sp	
 pass	reference/bjt_active.sp	
 pass	reference/bjt_cutoff.sp	
 pass	reference/bjt_diffpair_-0p1.sp	
