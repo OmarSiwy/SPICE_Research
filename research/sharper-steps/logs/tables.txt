@@ -1,0 +1,133 @@
+== first
+judged: {'typed': 188, 'converters': 87, 'bipolars': 100} of {'typed': 222, 'converters': 120, 'bipolars': 100}
+arm                                          over 1,2,5%      | error left:       typed  converters    bipolars | work:      typed converters   bipolars | lost, out of 1%, farther | most work
+base                                           78  40  17     |              1.00/ 1.00  1.00/ 1.00  1.00/ 1.00 |            1.000      1.000      1.000 |   0   0   0 | 1.0 t_high_voltage/voltage-tripler-mains@plain
+trtol=1                                        35  18  13     |              0.42/ 0.57  0.21/ 0.20  0.35/ 0.41 |            1.201      1.418      1.120 |   2   1   3 | 33.3 e_supplies/centre-tap@plain
+fit=1                                          99  57  20     |              0.87/ 1.00  1.05/ 1.00  0.95/ 0.93 |            1.063      1.053      1.048 |   0  27  62 | 1.8 t_high_voltage/spark-suppressor-varistor@plain
+fit=2                                         121  81  47     |              0.98/ 1.01  1.85/ 1.08  0.86/ 0.90 |            1.089      1.065      1.050 |   0  51 113 | 5.8 e_supplies/centre-tap@plain
+restart=1                                      78  41  17     |              0.98/ 1.00  0.99/ 1.00  1.05/ 1.00 |            1.013      1.017      1.015 |   0   1   4 | 1.1 i_lines/line-driven-by-cmos@plain
+swing=0.01                                     77  41  17     |              0.98/ 1.00  1.00/ 1.00  0.96/ 1.00 |            1.019      1.014      1.024 |   0   1   4 | 1.2 i_lines/line-driven-by-cmos@plain
+
+== second
+judged: {'typed': 188, 'converters': 87, 'bipolars': 100} of {'typed': 222, 'converters': 120, 'bipolars': 100}
+arm                                          over 1,2,5%      | error left:       typed  converters    bipolars | work:      typed converters   bipolars | lost, out of 1%, farther | most work
+base                                           78  40  17     |              1.00/ 1.00  1.00/ 1.00  1.00/ 1.00 |            1.000      1.000      1.000 |   0   0   0 | 1.0 t_high_voltage/voltage-tripler-mains@plain
+trtol=1                                        35  18  13     |              0.42/ 0.57  0.21/ 0.20  0.35/ 0.41 |            1.201      1.402      1.120 |   3   1   3 | 33.3 e_supplies/centre-tap@plain
+trtol=1 grow=4                                 40  22  13     |              0.44/ 0.60  0.18/ 0.16  0.44/ 0.39 |            1.184      1.356      1.093 |   2   7  19 | 34.7 e_supplies/centre-tap@plain
+trtol=1 grow=4 restart=1                       40  23  13     |              0.41/ 0.62  0.18/ 0.19  0.43/ 0.34 |            1.186      1.357      1.093 |   3   7  20 | 34.7 e_supplies/centre-tap@plain
+trtol=1 chgtol=7e-14                           37  18  13     |              0.42/ 0.56  0.21/ 0.26  0.36/ 0.41 |            1.178      1.395      1.114 |   2   1   3 | 43.3 e_supplies/centre-tap@plain
+trtol=1 swing=0.01                             35  19  13     |              0.42/ 0.55  0.20/ 0.27  0.34/ 0.39 |            1.218      1.425      1.137 |   2   1   3 | 33.4 e_supplies/centre-tap@plain
+
+== near
+judged: {'typed': 184, 'converters': 86, 'bipolars': 100} of {'typed': 184, 'converters': 86, 'bipolars': 100}
+arm                                          over 1,2,5%      | error left:       typed  converters    bipolars | work:      typed converters   bipolars | lost, out of 1%, farther | most work
+told=1                                         74  36  13     |              1.00/ 1.00  1.00/ 1.00  1.00/ 1.00 |            1.000      1.000      1.000 |   0   0   0 | 1.0 t_high_voltage/voltage-tripler-mains@plain
+told=1 trtol=1                                 31  14   9     |              0.40/ 0.55  0.19/ 0.20  0.35/ 0.41 |            1.161      1.368      1.106 |   0   1   3 | 3.2 j_coils/double-tuned@plain
+told=1 trtol=1 root=1                          28  15   9     |              0.43/ 0.57  0.20/ 0.23  0.31/ 0.37 |            1.160      1.362      1.111 |   0   0   3 | 3.2 j_coils/double-tuned@plain
+told=1 trtol=2 near=1 cure=1                   31  19  12     |              0.38/ 0.50  0.14/ 0.14  0.33/ 0.41 |            1.188      1.379      1.128 |   0   5   8 | 3.5 e_supplies/cockcroft-walton@plain
+told=1 trtol=3.5 near=1 cure=1                 37  23  12     |              0.53/ 0.69  0.22/ 0.18  0.41/ 0.42 |            1.134      1.283      1.098 |   0   6  10 | 3.0 e_supplies/cockcroft-walton@plain
+told=1 trtol=3.5 near=1 cure=2                 34  21  12     |              0.47/ 0.68  0.15/ 0.15  0.35/ 0.40 |            1.183      1.378      1.122 |   0   4   8 | 4.4 h_bipolars/audio-amplifier-lin@plain
+
+== nine
+judged: {'typed': 184, 'converters': 86, 'bipolars': 100} of {'typed': 184, 'converters': 86, 'bipolars': 100}
+arm                                          over 1,2,5%      | error left:       typed  converters    bipolars | work:      typed converters   bipolars | lost, out of 1%, farther | most work
+told=1                                         74  36  13     |              1.00/ 1.00  1.00/ 1.00  1.00/ 1.00 |            1.000      1.000      1.000 |   0   0   0 | 1.0 t_high_voltage/voltage-tripler-mains@plain
+told=1 trtol=1 curve=1 chgtol=7e-14            26  14   9     |              0.40/ 0.52  0.19/ 0.20  0.23/ 0.26 |            1.136      1.374      1.112 |   0   1   2 | 3.3 j_coils/double-tuned@plain
+told=1 trtol=1.2 curve=1 chgtol=5e-14          30  16   9     |              0.41/ 0.57  0.23/ 0.23  0.31/ 0.34 |            1.120      1.342      1.106 |   0   0   2 | 3.0 j_coils/double-tuned@plain
+told=1 trtol=1.2 curve=1 chgtol=5e-14 moved=   27  15   9     |              0.40/ 0.57  0.23/ 0.24  0.13/ 0.14 |            1.142      1.384      1.140 |   0   0   0 | 3.0 j_coils/double-tuned@plain
+told=1 trtol=1.2 curve=1 chgtol=5e-14 moved=   25  15   9     |              0.39/ 0.57  0.21/ 0.22  0.16/ 0.19 |            1.136      1.368      1.128 |   0   0   0 | 3.0 j_coils/double-tuned@plain
+told=1 trtol=1.5 curve=1 chgtol=5e-14 moved=   32  18   9     |              0.52/ 0.67  0.28/ 0.30  0.17/ 0.19 |            1.127      1.338      1.126 |   0   0   0 | 2.8 j_coils/double-tuned@plain
+told=1 trtol=1.2 curve=1 chgtol=5e-14 moved=   27  15   9     |              0.47/ 0.54  0.22/ 0.26  0.15/ 0.13 |            1.148      1.380      1.144 |   0   0   0 | 2.9 j_coils/double-tuned@plain
+
+== mix
+judged: {'typed': 184, 'converters': 86, 'bipolars': 100} of {'typed': 184, 'converters': 86, 'bipolars': 100}
+arm                                          over 1,2,5%      | error left:       typed  converters    bipolars | work:      typed converters   bipolars | lost, out of 1%, farther | most work
+told=1                                         74  36  13     |              1.00/ 1.00  1.00/ 1.00  1.00/ 1.00 |            1.000      1.000      1.000 |   0   0   0 | 1.0 t_high_voltage/voltage-tripler-mains@plain
+told=1 trtol=1.5 curve=1 once=1 chgtol=5e-14   37  17   9     |              0.52/ 0.67  0.28/ 0.28  0.35/ 0.38 |            1.052      1.261      1.071 |   0   1   3 | 2.8 j_coils/double-tuned@plain
+told=1 trtol=2 curve=1 once=1 chgtol=3.5e-14   40  18  10     |              0.61/ 0.78  0.37/ 0.41  0.40/ 0.38 |            1.038      1.213      1.062 |   0   3   5 | 2.3 t_high_voltage/mains-half-wave-inductive@plain
+told=1 trtol=1.5 curve=1 chgtol=5e-14          37  17   9     |              0.52/ 0.66  0.30/ 0.29  0.34/ 0.37 |            1.106      1.303      1.097 |   0   1   3 | 2.8 j_coils/double-tuned@plain
+told=1 trtol=1.5 curve=1 once=1 moved=1 chgt   30  18   9     |              0.51/ 0.65  0.29/ 0.31  0.14/ 0.17 |            1.171      1.387      1.184 |   0   0   0 | 3.0 j_coils/double-tuned@plain
+told=1 trtol=3 near=1 cure=1 curve=1 once=1    31  21  12     |              0.43/ 0.59  0.19/ 0.16  0.29/ 0.32 |            1.076      1.276      1.093 |   0   3   8 | 3.0 e_supplies/cockcroft-walton@plain
+told=1 curve=1 once=1                          74  33  13     |              0.92/ 1.00  1.01/ 1.00  0.89/ 0.99 |            0.959      1.017      1.011 |   0   5   5 | 1.2 b_relaxation/opamp-astable-741@plain
+
+== p2
+judged: {'typed': 188, 'converters': 87, 'bipolars': 100} of {'typed': 222, 'converters': 120, 'bipolars': 100}
+arm                                          over 1,2,5%      | error left:       typed  converters    bipolars | work:      typed converters   bipolars | lost, out of 1%, farther | most work
+base                                           78  40  17     |              1.00/ 1.00  1.00/ 1.00  1.00/ 1.00 |            1.000      1.000      1.000 |   0   0   0 | 1.0 t_high_voltage/voltage-tripler-mains@plain
+                                               32  19  13     |              0.43/ 0.57  0.23/ 0.24  0.18/ 0.22 |            1.169      1.366      1.128 |   1   0   1 | 11.1 e_supplies/centre-tap@plain
+
+== p3
+judged: {'typed': 188, 'converters': 87, 'bipolars': 100} of {'typed': 222, 'converters': 120, 'bipolars': 100}
+arm                                          over 1,2,5%      | error left:       typed  converters    bipolars | work:      typed converters   bipolars | lost, out of 1%, farther | most work
+base                                           78  40  17     |              1.00/ 1.00  1.00/ 1.00  1.00/ 1.00 |            1.000      1.000      1.000 |   0   0   0 | 1.0 t_high_voltage/voltage-tripler-mains@plain
+                                               32  19  13     |              0.43/ 0.57  0.22/ 0.24  0.18/ 0.23 |            1.172      1.361      1.128 |   0   1   2 | 13.1 e_supplies/centre-tap@plain
+
+== p4
+judged: {'typed': 188, 'converters': 87, 'bipolars': 100} of {'typed': 222, 'converters': 120, 'bipolars': 100}
+arm                                          over 1,2,5%      | error left:       typed  converters    bipolars | work:      typed converters   bipolars | lost, out of 1%, farther | most work
+base                                           78  40  17     |              1.00/ 1.00  1.00/ 1.00  1.00/ 1.00 |            1.000      1.000      1.000 |   0   0   0 | 1.0 t_high_voltage/voltage-tripler-mains@plain
+                                               31  19  13     |              0.42/ 0.57  0.23/ 0.24  0.13/ 0.13 |            1.291      1.492      1.325 |   0   0   0 | 14.7 e_supplies/centre-tap@plain
+
+== p5
+judged: {'typed': 188, 'converters': 87, 'bipolars': 100} of {'typed': 222, 'converters': 120, 'bipolars': 100}
+arm                                          over 1,2,5%      | error left:       typed  converters    bipolars | work:      typed converters   bipolars | lost, out of 1%, farther | most work
+base                                           78  40  17     |              1.00/ 1.00  1.00/ 1.00  1.00/ 1.00 |            1.000      1.000      1.000 |   0   0   0 | 1.0 t_high_voltage/voltage-tripler-mains@plain
+                                               30  19  13     |              0.42/ 0.57  0.23/ 0.24  0.13/ 0.13 |            1.246      1.425      1.283 |   0   0   0 | 13.6 e_supplies/centre-tap@plain
+
+== p6
+judged: {'typed': 188, 'converters': 87, 'bipolars': 100} of {'typed': 222, 'converters': 120, 'bipolars': 100}
+arm                                          over 1,2,5%      | error left:       typed  converters    bipolars | work:      typed converters   bipolars | lost, out of 1%, farther | most work
+base                                           78  40  17     |              1.00/ 1.00  1.00/ 1.00  1.00/ 1.00 |            1.000      1.000      1.000 |   0   0   0 | 1.0 t_high_voltage/voltage-tripler-mains@plain
+                                               30  19  13     |              0.42/ 0.57  0.23/ 0.24  0.13/ 0.13 |            1.182      1.361      1.151 |   0   0   0 | 13.5 e_supplies/centre-tap@plain
+
+== large circuits, by instructions at one thread
+-- 104-bigone
+base                                         work 1.000 of 97, over 1.5: 0, most 1.00 v_ring_0v6; error left 1.000 of 0, lost []
+trtol=1                                      work 1.192 of 97, over 1.5: 13, most 2.61 chain_1k_psp; error left 1.000 of 0, lost []
+trtol=1 grow=4                               work 1.182 of 97, over 1.5: 14, most 3.28 linear_supply; error left 1.000 of 0, lost []
+trtol=1 grow=4 restart=1                     work 1.181 of 97, over 1.5: 14, most 3.28 linear_supply; error left 1.000 of 0, lost []
+trtol=1 chgtol=7e-14                         work 1.055 of 97, over 1.5: 4, most 1.78 g1310; error left 1.000 of 0, lost []
+fit=1                                        work 1.060 of 97, over 1.5: 0, most 1.37 ladder_20; error left 1.000 of 0, lost []
+-- 1057-bigerr
+base                                         work 1.000 of 94, over 1.5: 0, most 1.00 v_ring_0v6; error left 1.000 of 92, lost []
+trtol=1                                      work 1.198 of 94, over 1.5: 13, most 2.61 chain_1k_psp; error left 0.679 of 92, lost []
+trtol=1 chgtol=7e-14                         work 1.059 of 94, over 1.5: 4, most 1.78 g1310; error left 0.835 of 92, lost []
+trtol=2 near=1 cure=1                        work 1.194 of 94, over 1.5: 11, most 2.59 chain_1k_psp; error left 0.682 of 92, lost []
+trtol=2 near=1 cure=1 chgtol=3.5e-14         work 1.114 of 94, over 1.5: 6, most 2.03 g1310; error left 0.806 of 92, lost []
+-- 203-bignine
+base                                         work 1.000 of 94, over 1.5: 0, most 1.00 v_ring_0v6; error left 1.000 of 92, lost []
+trtol=7                                      work 1.008 of 94, over 1.5: 0, most 1.05 rc; error left 1.000 of 92, lost []
+trtol=1 curve=1 chgtol=7e-14                 work 1.043 of 94, over 1.5: 5, most 1.66 g1310; error left 0.836 of 92, lost []
+trtol=1.2 curve=1 chgtol=5e-14               work 1.040 of 94, over 1.5: 3, most 1.61 g1310; error left 0.831 of 92, lost []
+trtol=1.2 curve=1 chgtol=3e-14               work 1.066 of 94, over 1.5: 3, most 1.80 g1310; error left 0.797 of 92, lost []
+trtol=1.2 curve=1 chgtol=2e-14               work 1.093 of 94, over 1.5: 6, most 1.93 ring_pss_1k; error left 0.763 of 92, lost []
+trtol=1.2 curve=1 chgtol=3e-14 moved=2       work 1.081 of 94, over 1.5: 6, most 1.84 g1310; error left 0.797 of 92, lost []
+-- 403-bigp2
+base                                         work 1.000 of 103, over 1.5: 0, most 1.00 v_ring_0v6; error left 1.000 of 92, lost []
+                                             work 1.051 of 103, over 1.5: 5, most 1.64 g1310; error left 0.827 of 92, lost []
+-- 412-bigp3
+base                                         work 1.000 of 103, over 1.5: 0, most 1.00 v_ring_0v6; error left 1.000 of 92, lost []
+                                             work 1.054 of 103, over 1.5: 6, most 1.65 g1310; error left 0.831 of 92, lost []
+-- 431-bigp4
+base                                         work 1.000 of 103, over 1.5: 0, most 1.00 v_ring_0v6; error left 1.000 of 92, lost []
+                                             work 1.148 of 103, over 1.5: 7, most 1.91 g1310; error left 0.833 of 92, lost []
+-- 441-bigp5
+base                                         work 1.000 of 103, over 1.5: 0, most 1.00 v_ring_0v6; error left 1.000 of 92, lost []
+                                             work 1.091 of 103, over 1.5: 6, most 1.76 g1310; error left 0.833 of 92, lost []
+-- 450-p6
+base                                         work 1.000 of 103, over 1.5: 0, most 1.00 v_ring_0v6; error left 1.000 of 92, lost []
+                                             work 1.065 of 103, over 1.5: 6, most 1.68 g1310; error left 0.833 of 92, lost []
+
+== q1: with SC30
+judged: {'typed': 188, 'converters': 87, 'bipolars': 100} of {'typed': 222, 'converters': 120, 'bipolars': 100}
+arm                                          over 1,2,5%      | error left:       typed  converters    bipolars | work:      typed converters   bipolars | lost, out of 1%, farther | most work
+base                                           78  40  17     |              1.00/ 1.00  1.00/ 1.00  1.00/ 1.00 |            1.000      1.000      1.000 |   0   0   0 | 1.0 t_high_voltage/voltage-tripler-mains@plain
+                                               31  19  13     |              0.41/ 0.57  0.23/ 0.24  0.13/ 0.13 |            1.049      1.304      1.034 |   0   0   0 | 13.5 e_supplies/centre-tap@plain
+
+== f5: the last program, against batch-165
+judged: {'typed': 188, 'converters': 87, 'bipolars': 100} of {'typed': 222, 'converters': 120, 'bipolars': 100}
+arm                                          over 1,2,5%      | error left:       typed  converters    bipolars | work:      typed converters   bipolars | lost, out of 1%, farther | most work
+base                                           78  40  17     |              1.00/ 1.00  1.00/ 1.00  1.00/ 1.00 |            1.000      1.000      1.000 |   0   0   0 | 1.0 t_high_voltage/voltage-tripler-mains@plain
+                                               31  19  13     |              0.41/ 0.57  0.23/ 0.24  0.13/ 0.13 |            1.048      1.304      1.033 |   0   0   0 | 13.5 e_supplies/centre-tap@plain
+base                                         work 1.000 of 103, over 1.5: 0, most 1.00 v_ring_0v6; error left 1.000 of 92, lost []
+                                             work 1.025 of 103, over 1.5: 6, most 1.67 rich3; error left 0.832 of 92, lost []

@@ -1,0 +1,19 @@
+t_high_voltage/three-phase-rectifier@plain
+VA a 0 SIN(0 325 50)
+VB b 0 SIN(0 325 50 0 0 -120)
+VC c 0 SIN(0 325 50 0 0 120)
+LA a a1 1M
+LB b b1 1M
+LC c c1 1M
+D1 a1 p 1N4007
+D2 b1 p 1N4007
+D3 c1 p 1N4007
+D4 n a1 1N4007
+D5 n b1 1N4007
+D6 n c1 1N4007
+RG n 0 1MEG
+CD p n 100U
+RL p n 200
+.TRAN 0.1M 60M
+.model 1N4007 D(IS=7.02767n RS=0.0341512 N=1.80803 EG=1.05743 XTI=5 BV=1000 IBV=5e-08 CJO=1e-11 VJ=0.7 M=0.5 FC=0.5 TT=1e-07)
+.end

@@ -115,11 +115,11 @@ pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, 
 }
 
 /// What the row `row` of a transient asks for that replay on a budget was not
-/// judged with: it was on ngspice's grid by the trapezoid, publishing the
-/// point after Newton's last update, with no crossing watched (DECISIONS RB5).
+/// judged with: it was on ngspice's grid, or on ours, by the trapezoid, publishing the
+/// point after Newton's last update, with no crossing watched (DECISIONS RB5, SC28).
 pub fn replayBarOf(row: anytype) plan.ReplayBar {
     if (row.published == .linearised) return .ngspice_point;
-    if (row.grid != .ngspice or row.method != .trapezoid or row.damping != 0.5) return .grid_or_method;
+    if (row.grid == .fixed or row.method != .trapezoid or row.damping != 0.5) return .grid_or_method;
     return if (row.crossings.len != 0) .crossings else .none;
 }
 
