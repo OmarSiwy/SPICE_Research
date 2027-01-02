@@ -19,7 +19,6 @@ It goes on after a fault, so one run tells you of all of them. `circuit-spice` t
 | this call names 4 nodes and its subcircuit 5 | a node forgotten on the `X` card |
 | no parameter is called 'x' | defined in another subcircuit, or misspelled |
 | no variable of the environment and no '~' is read in a path | `$PDK_ROOT/...` in an `.include` or a `.lib`: write the path out |
-| 'x1.n' is a node inside a call, and an element outside of it ... | list the node on the `.subckt` and on the call |
 | option 'defw' is ngspice's, would change the answer and is not built | the message says what to write instead |
 | a second value: '4k7' is 4k and a 7 to ngspice and 4.7k to others | write `4.7k` |
 | this build has no model 'gummel_poon' | build with `-Dmodels=all`, or name it |
@@ -34,7 +33,7 @@ It goes on after a fault, so one run tells you of all of them. `circuit-spice` t
 | VerA refuses it: ... error[VA0908] | a module that the deck brings (`.hdl`) asks for something its compiler has no device for; the line is the module's |
 | this program refuses it ... | the same, where the device would leave something out or be told wrongly |
 
-If the first element is missing, it stood on the first line, which is the title.
+If the first element is missing, it stood on the first line, which is the title. A card that stands there, an `.include` for one, is told; ngspice reads that one.
 
 `NOT COMPLETE` is not a refusal: the deck was read and the analysis gave up. Mostly no operating point was found. Look for a node that only capacitors or current sources hold, two voltage sources in parallel, a voltage source that is not at 0 V straight across a coil (a warning names both; give the coil its resistance), or a feedback loop that needs a `.nodeset`. 
 Some circuits have no operating point and no fault: a capacitor that a switch empties, a comparator that feeds back on itself. They never rest. A `.tran` of one runs all the same, and a warning says from where: `no operating point was found ..., and with its sources held as they stand at first this circuit never rests`. It begins as with `uic`, from the `.ic` cards, the `ic` of capacitors and coils and 0 V elsewhere, so its first turn is the way from there; leave that out of what you measure (`rise=3`), or give the moment you mean with an `.ic`. ngspice begins such a run where its own search broke off, somewhere within a turn. The program knows such a circuit by letting it go with its sources held: every node must come back to the same volts again and again. One that has a node that runs away is told as before, and so is one whose turn is longer than the run you ask for, or so large that a look at it would take a gigabyte; `uic` on its `.tran` starts those. Others have a point that the search does not find, a latch written as a formula for one (`v(c)>3.3 ? 1 : v(q)`). Let go in time they come to rest, and a `.tran` begins where that is, with a warning: `no operating point was found ..., this circuit comes to rest: it begins there`. Where such a circuit can rest in several states a `.nodeset` or an `.ic` chooses; beside an `.ic` the search has to find the point itself.
@@ -97,7 +96,7 @@ Of several values on one `.param` card, `.param b=1 a=b * 2`, the second ends at
 - A `T` line with `z0=` alone is refused. ngspice takes it for one of 0.25 ns without a word.
 - Coupled coils that no real ones could be are refused. ngspice warns "not positive definite" and runs on, in one case to 1e62 V.
 - `.option scale` applies to a BSIM4 transistor's `sa`, `sb` and `sd` as to its other lengths. ngspice does so for cards of `version` 4.5 and below, and not above, where `sa=0.28` is then 28 centimetres.
-- Every BSIM4 card runs by the equations of version 4.8. On SkyWater's cards, which say 4.5, that is at most 0.4% of the current and 0.5% of the largest capacitance.
+- Every BSIM4 card runs by the equations of version 4.8. On SkyWater's cards, which say 4.5, that is at most 0.4% of the current and 0.5% of the largest capacitance. Their noise, which says `tnoimod=1`, has the later law too, 3 to 8% from ngspice's at 1 GHz; `version=4.8` on the card gives ngspice the same one. A `.noise` says so.
 - A level 2 transistor with `vmax` and without `nfs` carries nothing under its threshold. ngspice lets it carry up to 0.3 mA there. The deck's reader names such a card.
 - A level 2 transistor with `vmax` and neither `gamma` nor `nsub` has its velocity limit at every gate voltage. ngspice gives such a one NaN or, by a rounding, one of two laws, with the limit or without. The reader names such a card.
 - Three rules of a diode are those of ngspice's own source since release 47: recombination (`isr`) grows with the reverse voltage, `ibv` counts per `area`, and `m` counts once beside `w` and `l` at level 3. The reader names a card that one of them moves.

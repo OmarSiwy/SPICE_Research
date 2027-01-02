@@ -546,6 +546,12 @@ pub fn walkWithin(outline: *Outline, arena: Allocator, io: std.Io, pool: *exec.P
     outline.title = std.mem.trim(u8, file.text[0..title_end], " \t\r");
     try outline.scopes.append(arena, .{ .up = outlines.none, .place = .{ .at = 0, .file = main } });
     var walker: Walker = .{ .outline = outline, .arena = arena, .io = io, .pool = pool, .notes = notes, .pass = pass };
+    // ngspice reads an '.include' there; here, as in ESpice, the first line is the title whatever it says.
+    var cursor: Cursor = .{ .text = file.text, .at = 0, .end = title_end, .file = main };
+    const word = cursor.word();
+    var buffer: [16]u8 = undefined;
+    const meaning = meanings.get(std.ascii.lowerString(&buffer, word[0..@min(word.len, buffer.len)]));
+    if (meaning != null and !std.meta.eql(meaning.?, .{ .structure = .silent })) try notes.warn(&outline.files, .ignored, .{ .at = 0, .file = main }, "the first line is the title, so this '{s}' is not read: put a title above it", .{word});
     try walker.file(main, 0, title_end);
     if (walker.block != null) try notes.fault(&outline.files, .structure, .{ .at = 0, .file = main }, "a .variation of this deck has no .end_variation", .{});
     if (walker.scope != 0) try notes.fault(&outline.files, .structure, outline.scopes.items[walker.scope].place, "this subcircuit has no .ends", .{});

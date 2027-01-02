@@ -37,6 +37,8 @@ pub const Extent = struct {
     ranks: []const u32 = &.{},
     /// Which of its ports an element inside touches.
     ports: []const bool = &.{},
+    /// Its own nodes that are nodes inside its calls too, by their path: `r1 x1.n b 1k`.
+    joined: []const u32 = &.{},
 };
 
 /// The elements that are rows of the circuit's own tables, and the numbers of its sources' shapes.
@@ -106,11 +108,13 @@ pub fn measure(arena: Allocator, elaborator: *Elaborator, variant: *const Varian
         extent.own += @intFromBool(is);
     }
     if (own.len == 0) extent.own = @intCast(named);
+    var joined: std.ArrayList(u32) = .empty;
     for (0..named) |node| if (own.len == 0 or own[node] != outlines.none) {
         const word = template.spelling(files, @intCast(node));
         extent.bytes += word.len;
-        if (own.len > 0 and std.mem.findScalar(u8, word, '.') != null) try @call(.never_inline, inside_of.tellShared, .{ elaborator, variant, word, template.named[node] });
+        if (own.len > 0 and std.mem.findScalar(u8, word, '.') != null and try @call(.never_inline, inside_of.holds, .{ elaborator, variant, word })) try joined.append(arena, @intCast(node));
     };
+    extent.joined = joined.items;
     // A node of the reader's own for each current source, each current followed, each switch's control and each temperature or other node that a card leaves out.
     var inner: usize = 0;
     for ("ifhwws") |letter| {
