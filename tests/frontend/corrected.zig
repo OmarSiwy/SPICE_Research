@@ -54,13 +54,13 @@ test "a VBIC is as cold and as hot as its circuit, and a temperature past what i
 
 test "a HICUM that counts its release as ngspice does has the constants of ngspice's" {
     // Oracle: ngspice 47 (`const.h`, CODATA 2014, whatever `flcomp` says); by hand 1.8717e-4 A of transfer current. With the constants of the
-    // maker's 3.1.0, which alone had them, 5e-4 to 9e-4 more.
+    // maker's 3.1.0, which alone had them, 5e-4 to 9e-4 more. So does a card that names none.
     if (!@hasField(device.Kind, "hicumL2_va")) return error.SkipZigTest;
-    for ([_][]const u8{ "2.3", "2.4" }) |release| {
-        errdefer std.debug.print("flcomp={s}\n", .{release});
+    for ([_][]const u8{ "", "flcomp=2.3", "flcomp=2.4" }) |release| {
+        errdefer std.debug.print("'{s}'\n", .{release});
         var arena: std.heap.ArenaAllocator = .init(testing.allocator);
         defer arena.deinit();
-        const text = try arena.allocator().print("hicum\nvc c 0 2\nvb b 0 0.85\nq1 c b 0 0 h\n.model h npn level=8 tnom=27 flcomp={s} c10=1e-30 qp0=2e-14 ibeis=1e-18 mbei=1 ibcis=1e-16 mbci=1 rbi0=50 rbx=20 re=2 rcx=10 cjei0=8f cjci0=5f t0=3p\n" ++ tight ++ ".op\n", .{release});
+        const text = try arena.allocator().print("hicum\nvc c 0 2\nvb b 0 0.85\nq1 c b 0 0 h\n.model h npn level=8 tnom=27 {s} c10=1e-30 qp0=2e-14 ibeis=1e-18 mbei=1 ibcis=1e-16 mbci=1 rbi0=50 rbx=20 re=2 rcx=10 cjei0=8f cjci0=5f t0=3p\n" ++ tight ++ ".op\n", .{release});
         const told = try asks.answer(arena.allocator(), text);
         try testing.expectApproxEqRel(-3.2740063018e-3, (try asks.at(told.results[0], "i(vc)", 0)).re, 3e-5);
         try testing.expectApproxEqRel(-1.1653270263e-4, (try asks.at(told.results[0], "i(vb)", 0)).re, 3e-5);
