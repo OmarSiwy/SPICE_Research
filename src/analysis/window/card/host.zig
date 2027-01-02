@@ -88,5 +88,24 @@ pub const Host = struct {
                 if (is_partial) host.partials[into + instance * lanes + lane] = @floatCast(value) else host.cells[into + instance * lanes + lane] = value;
             };
         };
+        for (host.made.beside, host.circuit.batches, host.layout.staged) |beside, batch, staged| for (staged.outputs, beside.first_of) |own, slopes| {
+            // The node of a noise stands at 0 V behind nothing but a conductance of its own, PSP's with 1e40 siemens while the channel is off, which no entry of a card
+            // holds. Its row cut to what one holds, Newton takes it where it did, and no other row knows its current.
+            if (own.plane != .g or own.column != own.row or own.row < batch.terminal_count) continue;
+            if (for (staged.outputs) |other| {
+                if (other.plane == .g and other.column == own.row and other.row != own.row) break true;
+            } else false) continue;
+            for (0..batch.instance_count * lanes) |element| {
+                const slope: f64 = host.partials[(slopes - host.made.filled[1][0]) * lanes + element];
+                if (slope > most_siemens) for (staged.outputs, beside.first_of) |other, first| if (other.row == own.row) switch (other.plane) {
+                    .f => host.cells[(first - host.made.filled[0][0]) * lanes + element] *= most_siemens / slope,
+                    .g => host.partials[(first - host.made.filled[1][0]) * lanes + element] = if (other.column == own.row) most_siemens else 0,
+                    .q, .c => {},
+                };
+            }
+        };
     }
 };
+
+/// Under what a card takes for a step that is no number (`kernels.siemens_max`).
+const most_siemens = 5e5;

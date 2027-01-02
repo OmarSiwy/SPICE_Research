@@ -72,6 +72,26 @@ test "a thyristor that nothing triggers stays off, though the steps ahead in a w
     };
 }
 
+test "a PSP103 that turns off does not end a card's run" {
+    if (!@hasField(device.Kind, "psp103")) return error.SkipZigTest;
+    // Oracle: by hand, 2 kohm pull 10 fF and the drain up to 1.2 V once the gate is under the source; on the way the loop. The node of its noise stands behind 1e40 siemens while the channel
+    // is off, which no entry of a card holds: each such step was taken for no number, down to the shortest, and the run stopped at 0.159 ns.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var want: [2]f64 = undefined;
+    for ([_]Way{ .loop, .window, .rounds, .card }) |way| if (way.isHere()) {
+        errdefer std.debug.print("{t}\n", .{way});
+        const told = try asks.answerThis(arena.allocator(), way, &.{ "turns off\n", inverter, "vg g 0 pulse(1.2 0 0.1n 0.1n 0.1n 1n 2n)\nrz vdd z 2k\ncz z 0 10f\nvs s 0 0.6\nmz z g s 0 n w=10u l=1u\n.model n psp103va(type=1 toxo=3e-9)\n.tran 10p 0.8n\n" });
+        try testing.expectEqual(.complete, told.statuses[0]);
+        for (&want, [_]f64{ 0.15e-9, 0.2e-9 }) |*due, time| {
+            const volts = try at(told.results[0], "v(z)", time);
+            if (way == .loop) due.* = volts;
+            try testing.expectApproxEqAbs(due.*, volts, 1e-3);
+        }
+        try testing.expectApproxEqAbs(1.2, try at(told.results[0], "v(z)", 0.79e-9), 1e-3);
+    };
+}
+
 test "a card that cannot tell two nodes apart says so" {
     // Oracle: a sentence that a user can read. A resistor of a micro-ohm between nodes of femtofarads leaves the held factor no pivot in single precision, and the card's side read a factor that was not there: the program ended by a signal.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);

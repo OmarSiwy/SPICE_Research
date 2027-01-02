@@ -1962,6 +1962,15 @@ What is left to the careful run is the step's own error (`trtol`). The last colu
 *Held by* `tests/frontend/hard_steps.zig`. The 3,188 runs of `states.py` and `latches.py` keep their bytes. 66 of them are named: 38 of the 53 that stop, which now say why, and 28 that end in the state they were given, two circuits that stand 4 and 5 V forward by what was typed.
 *Missed by those 28:* the line was no word more on any run that ends right. What is said of them is true, for they hold the false charge through the whole of their short runs; to be silent where a run is long beside it would take the transit time and the run's length into the rule.
 
+**T30. Where a run from given volts would end at its start, the nodes that nobody gave any begin where a round at zero volts puts them.** (1 January 2027; found on a public circuit, a spark gap behind saturating cores.)
+*What went wrong.* Under `uic` a capacitor's `ic` gives its nodes their volts (NL32), and a node that neither a capacitor nor an `.ic` names stands at 0 V. Beside one at 4 kV that is 4 kV from where it belongs. A core written as `0.09*tanh(v/48)` is there in its flat, and Newton goes from -266 V to +266 and back for ever, at every length of step.
+ngspice's formulas find every node at 0 V in the first iteration, so the core is at its steep middle and the first solve puts the node where it belongs.
+*The rule.* A run that ends before anything has left its start begins once more without the trace (T19); where that ends there too, and the start was given, a last time. Then the first iteration of its first step has every device at zero volts, the capacitors holding theirs, and each unknown that the start leaves at zero takes its value from it. It stood there before, as well: else the next step
+would be sent as far on again. What the start names keeps its volts, and so a latch its state.
+*Why last, and no better start for all:* no run that has an answer comes there, so none has another. A start at the models' own for all devices (`given-cold`) gave memory cells the wrong state.
+*Where:* in the simulator, in the loop. A window hands such a run to the loop; a card, which takes no formula, has it not.
+*Where it sat:* the formulas have the same current as ngspice's at every volt.
+*Held by* `tests/frontend/hard_steps.zig`: 400 V beside such a core, by its closed form, one step at a time and with a window asked for. STATES
 **C19. The level of an island is its charge, found without time; and what nobody feels does not move the rest.** (26 December 2026.)
 *What went wrong* (found by `rivals`). C13 took for rest the first point of its settling that balances and stands still. Its first steps are 10 ns, and in those a slow node has not moved either: 4 V through 10 megohm onto 1 uF, with 1 ohm in series, stood at 4.3e-7 V as soon as some other node of the circuit hung on capacitors alone, exit 0 and no word.
 Of 1,500 drawn linear circuits (`research/stranger/transient/islands.py`, the truth by exact fractions) 55 of 628 with an island were wrong, 36 not found, and 108 of 258 without any point were told one.
@@ -6044,6 +6053,19 @@ control fall over the whole next step. Not told: a jump is written the same way,
 eight that are lost whole are all narrower than ten shortest steps, 0.4 to 8.2, and no two points of a line's history lie nearer than that (`device/assembly/lines.zig`, `accept`); of the eight others, 16 to 152 wide, the amount is wrong, up to 688 V and
 16,590 V for 1 at delays of 0.1 and 0.03 s. By reading, not tried.
 
+**SC31. What is rounding counts a device's slopes at the farthest of its own nodes.** (1 January 2027; it amends SC18, and closes `hunt-two`'s item 12.)
+*What went wrong.* At `reltol=1e-6 vntol=1e-9` a power transistor that is off behind a micro-ohm had no operating point, and a crowbar that stands still at 5 V crept: 190,000 steps of 1e-12 to 9e-11 s for 0.8 us. Newton's test refuses in both, and the error's does not: a source's current is held to `abstol`, and beside a micro-ohm at 20 V its last digit is 3.6 nA. That is SC18's case, which takes
+such a point in the last iteration allowed; and SC18 refused it. A kernel takes its device's volts from one of its nodes, the cathode of a diode (`.reference` in `build/shapes.zig`). Between two nodes at 0 V whose device ends at 20 V the volts are then known to 3.6e-15 and not to their own last digit, which 10 S of series resistance make 3.6e-14 A; SC18 counted the 10 S at the
+2e-12 V of the inner node and found a residual that is no rounding. Without the capacitance or the resistance no kernel is there, and both decks had their point.
+*The rule.* A device's slope counts at the farthest of the nodes that the device reads (`assembly.farthest`), and everything else of SC18 stays: the last iteration alone, no device limited, every voltage still or every device where it was foretold.
+| The line | What came | |
+|---|---|---|
+| 1. both decks end, the crowbar under 12,000 points | the point is found; 2,073 points for 2 ms | met |
+| 2. makers' parts and typed decks at those tolerances (`open/hunt-two/tight.py`), none that ngspice ends slow or without a point | TIGHT | |
+| 3. no false point: `falsesteps.py`, `drawn.py` as in SC18 | FALSE | |
+*Where:* in the simulator. Nothing is asked of a run that converges, so no other byte moves.
+*Held by* `tests/assemble.zig`, the sum against one made device by device, and `tests/frontend/hard_steps.zig`, both decks' like.
+
 **SC26. A line remembers its points as near as its sources have corners, and what arrives one rounding past a corner is the corner.** (1 January 2027; it closes SC24's "Open, silent, a lead".)
 *What went wrong.* Of 40 packets of charge behind an ideal line, picoseconds long in runs of milliseconds to 100 s (`research/stranger/transient/corners_near.py 40 line`), 16 were wrong without a word, 688 V and 16,588 V for 1 among them. Two causes.
 *Lost or cut short, 14 of them:* a line's record kept no two points nearer than ten of the run's shortest steps, the limit that SC23 took from the sources' corners. It is two to four spacings of numbers of the time now, the trial's: nearer no step fits.
@@ -7616,6 +7638,13 @@ It takes the place of three rules for a start that TW14 had in its first form an
 *Where:* in the simulator, in the window of steps. The same models run rightly in the loop.
 *Not seen by it:* a state that stands less than half a volt away. *Not taken:* every step from the published points, which is the loop.
 *Held by* `tests/frontend/given.zig` (the crowbar and a cell, by every way, each seen red) and `tests/card_oracle.zig`.
+
+**TW16. The node of a noise stands on a card behind the most that one holds.** (1 January 2027; `step-faults` had found the stop.)
+*What went wrong.* A run with a PSP103 stopped on a card, "time step too small", wherever one turned off: draw 11 of `given.py` at 8.03 us of 10. It was told of as two terminals at the same volts, and that was not the cause. PSP ties the node of its correlated noise to ground with one over the channel's own noise, 1e40 S while there is none. A card holds its matrix in single precision and
+takes what is over 1e6 S for a step that is no number (TW13), so every step behind such a turn was lost, down to the shortest.
+*The rule.* The host, which evaluates what has no image, cuts the row of an inner node to 5e5 S where its own conductance is over that, and where no other row reads that node at rest (`host.zig`). The node stands at 0 V behind either. No other row knows its current, so nothing is lost; of a resistance between two nodes that would not be so, and it stays as it was.
+*Counted:* draw 11 ends with the loop's 234 points, no node further from it than 0.04 mV.
+*Held by* `tests/frontend/given.zig`, by every way.
 
 **CH1. The program picks the card or the processor, by the time each is told to take.** (The owner's word, 30 December 2026: "by default, by the hardware there, and the user is told how long it will take". The lines are `research/campaign/card/choice/KILL.md`, committed before the code.)
 *What changes with it: the bits of an answer hang on the hardware.* Until now no choice did: HF9 prices a solver by constants "and no machine's" (`src/session/plan/holding.zig`), so that a deck gave the same bytes on every computer. A card's steps are iterated twelve at a time behind other factors, so its last digits are its own. The owner's word covers this one choice and no other: on one machine with one calibration the bytes stay the same at every worker count and from run to run, no planner inside the library picks a card by itself, and the constants of HF9 stay constants. Both sides are held to the same accuracy (KILL.md, line 6), and the guide says it.

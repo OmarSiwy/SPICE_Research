@@ -210,3 +210,20 @@ test "a node that nobody gave volts beside a charged capacitor starts where a ro
         };
     }
 }
+
+test "at a careful user's tolerances a source's current that is all rounding holds neither a point nor a step up" {
+    // Oracle: by hand. A diode that is off draws 1 pS a volt and its 10 fA through 10 ohm; and a thyristor of two bipolars that nothing triggers leaves its supply at 5 V. Beside a micro-ohm at 20 V the last digit of the
+    // supply's current is 3.6 nA, and beside a milliohm at 5 V 1 pA: Newton never stands still to `abstol`. The first had no point, the second crept by 1e-11 s from 1.3 ms on.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const off = try asks.answer(arena.allocator(), "off\nvdd dd 0 20\nrl dd q 2\nrd q c 1u\nd1 s c dm\nrs s 0 10\n.model dm d is=1e-14 cjo=900p rs=0.1\n.options reltol=1e-6 vntol=1e-9\n.op\n");
+    try testing.expectEqual(.complete, off.statuses[0]);
+    try testing.expectApproxEqAbs(20, (try asks.at(off.results[0], "v(c)", 0)).re, 1e-7);
+    try testing.expectApproxEqAbs(10 * (20e-12 + 1e-14), (try asks.at(off.results[0], "v(s)", 0)).re, 1e-13);
+    if (!@hasField(device.Kind, "gummel_poon")) return;
+    const still = try asks.answer(arena.allocator(), "crowbar\nvi in 0 pwl(0 0 1m 5)\nr1 in a 10\nra a 1 1m\nqp 6 4 1 pfor\nqn 4 6 5 nfor\nrshort 6 5 1k\nron 5 0 82.5m\n" ++
+        ".model pfor pnp(is=5e-15 bf=.95 cje=5p cjc=1p tf=0.3u)\n.model nfor npn(is=1e-12 ise=1e-9 bf=100 rc=.25 cje=100p cjc=100p tf=0.3u)\n.options reltol=1e-6 vntol=1e-9 abstol=1e-14\n.tran 10u 2m 0 1u\n");
+    try testing.expectEqual(.complete, still.statuses[0]);
+    try testing.expect(still.results[0].npoints < 12_000);
+    try testing.expectApproxEqAbs(5, try valueAt(still.results[0], "v(a)", 1.9e-3), 1e-5);
+}
