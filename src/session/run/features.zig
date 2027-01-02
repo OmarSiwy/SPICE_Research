@@ -12,7 +12,7 @@
 //! - `pub const Analysis = struct`: what an analysis says of one batch.
 //! - `pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, dissected: ?sparse_lu.Counts, trial: ?admission.Trial, analysis: Analysis, kernels: []plan.ModelCount, kernel_of: []u32) plan.Features`
 //! - `pub fn replayBarOf(row: anytype) plan.ReplayBar`: what a transient's row asks that replay was not judged with.
-//! - `pub fn pinsFor(overrides: plan.Overrides, family: plan.Family, chooses_start: bool) plan.Overrides`: the pins that reach a family's batches.
+//! - `pub fn pinsFor(overrides: plan.Overrides, family: plan.Family, chooses_start: bool, is_summed: bool) plan.Overrides`: the pins that reach a family's batches.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -126,9 +126,11 @@ pub fn replayBarOf(row: anytype) plan.ReplayBar {
 /// The pins of `overrides` that reach a batch of `family`: an integrator,
 /// a window of steps, a card, a replay on a budget and a held factor the transients, a steady-state solver the periodic
 /// ones, a start those that choose one (DECISIONS T9, P5, BA3). A session
-/// holds the operating points of the first two and the dependents of the last.
-pub fn pinsFor(overrides: plan.Overrides, family: plan.Family, chooses_start: bool) plan.Overrides {
+/// holds the operating points of the first two and the dependents of the last. Where the matrix has the sums of wires (`is_summed`) it is the whole one under its
+/// one factor, and a run steps one at a time unless it is told otherwise.
+pub fn pinsFor(overrides: plan.Overrides, family: plan.Family, chooses_start: bool, is_summed: bool) plan.Overrides {
     var pins = overrides;
+    if (is_summed) pins.linear, pins.ordering, pins.bypass, pins.window = .{ .sparse_lu, .minimum_degree, .none, pins.window orelse 1 };
     if (family != .transient) pins.integrator = null;
     if (family != .transient) pins.window = null;
     if (family != .transient) pins.evaluate = null;

@@ -401,7 +401,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
         pub fn record(loop: *Self) Error!void {
             for (0..loop.published) |step| {
                 loop.write(loop.last, step);
-                try loop.window.waveform.append(loop.gpa, loop.times[step], loop.last, 0, 1);
+                _ = try loop.window.waveform.append(loop.gpa, loop.times[step], loop.last, 0, 1);
             }
             loop.published = 0;
         }

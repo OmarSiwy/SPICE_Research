@@ -205,7 +205,10 @@ fn sample(transient: Result, output: Output, from: f64, span: f64, values: []f64
         var after: usize = 1;
         for (values, 0..) |*value, row| {
             const time = from + span * @as(f64, @floatFromInt(row)) / @as(f64, @floatFromInt(values.len));
-            while (after + 1 < transient.npoints and transient.data[after * stride] < time) after += 1;
+            while (after + 1 < transient.npoints and transient.data[after * stride] < time) {
+                after += 1;
+                transient.passed(after);
+            }
             const low = transient.data[(after - 1) * stride ..][0..stride];
             const high = transient.data[after * stride ..][0..stride];
             const share = if (high[0] > low[0]) std.math.clamp((time - low[0]) / (high[0] - low[0]), 0, 1) else 1;

@@ -98,7 +98,7 @@ fn isLatched(gpa: Allocator, circuit: *const Circuit, batch: anytype, lane: usiz
     const arena = arena_state.allocator();
     // Those whose base stands over their emitter, and under it. What is known, named or on a mirror's base belongs to no pair.
     var sides: [2]std.ArrayList(Transistor) = @splat(.empty);
-    const shut = try adrift.knownOf(arena, circuit);
+    const shut = try core.classes.knownOf(arena, circuit);
     for (batch.holds.rows[0..batch.holds.len], batch.holds.lanes[0..batch.holds.len]) |row, of| {
         if (of == lane) shut[row] = true;
     }

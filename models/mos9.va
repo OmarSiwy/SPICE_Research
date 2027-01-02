@@ -14,6 +14,9 @@
 // Changed in circuit-core on 24 December 2026, not VerA's or ESpice's bytes any more: docs/PROVENANCE.md. On 31 December 2026 the overlaps'
 // charge went into the gate's three sums, as in mos1.va: the currents are the same, and what the model keeps is what bounds the time step.
 // The same day: the flicker noise of M devices is that of as many side by side (mos9noi.c:97).
+// 1 January 2027: a junction's exponential goes on to 1e13 A where its saturation current is tiny (silicon carbide; any in the cold),
+// not to 80 kT/q alone, where such a one carries nothing yet; C has no limit there (docs/DECISIONS.md M26).
+// The same day: it takes a 0 by which a card switches a term off (AF), as ngspice does; it was refused (docs/DECISIONS.md M28).
 //
 // Laid out section for section like mos1.va; the drain-current block is the
 // mos3.va channel chain with the mos9load.c deltas.
@@ -87,7 +90,7 @@ module mos9(d, g, s, b);
 
     // ---- noise ------------------------------------------------------------
     parameter real    kf     = 0.0 from [0:inf);         // flicker noise coefficient
-    parameter real    af     = 1.0 from (0:inf);         // flicker noise exponent
+    parameter real    af     = 1.0 from [0:inf);         // flicker noise exponent
 
     // ---- temperature ------------------------------------------------------
     parameter real    tnom   = $simparam("tnom");        // parameter extraction temp [degC]
@@ -117,7 +120,7 @@ module mos9(d, g, s, b);
     real isatd, isats, czbd, czbdsw, czbs, czbssw, cgsov, cgdov, cgbov;
     real gdrain, gsource;
     // bias-dependent
-    real vcrits, vcritd, vbs, vgs, vds, vbd, vgd, ibs, ibd;
+    real vcrits, vcritd, far, vbs, vgs, vds, vbd, vgd, ibs, ibd;
     real mode, vbx, vgsx, vdsx, sqphbs, phibs, fshort, wponxj, wconxj;
     real arga, argb, argc, gammas, fbody, qbonco, vbix, vth, von, xn;
     real vgsc, vgst, onfg, us, vdsc, vdsat, vdse, cdo, fdrain, id;
@@ -126,16 +129,17 @@ module mos9(d, g, s, b);
     real qmgs, qmgd, qmgb, vgsf, vgdf, vgbf, started;
 
     // Bulk junction current, mos9load.c:416-435 form: forward exponential
-    // tangent-continued above 80*vth (a flat clamp would zero the restoring
+    // tangent-continued above 80*vth, or above the volts at 1e13 A where the
+    // saturation current is tiny (a flat clamp would zero the restoring
     // slope on evals at unlimited x: LTE probes, sweep warm starts), and the
     // diode-style cubic (3*vt/(v*e))^3 reverse expansion below -3*vt.
     analog function real jcur;
-        input v, isat, vth, gm;
-        real v, isat, vth, gm;
+        input v, isat, vth, gm, far;
+        real v, isat, vth, gm, far;
         real arg, u;
         begin
             if (v > -3.0 * vth) begin
-                u = min(v / vth, 80.0);
+                u = min(v / vth, far);
                 jcur = isat * (exp(u) * (1.0 + (v / vth - u)) - 1.0) + gm * v;
             end else begin
                 arg = 3.0 * vth / (v * 2.718281828459045);
@@ -271,6 +275,8 @@ module mos9(d, g, s, b);
         // frame sign (PMOS limits type*v).
         vcrits = vt * ln(vt / (1.4142135623730951 * isats));
         vcritd = vt * ln(vt / (1.4142135623730951 * isatd));
+        // One bound for both: their areas part them by a few kT/q.
+        far = min(300.0, max(80.0, vcrits / vt + 34.0));
         // pnjlimds on both bulk legs: ngspice's rung limits one junction,
         // picked by the LIMITED vds, and moves only the bulk. The argument
         // after the frame sign is the MODEINITJCT seed: vgs = type*tVto,
@@ -287,8 +293,8 @@ module mos9(d, g, s, b);
         vbd = ty * $limit(V(b, di), "pnjlimds", vt, vcritd, ty);
 
         // ============ bulk junctions ======================================
-        ibs = jcur(vbs, isats, vt, gmin);
-        ibd = jcur(vbd, isatd, vt, gmin);
+        ibs = jcur(vbs, isats, vt, gmin, far);
+        ibd = jcur(vbd, isatd, vt, gmin, far);
 
         // ============ mode swap ===========================================
         mode = (vds >= 0.0) ? 1.0 : -1.0;

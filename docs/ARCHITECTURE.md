@@ -839,6 +839,7 @@ const report = try run.run(gpa, arena, io, &pool, &ledger, .{
 |---|---|---|
 | `charge_flux_mna.System`: union patterns of `G` and `C`, pull maps per value plane (the Newton matrix's iteration plane over the slots devices touch only, `mna/pulled.zig`), linear stamps by slot, source rows, per-unknown voltage flags; once reduced, the pattern without the nodes ideal sources fix, the held rows and columns beside it and their table (`linear.reduction`, `kernel.grouping`, DECISIONS AS1, GA1) | `src/device/technique/` | the topology |
 | `charge_flux_mna.Planes`: step-size planes, `offset`, `J` (whole, or on the reduction's entries: `form`), `C`, `r` (the product's scratch first) | `src/device/technique/` | the lane batch |
+| `charge_flux_mna.Wires`: the wires of a circuit that are too weakly held, each a stretch of one list, the row that speaks for it and what enters it (`mna/wires.zig`, C27); only where a climb or a run asks for them | `src/device/technique/` | the summed topology of a row, or one climb |
 | `sparse_lu.Symbolic` (order, frozen structure, levels, counts); `direct.Numeric` (each lane's factor, estimates, epoch) | `src/solver/linear/` | the pattern; the lane batch |
 | `newton.State`: verdict, iteration count, limit and limited flag per lane | `src/solver/nonlinear/` | the lane batch |
 | `continuation.Ladder`: each lane's rung, its diagonal, source share and hold (hot), its factor or raise, last good value, saved unknowns and record (cold) | `src/solver/nonlinear/` | the lane batch |

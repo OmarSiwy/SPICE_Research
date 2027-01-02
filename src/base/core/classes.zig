@@ -32,6 +32,7 @@
 //!     - `pub fn deinit(blocks: *Blocks, gpa: Allocator) void`
 //! - `pub fn meshBlocks(gpa: Allocator, circuit: *const Circuit, unknowns_min: u32) Allocator.Error!Blocks`
 //! - `pub fn stronglyConnected(gpa: Allocator, pattern: Pattern) Allocator.Error!Blocks`
+//! - `pub fn knownOf(gpa: Allocator, circuit: *const Circuit) Allocator.Error![]bool`: the nodes that ideal sources alone hold.
 //! - `pub fn find(parent: []u32, unknown: u32) u32`, `pub fn join(parent: []u32, size: []u32, a: u32, b: u32) void`: sets of unknowns.
 
 const std = @import("std");
@@ -224,6 +225,22 @@ pub fn stronglyConnected(gpa: Allocator, pattern: Pattern) Allocator.Error!Block
     assert(discoveries == n);
     for (block_of) |*block| block.* = emitted - 1 - block.*;
     return gather(gpa, block_of, emitted, n);
+}
+
+/// Per unknown of `circuit`, then ground, whether ideal sources alone hold it against ground: its volts are known whatever the rest does. What a linear device makes of
+/// them is then a known current and no path: a current source is such a pair. The caller owns it. Errors: `OutOfMemory`.
+pub fn knownOf(gpa: Allocator, circuit: *const Circuit) Allocator.Error![]bool {
+    const n = circuit.unknown_count;
+    const scratch = try gpa.alloc(u32, 2 * (@as(usize, n) + 1));
+    defer gpa.free(scratch);
+    const parent, const size = .{ scratch[0 .. n + 1], scratch[n + 1 ..] };
+    for (parent, 0..) |*root, unknown| root.* = @intCast(unknown);
+    @memset(size, 1);
+    const sources = circuit.voltage_sources;
+    for (sources.plus, sources.minus) |a, b| join(parent, size, if (a == ground) n else a.index(), if (b == ground) n else b.index());
+    const known = try gpa.alloc(bool, n + 1);
+    for (known, 0..) |*is, unknown| is.* = find(parent, @intCast(unknown)) == find(parent, n);
+    return known;
 }
 
 /// The root of `unknown`'s set among sets joined by `join`, halving the path on the way. Every unknown begins as its own parent.

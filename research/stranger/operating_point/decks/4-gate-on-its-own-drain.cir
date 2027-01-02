@@ -1,6 +1,5 @@
 * A BSIM4 whose gate a capacitor ties to its own drain, between two pnp
 * rest: f4=3.282072 f2=2.889519 i0=2.889516
-* known: not found, loud, and old: without I5 no program finds it, a866d301, ae7444d4 or islands-rest 6fd1d412. ae7444d4 alone finds it with that source of 0 A, which it took for a path
 * Without a floating node: a source of volts at the gate, moved until the drain stands at the same volts, 2.8904; the gate's own charge is the rest
 .model dd d(is=1e-14)
 .model ds d(is=1e-9 rs=1m n=1.2)

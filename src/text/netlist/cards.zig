@@ -312,7 +312,7 @@ pub const Cards = struct {
             if (!cards.noise) for (models.noisy) |row| {
                 if (std.mem.eql(u8, row[0], name)) made.parameters = left_out.without(made.parameters, row[1]);
             };
-            if (version < 4.6 and std.mem.eql(u8, name, "bsim4va")) try cards.asBefore46(made);
+            if (version < 4.6 and std.mem.eql(u8, name, "bsim4va")) try cards.asBefore46(made, version);
             models.inUnits(name, version, made.parameters);
             if (std.mem.eql(u8, name, "bsim4va")) if (made.unlikeVersion(version)) |what| try evaluator.notes.once(&outline.files, .ignored, card, what);
             // Its share of the channel's tunnelling is then below zero and huge where the gate is near the threshold (docs/DECISIONS.md M13, ST17).
@@ -466,8 +466,10 @@ pub const Cards = struct {
 
     /// Gives a BSIM4 card under 4.6 what ngspice's model of 4.5, which runs them all, takes where the card is silent: `ud` of 1e14 for
     /// none (`b4v5set.c`; of 763 defaults the one that differs and acts alone). It has mobility 0 for the forms past 2, and in form 2
-    /// divides by the oxide twice before `ud` counts, so that it does nothing there (`b4v5ld.c`).
-    fn asBefore46(cards: *Cards, made: *Model) Allocator.Error!void {
+    /// divides by the oxide twice before `ud` counts, so that it does nothing there (`b4v5ld.c`). The text asks the version itself for a
+    /// junction without a size.
+    fn asBefore46(cards: *Cards, made: *Model, version: f64) Allocator.Error!void {
+        made.parameters = try std.mem.concat(cards.arena, device.Parameter, &.{ made.parameters, &.{.{ .name = "version", .value = version }} });
         const form = made.worth("mobmod") orelse 0;
         if (form > 2) made.parameters = left_out.without(made.parameters, "mobmod");
         if (form == 2) {
