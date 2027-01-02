@@ -102,6 +102,9 @@ pub const Lane = struct {
     corner: f64 = std.math.inf(f64),
     /// Whether it starts from voltages no solve made: its first step is then short (`first_given`), and where that fails it begins once more (`State.patient`).
     given: bool = false,
+    /// Whether every device holds Newton near a guess, by a limiter of its own. Else the guess stays on the line: on a parabola BSIM-CMG, which has none, lost Newton in
+    /// 4 steps of 88 where the line lost none, and in 9 of 100 for 4.
+    near: bool = true,
 };
 
 /// The companion weights of every lane's attempt (`coefficients.Weights`),
@@ -378,7 +381,7 @@ pub inline fn propose(lane: Lane, all: []const f64, state: State) struct { State
     // Before the first accepted step the point before is the start itself.
     const line = alongLine(next);
     // Newton's parabola through three points, by the two differences between them.
-    const curved = lane.kind == .own and state.smooth == 2 and line != 0;
+    const curved = lane.kind == .own and lane.near and state.smooth == 2 and line != 0;
     const bend = if (curved) next.step * (next.step + state.taken) / (state.taken_before * (state.taken + state.taken_before)) else 0;
     return .{ next, .{ .current = w.current, .previous = w.previous, .before = w.before, .slope = w.slope, .predict = line + bend * state.taken_before / state.taken, .bend = bend } };
 }
@@ -902,14 +905,14 @@ test "a run that comes nowhere in ten thousand steps ends, whether its steps fai
 test "on our grid a guess lies on the parabola through three points that no corner parts" {
     // Oracle: by hand, a parabola foretells itself. v = 3 t^2 - 2 t + 1 through whatever the last three times are gives v at the
     // attempt's end, to rounding, once two steps lie behind the corner at 4 s or the start; before that the guess is ngspice's line, and
-    // so it is on ngspice's grid throughout.
+    // so it is throughout on ngspice's grid, and on ours where a device has no limiter.
     const wave = struct {
         fn at(t: f64) f64 {
             return 3 * t * t - 2 * t + 1;
         }
     }.at;
-    for ([_]Grid{ .own, .ngspice }) |kind| {
-        const lane: Lane = .{ .end = 10, .print_step = 1, .grid = .of(2), .kind = kind, .method = .trapezoid };
+    for ([_]Grid{ .own, .ngspice, .own }, [_]bool{ true, true, false }) |kind, near| {
+        const lane: Lane = .{ .end = 10, .print_step = 1, .grid = .of(2), .kind = kind, .method = .trapezoid, .near = near };
         var state: State = .init(lane, 4);
         var times: [3]f64 = @splat(0);
         var since: u32 = 0;
@@ -917,7 +920,7 @@ test "on our grid a guess lies on the parabola through three points that no corn
         while (state.status == .running) {
             const attempted, const weights = propose(lane, &.{ 4, 10 }, state);
             const guess = wave(times[0]) + weights.predict * (wave(times[0]) - wave(times[1])) - weights.bend * (wave(times[1]) - wave(times[2]));
-            if (kind == .own and since >= 2) {
+            if (kind == .own and near and since >= 2) {
                 parabolas += 1;
                 try testing.expectApproxEqRel(wave(attempted.target), guess, 1e-9);
             } else {
@@ -929,7 +932,7 @@ test "on our grid a guess lies on the parabola through three points that no corn
             times[0] = state.time;
             since = if (state.time == 4) 0 else since + 1;
         }
-        try testing.expectEqual(kind == .own, parabolas > 20);
+        try testing.expectEqual(kind == .own and near, parabolas > 20);
     }
 }
 
