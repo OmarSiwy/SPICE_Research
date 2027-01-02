@@ -17,13 +17,14 @@ pub fn encode(w: *Io.Writer, plot: Plot) Io.Writer.Error!void {
     assert(plot.result.varnames.len > 0);
     assert(plot.result.data.len == plot.result.npoints * plot.stride());
     try rawfile.writeHeader(w, plot, .ascii);
-    for (0..plot.result.npoints) |pt| {
+    var stretches = plot.result.stretches();
+    while (stretches.next()) |of| for (of[0]..of[1]) |pt| {
         const row = plot.point(pt);
         try w.print("{d}", .{pt});
         if (plot.result.is_complex) {
             for (0..row.len / 2) |v| try w.print("\t{e},{e}\n", .{ row[2 * v], row[2 * v + 1] });
         } else for (row) |x| try w.print("\t{e}\n", .{x});
-    }
+    };
 }
 
 // ---- tests ----

@@ -25,13 +25,14 @@ pub fn encode(w: *Io.Writer, plot: Plot) Io.Writer.Error!void {
         } else try field(w, name, "");
     }
     try w.writeByte('\n');
-    for (0..plot.result.npoints) |pt| {
+    var stretches = plot.result.stretches();
+    while (stretches.next()) |of| for (of[0]..of[1]) |pt| {
         for (plot.point(pt), 0..) |x, i| {
             if (i > 0) try w.writeByte(',');
             try w.print("{e}", .{x});
         }
         try w.writeByte('\n');
-    }
+    };
 }
 
 // ---- private ----

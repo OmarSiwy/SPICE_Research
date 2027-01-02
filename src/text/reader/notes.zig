@@ -16,7 +16,7 @@
 //!     - `pub fn once(notes: *Notes, files: *const Files, code: Code, place: Place, text: []const u8) Allocator.Error!void`
 //!     - `pub fn take(notes: *Notes, others: *const Notes) Allocator.Error!void`
 //!     - `pub fn settled(notes: *const Notes) error{Refused}!void`
-//!     - `pub fn write(notes: *const Notes, writer: *std.Io.Writer) std.Io.Writer.Error!void`
+//!     - `pub fn write(notes: *Notes, writer: *std.Io.Writer) std.Io.Writer.Error!void`
 //! - `pub inline fn unlessRefused(made: anytype, instead: @typeInfo(@TypeOf(made)).error_union.payload) Allocator.Error!@TypeOf(instead)`
 
 const std = @import("std");
@@ -57,6 +57,8 @@ pub const Notes = struct {
     rows: std.ArrayList(Note) = .empty,
     refusals: u32 = 0,
     warnings: u32 = 0,
+    /// How many of `rows` were written.
+    written: usize = 0,
 
     /// `Refused`: the deck cannot run, and a row says why.
     pub const Error = Allocator.Error || error{Refused};
@@ -118,9 +120,10 @@ pub const Notes = struct {
         if (notes.refusals != 0) return error.Refused;
     }
 
-    /// Writes every note as `path:line: refused: sentence`, a line each.
-    pub fn write(notes: *const Notes, writer: *std.Io.Writer) std.Io.Writer.Error!void {
-        for (notes.rows.items) |note| try writer.print("{s}:{d}: {s}: {s}\n", .{ note.path, note.line, if (note.refused) "refused" else "warning", note.text });
+    /// Writes every note that was not written yet as `path:line: refused: sentence`, a line each.
+    pub fn write(notes: *Notes, writer: *std.Io.Writer) std.Io.Writer.Error!void {
+        defer notes.written = notes.rows.items.len;
+        for (notes.rows.items[notes.written..]) |note| try writer.print("{s}:{d}: {s}: {s}\n", .{ note.path, note.line, if (note.refused) "refused" else "warning", note.text });
         for ([_]struct { u32, []const u8 }{ .{ notes.refusals, "refused" }, .{ notes.warnings, "warnings" } }) |total| {
             if (total[0] > kept_max) try writer.print("{d} more {s}\n", .{ total[0] - kept_max, total[1] });
         }

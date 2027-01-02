@@ -7,6 +7,11 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in (memory-bound): the points of a long transient lie on the disk and are read as if in memory | ten million points of seven columns: peak 2,522 to 61 MB for a file of 560 MB, the same bytes in every format | DECISIONS KM12, [disk-points](verdicts/11b-cpu-memory.md#disk-points-the-points-of-a-long-transient-on-the-disk-read-as-if-in-memory-taken) |
+| out: to ask at every sample whether what is read can be let go | 10 to 16% more instructions for `.meas` over long waves, on runs that never touch the disk; a loop around the loop costs nothing | DECISIONS KM12 |
+| out: a blockwise `@m1[id]` over points on the disk | it worked, for 24 lines that few long runs would use; such a run keeps its points in memory | DECISIONS KM12 |
+| the same: a transient that creeps filled the memory until the kernel killed something | it asks what is free each time its points have to grow from 256 MB on, and ends by itself with its points, exit 1 | DECISIONS KM11 |
+| fault, mended (memory-bound): `.tran 1n 1` on ten elements took all the memory of the machine, without a word | what surely has no room is refused before it runs, with points, columns, GB and what is free, under the limit of a container too; what may not is a warning; 0.03 s | DECISIONS KM11, `tests/frontend/room.zig` |
 | in (own-verilog): `.hdl "x.va"`, a module of the deck's own, written by VerA, made a library by Zig, opened | one more model behind those of the build: bodies, `.step`, `.mc` and every analysis take it as it is | DECISIONS NL47, [verdict](verdicts/10d-device-contract.md#own-module-a-module-of-the-decks-own-compiled-and-opened-while-the-program-runs-taken) |
 | fault, mended before it was in: `idt(x, ic)` under `uic` began at 0 | its row at rest says where it begins, at the given volts: 0.5 + t to 1e-9 for t; no model of the build has one | DECISIONS NL47 |
 | in (own-verilog): a module of up to 64 ports, those at the end left out | an `N` had five places; the widest module of the deck says how many now, and a deck without one pays nothing | DECISIONS NL47 |

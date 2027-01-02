@@ -10,7 +10,7 @@
 //! - `pub const Format = enum(u8) { binary, ascii, csv, touchstone, psf, fsdb, sst2, citi, print }`
 //! - `pub const Selection = struct { format: Format, path: ?[]const u8 }`
 //! - `pub const sst2_names_max: u32`
-//! - `pub const Plot = struct` with `pub fn stride(Plot) usize`, `pub fn point(Plot, usize) []const f64`
+//! - `pub const Plot = struct` with `pub fn stride(Plot) usize`, `pub fn point(Plot, usize) []const f64`, `pub fn writeSamples(Plot, *std.Io.Writer) std.Io.Writer.Error!void`
 //! - `pub const ValidationError`
 //! - `pub fn validatePlot(format: Format, plot: Plot) ValidationError!void`
 //! - `pub fn portCount(result: Result) ValidationError!u32`
@@ -46,7 +46,7 @@ pub const Plot = struct {
 
     /// Returns the f64s per point: one per variable, two when complex.
     pub fn stride(self: Plot) usize {
-        return self.result.varnames.len * @as(usize, if (self.result.is_complex) 2 else 1);
+        return self.result.stride();
     }
 
     /// Returns the samples of point `pt`: one f64 per variable, or a
@@ -58,6 +58,12 @@ pub const Plot = struct {
         const n = self.stride();
         assert(self.result.data.len >= (pt + 1) * n);
         return self.result.data[pt * n ..][0..n];
+    }
+
+    /// Writes every sample as it lies there, point after point.
+    pub fn writeSamples(self: Plot, w: *std.Io.Writer) std.Io.Writer.Error!void {
+        var stretches = self.result.stretches();
+        while (stretches.next()) |of| try w.writeAll(std.mem.sliceAsBytes(self.result.data[of[0] * self.stride() .. of[1] * self.stride()]));
     }
 };
 

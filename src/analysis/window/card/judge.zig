@@ -90,6 +90,7 @@ pub fn judge(loop: anytype) !?clock.State {
             loop.know(step.slot, k, loop.published);
             loop.published += 1;
         }
+        if (loop.window.waveform.lacks != .nothing) turn.after.status = .failed;
         if (turn.after.status != .running) return turn.after;
     }
 
