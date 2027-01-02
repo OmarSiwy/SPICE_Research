@@ -21,6 +21,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const device = @import("device");
 const run = @import("run");
 const boxes = @import("steady").box;
 const names = @import("reader").names;
@@ -175,7 +176,9 @@ pub fn askAbout(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
     if (control.kind == .hbnoise) {
         const output, const against = try asker.quantity(cursor);
         _ = try asker.source(cursor);
-        try asker.qpnoise.append(arena, .{ .state = state.row, .tones = tones, .harmonics = harmonics, .output = output, .against = against, .sweep = try asker.sweepOf(control, cursor) });
+        const sweep = try asker.sweepOf(control, cursor);
+        try sayOnProduct(asker, control, state.shape, sweep);
+        try asker.qpnoise.append(arena, .{ .state = state.row, .tones = tones, .harmonics = harmonics, .output = output, .against = against, .sweep = sweep });
         try asker.query("qpnoise", asker.qpnoise.items.len - 1);
         asker.last().shape = .{ .named = "Harmonic Balance Noise Analysis" };
         return;
@@ -337,6 +340,28 @@ pub fn tell(deck: *const Deck, notes: *Notes, job: *const Job, report: *const ru
 }
 
 // ---- private ----
+
+/// Says of a noise swept over a product of the tones that the side band at zero has no number there, where a model may have noise that falls with frequency.
+fn sayOnProduct(asker: *Asker, control: Control, shape: Shape, sweep: anytype) Error!void {
+    const falls = for (asker.built.circuit.batches) |batch| {
+        const record = device.layoutOf(device.kindOf(batch));
+        for (record.generators[0..record.generator_count]) |generator| {
+            if (generator.kind != .white) break;
+        } else continue;
+        break true;
+    } else false;
+    if (!falls) return;
+    var axes: [boxes.axes_max]boxes.Axis = undefined;
+    for (axes[0..shape.tones.len], shape.tones, shape.harmonics) |*axis, tone, harmonics| axis.* = .{ .hertz = tone, .harmonics = harmonics };
+    for (0..sweep.count()) |point| {
+        const hertz = sweep.frequency(@intCast(point));
+        const mix = boxes.productOf(axes[0..shape.tones.len], hertz) orelse continue;
+        var at: f64 = 0;
+        for (shape.tones, mix[0..shape.tones.len]) |tone, k| at += tone * @as(f64, @floatFromInt(k));
+        if (@abs(at - hertz) > boxes.at_zero * hertz) continue;
+        return asker.evaluator.notes.warn(&asker.evaluator.outline.files, .ignored, control.card, "at {s}, a product of the tones, noise that falls as 1/f has no number: what it brings up from zero is left out there", .{try written(asker.arena, hertz)});
+    }
+}
 
 /// The products that `shape` gives, of either sign, the first tone the fastest.
 fn productsOf(arena: Allocator, shape: Shape) Allocator.Error![]const boxes.Mix {

@@ -22,6 +22,7 @@
 //!
 //! Contents:
 //! - `pub const axes_max`: the most tones.
+//! - `pub const at_zero`: how near zero what is left of two frequencies is nothing.
 //! - `pub const Last = enum`: how many phases the last axis has.
 //! - `pub const Axis = struct`, `pub const Mix`: a tone, and a product by its harmonic of each.
 //! - `pub fn productOf(axes: []const Axis, hertz: f64) ?Mix`: the product of lowest order at a frequency.
@@ -45,6 +46,9 @@ const Split = @import("sparse_lu").Split;
 
 /// The most tones of a box.
 pub const axes_max = 8;
+
+/// A sum of tones and a frequency that are this near each other, as a share of that, are one.
+pub const at_zero = 1e-9;
 
 /// A product by its harmonic of each axis.
 pub const Mix = [axes_max]i16;

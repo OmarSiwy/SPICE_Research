@@ -27,7 +27,8 @@ const registry = @import("registry");
 const periodic = @import("periodic");
 const small_signal = @import("small_signal");
 const noise_sources = small_signal.noise_sources;
-const Box = @import("steady").box.Box;
+const boxes = @import("steady").box;
+const Box = boxes.Box;
 const Published = periodic.tones.Published;
 const Circuit = core.circuit.Circuit;
 
@@ -134,8 +135,10 @@ const Folded = struct {
             for ([_]f64{ 1, -1 }) |sign| {
                 if (product == 0 and sign < 0) continue;
                 const re, const im = .{ by * (a[product] - sign * b[half + product]), by * (sign * a[half + product] + b[product]) };
-                const hertz = @abs(folded.omega - sign * omega) / (2 * std.math.pi);
-                sum += (re * re + im * im) * if (exponent == 0) 1 else std.math.pow(f64, hertz, -exponent);
+                const from = @abs(folded.omega - sign * omega);
+                // At zero what falls as 1/f has no number, and is left out.
+                if (exponent != 0 and from <= boxes.at_zero * folded.omega) continue;
+                sum += (re * re + im * im) * if (exponent == 0) 1 else std.math.pow(f64, from / (2 * std.math.pi), -exponent);
             }
         }
         folded.into[source] = sum;
@@ -156,7 +159,7 @@ fn sweep(gpa: Allocator, context: Context(technique), lanes: registry.analysis.L
     var box = try order.box(gpa, row.tones, row.harmonics, .slopes);
     defer box.deinit(gpa);
     // Two harmonics more on the last axis, all of whose phases are samples.
-    var more: [@import("steady").box.axes_max]u16 = undefined;
+    var more: [boxes.axes_max]u16 = undefined;
     @memcpy(more[0..row.harmonics.len], row.harmonics);
     more[order.tone_of[row.harmonics.len - 1]] += 2;
     var fine = try order.box(gpa, row.tones, more[0..row.harmonics.len], .plain);

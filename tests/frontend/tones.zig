@@ -206,6 +206,24 @@ test "a multiplier under two tones turns a small signal into each tone's side ba
     }
 }
 
+test "1/f noise comes up to the output from both sides of each tone, and what would come from zero is left out and told" {
+    // Oracle: by hand. `kf I / f` of a diode's current into its `Vt / I`, and as in the multiplier above a quarter of it from each of `|f +- 1 kHz|` and `|f +- 1.3 kHz|`. At 1 kHz one of
+    // the four lies at zero. Shot noise is a millionth of it there.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const deck = "falling\nvlo1 lo1 0 sin(0 1 1k 0 0 90)\nvlo2 lo2 0 sin(0 1 1.3k 0 0 90)\nbout out 0 v=v(rf)*(v(lo1)+v(lo2))\nr1 out 0 1k\nib 0 rf dc 1m\nd1 rf 0 falls\n.model falls d(is=1e-14 kf=1e-10)\n" ++
+        ".hb tones=1k 1.3k nharms=2 1\n.hbnoise v(out) vlo1 lin 2 100 1000\n";
+    const noise = (try asks.answerWith(arena.allocator(), &notes, deck)).results[1];
+    const slope = 1.380649e-23 * 300.15 / 1.602176634e-19 / 1e-3;
+    for ([_]f64{ 1.0 / 900.0 + 1.0 / 1100.0 + 1.0 / 1200.0 + 1.0 / 1400.0, 1.0 / 2000.0 + 1.0 / 300.0 + 1.0 / 2300.0 }, 0..) |sides, point| {
+        try testing.expectApproxEqRel(@sqrt(1e-13 * sides / 4) * slope, (try at(noise, "onoise_spectrum", point)).re, 1e-4);
+    }
+    try testing.expectEqual(1, notes.rows.items.len);
+    try testing.expect(std.mem.startsWith(u8, notes.rows.items[0].text, "at 1000 Hz, a product of the tones, noise that falls as 1/f has no number"));
+}
+
 test "small signals and noise about two tones are those about the one they share" {
     // Oracle: `.hbac`, `.hbxf` and `.hbnoise` about 250 MHz of the same mixer under 1 and 1.25 GHz, whose side bands `k` are all `4 k1 + 5 k2`.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
