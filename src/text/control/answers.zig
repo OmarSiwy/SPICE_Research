@@ -307,7 +307,14 @@ pub const Answers = struct {
                 };
             };
             into.* = told;
-            if (taken.has_nodes and asked.control == null and taken.nodes.len == 0) taken.nodes, taken.names = .{ try taken.arena.dupe(f64, result.data), try namesIn(taken.arena, result.varnames) };
+            if (!taken.has_nodes or asked.control != null or taken.nodes.len > 0) continue;
+            var names: std.ArrayList([]const u8) = .empty;
+            var nodes: std.ArrayList(f64) = .empty;
+            for (result.varnames, result.data) |name, volts| if (name[0] == 'v') {
+                try names.append(taken.arena, name);
+                try nodes.append(taken.arena, volts);
+            };
+            taken.nodes, taken.names = .{ nodes.items, try namesIn(taken.arena, names.items) };
         }
         for (values) |value| for (value) |one| if (!std.math.isFinite(one)) return;
         taken.values = values;

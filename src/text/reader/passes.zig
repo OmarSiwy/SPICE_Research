@@ -61,7 +61,7 @@ pub const Trial = struct { kinds: std.EnumSet(Control.Kind), into: []f64, rows: 
 pub const Output = struct { control: ?u32, columns: [2][]const u8 };
 
 /// What a circuit answered of `outputs` (`control/spread.zig`): of one at rest its value, of a small signal the frequency, the real and the imaginary part, point by point;
-/// and where `has_nodes` every node and current at rest, and what they are called. All in `arena`, which several workers ask; nothing where the circuit has no answer.
+/// and where `has_nodes` the volts of every node at rest, and what the nodes are called. All in `arena`, which several workers ask; nothing where the circuit has no answer.
 pub const Taken = struct {
     arena: Allocator = undefined,
     outputs: []const Output = &.{},

@@ -18,8 +18,8 @@
 //! - The moves give a direction and the columns. Sigma is read from whole circuits.
 //!
 //! Cites: K. H. Leung, R. Spence, "Multiparameter large-change sensitivity analysis and systematic exploration", IEEE Trans. Circuits Syst. 22 (1975), 796
-//! (one parameter moved at a time by a finite amount); P. Glasserman, P. Heidelberger, P. Shahabuddin, "Asymptotically optimal importance sampling and
-//! stratification for pricing path-dependent options", Math. Finance 9 (1999), 117 (drawing at chosen places along one direction); HSPICE's `.DCMATCH`,
+//! (the answers of a circuit by finite changes of its values, one set after another); P. Glasserman, P. Heidelberger, P. Shahabuddin, "Asymptotically optimal
+//! importance sampling and stratification for pricing path-dependent options", Math. Finance 9 (1999), 117 (drawing at chosen places along one direction); HSPICE's `.DCMATCH`,
 //! `.DCSENS` and `.ACMATCH` as ESpice has them (`docs/using/analyses.md`).
 //!
 //! Contents:
@@ -384,8 +384,7 @@ fn Study(comptime Setup: type) type {
             const lines = study.lines;
             var largest: f64 = 0;
             var order: std.ArrayList(u32) = .empty;
-            for (lines, study.rest.names, 0..) |line_of, name, k| {
-                if (name[0] != 'v') continue;
+            for (lines, 0..) |line_of, k| {
                 largest = @max(largest, line_of);
                 if (line_of > loud) try order.append(way, @intCast(k));
             }
