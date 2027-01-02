@@ -101,6 +101,7 @@ pub fn walk(gpa: Allocator, context: anytype, flow: anytype, start: []f64, lengt
     var accuracy = context.accuracy;
     accuracy.trtol = care.trtol;
     const longest = care.longest * length;
+    // Not a deck's own grid (SC28): these steps are tested more tightly already, and with its test and its guess converters leave their 1% (P36).
     const lane: clock.Lane = .{ .end = length, .print_step = longest, .grid = .of(longest), .kind = .ngspice, .method = .trapezoid };
     var starts: [2]u32 = undefined;
     const gathered = try events.breakpoints.gather(gpa, context.circuit, &.{.{ .end = length, .merge = lane.grid.merge, .held = flow.held[0], .steady = true }}, &starts);
