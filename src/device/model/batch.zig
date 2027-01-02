@@ -468,7 +468,7 @@ pub fn inside(gpa: Allocator, batch: Batch, instance: u32, points: Points, out: 
     }
     for (0..record.field_count) |field| @memset(columns[(unknowns + field) * count ..][0..count], batch.field(@intCast(field))[instance]);
     // What the run told the model there: that it is a transient, at rest where that begins, and the time.
-    if (points.timed) for ([_][]const u8{ "$analysis", "$static", "$abstime" }, 0..) |name, which| if (models.fieldOf(kindOf(batch), name)) |field| {
+    if (points.timed) for ([_][:0]const u8{ "$analysis", "$static", "$abstime" }, 0..) |name, which| if (models.fieldOf(kindOf(batch), name)) |field| {
         for (columns[(unknowns + field) * count ..][0..count], 0..) |*value, point| {
             const time = points.data[point * points.stride];
             value.* = switch (which) {

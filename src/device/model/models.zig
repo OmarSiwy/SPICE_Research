@@ -30,7 +30,7 @@
 //! - `pub fn propertiesOf(kind: Kind) *const Properties`: what it promises beside that.
 //! - `pub fn memoryOf(kind: Kind) abi.Memory`: who reads what it keeps from point to point.
 //! - `pub fn isCopies(kind: Kind) bool`: whether one of multiplier m is m side by side.
-//! - `pub fn fieldOf(kind: Kind, name: []const u8) ?u8`: where it has an instance field.
+//! - `pub fn fieldOf(kind: Kind, name: [:0]const u8) ?u8`: where it has an instance field.
 //! - `pub fn entriesOf(kind: Kind) *const abi.Evaluations`: a production model's evaluation entries.
 
 const std = @import("std");
@@ -133,11 +133,7 @@ pub fn isBrought(kind: Kind) bool {
 /// The instance field that a module of a deck's own has the time of a point in, `$abstime`; null where it asks for none. What the models of the build
 /// make of it nobody reads: no deck reaches one of them that would.
 pub fn timeField(kind: Kind) ?u8 {
-    if (!isBrought(kind)) return null;
-    const record = layoutOf(kind);
-    return for (record.field_names[0..record.field_count], 0..) |name, index| {
-        if (std.mem.eql(u8, std.mem.span(name), "$abstime")) break @intCast(index);
-    } else null;
+    return if (isBrought(kind)) fieldOf(kind, "$abstime") else null;
 }
 
 /// The kind of production model or kernel `index` of `library`.
@@ -174,10 +170,11 @@ pub fn isCopies(kind: Kind) bool {
 }
 
 /// The instance field of `kind` that is called `name`; null where it has none.
-pub fn fieldOf(kind: Kind, name: []const u8) ?u8 {
+pub fn fieldOf(kind: Kind, name: [:0]const u8) ?u8 {
     const record = layoutOf(kind);
     return for (record.field_names[0..record.field_count], 0..) |own, index| {
-        if (std.mem.eql(u8, std.mem.span(own), name)) break @intCast(index);
+        // No length is asked for: `mfactor` and `$static` part at their first letter.
+        if (std.mem.orderZ(u8, own, name) == .eq) break @intCast(index);
     } else null;
 }
 

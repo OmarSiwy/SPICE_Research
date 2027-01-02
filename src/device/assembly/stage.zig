@@ -547,7 +547,7 @@ pub const Stage = struct {
     }
 
     /// Writes `value` into the field `name`, one of the simulator's own, of every model that has it; whether there is one.
-    fn tell(stage: *Stage, circuit: *const Circuit, layout: Layout, name: []const u8, value: f64) bool {
+    fn tell(stage: *Stage, circuit: *const Circuit, layout: Layout, name: [:0]const u8, value: f64) bool {
         var has = false;
         for (circuit.batches, layout.offsets) |batch, offsets| if (device.fieldOf(device.kindOf(batch), name)) |index| {
             @memset(stage.field(offsets, index), value);
