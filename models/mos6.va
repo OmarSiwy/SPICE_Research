@@ -13,6 +13,9 @@
 // Changed in circuit-core on 24 December 2026, not VerA's or ESpice's bytes any more: docs/PROVENANCE.md. On 31 December 2026 the overlaps'
 // charge went into the gate's three sums, as in mos1.va: the currents are the same, and what the model keeps is what bounds the time step.
 // The same day: the flicker noise of M devices is that of as many side by side, as in mos1.va; ngspice has no noise at this level.
+// 1 January 2027: a junction's exponential goes on to 1e13 A where its saturation current is tiny (silicon carbide; any in the cold),
+// not to 80 kT/q alone, where such a one carries nothing yet; C has no limit there (docs/DECISIONS.md M26).
+// The same day: it takes a 0 by which a card switches a term off (AF), as ngspice does; it was refused (docs/DECISIONS.md M28).
 //
 // Laid out section for section like mos1.va; only the parameter set and the
 // drain-current block differ. Channel (mos6load.c): power-law Vdsat/Idsat,
@@ -88,7 +91,7 @@ module mos6(d, g, s, b);
 
     // ---- noise ------------------------------------------------------------
     parameter real    kf = 0.0 from [0:inf);  // flicker coefficient
-    parameter real    af = 1.0 from (0:inf);  // flicker exponent
+    parameter real    af = 1.0 from [0:inf);  // flicker exponent
 
     // ---- instance ---------------------------------------------------------
     // SPICE DEFW/DEFL (CKTdefaultMosW/L), not 1 um.
@@ -108,23 +111,24 @@ module mos6(d, g, s, b);
     real leff, weff, cox, coxn, isats, isatd, czbs, czbd, czbssw, czbdsw;
     real betac, lam0, gdrain, gsource;
     // bias-dependent
-    real vcrits, vcritd, vgs, vds, vbs, vbd, vgd, ibs, ibd;
+    real vcrits, vcritd, far, vgs, vds, vbs, vbd, vgd, ibs, ibd;
     real mode, vgsx, vbx, vdsx, sbody, vonp, von, vgst, lvgon, vdsat, vdsatm;
     real idsat, lam, clm, u, fu, id, gmch, qbs, qbd;
     real cgsm, cgdm, cgbm, cbase, vdd, vdd1, chgs, chgd, capgs, capgd, capgb;
     real qmgs, qmgd, qmgb, vgsf, vgdf, vgbf, started;
 
     // Bulk junction diode (both junctions, same law). The exponent is
-    // tangent-continued above 80*vtx: pnjlim keeps Newton iterates below it,
+    // tangent-continued above 80*vtx, or above the volts at 1e13 A where the
+    // saturation current is tiny: pnjlim keeps Newton iterates below it,
     // but LTE probes and sweep warm starts evaluate unlimited, and a flat
     // clamp there would zero the restoring slope.
     analog function real jcur;
-        input v, isat, vtx, gm;
-        real v, isat, vtx, gm;
+        input v, isat, vtx, gm, far;
+        real v, isat, vtx, gm, far;
         real u;
         begin
             if (v > -3.0 * vtx) begin
-                u = min(v / vtx, 80.0);
+                u = min(v / vtx, far);
                 jcur = isat * (exp(u) * (1.0 + (v / vtx - u)) - 1.0) + gm * v;
             end else jcur = gm * v - isat;
         end
@@ -296,6 +300,8 @@ module mos6(d, g, s, b);
         // argument at that iterate.
         vcrits = vt * ln(vt / (1.4142135623730951 * isats));
         vcritd = vt * ln(vt / (1.4142135623730951 * isatd));
+        // One bound for both: their areas part them by a few kT/q.
+        far = min(300.0, max(80.0, vcrits / vt + 34.0));
         vdsx = ty * V(di, si);
         if (vdsx >= 0.0) vbx = ty * V(b, si);
         else begin
@@ -313,8 +319,8 @@ module mos6(d, g, s, b);
         vbd = ty * $limit(V(b, di), "pnjlimds", vt, vcritd, ty);
 
         // ============ bulk junctions ======================================
-        ibs = jcur(vbs, isats, vt, gmin * m);
-        ibd = jcur(vbd, isatd, vt, gmin * m);
+        ibs = jcur(vbs, isats, vt, gmin * m, far);
+        ibd = jcur(vbd, isatd, vt, gmin * m, far);
 
         // ============ mode swap ===========================================
         if (vds >= 0.0) begin

@@ -5,6 +5,8 @@
 //   *  Copyright 1993-2026 Michael Schroter                               *
 //   ***********************************************************************
 //   ***********************************************************************
+// Changed here, 1 January 2027 (docs/DECISIONS.md M27): a card that counts its release as ngspice does, flcomp of 2.4 and less, has the constants
+// of NIST, as ngspice 47's C and the maker's own 2.4.0 have them, not those of the maker's 3.1.0, whose flcomp is 310.
 
 // Empty macros defining namespaces
 
@@ -944,7 +946,7 @@ analog begin
         // local variables
         real k10,k20,C_1;
 
-        if (flcomp <= 310) begin
+        if (flcomp >= 300 && flcomp <= 310) begin
             P_QEL = `P_QEL_310;
             P_KB  = `P_KB_310;
         end else begin

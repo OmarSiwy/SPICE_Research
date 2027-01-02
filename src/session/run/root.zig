@@ -28,6 +28,7 @@
 //! - `pub const Planned = struct`, `pub const Preview = struct`: a session's queries as a run would plan them.
 //! - `pub const Memory`: the allocator to give runs that follow each other: it keeps its blocks between them.
 //! - `pub const Kept`, `pub const Beside`: what a run leaves for others of the same circuit with other values, and what one takes of it.
+//! - `pub const sizes`: how much a query gives, before it runs (`Rows`, `rowsOf`).
 //! - `pub const Error`: why a run stopped.
 //! - `pub const rows_per_query`: how many rows a ledger holds for each query.
 //! - `pub const writeCurrent`: says which element an unknown that is a current belongs to.
@@ -78,6 +79,7 @@ pub const Refusal = @import("refusal.zig").Refusal;
 pub const Unmet = @import("refusal.zig").Unmet;
 pub const Planned = @import("planning.zig").Planned;
 pub const Preview = @import("planning.zig").Preview;
+pub const sizes = @import("rows.zig");
 
 /// One parameter table per analysis, the field named as the analysis is:
 /// `.{ .op = &points }`; a table not named is empty. A query's `params` is
@@ -98,6 +100,10 @@ pub const Session = struct {
     otherwise: ?plan.Overrides = null,
     /// Both sides' prices, by which a run on such a card goes on or gives way (`exec.Worth`); null where it never does.
     worth: ?exec.Worth = null,
+    /// The disk for the points of transients that are too many for memory: the results that lie there do until their owner gives them back. Null keeps all in memory.
+    spool: ?*core.Spool = null,
+    /// Whether they stay in memory all the same; the disk is then asked for the answers alone.
+    stays: bool = false,
     /// Where the results are written, in query order; a null path writes none.
     destination: output.Selection = .{},
     /// The title of every plot written.
@@ -263,10 +269,7 @@ const Spine = struct {
 
     fn deinit(spine: *Spine, gpa: Allocator) void {
         spine.solo.deinit(gpa);
-        for (spine.rows.items(.waveform)) |*row| {
-            row.points.deinit(gpa);
-            row.events.deinit(gpa);
-        }
+        for (spine.rows.items(.waveform)) |*row| row.deinit(gpa);
     }
 
     /// The symbolic step of the circuit, before any batch: the device layout, the technique's
@@ -496,9 +499,10 @@ const Spine = struct {
                 // A number a caller names may be more than the core has room for, which a release would not notice.
                 if (@hasDecl(A, "excess")) if (A.excess(context, lanes, rows, outcome)) |found| return .{ .excess = found };
                 A.run(spine.gpa, context, lanes, rows, outcome) catch return .out_of_memory;
+                for (view.lanes) |lane| outcome.end(lane);
                 // Every transient publishes its start, but one that a card did not run.
                 const waveform = spine.rows.items(.waveform)[first.index()];
-                if (@hasField(@TypeOf(context), "backend") and waveform.points.items.len == 0) return .{ .card = waveform.lacked };
+                if (@hasField(@TypeOf(context), "backend") and waveform.points.items.len + waveform.whole.len == 0) return .{ .card = waveform.lacked };
                 return null;
             },
         }
@@ -573,8 +577,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     var folded = try folding.look(gpa, arena, io, ledger, told);
     defer if (folded) |*one| one.deinit();
     const session = if (folded) |one| one.session else told;
-    const query_count = session.queries.len;
-    const n: usize = session.circuit.unknown_count;
+    const query_count, const n: usize = .{ session.queries.len, session.circuit.unknown_count };
     assert(n >= 1);
 
     const scheduled = probe.begin(io, ledger);
@@ -598,7 +601,8 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     const held = planes.allocator();
     var table: std.MultiArrayList(Row) = .empty;
     try table.ensureTotalCapacity(held, row_count);
-    for (0..row_count) |_| table.appendAssumeCapacity(.{});
+    // The points that another analysis reads stay in memory; so do those of equal parts that were run once, which are spread over all of them there.
+    for (0..row_count) |row| table.appendAssumeCapacity(.{ .waveform = .{ .io = io, .spool = session.spool, .stays = session.stays or folded != null or std.mem.findScalar(core.QueryId, schedule.prerequisites, .from(@intCast(row))) != null } });
     // Kept where the caller says, or freed with the run; one that another run kept is only read, but for the values.
     var own: ?Topology = null;
     defer if (session.beside == null) if (own) |*topology| topology.deinit(gpa);
@@ -691,14 +695,13 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         report.published[query], report.plans[query] = .{ left.published, left.plan };
         report.refusals[query] = schedule.inherited(spine.rows.items(.refusal), row);
         report.waited[query] = if (outcomes[lane] == .cancelled) schedule.inherited(failed, row) else null;
-        const points = left.waveform.points.items;
         // An analysis that publishes its own shape (a sweep's scale, complex
         // values, a table of its own columns) names its columns; the
         // operating point publishes the unknowns. A row that
         // did not run has no points; an operating point's are then NaN.
         report.results[query] = switch (@as(analyses.Tag, @fromBackingInt(session.queries[query].analysis))) {
             inline else => |tag| if (@hasDecl(analyses.Module(tag), "publish"))
-                try analyses.Module(tag).publish(arena, told.circuit, @field(told.parameters, @tagName(tag))[told.queries[query].params], try folding.rowsAsTold(folded, arena, @tagName(tag), @field(told.parameters, @tagName(tag))[told.queries[query].params], points), varnames)
+                try analyses.Module(tag).publish(arena, told.circuit, @field(told.parameters, @tagName(tag))[told.queries[query].params], try folding.rowsAsTold(folded, arena, @tagName(tag), @field(told.parameters, @tagName(tag))[told.queries[query].params], left.waveform.points.items), varnames)
             else
                 null,
         } orelse .{
@@ -708,6 +711,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
             .npoints = 1,
             .data = try folding.rowsAsTold(folded, arena, "op", {}, spine.solutions[row.index() * n ..][0..n]),
         };
+        left.waveform.lend(&report.results[query]);
     }
     if (planning == null) try publish(gpa, io, session, report.results);
     return .{ .report = report, .published = published };

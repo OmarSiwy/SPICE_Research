@@ -169,10 +169,14 @@
         .{ .path = "frontend/unlike.zig" },
         // What a transient holds for its deck's cards.
         .{ .path = "frontend/kept.zig" },
+        // What has no room is refused before it runs.
+        .{ .path = "frontend/room.zig" },
         // A period that no circuit keeps is told.
         .{ .path = "frontend/lasting.zig" },
         // Options and cards that say a thing ngspice's or ESpice's way, against closed forms.
         .{ .path = "frontend/cards.zig" },
+        // Cards whose values ngspice's set-up corrects, or whose version, release or temperature asks for another law, against ngspice.
+        .{ .path = "frontend/corrected.zig" },
         // Coupled coils of a netlist.
         .{ .path = "frontend/coils.zig" },
         // Lines without loss of a netlist.
