@@ -346,7 +346,7 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 ### mc-levels Three values a number, and cards that come again: TAKEN (as a word on the card)
 
 - **What it is.** `.mc 4000 levels=3`: a normal number is 0 in two runs of three and root 3 of its sigma to either side in one of six. Mean, sigma and the next three moments are a normal number's. A transistor of one size with three numbers has 27 cards, which are set up once for all runs and workers (`exchange.Hoard`).
-- **Evidence.** counted as above: 0.770, 0.616 and 0.618 of main's instructions; without the levels the tape alone has most of it on small circuits. Sigma -0.9 to +0.5% of normal numbers' on six circuits, each known to 0.5%; the ends at three sigmas within 0.04 sigma on five and 0.2 to 0.3 off on a memory cell, where two numbers make three quarters of the spread.
+- **Evidence.** counted as above: 0.770, 0.616 and 0.618 of main's instructions; 0.886, 0.814 and 0.813 by the tape alone. Over 20,000 runs each sigma is 0.0 to 0.9% from normal numbers' on six circuits, each known to 0.5%, and the ends at three sigmas 0.00 to 0.13 sigma on five and 0.13 and 0.19 on a memory cell, where two numbers make three quarters of the spread.
 - **Why not by itself.** Those ends: a spread of few numbers is a few steps.
 - **Where else it may stand.** Not in the circuits of `.dcmatch`, whose numbers are all moved along one direction. Its moves have six cards a size, and take them from the same hoard.
 - **On a card.** 27 cards a size would lie in a card's memory once.
