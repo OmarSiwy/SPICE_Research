@@ -217,7 +217,7 @@ test "an output that jumps, or stands at a rail until a whole circuit falls over
     // (b = 1 mV) no slope at rest says it; at b = 22 mV the output does not move with any number by itself, and a node of 50 x before it does.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
-    for ([_]f64{ 1e-3, 22e-3 }, [_]f64{ 0.03, 0.15 }, [_]f64{ 0.02, 0.05 }) |balance, allowed, bend| {
+    for ([_]f64{ 1e-3, 22e-3 }, [_]f64{ 0.03, 0.15 }, [_]f64{ 0.005, 0.02 }) |balance, allowed, bend| {
         var sums: [3]f64 = @splat(0);
         for (0..1_000_000) |k| {
             const z = -8 + 16e-6 * (@as(f64, @floatFromInt(k)) + 0.5);
@@ -235,7 +235,7 @@ test "an output that jumps, or stands at a rail until a whole circuit falls over
         errdefer std.debug.print("{d} V: sigma {e}, due {e}, told off by {d}, {d} circuits\n", .{ balance, spread.sigma, sigma, spread.off, told.causes[0].circuits });
         try testing.expectApproxEqRel(sigma, spread.sigma, allowed);
         try testing.expectApproxEqAbs(mean, spread.mean, allowed * sigma);
-        // 64 and 36 parts of a hundred; a move of a third of a sigma bends a little here.
+        // 64 and 36 parts of a hundred; a move of a tenth of a sigma hardly bends here.
         const causes = told.causes[0].causes;
         try testing.expectEqualStrings("v1@dc", causes[0].name);
         try testing.expectApproxEqAbs(0.64, causes[0].share, bend);

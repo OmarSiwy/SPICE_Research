@@ -348,7 +348,7 @@ SLOPE = "ngspice's AC leaves out the base resistance's own slope; ours is the sl
 TOTAL = "ngspice's total at 3 points a decade; at 1,000 it is ours"
 SUMS = "3 points a decade: at 2,000 both programs have one total; at 3 the output's is 4.5% off here and 1.2% there, the input's 0.4% and 29%"
 VTL = "ngspice's conductances hold a factor of VTL's limit fixed; ours are the slopes of its current"
-SPREAD = "the kept answer is the limit of a very small spread, and ours the spread of a value that strays by 10%: three times sigma 7.711 mV for 7.612, and 100,000 runs of .mc on this deck have 7.70 and 7.73, known to 0.02; the columns are moves of a third of a sigma, 4e-4 from the limit (docs/DECISIONS.md NL51)"
+SPREAD = "the kept answer is the limit of a very small spread, and ours the spread of a value that strays by 10%: three times sigma 7.711 mV for 7.612, and 100,000 runs of .mc on this deck have 7.70 and 7.73, known to 0.02; the columns are moves of a tenth of a sigma, 3e-5 from the limit (docs/DECISIONS.md NL51)"
 STEPS = "the kept answer is ngspice's at its own steps, 86 to 194 mV from its own fine run at the worst; ours is 54 mV from that and from its own, which are 1.8 mV apart (docs/DECISIONS.md T18)"
 TXL = ("over the whole wave, not at this first sample alone, the kept answer of ngspice 44 is 0.48 V from ours at v(2) and 0.56 V at v(3); 47 is within 0.06 V of 44. TXL is no line at such a loss, 0.72 neper: "
        "the same line by ngspice 47's own LTRA card is 1.0 mV from ours in steps of 10 ps, its TXL card 0.48 V; and behind 200 ohm of a 1 V source it goes to 1.06 V at 25 ns before it comes to 1 (docs/DECISIONS.md T18)")

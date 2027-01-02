@@ -1,7 +1,7 @@
 //! How far an answer spreads and who makes it: the `.dcmatch`, `.dcsens` and `.acmatch` cards of a deck in; its sigma, how far that may be off, what lies
 //! three sigmas out, and a column a number drawn, out. Everything is read from circuits that are solved to their ends as a run of an `.mc` is: nobody
 //! works out a derivative.
-//! *Moves.* The undrawn circuit first. Then each number that the deck draws is moved a third of its sigma down and up, all others at rest, a run each: what
+//! *Moves.* The undrawn circuit first. Then each number that the deck draws is moved a tenth of its sigma down and up, all others at rest, a run each: what
 //! the two answers lie apart is its column, and all the columns are one direction u among the numbers.
 //! *Circuits.* An answer that bends, jumps or stands at a rail still goes, for the most part, by one sum of the numbers, t = u z. So whole circuits are
 //! drawn, every number of them, and put at chosen places t: z = t u + (1 - u u') w, w what a run of an `.mc` draws. Mean, sigma and the ends are read from
@@ -51,8 +51,8 @@ const Taken = passes_module.Taken;
 const Told = causes_module.Told;
 const Error = Notes.Error;
 
-/// How far a normal number is moved: a third of its sigma keeps a comparator's output off its rails.
-const reach = 1.0 / 3.0;
+/// How far a normal number is moved. At a third of its sigma a comparator near balance bends already, and its largest column reads 26% of the whole for 17.
+const reach = 0.1;
 
 /// A node that spreads by more volts than this, a thermal voltage, can carry a transistor out of the region in which it rests.
 const loud = 25e-3;
