@@ -152,8 +152,10 @@ pub fn finer(comptime T: type, gpa: Allocator, context: anytype, hold: Hold, flo
     _ = flow.carry(context, update.by, update.stretch, true);
     for (start, update.by) |*value, by| value.* += by;
     length.* += update.stretch[0] * length.*;
-    var furthest: Strayed = .{};
+    var furthest: Strayed = .{ .halved = true };
     for (0..n) |unknown| {
+        // From the start's level on: over unlike steps the harmonic of a level is not quite zero.
+        const level = found[unknown];
         var had: Wave = .{};
         var moved: Wave = .{};
         var before: f64 = 0;
@@ -163,14 +165,14 @@ pub fn finer(comptime T: type, gpa: Allocator, context: anytype, hold: Hold, flo
             run.orbit[2 * at * n + unknown] += by;
             if (at > 0) run.orbit[(2 * at - 1) * n + unknown] += (before + by) / 2;
             before = by;
-            had.add(flow.grid.places[at], partOf(flow.grid, at), value);
+            had.add(flow.grid.places[at], partOf(flow.grid, at), value - level);
         }
         // Each by all of its own points: a spike between two of the found one's is the same charge only so.
-        for (0..2 * points - 1) |at| moved.add(run.grid.places[at], partOf(run.grid, at), run.point(at)[unknown]);
+        for (0..2 * points - 1) |at| moved.add(run.grid.places[at], partOf(run.grid, at), run.point(at)[unknown] - level);
         // What is left of a level behind Newton's last round, whose error goes with the square.
-        const floor = context.accuracy.reltol * context.accuracy.reltol * @max(@abs(had.low), @abs(had.high)) + floorOf(context, unknown);
+        const floor = context.accuracy.reltol * context.accuracy.reltol * (@abs(level) + had.high - had.low) + floorOf(context, unknown);
         const share = had.apart(moved, floor);
-        if (!(share <= furthest.share)) furthest = .{ .unknown = .from(@intCast(unknown)), .share = share };
+        if (!(share <= furthest.share)) furthest = .{ .unknown = .from(@intCast(unknown)), .share = share, .halved = true };
     }
     return .{ furthest, run };
 }

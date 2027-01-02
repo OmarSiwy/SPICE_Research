@@ -117,7 +117,7 @@ const Trial = struct {
         trial.folded.* = trial.folded.* orelse report.folded;
         for (report.statuses, report.strayed) |status, found| {
             if (status != .complete) return null;
-            if (found) |strayed| if (strayed.share >= @TypeOf(strayed).told) return null;
+            if (found) |strayed| if (strayed.isTold()) return null;
         }
         return report.results;
     }
@@ -232,7 +232,7 @@ pub fn settle(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, j
 /// Nothing about a period that its own transient does not keep: that has been said, and a number for what stands on it is worth nothing.
 pub fn tell(deck: *const Deck, notes: *Notes, job: *const Job, known: []const Asked, report: *const run.Report) Allocator.Error!void {
     for (known) |asked| {
-        if (report.strayed[asked.query]) |strayed| if (strayed.share >= @TypeOf(strayed).told) continue;
+        if (report.strayed[asked.query]) |strayed| if (strayed.isTold()) continue;
         const control = deck.outline.controls.items[job.asks[asked.query].control];
         if (asked.word.len > 0) try notes.warn(&deck.outline.files, .unsettled, control.card, "{s}", .{asked.word});
         if (asked.points.len == 0) continue;

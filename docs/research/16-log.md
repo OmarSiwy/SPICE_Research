@@ -7,7 +7,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
-| in (period-steps): `.pss` on the steps that a transient takes, held, and looked at once more on their halves | ten converters, pumps and samplers at 16 counts of steps: 160 of 160 within 1% of a swing for BEFORE; 0.05 to 3.3 times the instructions; smooth circuits their bytes at 1.001 to 1.006 | DECISIONS P36 |
+| in (period-steps): `.pss` on the steps that a transient takes, held, and looked at once more on their halves | ten converters, pumps and samplers at 16 counts of steps: 160 of 160 within 1% of a swing for 69; 0.05 to 3.3 times the instructions; smooth circuits their bytes at 1.001 to 1.006 | DECISIONS P36 |
 | in (period-steps): a switch without `vh` under `.pss`, `.pac`, `.pnoise` and `.trannoise` | an RC by hand to 1e-3, kT/C to 2%; `.hb` stays refused | DECISIONS P36 |
 | in (period-steps): `.pac`, `.pxf`, `.pnoise`, `.ptdnoise` behind a source with corners stand on a shot period, read at 65 to 201 equal points | four converters' gain at 1 Hz within 0.3% of the slope of two transients, a fifth 4% off and told; up to 300 times sooner than by harmonics | DECISIONS P36 |
 | out (period-steps): ten periods run before every search | coarse steps come as near for a third of the iterations; ten and thirty stay for a start that is found nowhere else | DECISIONS P36 |

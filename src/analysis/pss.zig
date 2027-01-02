@@ -582,7 +582,7 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
     if (result.converged and row.checked and outcome.strayed.len != 0) {
         var strayed: registry.analysis.Strayed = if (exact) .{} else try kept.strayedFrom(T, gpa, context, hold, outcome.values[row_index * n ..][0..n], result.period, values, samples, result.parted);
         // Of a period that is told already, or that nothing was compared with, the samples say no more.
-        if (!strayed.unsolved and strayed.share < @TypeOf(strayed).told) strayed.push = try solve.growing(gpa, context, result);
+        if (!strayed.unsolved and !strayed.isTold()) strayed.push = try solve.growing(gpa, context, result);
         outcome.strayed[row_index] = strayed;
     }
     outcome.steps[row_index] = .{ .iterations = result.krylov, .factors = result.iterations };
