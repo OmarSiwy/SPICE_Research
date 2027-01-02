@@ -671,3 +671,5 @@ hb-parts	built	built with the balance: a part is a balance, and the parts a chai
 spread-by-moves	built: each move and each circuit a run of its own on a worker	the circuits as lanes, as a Monte Carlo's runs would be: not built
 mc-tape	built	no cost: the values are worked out on the processor
 mc-levels	built, as a word on the card	few cards a size would fit a card's memory: not built
+hb-tones	built, `.hb tones=` and `.qpss`	refused by a sentence: the phases of a row are lanes of one evaluation as a period's samples are, and a card has no periodic analysis yet; judge the two together (ES-HBS)
+hb-beside	built, `.hbac`, `.hbxf` and `.hbnoise` behind them	as hb-tones

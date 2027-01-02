@@ -1251,5 +1251,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | fault of ngspice: the sum of a noise over few points a decade | output 0.2 to 1.4% off, input 11 to 27; ours 0 to 0.7 and 2.6 to 9.5 | noise-total |
 | fault of ngspice: a bipolar's AC gain is not the slope of its own curve where the base resistance moves | 12% | M13 |
 | fault of ngspice: currents lost to rounding beside 1e10 siemens | two of SkyWater's transistors | NL16 |
+| in (tones): several tones that share no useful period, `.hb tones=` and `.qpss`, refused until now | a phase a tone, Newton on all products at once from the strongest tone's orbit: 0.26 to 0.50 of a plain box's evaluations with an oscillator; 17 decks of the corpus pass | DECISIONS P36 |
+| in (tones): `.hbac`, `.hbxf` and `.hbnoise` about several tones, 1/f noise in them | the same box, forward and transposed; one tone's noise to 1e-9 where the second is nothing | DECISIONS P37 |
+| out (tones): a step of the box cut at 0.3 V | a source of 1 V behind it ran out of rounds; the devices limit their own volts, from where the wave stood at that phase | DECISIONS P36 |
 
 What was learned about working, from the same day: [lessons 23 to 35](lessons-machine.md).
