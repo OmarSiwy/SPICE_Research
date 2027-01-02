@@ -1,6 +1,7 @@
 //! An answer that goes by one normal number t: the answers of some circuits and the t of each, in; the mean and the sigma that the answer has over
 //! all t, how far that sigma may be off, and where more circuits would say most, out. Where the answer bends little it is a cubic in t, whose
-//! variance is a sum of squares, and what scatters about it; where it jumps, the line from circuit to circuit.
+//! variance is a sum of squares, and what scatters about it; where it jumps, the line from circuit to circuit; and where t does not order the answers,
+//! each circuit counts by the part of the spread that it stands for.
 //! Cites: M. H. Quenouille, "Approximate tests of correlation in time-series", J. R. Statist. Soc. B 11 (1949), 68-84 (the error by leaving one out).
 //!
 //! Contents:
@@ -10,7 +11,7 @@
 //!     - `pub fn at(reading: *const Reading, t: f64) f64`
 //! - `pub const Points = struct`: the circuits, in the order of t.
 //!     - `pub fn of(arena: Allocator, t: []const f64, y: []const f64) Allocator.Error!Points`
-//!     - `pub fn read(points: *const Points, arena: Allocator, told: f64) Allocator.Error!Reading`
+//!     - `pub fn read(points: *const Points, arena: Allocator, told: f64, is_placed: bool) Allocator.Error!Reading`
 //!     - `pub fn disorder(points: *const Points, arena: Allocator, weighs: bool) Allocator.Error!f64`
 //!     - `pub fn next(points: *const Points, arena: Allocator, reading: *const Reading, chance: []const f64, into: []f64) Allocator.Error!void`
 
@@ -74,14 +75,15 @@ pub const Points = struct {
     }
 
     /// Mean and sigma. `told`: the slope that the moves foretold, zero where nothing holds by it: where the circuits do not contradict it by more than
-    /// their scatter it is kept.
-    pub fn read(points: *const Points, arena: Allocator, told: f64) Allocator.Error!Reading {
+    /// their scatter it is kept. `is_placed`: the circuits were put where they are for this answer; those that serve many are read by the cubic alone.
+    pub fn read(points: *const Points, arena: Allocator, told: f64, is_placed: bool) Allocator.Error!Reading {
         const n = points.t.len;
         assert(n >= 6);
         var best: ?Reading = null;
         const fewer: Points = .{ .t = try arena.alloc(f64, n - 1), .y = try arena.alloc(f64, n - 1) };
-        for ([_]bool{ true, false }) |is_cubic| {
-            const whole = points.by(is_cubic, told);
+        const is_ordered = try points.disorder(arena, true) <= clear;
+        for (if (!is_placed) &[_]Way{.cubic} else if (is_ordered) &[_]Way{ .cubic, .line } else &[_]Way{.parts}) |way| {
+            const whole = points.by(way, told);
             // One circuit left out after the other.
             var mean: f64 = 0;
             var squares: f64 = 0;
@@ -90,7 +92,7 @@ pub const Points = struct {
                     const from = into + @intFromBool(into >= k);
                     fewer.t[into], fewer.y[into] = .{ points.t[from], points.y[from] };
                 }
-                const sigma = fewer.by(is_cubic, told).sigma;
+                const sigma = fewer.by(way, told).sigma;
                 const step = sigma - mean;
                 mean += step / @as(f64, @floatFromInt(k + 1));
                 squares += step * (sigma - mean);
@@ -98,7 +100,7 @@ pub const Points = struct {
             const count: f64 = @floatFromInt(n);
             const off = @sqrt((count - 1) / count * squares) / whole.sigma;
             if (best == null or off < best.?.off) best = .{ .mean = whole.mean, .sigma = whole.sigma, .off = off, .cubic = whole.cubic, .cost = &.{}, .points = points.* };
-            if (is_cubic and (whole.left < left_max or try points.disorder(arena, true) > clear)) break;
+            if (way == .cubic and whole.left < left_max) break;
         }
         const cost = try arena.alloc(f64, n + 1);
         var largest: f64 = 0;
@@ -116,7 +118,7 @@ pub const Points = struct {
             largest = @max(largest, each.*);
         }
         // A jump stands anywhere in the widest gap that has one.
-        if (best.?.cubic == null) best.?.off = std.math.hypot(best.?.off, largest / @sqrt(12.0) / (2 * best.?.sigma * best.?.sigma));
+        if (is_ordered and best.?.cubic == null) best.?.off = std.math.hypot(best.?.off, largest / @sqrt(12.0) / (2 * best.?.sigma * best.?.sigma));
         best.?.cost = cost;
         return best.?;
     }
@@ -187,6 +189,9 @@ pub const Points = struct {
 
     // ---- private ----
 
+    /// How the circuits are read: see the head of this file.
+    const Way = enum { cubic, line, parts };
+
     /// What `by` came to; `left`: the part of the variance that scatters about the cubic.
     const Spread = struct { mean: f64, sigma: f64, cubic: ?[4]f64 = null, left: f64 = 0 };
 
@@ -198,10 +203,22 @@ pub const Points = struct {
         return hi - lo;
     }
 
-    fn by(points: *const Points, is_cubic: bool, told: f64) Spread {
-        if (is_cubic) return points.byCubic(told);
-        const mean = points.integral(0, false);
-        return .{ .mean = mean, .sigma = @sqrt(@max(points.integral(mean, true), 1e-300)) };
+    fn by(points: *const Points, way: Way, told: f64) Spread {
+        switch (way) {
+            .cubic => return points.byCubic(told),
+            .line => {
+                const mean = points.integral(0, false);
+                return .{ .mean = mean, .sigma = @sqrt(@max(points.integral(mean, true), 1e-300)) };
+            },
+            .parts => {
+                const n: f64 = @floatFromInt(points.t.len);
+                var mean: f64 = 0;
+                for (points.y, 0..) |y, k| mean += points.share(k) * y;
+                var squares: f64 = 0;
+                for (points.y, 0..) |y, k| squares += points.share(k) * (y - mean) * (y - mean);
+                return .{ .mean = mean, .sigma = @sqrt(@max(squares * n / (n - 1), 1e-300)) };
+            },
+        }
     }
 
     /// The line through the answers, or through their squares about `mean`, integrated with a normal's weight; level beyond its ends.
@@ -304,7 +321,7 @@ fn readOf(arena: Allocator, comptime f: fn (t: f64) f64, more: usize, told: f64)
     var random: std.Random.DefaultPrng = .init(1);
     for (0..more) |_| {
         const points: Points = try .of(arena, t.items, y.items);
-        const reading = try points.read(arena, told);
+        const reading = try points.read(arena, told, true);
         var chance: [8]f64 = undefined;
         for (&chance) |*one| one.* = random.random().float(f64);
         var places: [8]f64 = undefined;
@@ -315,7 +332,7 @@ fn readOf(arena: Allocator, comptime f: fn (t: f64) f64, more: usize, told: f64)
         }
     }
     const points: Points = try .of(arena, t.items, y.items);
-    return points.read(arena, told);
+    return points.read(arena, told, true);
 }
 
 test "a line, a cubic and a step have the mean and the sigma that are known" {
@@ -347,4 +364,23 @@ test "a line, a cubic and a step have the mean and the sigma that are known" {
     try testing.expect(step.cubic == null);
     try testing.expectApproxEqRel(@sqrt(p * (1 - p)), step.sigma, 0.01);
     try testing.expect(@abs(step.sigma / @sqrt(p * (1 - p)) - 1) < 2 * step.off);
+}
+
+test "a coin that t loads and does not decide has its own sigma" {
+    // Oracle: by hand. One of two values, 1 with the part Phi(2 t) of the circuits at t: over all t as often as not, so the sigma is a half.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var random: std.Random.DefaultPrng = .init(5);
+    var t: [256]f64 = undefined;
+    var y: [256]f64 = undefined;
+    for (&t, &y, 0..) |*at, *value, k| {
+        at.* = placeOf((@as(f64, @floatFromInt(k)) + 0.5) / 256);
+        value.* = @floatFromInt(@intFromBool(random.random().float(f64) < below(2 * at.*)));
+    }
+    const points: Points = try .of(arena.allocator(), &t, &y);
+    const reading = try points.read(arena.allocator(), 0, true);
+    try testing.expectApproxEqRel(0.5, reading.sigma, 0.01);
+    try testing.expectApproxEqAbs(0.5, reading.mean, 0.05);
+    try testing.expectEqual(0, reading.at(-3));
+    try testing.expectEqual(1, reading.at(3));
 }

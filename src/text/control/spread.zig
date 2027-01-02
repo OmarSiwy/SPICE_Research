@@ -352,7 +352,7 @@ fn Study(comptime Setup: type) type {
             const reading = while (true) {
                 const at = try study.pointsOf(points.items, ys.items, u);
                 if (at.t.len < 6) return study.refuse(card.place, "most of the circuits that were drawn have no operating point: '.mc 100' shows which", .{});
-                const reading = try at.read(way, if (is_bent) 0 else line);
+                const reading = try at.read(way, if (is_bent) 0 else line, true);
                 if (reading.off < enough and points.items.len >= @as(usize, if (is_bent) 2 * n else n) or points.items.len >= circuits_max) break reading;
                 var chance: [n]f64 = undefined;
                 for (&chance, 0..) |*one, k| one.* = dice.below(dice.normalOf(study.seed, study.circuits + @as(u32, @intCast(k)), .{ .hash = card.row }));
@@ -481,7 +481,7 @@ fn Study(comptime Setup: type) type {
                     for (columns) |*part| part.* /= line;
                     const points = try study.pointsOf(zs.items, list.items, columns);
                     if (points.t.len < 6) return study.refuse(card.place, "most of the circuits that were drawn have no small signal: '.mc 100' shows which", .{});
-                    const reading = try points.read(way, line);
+                    const reading = try points.read(way, line, false);
                     data[k / parts * width + 2 * (1 + k % parts)] = reading.sigma;
                     worst = @max(worst, reading.off);
                 }
