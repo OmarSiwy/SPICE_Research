@@ -271,8 +271,8 @@ pub const Elaborator = struct {
         const moved: []const passes.Override = if (caller == null) elaborator.settings.overrides else &.{};
         for ("rcl", &made.values, made.carried[0..3]) |letter, *values, *carried| values.* = try values_module.passives(elaborator, template, letter, parallel, .{ .quiet = &quiet, .warm = &warm, .flickering = &flickering, .carried = carried, .shares = &made.shares, .starts = &made.starts, .alternating = &alternating }, moved);
         made.alternating = alternating.items;
-        made.sources = try values_module.sourcesOf(elaborator, template.of('v'));
-        made.currents = try values_module.sourcesOf(elaborator, template.of('i'));
+        made.sources = try values_module.sourcesOf(elaborator, 'v', template.of('v'));
+        made.currents = try values_module.sourcesOf(elaborator, 'i', template.of('i'));
         try behaviour.portsOf(elaborator, template.of('v'), made.sources, &made.carried[3]);
         for (made.currents, template.of('i').place) |current, place| if (current.port != 0) try elaborator.fault(.form, place, "a current source is no port: 'portnum' is a voltage source's", .{});
         made.drivers = try elaborator.driversOf(template.of('i'), made.currents, parallel);

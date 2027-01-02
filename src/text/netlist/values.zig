@@ -7,7 +7,7 @@
 //! Contents:
 //! - `pub const Beside = struct`: what elements are more than a value.
 //! - `pub fn passives(elaborator: *Elaborator, template: *const Template, letter: u8, parallel: f64, beside: Beside, moved: []const passes.Override) Error![]const f64`
-//! - `pub fn sourcesOf(elaborator: *Elaborator, rows: *const templates.Rows) Error![]const source.Source`
+//! - `pub fn sourcesOf(elaborator: *Elaborator, letter: u8, rows: *const templates.Rows) Error![]const source.Source`
 
 const std = @import("std");
 const behaviour = @import("behaviour.zig");
@@ -94,9 +94,10 @@ pub fn passives(elaborator: *Elaborator, template: *const Template, letter: u8, 
     return values;
 }
 
-/// What the cards of the voltage or current sources of `rows` say.
-pub fn sourcesOf(elaborator: *Elaborator, rows: *const templates.Rows) Error![]const source.Source {
+/// What the cards of the voltage or current sources of `rows`, those of `letter`, say.
+pub fn sourcesOf(elaborator: *Elaborator, letter: u8, rows: *const templates.Rows) Error![]const source.Source {
     const made = try elaborator.arena.alloc(source.Source, rows.place.len);
+    const are_varied = variation.reaches(elaborator, letter);
     for (made, rows.value, rows.place) |*into, value, place| {
         const before = elaborator.evaluator.drawFor(.element, names.of(elaborator.outline.files.wordAt(place)));
         defer elaborator.evaluator.giveBack(before);
@@ -108,8 +109,7 @@ pub fn sourcesOf(elaborator: *Elaborator, rows: *const templates.Rows) Error![]c
         }
         const rest = into.constant orelse continue;
         if (strays(elaborator)) into.constant = try astray(elaborator, rest, from);
-        const letter = std.ascii.toLower(elaborator.outline.files.wordAt(place)[0]);
-        if (variation.reaches(elaborator, letter)) into.constant = try unlessRefused(variation.element(elaborator, from, letter, place, into.constant.?), rest);
+        if (are_varied) into.constant = try unlessRefused(variation.element(elaborator, from, letter, place, into.constant.?), rest);
         // One with a shape stands at rest where that says.
         if (Reached.behind(&elaborator.evaluator)) |reached| if (into.shape == null) try reached.toElement(from, @intFromPtr(into), rest);
     }
