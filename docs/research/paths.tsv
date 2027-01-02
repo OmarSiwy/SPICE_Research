@@ -52,7 +52,7 @@ D-L7	built: 2 to 6% of a transient's iterations, none of an operating point's	cl
 D-M5	changes no cost	changes no cost
 D-M6	changes no cost	changes no cost
 D-ML7a	closed, measured: no evaluation at an accepted step, ngspice's counts on every case	closed, priced: the same; a shared launch would cost 36 us a step where none is needed
-D-P2f	closed, argued: its verdict	counted: 2.1 to 2.5x fewer steps on an amplifier are as many fewer lanes there, since all steps of a period are solved at once (cA08-ms, 4 to 22 rounds whatever the number of steps); on clocked logic 1.0x
+D-P2f	built	counted: on an amplifier 2.1 to 2.5x fewer steps are as many fewer lanes, since all steps of a period can be solved at once (cA08-ms); with edges there are 1.1 to 1.7x more than equal ones, and ten times with a ringing one
 D-RM2	closed, timed: 0.50 to 0.64 ns a value moved, against 0.7 to 0.9 where in place would win on logic and rings	closed, priced: whole blocks in place are a masked launch, see ES-FBYP
 D-RM4	closed, measured: 0.06 to 4.7% skipped (P1); 12% off a chain, 8 to 11% more on sweeps (P2)	closed, priced: a sort is at least four dependent launches (8 us) to save at most 1.5 us of a launch of 10,000 devices
 D-S2	changes no cost	changes no cost

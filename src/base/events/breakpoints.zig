@@ -36,6 +36,8 @@ pub const Run = struct {
     held: u32 = std.math.maxInt(u32),
     /// A breakpoint of the run and of no source; past the end for none.
     corner: f64 = std.math.inf(f64),
+    /// Whether every source has long begun, and the run is one of its periods (`waveform.steadyValue`).
+    steady: bool = false,
 };
 
 /// What becomes of the last two steps before a breakpoint: on a grid whose
@@ -53,7 +55,7 @@ pub const Clip = struct {
 
 /// Every lane's breakpoints, in one allocation the caller owns and frees
 /// with `gpa`: the edges of each source's shape inside the lane's run
-/// (`waveform.breakpoints`; none for the source it holds) and its own corner,
+/// (`waveform.breakpoints`, or `steadyBreakpoints`; none for the source it holds) and its own corner,
 /// ascending, of those that are one (`ahead`) the first, then its end. Lane `l`'s are at
 /// `[starts[l] .. starts[l + 1]]`. Errors: `OutOfMemory`, with nothing
 /// allocated. Asserts one start per lane plus one.
@@ -64,7 +66,7 @@ pub fn gather(gpa: Allocator, circuit: *const Circuit, runs: []const Run, starts
     for (runs) |run| {
         for (0..sources.volts.len) |source| {
             if (source == run.held) continue;
-            total += waveform.breakpoints(sources.shapes[source], sources.parameters[sources.parameter_starts[source]..], run.end, null);
+            total += cornersOf(run, sources.shapes[source], sources.parameters[sources.parameter_starts[source]..], null);
         }
         total += 2;
     }
@@ -74,7 +76,7 @@ pub fn gather(gpa: Allocator, circuit: *const Circuit, runs: []const Run, starts
         starts[lane] = next;
         for (0..sources.volts.len) |source| {
             if (source == run.held) continue;
-            next += waveform.breakpoints(sources.shapes[source], sources.parameters[sources.parameter_starts[source]..], run.end, list[next..]);
+            next += cornersOf(run, sources.shapes[source], sources.parameters[sources.parameter_starts[source]..], list[next..]);
         }
         list[next] = @min(run.corner, run.end);
         list[next + 1] = run.end;
@@ -120,6 +122,10 @@ pub fn clip(now: f64, proposed: f64, step_max: f64, breakpoints: []const f64, re
 }
 
 // ---- private ----
+
+fn cornersOf(run: Run, kind: waveform.Kind, parameters: []const f64, out: ?[]f64) u32 {
+    return if (run.steady) waveform.steadyBreakpoints(kind, parameters, run.end, out) else waveform.breakpoints(kind, parameters, run.end, out);
+}
 
 /// Makes one of the ascending breakpoints that agree to fifteen digits: the first, as ngspice does (`cktsetbk.c`), so that
 /// a jump begins where it did and is over after the next step. The start of the run, time 0, and its

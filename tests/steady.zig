@@ -509,7 +509,7 @@ test "a period that foretells its steps ends where one from the last points does
     @memset(start, 0);
     var flows: [2]periodic.Flow(technique) = undefined;
     for (&flows, [_]bool{ false, true }) |*flow, foretells| {
-        flow.* = try .init(gpa, context, 1, steps, false);
+        flow.* = try .init(gpa, context, 1, steps, false, .{});
         flow.foretells = foretells;
         // The start of the second period: the first is the circuit's way from zero.
         try flow.period(gpa, context, start, &.{1.0 / fixture.driven.hertz});
@@ -846,6 +846,24 @@ test "PNOISE on the pumped circuit is the collection's 20.9988 nV/rtHz, and the 
         try testing.expectApproxEqRel(want, density * density, 1e-8);
         if (amplitude < 1e-3) try testing.expectApproxEqRel(report.results[1].data[1], density, 1e-6);
     }
+}
+
+test "equal points put among a transient's steps, and those cut in two" {
+    // Oracle: by hand, at four equal parts: the short steps behind a corner stay, those as long as a part go for the equal points, and one that would leave a sliver beside
+    // such a point goes too. A step takes its order from the one it lies in.
+    const gpa = testing.allocator;
+    var steps: periodic.stepped.Steps = .{};
+    defer steps.deinit(gpa);
+    try steps.places.appendSlice(gpa, &.{ 0, 0.02, 0.04, 0.3, 0.49, 0.5005, 0.51, 0.76, 1 });
+    try steps.opening.appendSlice(gpa, &.{ false, true, false, true, false, false, true, false, false });
+    try steps.land(gpa, 4);
+    try testing.expectEqualSlices(f64, &.{ 0, 0.02, 0.04, 0.25, 0.49, 0.5, 0.51, 0.75, 1 }, steps.places.items);
+    try testing.expectEqualSlices(bool, &.{ false, true, false, true, false, false, true, false, false }, steps.opening.items);
+    var halves = try steps.halved(gpa);
+    defer halves.deinit(gpa);
+    try testing.expectEqual(17, halves.places.items.len);
+    try testing.expectEqualSlices(f64, &.{ 0, 0.01, 0.02, 0.03, 0.04 }, halves.places.items[0..5]);
+    try testing.expectEqualSlices(bool, &.{ false, true, true, false, false }, halves.opening.items[0..5]);
 }
 
 test "a push has a way back where a transistor hears what it drives, and none where transistors lead one way from mesh to mesh" {
