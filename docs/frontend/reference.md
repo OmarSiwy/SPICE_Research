@@ -139,6 +139,7 @@ Read and ignored: `.end .title .print .plot .graph .width .protect .unprotect .c
 | `s_2_1`, `y_2_1`, `z_2_1`; `v(v1#res)` | `.sp`: into port 2 from port 1; the source behind a port's impedance |
 | `harmonic`, `frequency`, `magnitude`, `phase_deg`, `normalized_magnitude`, `normalized_phase_deg` | `.four` |
 | `v(out)_h0`, `v(out)_h1`, `v(out)_h-1` | `.pac`, `.hbac`: at the signal's frequency, one tone above, one below |
+| `v(out)_h[1,-1]`, `pxf_h[1,-1](a)` | the same about several tones: a number a tone |
 | `pxf_h0(a)`, `pxf_h-1(v1#branch)` | `.pxf`, `.hbxf`: the output's volts for an ampere into node `a`, for a volt in `v1` one tone below |
 | `frequency`, `period` of `Oscillation Frequency` | an oscillator's `.pss` or `.hb` |
 | `onoise` | `.trannoise`, in volts |

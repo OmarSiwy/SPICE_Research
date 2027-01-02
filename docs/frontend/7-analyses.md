@@ -333,7 +333,12 @@ Out come the products of the harmonics, `k1·1000 + k2·1300` Hz, a row a freque
 
 Give the strongest tone, a mixer's oscillator, the harmonics that its edges want, 16 to 32 where transistors switch, and each weak one 3 to 5. A mixer of 2,000 transistors with 16 and 3 takes some 4 rounds.
 
-**What is told.** Each round looks at the tones' phases in other places. Where the products that you can see, up to the third harmonic and the third order, go on moving with them by more than half a hundredth, the harmonics are too few, and a warning says so: *the product at 700 Hz of v(2) is held to 3% by 3 harmonics of 1300 Hz*. That is how far it still moves, and mostly more than it is off. `.save` the outputs that matter: then these decide when it ends, and not every node there is. Products more than 100 dB under the largest of their output, and what stands above the third order, are given and not looked at. A switch has a corner where its current turns round, and its third order stays at 10 to 20% with any number of harmonics: that is told too.
+**What is told.** Each round looks at the tones' phases in other places, and what the harmonics are too few for goes on moving with them. Two sentences say how far the rows hold:
+
+- *the product at 700 Hz of v(2) is held to 3% by 3 harmonics of 1300 Hz*: a product within 80 dB of the largest of its output still moves by that much, which is mostly more than it is off. It is said from half a hundredth on.
+- *products under -107 dB of the largest of their output are not all settled to 1%, the one at 1030 MHz the loudest*: what is louder is settled, and of the fainter ones each may be or may not. The far harmonics of one tone alone are left out of this, as in a `.hb` of one tone, and so is what lies 130 dB down. `.option reltol=1e-6` goes one round further.
+
+A transistor amplifier under two small tones has its third order right to a few thousandths of a dB at the default `reltol`, down to 125 dB under the tones. `.save` the outputs that matter: then these decide when it ends, and not every node there is. A switch has a corner where its current turns round, and its third order stays at 10 to 20% with any number of harmonics: that is told too.
 
 An oscillator beside tones of its own is not built, nor is this on a graphics card.
 
@@ -342,6 +347,16 @@ An oscillator beside tones of its own is not built, nor is this on a graphics ca
 What a mixer does to a small signal depends on where in its period it is, so a signal at `f` comes out at `f` and at every `f + k·f0`. With an `ac` value on a source, `.hbac dec 5 1k 1meg` after a `.hb` gives a column for each: `v(out)_h0` is the gain at the signal's own frequency, `v(out)_h1` what lands one tone above, `v(out)_h-1` one below. `.save v(out)` keeps them all.
 
 `.hbnoise v(out) vin dec 5 1k 1meg` is the noise at the output, `onoise_spectrum`, with what every harmonic folds down to it, and the part of each element. White noise only, here and in `.pnoise` and `.ptdnoise`: 1/f noise is left out, and a warning says so where a model has any.
+
+**Beside a blocker.** Behind a `.hb tones=` or a `.qpss` the three cards stand on all its tones, and a side band has a number a tone: `v(out)_h[1,0]` lands one first tone above the signal, `v(out)_h[1,-1]` a first tone above and a second one below, `pxf_h[0,0](vdd#branch)` is the supply's ripple at the output's own frequency. So a receiver's gain and noise beside a strong signal in the next channel are two cards:
+
+```
+.hb tones=2.4g 2.41g nharms=16 4
+.hbac lin 1 1meg 1meg
+.hbnoise v(out) vin dec 5 10k 10meg
+```
+
+Every side band of the box is in the sums. 1/f noise is in this `.hbnoise` as white noise is, moved by every product of the tones.
 
 `.pac 1meg dec 5 1k 100k 3` and `.pnoise v(out) vin dec 5 1k 100k 1meg` are the same with the tone on the card and no `.hb`. About an oscillator neither is built.
 

@@ -4590,6 +4590,27 @@ Nothing of a model changes, and a circuit without one asks once whether there is
 zero over the period, to 1e-9 of the largest. Of what goes into the gate `.pss` of 1,024 steps keeps up to 7.5e-3 at levels 1, 2, 3 and 9, and the transient of 4,000 steps 6e-4: the error of the steps, each of which takes the mean of two capacitances, most where a pulse's edge lies in a few. At level 6 both keep 0.03, within 5e-3 of each other, and MESA and HEMT gates conduct, in both alike to 0.03.
 *Still refused:* harmonic balance, whose samples are no path, what stands on it, and the `.sens` of an `.ac`. `C(x) x'` with the capacitance in front of the derivative is the way there; 250 lines, planned.
 
+**P36. Several tones that share no useful period are a box of phases, and Newton solves for all its products at once.** (2 January 2027; tones.)
+*The fault.* Two tones at 2.4 and 2.401 GHz have a period of 2,400 swings, and two at 1 and sqrt 2 kHz none: `.hb` refused `tones=` and `.qpss`, twelve decks.
+*What was built.* `steady.box`, `periodic/phases.zig`, `periodic/bunches.zig`, `periodic/tones.zig` and the analysis `qpss`. A wave is the sum of `Y_k exp(j k.p)` over all products `k` of the harmonics the card names, `p` one phase a tone. The strongest tone is found by one small-signal solve a tone at the operating point; its orbit alone is solved by `Balance`, loosely, and its slopes serve
+the first round, which evaluates nothing. Every further round evaluates the devices at the full product of the phases, `2K + 1` on every axis but the last, which has `K + 2`: a device gives its slopes with its value, and the slope along that axis is a second sample, so that what `K + 2` phases mistake for a harmonic is worked out and taken away. Newton solves for all products by flexible GMRES on the projection of
+those slopes, behind it the orbit's mean `G0 + j v C0` with one factor for all products within a tenth in frequency. Each block of products of one weak order is weighed by its own residual, or a product at -100 dBc would never see its digits.
+*Limits* go as in a transient: a device's volts are limited from where the wave stood at that phase a round before. The plan cut a round's step at 0.3 V; `.hb` has no such cut, and a source of 1 V behind it ran out of rounds.
+*When it ends, and what is told.* The phases move by a third of their spacing each round, so what the harmonics are too few for goes on moving. A solve ends where the last two rounds foretell the next under `reltol`, at the most a thousandth; where the products move no less than before, the rest is the phases', and the mean of the last two rounds is taken. Told is what still moves a product within 80 dB of the largest by half a
+hundredth, and down to which level the products that mix tones are settled to a hundredth. A weakly driven amplifier (12 BSIM4) has its third order fall by 3 dB a dB of drive within MARGIN dB down to LEVEL at the default, and to LEVEL6 at `reltol=1e-6`.
+*The counts,* beside a box from rest with `2K + 1` phases everywhere (the plan's table, 20 to 2,000 transistors): TABLE
+*Its words.* `nharms` is what is solved for, every node and device has every product, and `intmodmax` chooses what is printed.
+*Judged* by SHARED; 60 drawn circuits, DRAWN; the corpus's twelve decks.
+*What it costs.* The slopes of `G` and `C` at every phase: SIZE. `.hb` and `.qpss` say so before they run and are refused where there is no such room (KM11). *Not here:* an oscillator among the tones, a card.
+*In parallel:* the phases of one row of the box are the lanes of a stage, as the samples of a period are, and shared among the workers by devices; waves, projections and products by unknowns, factors by bunches; the same bytes at any number of workers.
+
+**P37. Small signals and noise about several tones stand on that box, and 1/f noise goes through it as white noise does.** (2 January 2027; tones.)
+`.hbac`, `.hbxf` and `.hbnoise` behind a card of several tones: `periodic/beside.zig`, `qpac`, `qpnoise`. `J(w) = J0 + j w C` on the products of the box, each at its own frequency `|k.w + w|`, whose mean has the same factors by bunches; a complex wave is two real ones, so the phases, the projection and the operator are P36's. GMRES ends at 1e-12. The transposed operator stands at the products' conjugates, where an answer is a wave as any other, and
+so the projection turned round is its own code path of thirty lines and not a second operator.
+*Noise.* A source whose density is `|m(p)|^2 / f^e` at the phases `p` is `m(p)` times one that stands still: its share of the output is the sum over the products `k` of `|T_k|^2 / |f - k.w|^e`, `T` the projection of `m` times the answer on a box of plain phases with two more harmonics on the last axis. White noise is `e = 0`, and there is no second way for it.
+*Judged:* SMALL
+*Nothing of* `Conversion` or the walk in time is used: a box has no time.
+
 ## The bottleneck research's remaining fixes (items 3, 4, 5 and 11)
 
 **K22. When no lane holds the planes, the next fallback re-keys them; the planes replay and solve only groups that hold one of their lanes.**

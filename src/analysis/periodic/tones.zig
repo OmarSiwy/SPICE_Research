@@ -369,7 +369,7 @@ pub fn Tones(comptime T: type) type {
             const result = &tones.result;
             result.converged = false;
             const ends_at = @min(ends_most, context.accuracy.reltol);
-            var moved: f64 = 1;
+            var moved: [2]f64 = @splat(1);
             for (0..rounds_max) |round| {
                 result.rounds += 1;
                 tones.box.turn(@as(f64, @floatFromInt(round % 3)) / 3);
@@ -387,27 +387,29 @@ pub fn Tones(comptime T: type) type {
                 const part = switch (round) {
                     0 => 0.01,
                     1 => 0.1,
-                    else => std.math.clamp(5 * ends_at / moved, 0.01, 0.3),
+                    else => std.math.clamp(5 * ends_at / @max(moved[0], moved[1]), std.math.clamp(10 * ends_at, 1e-4, 0.01), 0.3),
                 };
                 const left = tones.linear(context, part);
                 const loud, const quiet = tones.advance(outputs, left);
-                const move = @max(loud.share, quiet.share);
-                if (!std.math.isFinite(move)) return false;
-                if (whole and round > 1) {
-                    // Newton's square, and what the linear solve left.
-                    const ahead = move * @max(left, @min(1, move / moved * move / moved));
-                    if (ahead < ends_at and loud.share < doubted) {
-                        result.converged, result.moved = .{ true, .{} };
-                        return true;
-                    }
-                    if ((moved < 0.1 and move > 0.2 * moved) or (round > 3 and move > 0.5 * moved)) {
-                        // What is left is the phases', and the mean of two rounds has half of it.
-                        for (tones.harmonics, tones.step) |*value, change| value.* -= change / 2;
-                        result.converged, result.moved = .{ true, loud };
-                        return true;
-                    }
+                if (!std.math.isFinite(loud.share + quiet.share)) return false;
+                // Each of the two is at its end where Newton's square and what the linear solve left are small enough ahead, or where what is left is the phases'.
+                var ends = whole and round > 1;
+                var turns: [2]bool = undefined;
+                for ([2]f64{ loud.share, quiet.share }, &moved, &turns) |move, *last, *turning| {
+                    const ahead = move * @max(left, @min(1, move / last.* * move / last.*));
+                    // What the last linear solve left moves too, and is not the phases': under a `reltol` that asks for it, it goes first.
+                    turning.* = ((last.* < 0.1 and move > 0.2 * last.*) or (round > 3 and move > 0.5 * last.*)) and (round > 4 or left * @min(move, 0.5) < 6 * ends_at);
+                    ends = ends and (ahead < ends_at or turning.*);
+                    last.* = if (whole) move else 1;
                 }
-                moved = if (whole) move else 1;
+                if (ends and (turns[0] or loud.share < doubted)) {
+                    // The mean of two rounds has half of what the phases move.
+                    if (turns[0] or turns[1]) for (tones.harmonics, tones.step) |*value, change| {
+                        value.* -= change / 2;
+                    };
+                    result.converged, result.moved = .{ true, if (turns[0]) loud else .{} };
+                    return true;
+                }
             }
             return false;
         }
@@ -501,6 +503,8 @@ pub fn Tones(comptime T: type) type {
                     largest = @max(largest, std.math.hypot(own[product], own[half + product]));
                 };
                 if (!(largest > outputs.least)) continue;
+                const still = @abs(change[0]) / @max(largest, @abs(own[0]));
+                if (!(still <= most[0].share)) most[0] = .{ .share = still, .unknown = output, .product = 0 };
                 for (1..half, tones.before[at * half + 1 ..][0 .. half - 1]) |product, *last| {
                     const size = std.math.hypot(own[product], own[half + product]);
                     const by = std.math.hypot(change[product], change[half + product]);
