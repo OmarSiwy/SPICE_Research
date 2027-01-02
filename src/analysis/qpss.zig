@@ -147,7 +147,7 @@ fn solve(gpa: Allocator, context: Context(technique), lanes: registry.analysis.L
         for (all, 0..) |*unknown, at| unknown.* = .from(@intCast(at));
         break :every .{ .unknowns = all, .least = context.accuracy.vntol };
     };
-    const result = tones.solve(context, outputs);
+    const result = try tones.solve(gpa, context, outputs);
     outcome.converged[session_row] = result.converged;
     outcome.iterations[session_row] = @intCast(result.rounds);
     outcome.steps[session_row] = .{ .iterations = result.steps, .rounds = orbit_rounds + result.rounds, .factors = @intCast(tones.behind.ends.items.len), .evaluations = result.evaluated };

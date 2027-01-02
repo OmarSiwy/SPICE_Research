@@ -31,6 +31,7 @@ const take = core.take;
 const probe = @import("probe");
 const matrix = @import("matrix");
 const Balance = @import("balance.zig").Balance;
+const Bends = @import("tones_asleep.zig").Bends;
 const Phases = @import("phases.zig").Phases;
 const bunches = @import("bunches.zig");
 const boxes = @import("steady").box;
@@ -304,10 +305,10 @@ pub fn Tones(comptime T: type) type {
 
         /// Solves for the harmonics of every unknown, `harmonics`, until the products of `outputs` that are asked for stand or move with the phases alone.
         /// Where the weak tones do not come in at once they come in by a quarter, a half and then whole. Allocates nothing.
-        pub fn solve(tones: *Self, context: anytype, outputs: Outputs) Result {
-            if (!tones.rounds(context, outputs, 1, true)) {
+        pub fn solve(tones: *Self, gpa: Allocator, context: anytype, outputs: Outputs) Allocator.Error!Result {
+            if (!try tones.rounds(gpa, context, outputs, 1, true)) {
                 @memcpy(tones.harmonics, tones.start);
-                for ([_]f64{ 0.25, 0.5, 1 }) |share| if (!tones.rounds(context, outputs, share, false)) break;
+                for ([_]f64{ 0.25, 0.5, 1 }) |share| if (!try tones.rounds(gpa, context, outputs, share, false)) break;
             }
             return tones.result;
         }
@@ -365,7 +366,7 @@ pub fn Tones(comptime T: type) type {
 
         /// Newton from `harmonics` on with the weak tones at `share` of theirs, the slopes those of the orbit in the first round where it stands on it. Whether it ends, with
         /// what it reached in `result`.
-        fn rounds(tones: *Self, context: anytype, outputs: Outputs, share: f64, on_orbit: bool) bool {
+        fn rounds(tones: *Self, gpa: Allocator, context: anytype, outputs: Outputs, share: f64, on_orbit: bool) Allocator.Error!bool {
             const result = &tones.result;
             result.converged = false;
             const ends_at = @min(ends_most, context.accuracy.reltol);
@@ -375,8 +376,15 @@ pub fn Tones(comptime T: type) type {
                 tones.box.turn(@as(f64, @floatFromInt(round % 3)) / 3);
                 const first = on_orbit and round == 0;
                 // A limited device stands beside its own volts, and such a round is not the last.
+                const looks = round == 1 and tones.phases.asleep == null;
+                var bends: Bends = if (looks) try .init(gpa, context.circuit, context.layout, tones.box, tones.n) else undefined;
+                defer if (looks) bends.deinit(gpa);
+                if (looks) tones.phases.bends = &bends;
                 const whole = first or !tones.phases.evaluate(context, tones.harmonics, if (round > 0) tones.step else null, tones.residual);
-                if (first) @memset(tones.residual, 0) else result.evaluated += tones.box.all;
+                if (first) @memset(tones.residual, 0) else if (tones.phases.asleep) |*asleep| {
+                    const devices: f64 = @floatFromInt(asleep.devices[0] + asleep.devices[1]);
+                    result.evaluated += @intFromFloat((@as(f64, @floatFromInt(asleep.devices[0] * tones.box.all + asleep.devices[1] * asleep.each))) / devices);
+                } else result.evaluated += tones.box.all;
                 for (tones.drives) |drive| {
                     const order = tones.box.weakOrder(drive.product);
                     if (first and order != 1) continue;
@@ -390,6 +398,11 @@ pub fn Tones(comptime T: type) type {
                     else => std.math.clamp(5 * ends_at / @max(moved[0], moved[1]), std.math.clamp(10 * ends_at, 1e-4, 0.01), 0.3),
                 };
                 const left = tones.linear(context, part);
+                if (looks) {
+                    // What this round's slopes were is what it is solved with: from the next one on they sleep.
+                    tones.phases.bends = null;
+                    tones.phases.asleep = try .init(gpa, context.circuit, context.layout, context.system, tones.box, &bends, &tones.phases.stage, tones.phases.rows);
+                }
                 const loud, const quiet = tones.advance(outputs, left);
                 if (!std.math.isFinite(loud.share + quiet.share)) return false;
                 // Each of the two is at its end where Newton's square and what the linear solve left are small enough ahead, or where what is left is the phases'.
