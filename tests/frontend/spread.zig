@@ -127,3 +127,58 @@ test "the bytes are the same at any number of workers, step by step, beside othe
     for (alone.results) |result| mismatches += @intFromBool(std.mem.startsWith(u8, result.plotname, "DC Mismatch (r="));
     try testing.expectEqual(2, mismatches);
 }
+
+test "a measurement reads the plots of a spread" {
+    // Oracle: the plots themselves, and by hand that one source of 1 V and 10 mV has a third of them for a sigma.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    errdefer for (notes.rows.items) |note| std.debug.print("{d}: {t}: {s}\n", .{ note.line, note.code, note.text });
+    const told = try answerBy(arena.allocator(), &notes, 1, "told\nv1 a 0 dc {agauss(1,30m,3)} ac 1\nr1 a b {agauss(1k,10,1)}\nc1 b 0 1n\n.ac dec 1 1k 1meg\n.dcmatch v(a)\n.acmatch v(b)\n" ++
+        ".meas dcmatch all find total_3sigma\n.meas dcmatch one find v1@dc\n.meas acmatch size find acm_mag at=1meg\n.meas acmatch most max acm_phase\n");
+    var said: std.Io.Writer.Allocating = .init(arena.allocator());
+    try told.printMeasures(&said.writer);
+    const rest = try find(told, "DC Mismatch");
+    try testing.expectApproxEqRel(30e-3, rest.data[0], 1e-9);
+    const wave = try find(told, "AC Mismatch");
+    const last = wave.data[(wave.npoints - 1) * 2 * wave.varnames.len ..];
+    for ([_]struct { []const u8, f64 }{ .{ "all", rest.data[0] }, .{ "one", rest.data[1] }, .{ "size", last[2] } }) |row| {
+        var lines = std.mem.tokenizeScalar(u8, said.written(), '\n');
+        const value = while (lines.next()) |line| {
+            var words = std.mem.tokenizeAny(u8, line, " =");
+            if (!std.mem.eql(u8, words.next() orelse continue, row[0])) continue;
+            break try std.fmt.parseFloat(f64, words.next().?);
+        } else return error.NotMeasured;
+        try testing.expectApproxEqRel(row[1], value, 1e-5);
+    }
+}
+
+test "what a spread cannot say is told" {
+    // Oracle: each deck written to be told of one thing, with a word of it.
+    const wrong = [_]struct { []const u8, []const u8, bool }{
+        .{ "v1 a 0 1\nr1 a b 1k\nr2 b 0 1k\n.dcmatch v(b)\n", "does not say how far its values stray", false },
+        .{ ".param s=0 r={1k+s*agauss(0,10,1)}\nv1 a 0 1\nr1 a b {r}\nr2 b 0 1k\n.dcmatch v(b)\n", "multiplied by zero", false },
+        .{ "v1 a 0 1 ac 1\nr1 a 0 1k\n.ac dec 1 1 10\n.acmatch v(a)\n", "nothing is drawn", true },
+        .{ "v1 a 0 {agauss(1,1m,1)}\nr1 a 0 1k\n.acmatch v(a)\n", "there is none", true },
+        .{ "v1 a 0 {agauss(1,1m,1)}\nr1 a 0 1k\n.dcmatch v(q)\n", "no node of the circuit is called 'q'", true },
+        .{ "v1 a 0 {agauss(1,1m,1)}\nr1 a 0 1k\n.dcmatch v(a) loudly\n", "HSPICE's listing", true },
+        // What the second number does hangs on the first, so that its column is nothing and four fifths of the variance are the other's.
+        .{ "v1 a 0 {agauss(0,1,1)}\nv2 b 0 {agauss(0,1,1)}\nb1 o 0 v={v(a)*(1+0.5*v(b))}\nr1 o 0 1k\n.dcmatch v(o)\n", "act together", false },
+    };
+    for (wrong) |row| {
+        errdefer std.debug.print("{s}", .{row[0]});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        const text = try std.mem.concat(arena.allocator(), u8, &.{ "t\n", row[0] });
+        if (row[2]) try testing.expectError(error.Refused, answerBy(arena.allocator(), &notes, 1, text)) else _ = try answerBy(arena.allocator(), &notes, 1, text);
+        for (notes.rows.items) |note| {
+            if (std.mem.find(u8, note.text, row[1]) != null) break;
+        } else {
+            for (notes.rows.items) |note| std.debug.print("said: {s}\n", .{note.text});
+            return error.NotTold;
+        }
+    }
+}

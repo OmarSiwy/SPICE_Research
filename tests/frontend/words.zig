@@ -22,6 +22,8 @@ fn measured(arena: Allocator, notes: *frontend.Notes, text: []const u8) ![]const
             .dc => "DC transfer characteristic",
             .ac => "AC Analysis",
             .noise => "Noise Spectral Density Curves",
+            .dcmatch => "DC Mismatch",
+            .acmatch => "AC Mismatch",
         };
         if (!std.mem.startsWith(u8, whole.plotname, plot)) break;
         const values = try arena.alloc(f64, cards.len);

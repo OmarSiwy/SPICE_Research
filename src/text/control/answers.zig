@@ -19,7 +19,7 @@
 //!     - `pub fn read(answers: *const Answers, cards: []const core.Measure, into: []f64) Allocator.Error!void`
 //!     - `pub fn rowsRead(answers: *const Answers, arena: Allocator, cards: []const core.Measure, values: []const f64, of: []const []const u32, into: ?[][]const u32) Allocator.Error!bool`
 //!     - `pub fn give(answers: *const Answers, taken: *passes.Taken) Allocator.Error!void`
-//!     - `pub fn addSpread(answers: *Answers, pass: passes.Pass, control: u32, result: Result) Allocator.Error!void`
+//!     - `pub fn addSpread(answers: *Answers, pass: passes.Pass, control: u32, measured: []const core.Measure, result: Result) Allocator.Error!void`
 //!     - `pub fn addSpectra(answers: *Answers, files: *const Files, notes: *Notes, card: *const spectra.Card) Allocator.Error!void`
 //!     - `pub fn addMoments(answers: *Answers, card: *const moments.Card) Allocator.Error!void`
 //!     - `pub fn finish(answers: *Answers, evaluator: *Evaluator) Error![]core.Result`
@@ -313,9 +313,9 @@ pub const Answers = struct {
         taken.values = values;
     }
 
-    /// Puts `result` among them, which the card in row `control` has of the spread of `pass`.
-    pub fn addSpread(answers: *Answers, pass: passes.Pass, control: u32, result: Result) Allocator.Error!void {
-        try answers.rows.append(answers.arena, .{ .step = pass.step, .control = control, .label = pass.label, .status = .complete, .is_table = true, .result = result });
+    /// Puts `result` among them, which the card in row `control` has of the spread of `pass`; the deck measures `measured` of it.
+    pub fn addSpread(answers: *Answers, pass: passes.Pass, control: u32, measured: []const core.Measure, result: Result) Allocator.Error!void {
+        try answers.rows.append(answers.arena, .{ .step = pass.step, .control = control, .label = pass.label, .status = .complete, .is_table = true, .result = result, .measures = measured });
     }
 
     /// The spectra `card` asks of its transient, a set a step.

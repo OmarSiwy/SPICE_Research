@@ -25,9 +25,6 @@ pub const first = [8]f64{ -3, -1.8, -1, -0.35, 0.35, 1, 1.8, 3 };
 /// The part of the answers' squares that a rising or falling curve in t may leave, where t orders them.
 pub const clear = 0.06;
 
-/// The cubic is taken where it leaves less than this part of the variance.
-const left_max = 0.01;
-
 /// What the answer comes to over all t.
 pub const Reading = struct {
     mean: f64,
@@ -257,6 +254,9 @@ pub const Points = struct {
         return .{ .mean = a[0], .sigma = @sqrt(@max(variance, 1e-300)), .cubic = a, .left = left / @max(variance, 1e-300) };
     }
 };
+
+/// The cubic is taken where it leaves less than this part of the variance.
+const left_max = 0.01;
 
 // ---- private ----
 

@@ -35,7 +35,7 @@ const savings = @import("saved.zig");
 const place = @import("netlist").place;
 const ports_module = @import("netlist").ports;
 const search = @import("search.zig");
-const spread = @import("spread.zig");
+const causes = @import("causes.zig");
 const spectra = @import("spectra.zig");
 const moments = @import("moments.zig");
 const plots = @import("plots.zig");
@@ -189,7 +189,7 @@ pub const Asker = struct {
             .optimize => _ = try search.read(evaluator, arena, asker.control),
             .dcmatch, .dcsens, .acmatch => {
                 _ = try asker.quantity(cursor);
-                try spread.readRest(evaluator, cursor);
+                try causes.readRest(evaluator, cursor);
                 const over = if (control.kind != .acmatch) null else evaluator.outline.about(.ac, asker.control) orelse return asker.refuse(.form, control.card, "an '.acmatch' goes over the '.ac' of the deck, and there is none", .{});
                 if (!asker.is_spread) return;
                 if (over) |row| {
@@ -542,7 +542,7 @@ pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, 
 
 /// Whether any card asks for an analysis; refused where none does.
 pub fn asksAny(evaluator: *Evaluator) Error!void {
-    for (evaluator.outline.controls.items) |control| if (control.kind == .scatter or spread.isOf(control.kind) or asks(control.kind)) return;
+    for (evaluator.outline.controls.items) |control| if (control.kind == .scatter or causes.isOf(control.kind) or asks(control.kind)) return;
     return evaluator.refuse(.form, .{ .at = 0, .file = evaluator.outline.scopes.items[0].place.file }, "the deck asks for no analysis (.op, .dc, .ac, .tran, ...; a control block is not run)", .{});
 }
 

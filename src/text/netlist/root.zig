@@ -14,6 +14,7 @@
 //! - `pub const ports`: the parameters of a circuit's ports.
 //! - `pub const naming`: what the deck calls the elements the core numbers.
 //! - `pub const reached`: the circuit of another run, of the values that move.
+//! - `pub const drawn`: what the numbers that a deck draws are called.
 
 /// Bodies with their values.
 pub const elaborate = @import("elaborate.zig");

@@ -5,7 +5,7 @@
 //! HSPICE [CR .MEASURE].
 //!
 //! Contents:
-//! - `pub const MeasureAnalysis = enum(u8) { ac, dc, tran, noise }`
+//! - `pub const MeasureAnalysis = enum(u8) { ac, dc, tran, noise, dcmatch, acmatch }`
 //! - `pub const MeasureFunc = enum(u8)`
 //! - `pub const MeasureOp = union(enum)`
 //! - `pub const MeasureCall = struct`
@@ -19,7 +19,7 @@
 const std = @import("std");
 
 /// The analyses a card can measure; each has its own scale and window rules.
-pub const MeasureAnalysis = enum(u8) { ac, dc, tran, noise };
+pub const MeasureAnalysis = enum(u8) { ac, dc, tran, noise, dcmatch, acmatch };
 
 /// What a `.meas` card computes, after ngspice com_measure2.c, plus the
 /// HSPICE forms `deriv` and `param` (an expression over other results).

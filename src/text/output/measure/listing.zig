@@ -120,6 +120,8 @@ fn writeHeading(out: *Writer, analysis: Analysis) Writer.Error!void {
         .ac => "AC",
         .dc => "DC",
         .noise => "Noise",
+        .dcmatch => "DC Mismatch",
+        .acmatch => "AC Mismatch",
     }});
 }
 

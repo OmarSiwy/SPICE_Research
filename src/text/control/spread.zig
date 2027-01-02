@@ -23,10 +23,6 @@
 //! `.DCSENS` and `.ACMATCH` as ESpice has them (`docs/using/analyses.md`).
 //!
 //! Contents:
-//! - `pub const Told = struct`: what a card came to.
-//!     - `pub fn write(told: *const Told, writer: *std.Io.Writer) std.Io.Writer.Error!void`
-//! - `pub fn isOf(kind: outlines.Control.Kind) bool`
-//! - `pub fn readRest(evaluator: *Evaluator, cursor: *Cursor) Error!void`
 //! - `pub fn all(deck: *Deck, setting: runs.Setting, notes: *Notes, setup: anytype, steps: []const Pass, passes: []const Pass, answers: *Answers) (Error || run.Error)![]const Told`
 
 const std = @import("std");
@@ -34,17 +30,17 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const run = @import("run");
+const causes_module = @import("causes.zig");
 const curve = @import("curve.zig");
 const dice = @import("reader").dice;
 const drawn = @import("netlist").drawn;
-const names_module = @import("reader").names;
-const outlines = @import("reader").outline;
+const measure = @import("measure.zig");
 const passes_module = @import("reader").passes;
-const plots = @import("plots.zig");
 const runs = @import("runs.zig");
 const Answers = @import("answers.zig").Answers;
 const Crew = @import("crew.zig").Crew;
-const Cursor = @import("reader").cursor.Cursor;
+const Card = causes_module.Card;
+const Cause = causes_module.Cause;
 const Deck = @import("root.zig").Deck;
 const Evaluator = @import("reader").expression.Evaluator;
 const Nominal = @import("nominal.zig").Nominal;
@@ -52,40 +48,8 @@ const Notes = @import("reader").notes.Notes;
 const Pass = passes_module.Pass;
 const Place = @import("reader").cursor.Place;
 const Taken = passes_module.Taken;
+const Told = causes_module.Told;
 const Error = Notes.Error;
-
-/// What a card came to, as it is printed beside its plot.
-pub const Told = struct {
-    /// The card as it is written, and which step of the deck it is of.
-    card: []const u8,
-    label: []const u8,
-    /// The most of them that are printed, by rank, and the part of sigma^2 that each makes.
-    causes: []const Cause,
-    drawn: u32,
-    /// Runs in all, and whole circuits among them.
-    runs: u32,
-    circuits: u32,
-    /// Of an output at rest; null for a card that has no one sigma.
-    spread: ?struct { mean: f64, sigma: f64, off: f64, ends: [2]f64 },
-
-    /// A number that is drawn: its name, what the output moves by per sigma of it, and its part of the whole.
-    pub const Cause = struct { name: []const u8, value: f64, share: f64 };
-
-    /// Prints them, a cause a line.
-    pub fn write(told: *const Told, writer: *std.Io.Writer) std.Io.Writer.Error!void {
-        try writer.print("\n{s}{s}{s}: {d} number{s} drawn, {d} moves, {d} whole circuits\n", .{ told.card, if (told.label.len > 0) ", " else "", told.label, told.drawn, if (told.drawn == 1) "" else "s", told.runs - told.circuits, told.circuits });
-        if (told.spread) |spread| {
-            try writer.print("  {s:<24} {e:.6}\n  {s:<24} {e:.6} (known to {d:.1}%)\n", .{ "mean", spread.mean, "sigma", spread.sigma, 100 * spread.off });
-            try writer.print("  {s:<24} {e:.6}\n  {s:<24} {e:.6}\n", .{ "at -3 sigmas", spread.ends[0], "at +3 sigmas", spread.ends[1] });
-        }
-        if (told.causes.len == 0) return;
-        try writer.print("  {s:<24} {s:<14} {s}\n", .{ "by", "per sigma", "part" });
-        for (told.causes) |cause| try writer.print("  {s:<24} {e:<14.6} {d:.1}%\n", .{ cause.name, cause.value, 100 * cause.share });
-    }
-};
-
-/// A card and the output it is about.
-const Card = struct { row: u32, kind: outlines.Control.Kind, place: Place, written: []const u8, output: passes_module.Output };
 
 /// How far a normal number is moved: a third of its sigma keeps a comparator's output off its rails.
 const reach = 1.0 / 3.0;
@@ -117,25 +81,13 @@ const lot = 512;
 /// The causes that are printed; the plot has them all.
 const printed_max = 10;
 
-/// Whether `kind` is a card of this file.
-pub fn isOf(kind: outlines.Control.Kind) bool {
-    return kind == .dcmatch or kind == .dcsens or kind == .acmatch;
-}
-
-/// Reads what stands behind the output on such a card: HSPICE's words about its listing. Every cause is given out, so they do nothing.
-pub fn readRest(evaluator: *Evaluator, cursor: *Cursor) Error!void {
-    while (cursor.item()) |item| {
-        const Word = enum { threshold, file, interval, virtual_sensitivity, virtual_sens, sens_threshold, perturbation, groupbydevice };
-        _ = std.meta.stringToEnum(Word, std.mem.sliceTo(&spelledOf(evaluator, item), 0)) orelse return evaluator.refuse(.form, item.place, "behind the output of this card 'name=value' of HSPICE's listing may stand, and nothing else", .{});
-        cursor.skipUnbroken();
-        try evaluator.notes.once(&evaluator.outline.files, .ignored, item.place, "what this says of a listing does nothing: every cause has its column");
-    }
-}
+/// The columns of an `.acmatch` that are sigmas: of the size, of the phase in degrees, of the real and of the imaginary part.
+const parts = 4;
 
 /// Answers the cards of this kind for each of `steps`, and puts their plots among `answers`, behind what `passes`, the deck's own runs, gave.
 pub fn all(deck: *Deck, setting: runs.Setting, notes: *Notes, setup: anytype, steps: []const Pass, passes: []const Pass, answers: *Answers) (Error || run.Error)![]const Told {
     for (deck.outline.controls.items) |control| {
-        if (isOf(control.kind)) break;
+        if (causes_module.isOf(control.kind)) break;
     } else return &.{};
     var told: std.ArrayList(Told) = .empty;
     var crew: Crew = .{ .system = setting.memory.system };
@@ -171,6 +123,7 @@ fn Study(comptime Setup: type) type {
         told: *std.ArrayList(Told),
         cards: []const Card = &.{},
         outputs: []const passes_module.Output = &.{},
+        measured: []const core.Measure = &.{},
         names: dice.Names,
         /// The undrawn circuit, which every run starts at.
         nominal: Nominal,
@@ -190,10 +143,11 @@ fn Study(comptime Setup: type) type {
         fn answer(study: *Self) (Error || run.Error)!void {
             const arena = study.setting.arena;
             var within = try study.deck.under(study.way, study.notes, study.pass);
-            study.cards = try cardsOf(&within.evaluator, arena);
+            study.cards = try causes_module.read(&within.evaluator, arena);
             const outputs = try study.way.alloc(passes_module.Output, study.cards.len);
             for (outputs, study.cards) |*output, card| output.* = card.output;
             study.outputs = outputs;
+            study.measured = try measure.list(&within.evaluator, arena);
             if (try passes_module.seedOf(&within.evaluator)) |seed| study.seed = seed;
             try study.settle();
             const d = study.names.rows.count();
@@ -211,31 +165,17 @@ fn Study(comptime Setup: type) type {
 
         /// Solves the undrawn circuit, and has it say which numbers it draws.
         fn settle(study: *Self) (Error || run.Error)!void {
-            const deck = study.deck;
+            const files = &study.deck.outline.files;
             const place = study.cards[0].place;
-            const system = study.setting.memory.system;
-            {
-                // What the deck has to say is said by one that is read for it.
-                var whole = study.still();
-                whole.draw.?.names = null;
-                var job = try deck.build(system, study.setting.pool, study.notes, study.setting.machine, whole);
-                job.deinit();
-            }
-            study.nominal.pass = study.still();
-            try study.nominal.stand(deck, &study.setting, study.setup);
+            try study.stand();
             if (study.names.rows.count() == 0 and study.names.idle == 0) {
                 for (study.cards) |card| if (card.kind == .acmatch) return study.refuse(card.place, "nothing is drawn in this deck: say how far its values stray, by 'agauss(...)' in them or by a '.variation'", .{});
-                try study.notes.warn(&deck.outline.files, .ignored, place, "this deck does not say how far its values stray: each source strays by 1 V or 1 A and each resistor by 1 ohm here. Say it by 'agauss(...)' in a value or by a '.variation'", .{});
+                try study.notes.warn(files, .ignored, place, "this deck does not say how far its values stray: each source strays by 1 V or 1 A and each resistor by 1 ohm here. Say it by 'agauss(...)' in a value or by a '.variation'", .{});
                 study.by_units = true;
-                study.nominal.deinit();
-                study.nominal = .{ .pass = study.still(), .kept = .{ .gpa = system } };
-                var job = try deck.build(system, study.setting.pool, study.notes, study.setting.machine, study.still());
-                job.deinit();
-                study.names.rows.clearRetainingCapacity();
-                try study.nominal.stand(deck, &study.setting, study.setup);
+                try study.stand();
             }
             if (study.names.is_short) return error.OutOfMemory;
-            if (study.names.rows.count() == 0) try study.notes.warn(&deck.outline.files, .unsettled, place, "nothing is drawn in this deck, for what it draws is multiplied by zero: a kit has a switch for it ('.param mc_mm_switch=1', 'sw_stat_mismatch=1')", .{});
+            if (study.names.rows.count() == 0) try study.notes.warn(files, .unsettled, place, "nothing is drawn in this deck, for what it draws is multiplied by zero: a kit has a switch for it ('.param mc_mm_switch=1', 'sw_stat_mismatch=1')", .{});
             study.labels = if (study.nominal.reached) |*reached| try drawn.namesOf(study.setting.arena, reached, &study.names) else &.{};
             // Another job than the noted one would not fit its list.
             if (!study.nominal.kept.serves()) if (study.nominal.reached) |*reached| {
@@ -244,6 +184,18 @@ fn Study(comptime Setup: type) type {
             };
             study.setting.nominal = &study.nominal;
             study.setting.seen = .{};
+        }
+
+        /// Makes the undrawn circuit the one that the others stand on. What the deck has to say is said by one that is read for it before.
+        fn stand(study: *Self) (Error || run.Error)!void {
+            const system = study.setting.memory.system;
+            study.nominal.deinit();
+            study.nominal = .{ .pass = study.still(), .kept = .{ .gpa = system } };
+            study.names.noted = null;
+            var job = try study.deck.build(system, study.setting.pool, study.notes, study.setting.machine, study.still());
+            job.deinit();
+            study.names.rows.clearRetainingCapacity();
+            try study.nominal.stand(study.deck, &study.setting, study.setup);
         }
 
         /// The pass of the undrawn circuit.
@@ -551,11 +503,11 @@ fn Study(comptime Setup: type) type {
         }
 
         /// The causes by rank, `columns` of the length `length`, in the answers' arena.
-        fn causesOf(study: *const Self, columns: []const f64, length: f64) Allocator.Error![]Told.Cause {
-            const causes = try study.setting.arena.alloc(Told.Cause, columns.len);
+        fn causesOf(study: *const Self, columns: []const f64, length: f64) Allocator.Error![]Cause {
+            const causes = try study.setting.arena.alloc(Cause, columns.len);
             for (causes, columns, study.labels) |*cause, column, name| cause.* = .{ .name = name, .value = column, .share = column * column / @max(length * length, 1e-300) };
-            std.mem.sort(Told.Cause, causes, {}, struct {
-                fn before(_: void, a: Told.Cause, b: Told.Cause) bool {
+            std.mem.sort(Cause, causes, {}, struct {
+                fn before(_: void, a: Cause, b: Cause) bool {
                     return @abs(a.value) > @abs(b.value);
                 }
             }.before);
@@ -563,7 +515,7 @@ fn Study(comptime Setup: type) type {
         }
 
         /// One point: three sigmas, where the card has them, and a column a cause.
-        fn plot(study: *Self, card: *const Card, name: []const u8, total: ?f64, causes: []const Told.Cause) Allocator.Error!void {
+        fn plot(study: *Self, card: *const Card, name: []const u8, total: ?f64, causes: []const Cause) Allocator.Error!void {
             const arena = study.setting.arena;
             const ahead = @intFromBool(total != null);
             const varnames = try arena.alloc([]const u8, ahead + causes.len);
@@ -574,10 +526,10 @@ fn Study(comptime Setup: type) type {
         }
 
         fn add(study: *Self, card: *const Card, result: core.Result) Allocator.Error!void {
-            try study.answers.addSpread(study.pass, card.row, result);
+            try study.answers.addSpread(study.pass, card.row, study.measured, result);
         }
 
-        fn say(study: *Self, card: *const Card, causes: []const Told.Cause, circuits: u32, spread: @FieldType(Told, "spread")) Allocator.Error!void {
+        fn say(study: *Self, card: *const Card, causes: []const Cause, circuits: u32, spread: @FieldType(Told, "spread")) Allocator.Error!void {
             try study.told.append(study.setting.arena, .{ .card = card.written, .label = study.pass.label, .causes = causes[0..@min(printed_max, causes.len)], .drawn = @intCast(study.moved.len), .runs = @intCast(2 * study.moved.len + circuits), .circuits = circuits, .spread = spread });
         }
 
@@ -587,9 +539,6 @@ fn Study(comptime Setup: type) type {
     };
 }
 
-/// The columns of an `.acmatch` that are sigmas: of the size, of the phase in degrees, of the real and of the imaginary part.
-const parts = 4;
-
 /// Part `part` of the small signal `y`, which is `rest` in the undrawn circuit: a phase is told from there.
 fn partOf(y: *const [2]f64, rest: *const [2]f64, part: usize) f64 {
     return switch (part) {
@@ -598,35 +547,6 @@ fn partOf(y: *const [2]f64, rest: *const [2]f64, part: usize) f64 {
         1 => std.math.atan2(y[1] * rest[0] - y[0] * rest[1], y[0] * rest[0] + y[1] * rest[1]) * (180.0 / std.math.pi),
         else => y[part - 2],
     };
-}
-
-/// The deck's cards of this kind.
-fn cardsOf(evaluator: *Evaluator, arena: Allocator) Error![]const Card {
-    var cards: std.ArrayList(Card) = .empty;
-    const outline = evaluator.outline;
-    for (outline.controls.items, 0..) |control, row| if (isOf(control.kind)) {
-        var cursor = outline.files.at(control.rest);
-        const at = cursor.nextPlace();
-        const word = cursor.word();
-        const letter = if (word.len == 1) std.ascii.toLower(word[0]) else 0;
-        const one, const other = try plots.outputNames(evaluator, &cursor, at, letter);
-        var columns: [2][]const u8 = .{ "", "" };
-        for (&columns, [_][]const u8{ one.word, other.word }) |*column, name| {
-            if (name.len > 0 and !(letter == 'v' and names_module.isGround(names_module.of(name)))) column.* = try plots.columnOf(evaluator, arena, letter, name);
-        }
-        const text = outline.files.at(control.card);
-        const written = try arena.dupe(u8, text.text[text.at..cursor.at]);
-        try cards.append(arena, .{ .row = @intCast(row), .kind = control.kind, .place = control.card, .written = written, .output = .{ .control = if (control.kind == .acmatch) @intCast(row) else null, .columns = columns } });
-    };
-    return cards.items;
-}
-
-fn spelledOf(evaluator: *const Evaluator, item: @import("reader").cursor.Item) [32]u8 {
-    var buffer: [32]u8 = @splat(0);
-    if (item.key == 0) return buffer;
-    const word = evaluator.outline.files.wordAt(item.place);
-    _ = std.ascii.lowerString(&buffer, word[0..@min(word.len, buffer.len - 1)]);
-    return buffer;
 }
 
 fn louder(lines: []const f64, a: u32, b: u32) bool {
