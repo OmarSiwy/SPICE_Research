@@ -75,8 +75,8 @@ const numbers_max = 4096;
 /// From how many on that is said.
 const numbers_told = 1000;
 
-/// How many moves go in one lot, whose runs are in memory together.
-const lot = 512;
+/// How many numbers are moved in one lot, whose circuits' nodes are in memory together.
+const lot = 256;
 
 /// The causes that are printed; the plot has them all.
 const printed_max = 10;
@@ -131,6 +131,9 @@ fn Study(comptime Setup: type) type {
         rest: Taken = .{},
         moved: []const [2]Taken = &.{},
         reaches: []const f64 = &.{},
+        /// What every node moves by per sigma of each number, a row a number, and the length of it over all of them.
+        nodes: []const f32 = &.{},
+        lines: []const f64 = &.{},
         labels: []const []const u8 = &.{},
         /// How many circuits were drawn: the next one's place among the runs of an `.mc`; and runs that came to no answer.
         circuits: u32 = 0,
@@ -204,58 +207,84 @@ fn Study(comptime Setup: type) type {
             return pass;
         }
 
-        /// Runs the undrawn circuit with each of `given`, side by side; what each answers, all nodes where `has_nodes`, in `way`. One that comes to none
+        /// Runs the undrawn circuit with each of `given`, side by side; what each answers, all nodes where `has_nodes`, in `arena`. One that comes to none
         /// has no values.
-        fn answersOf(study: *Self, given: []const dice.Given, has_nodes: bool) (Error || run.Error)![]Taken {
+        fn answersOf(study: *Self, arena: Allocator, given: []const dice.Given, has_nodes: bool) (Error || run.Error)![]Taken {
             const deck = study.deck;
-            const taken = try study.way.alloc(Taken, given.len);
-            for (0..std.math.divCeil(usize, given.len, lot) catch unreachable) |k| {
-                const from = k * lot;
-                const count = @min(lot, given.len - from);
-                var passing: std.heap.ArenaAllocator = .init(study.setting.memory.system);
-                defer passing.deinit();
-                const arena = passing.allocator();
-                const steps = try arena.alloc(Pass, count);
-                for (steps, taken[from..][0..count], given[from..][0..count]) |*step, *into, *own| {
-                    into.* = .{ .arena = study.way, .outputs = study.outputs, .has_nodes = has_nodes };
-                    step.* = study.still();
-                    step.draw.?.names = null;
-                    step.draw.?.given = own;
-                    step.trial.?.taken = into;
-                }
-                // What a moved or a drawn circuit has to say goes unheard, as in an `.mc` after the first.
-                var unheard: Notes = .init(study.setting.memory.system);
-                defer unheard.deinit();
-                var setting = study.setting;
-                setting.arena, setting.at_a_time = .{ arena, @intCast(count) };
-                var frame: @import("reader").expression.Frame = try .init(arena, deck.outline, 0, null, .unread);
-                var evaluator: Evaluator = .{ .outline = deck.outline, .notes = &unheard, .arena = arena, .frame = &frame };
-                var answers = try study.answers.fresh(arena);
-                _ = try runs.all(deck, setting, &unheard, study.setup, try passes_module.whole(&evaluator, deck, steps), &answers);
+            const taken = try arena.alloc(Taken, given.len);
+            var passing: std.heap.ArenaAllocator = .init(study.setting.memory.system);
+            defer passing.deinit();
+            const way = passing.allocator();
+            const steps = try way.alloc(Pass, given.len);
+            for (steps, taken, given) |*step, *into, *own| {
+                into.* = .{ .arena = arena, .outputs = study.outputs, .has_nodes = has_nodes };
+                step.* = study.still();
+                step.draw.?.names = null;
+                step.draw.?.given = own;
+                step.trial.?.taken = into;
             }
+            // What a moved or a drawn circuit has to say goes unheard, as in an `.mc` after the first.
+            var unheard: Notes = .init(study.setting.memory.system);
+            defer unheard.deinit();
+            var setting = study.setting;
+            setting.arena, setting.at_a_time = .{ way, @intCast(given.len) };
+            var frame: @import("reader").expression.Frame = try .init(way, deck.outline, 0, null, .unread);
+            var evaluator: Evaluator = .{ .outline = deck.outline, .notes = &unheard, .arena = way, .frame = &frame };
+            var answers = try study.answers.fresh(way);
+            _ = try runs.all(deck, setting, &unheard, study.setup, try passes_module.whole(&evaluator, deck, steps), &answers);
             for (taken) |one| study.lost += @intFromBool(!one.isWhole());
             return taken;
         }
 
-        /// Moves every number by itself.
+        /// Moves every number by itself, a lot at a time.
         fn move(study: *Self) (Error || run.Error)!void {
             const d = study.names.rows.count();
-            const given = try study.way.alloc(dice.Given, 1 + 2 * d);
-            given[0] = .{ .names = &study.names };
-            const reaches = try study.way.alloc(f64, d);
-            for (study.names.rows.values(), reaches, 0..) |number, *own, k| {
+            const way = study.way;
+            study.rest = (try study.answersOf(way, &.{.{ .names = &study.names }}, true))[0];
+            if (!study.rest.isWhole()) return study.refuse(study.cards[0].place, "the undrawn circuit has no operating point or no small signal: an '.op' of this deck says why", .{});
+            const count = study.rest.nodes.len;
+            const given = try way.alloc([2]dice.Given, d);
+            const reaches = try way.alloc(f64, d);
+            for (given, study.names.rows.values(), reaches, 0..) |*both, number, *own, k| {
                 const at: f64, own.* = switch (number.kind) {
                     .normal => .{ reach, reach },
                     // As many sigmas of an even number, whose sigma is its half width over the root of three.
                     .even => .{ comptime evenAt(reach / @sqrt(3.0)), reach },
                     .side => .{ 1, 1 },
                 };
-                given[1 + 2 * k] = .{ .names = &study.names, .row = @intCast(k), .at = -at };
-                given[2 + 2 * k] = .{ .names = &study.names, .row = @intCast(k), .at = at };
+                both.* = .{ .{ .names = &study.names, .row = @intCast(k), .at = -at }, .{ .names = &study.names, .row = @intCast(k), .at = at } };
             }
-            const taken = try study.answersOf(given, true);
-            study.reaches, study.rest, study.moved = .{ reaches, taken[0], @ptrCast(taken[1..]) };
-            if (!study.rest.isWhole()) return study.refuse(study.cards[0].place, "the undrawn circuit has no operating point or no small signal: an '.op' of this deck says why", .{});
+            const moved = try way.alloc([2]Taken, d);
+            const nodes = try way.alloc(f32, d * count);
+            const lines = try way.alloc(f64, count);
+            @memset(nodes, 0);
+            @memset(lines, 0);
+            for (0..std.math.divCeil(usize, d, lot) catch unreachable) |k| {
+                const from, const to = .{ k * lot, @min(d, (k + 1) * lot) };
+                var passing: std.heap.ArenaAllocator = .init(study.setting.memory.system);
+                defer passing.deinit();
+                const taken: []const [2]Taken = @ptrCast(try study.answersOf(passing.allocator(), @ptrCast(given[from..to]), true));
+                for (moved[from..to], taken, from..) |*pair, both, row| {
+                    for (pair, both) |*one, own| {
+                        one.* = .{};
+                        if (own.isWhole()) one.values = try study.kept(own.values);
+                    }
+                    if (!both[0].isWhole() or !both[1].isWhole()) continue;
+                    for (nodes[row * count ..][0..count], lines, both[0].nodes, both[1].nodes) |*slope, *line, down, up| {
+                        const own = (up - down) / (2 * reaches[row]);
+                        slope.* = @floatCast(own);
+                        line.* += own * own;
+                    }
+                }
+            }
+            for (lines) |*line| line.* = @sqrt(line.*);
+            study.reaches, study.moved, study.nodes, study.lines = .{ reaches, moved, nodes, lines };
+        }
+
+        fn kept(study: *const Self, values: []const []const f64) Allocator.Error![]const []const f64 {
+            const own = try study.way.alloc([]const f64, values.len);
+            for (own, values) |*into, value| into.* = try study.way.dupe(f64, value);
+            return own;
         }
 
         /// What value `at` of output `which` moves by per sigma of each number, in `into`; the length of it.
@@ -351,19 +380,13 @@ fn Study(comptime Setup: type) type {
         /// where the output stands still beside them.
         fn directionsOf(study: *const Self, columns: []const f64, line: f64) Allocator.Error!struct { ways: []const []const f64, names: []const []const u8, is_dead: bool } {
             const way = study.way;
-            const nodes = study.rest.nodes.len;
-            const lines = try way.alloc(f64, nodes);
-            @memset(lines, 0);
-            for (study.moved, study.reaches) |pair, own| if (pair[0].isWhole() and pair[1].isWhole()) {
-                for (lines, pair[0].nodes, pair[1].nodes) |*sum, down, up| sum.* += (up - down) * (up - down) / (4 * own * own);
-            };
+            const lines = study.lines;
             var largest: f64 = 0;
             var order: std.ArrayList(u32) = .empty;
-            for (lines, study.rest.names, 0..) |*sum, name, k| {
-                sum.* = @sqrt(sum.*);
+            for (lines, study.rest.names, 0..) |line_of, name, k| {
                 if (name[0] != 'v') continue;
-                largest = @max(largest, sum.*);
-                if (sum.* > loud) try order.append(way, @intCast(k));
+                largest = @max(largest, line_of);
+                if (line_of > loud) try order.append(way, @intCast(k));
             }
             std.mem.sort(u32, order.items, lines, louder);
             const is_dead = order.items.len > 0 and line < 1e-3 * largest;
@@ -378,9 +401,7 @@ fn Study(comptime Setup: type) type {
             for (order.items[0..@min(loud_max, order.items.len)]) |node| {
                 if (ways.items.len == directions[@intFromBool(is_dead)]) break;
                 const u = try way.alloc(f64, columns.len);
-                for (u, study.moved, study.reaches) |*part, pair, own| {
-                    part.* = if (pair[0].isWhole() and pair[1].isWhole()) (pair[1].nodes[node] - pair[0].nodes[node]) / (2 * own * lines[node]) else 0;
-                }
+                for (u, 0..) |*part, k| part.* = study.nodes[k * lines.len + node] / lines[node];
                 for (ways.items) |other| {
                     const along = dot(u, other);
                     if (lines[node] * @sqrt(@max(0, 1 - along * along)) <= loud) break;
@@ -414,7 +435,7 @@ fn Study(comptime Setup: type) type {
         fn readAt(study: *Self, which: usize, points: []const []const f64, ys: *std.ArrayList(f64)) (Error || run.Error)!void {
             const given = try study.way.alloc(dice.Given, points.len);
             for (given, points) |*own, z| own.* = .{ .names = &study.names, .all = z };
-            for (try study.answersOf(given, false)) |one| try ys.append(study.way, if (one.isWhole()) one.values[which][0] else std.math.nan(f64));
+            for (try study.answersOf(study.way, given, false)) |one| try ys.append(study.way, if (one.isWhole()) one.values[which][0] else std.math.nan(f64));
         }
 
         fn pointsOf(study: *const Self, points: []const []const f64, ys: []const f64, u: []const f64) Allocator.Error!curve.Points {
@@ -448,7 +469,7 @@ fn Study(comptime Setup: type) type {
                 }
                 const given = try way.alloc(dice.Given, zs.items.len - before);
                 for (given, zs.items[before..]) |*own, z| own.* = .{ .names = &study.names, .all = z };
-                for (try study.answersOf(given, false)) |one| for (ys, 0..) |*list, k| {
+                for (try study.answersOf(way, given, false)) |one| for (ys, 0..) |*list, k| {
                     try list.append(way, if (one.isWhole()) partOf(one.values[which][k / parts * 3 ..][1..3], sweep[k / parts * 3 ..][1..3], k % parts) else std.math.nan(f64));
                 };
                 worst = 0;
