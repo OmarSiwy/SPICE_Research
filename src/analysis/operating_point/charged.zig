@@ -247,7 +247,9 @@ pub fn endAtRounding(comptime T: type, gpa: Allocator, context: anytype, own: Ow
     if (left == 2) try own.stage.foretold.keep(gpa, own.stage, x);
     if (left != 1 or state.verdicts[0] != .active or state.limited[0]) return;
     if (!own.stage.foretold.holds(context.circuit, own.layout, own.stage, x, own.system.voltage, context.accuracy, 0)) return;
-    if (!T.isRounding(own.system, own.planes, own.stage.padded(), x[0..own.system.unknown_count], step, context.accuracy.vntol, 0, magnitude)) return;
+    const farthest = try gpa.alloc(f64, magnitude.len);
+    defer gpa.free(farthest);
+    if (!T.isRounding(own.system, context.circuit, own.layout, own.planes, own.stage.padded(), x[0..own.system.unknown_count], step, context.accuracy.vntol, 0, .{ magnitude, farthest })) return;
     state.verdicts[0] = .converged;
     state.iterations[0] += 1;
 }

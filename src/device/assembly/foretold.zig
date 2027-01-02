@@ -9,6 +9,7 @@
 //! - `pub const Foretold = struct`: what one lane batch's devices staged an iteration ago.
 //!     - `pub fn keep(past: *Foretold, gpa: Allocator, stage: *const Stage, x: []const f64) Allocator.Error!void`
 //!     - `pub fn holds(past: *const Foretold, circuit: *const Circuit, layout: Layout, stage: *const Stage, x: []const f64, voltage: []const bool, accuracy: core.Accuracy, lane: usize) bool`
+//! - `pub fn farthest(circuit: *const Circuit, layout: Layout, x: []const f64, voltage: []const bool, lane: usize, lanes: u32, into: []f64) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -78,3 +79,20 @@ pub const Foretold = struct {
         return true;
     }
 };
+
+/// Of each unknown the volts of the farthest node of any device of its iteration plane that reads it, zero where none does. A kernel takes its device's volts from
+/// one of its own nodes, so what a device makes of the difference of two others is known to the last digit of the farthest alone: 10 siemens between two
+/// nodes at 0 V, whose device ends at 20 V, move by 3.6e-14 A. Asserts the sizes. Scalar: asked where `holds` is.
+pub fn farthest(circuit: *const Circuit, layout: Layout, x: []const f64, voltage: []const bool, lane: usize, lanes: u32, into: []f64) void {
+    assert(into.len == voltage.len and x.len == voltage.len * lanes);
+    @memset(into, 0);
+    for (circuit.batches, layout.offsets) |batch, offsets| if (batch.plane == .iteration) for (0..offsets.instance_count) |instance| {
+        const own = layout.entries[offsets.first_unknown + instance ..];
+        var most: f64 = 0;
+        for ([_]bool{ false, true }) |known| for (0..device.layoutOf(device.kindOf(batch)).unknown_count) |row| {
+            const entry = own[row * offsets.instance_count];
+            if (entry == voltage.len or !voltage[entry]) continue;
+            if (known) into[entry] = @max(into[entry], most) else most = @max(most, @abs(x[laneIndex(entry, lane, lanes)]));
+        };
+    };
+}

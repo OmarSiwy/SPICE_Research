@@ -65,7 +65,7 @@
 //! - `pub fn assembleTransient(system: *const System, stage: *const assembly.Stage, planes: *Planes, x: []const f64, companion: Companion, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
 //! - `pub fn restingJacobian(system: *const System, stage: assembly.Stage, planes: *Planes) void`
 //! - `pub fn moveTo(system: *const System, circuit: *const Circuit, layout: assembly.Layout, stage: *assembly.Stage, planes: *Planes, step: []const f64, x: []f64, charge: []f64, moved: []f64, pool: *exec.Pool, width: exec.Width) void`
-//! - `pub fn isRounding(system: *const System, planes: *const Planes, cells: []const f64, x: []const f64, step: ?Companion, vntol: f64, lane: usize, magnitude: []f64) bool`
+//! - `pub fn isRounding(system: *const System, circuit: *const Circuit, layout: assembly.Layout, planes: *const Planes, cells: []const f64, x: []const f64, step: ?Companion, vntol: f64, lane: usize, scratch: [2][]f64) bool`
 //! - `pub fn assembleAhead(system: *const System, stage: *const assembly.Stage, planes: *Planes, x: []const f64, weights: []const f64, jacobian_step: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
 //! - `pub fn stampSources(system: *const System, planes: *Planes, base: []const f64, volts: []const f64) void`
 //! - `pub fn charges(system: *const System, stage: *const assembly.Stage, planes: *const Planes, x: []const f64, out: []f64, pool: *exec.Pool, width: exec.Width) void`
@@ -578,12 +578,13 @@ pub fn assembleTransient(
 /// it, `abstol` is volts. A term is a slope, a device's in `cells` too, times the unknown it is taken at: one last digit of that moves the row by as
 /// much, whatever little current the device makes of the difference of two. No voltage is known better than `vntol` is, so a
 /// node at zero volts has terms as well. A step can be so short that one last digit of a voltage is a large
-/// current in a capacitor, and no iteration brings two iterates closer. A NaN is none. `magnitude` is scratch, one
-/// value an unknown. Allocates nothing. Asserts its size and that of `x`.
-pub fn isRounding(system: *const System, planes: *const Planes, cells: []const f64, x: []const f64, step: ?Companion, vntol: f64, lane: usize, magnitude: []f64) bool {
-    const lanes = planes.lane_count;
+/// current in a capacitor, and no iteration brings two iterates closer. A device's slope is taken at the farthest of its own nodes (`assembly.farthest`).
+/// A NaN is none. `scratch` is of one value an unknown each. Allocates nothing. Asserts its size and that of `x`.
+pub fn isRounding(system: *const System, circuit: *const Circuit, layout: assembly.Layout, planes: *const Planes, cells: []const f64, x: []const f64, step: ?Companion, vntol: f64, lane: usize, scratch: [2][]f64) bool {
+    const lanes, const magnitude, const farthest = .{ planes.lane_count, scratch[0], scratch[1] };
     assert(x.len == @as(usize, system.unknown_count) * lanes);
     assert(magnitude.len == system.unknown_count);
+    assembly.farthest(circuit, layout, x, system.voltage, lane, lanes, farthest);
     const weight = if (step) |given| given.weights[lane] else 0;
     const constant = if (step) |given| given.jacobian_step else planes.conductance_step;
     for (magnitude, 0..) |*sum, row| {
@@ -605,7 +606,7 @@ pub fn isRounding(system: *const System, planes: *const Planes, cells: []const f
                 return std.math.order(wanted, start);
             }
         }.order) - 1;
-        const size = sizeOf(system, x, vntol, column, lane, lanes);
+        const size = @max(sizeOf(system, x, vntol, column, lane, lanes), farthest[column]);
         const sum = &magnitude[pattern.row_of[slot].index()];
         for (pulled.segmentOf(slopes.conductance, at)) |term| sum.* += @abs(cells[laneIndex(term.cell, lane, lanes)]) * size;
         if (step != null) for (pulled.segmentOf(slopes.capacitance, at)) |term| {

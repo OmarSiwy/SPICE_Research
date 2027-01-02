@@ -599,7 +599,7 @@ fn Batch(comptime T: type) type {
                 // The last iteration allowed: a lane whose devices stand where they were foretold and that is left with rounding alone stands where it was
                 // linearised. Not by the rounding alone, which beside a micro-ohm hides all the current of a circuit whose Newton swings by kilovolts.
                 if (iteration + 1 == context.accuracy.itl4) for (self.state.verdicts, self.state.limited, 0..) |*verdict, limited, lane| {
-                    if (verdict.* != .active or limited or !self.stage.foretold.holds(context.circuit, context.layout, &self.stage, self.x, context.system.voltage, context.accuracy, lane) or !T.isRounding(context.system, &self.planes, self.stage.padded(), unknowns, step, context.accuracy.vntol, lane, self.interpolated[0..context.system.unknown_count])) continue;
+                    if (verdict.* != .active or limited or !self.stage.foretold.holds(context.circuit, context.layout, &self.stage, self.x, context.system.voltage, context.accuracy, lane) or !T.isRounding(context.system, context.circuit, context.layout, &self.planes, self.stage.padded(), unknowns, step, context.accuracy.vntol, lane, .{ self.interpolated[0..context.system.unknown_count], self.slope[0..context.system.unknown_count] })) continue;
                     verdict.* = .converged;
                     self.state.iterations[lane] += 1;
                 };
