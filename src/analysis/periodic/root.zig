@@ -12,6 +12,8 @@
 //!
 //! Contents:
 //! - `pub const Flow`: one period of the trapezoid and how its end moves with its start, a lane batch (`flow.zig`).
+//! - `pub const Grid`: where the points of a period stand (`flow.zig`); `pub const stepped`: one on steps that the transient's clock chooses (`stepped.zig`).
+//! - `pub const kept`: whether a found period is the circuit's (`kept.zig`).
 //! - `pub const ahead`: the next point of a run by its last ones (`ahead.zig`).
 //! - `pub const Balance`, `pub const BalanceResult`, `pub const Hold`: harmonic balance of one query (`balance.zig`).
 //! - `pub const Eights`, `pub const Rows`: its harmonics' factors, eight in each, and a matrix by rows (`eights.zig`, `rows.zig`).
@@ -24,6 +26,12 @@
 
 /// One period of the shooting flow.
 pub const Flow = @import("flow.zig").Flow;
+/// Where the points of a period stand.
+pub const Grid = @import("flow.zig").Grid;
+/// One period on steps that the transient's own control chooses.
+pub const stepped = @import("stepped.zig");
+/// Whether a period that was found is the circuit's.
+pub const kept = @import("kept.zig");
 /// The next point of a run by its last ones.
 pub const ahead = @import("ahead.zig");
 /// Harmonic balance of one query.

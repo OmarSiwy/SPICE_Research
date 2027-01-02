@@ -17,8 +17,8 @@
 //!     - `pub fn store(shape: Shape, out: []f64) void`
 //! - `pub fn value(kind: Kind, parameters: []const f64, time: f64) f64`
 //! - `pub fn steadyValue(kind: Kind, parameters: []const f64, time: f64) f64`, `pub fn repeats(kind: Kind, parameters: []const f64, period: f64) bool`
-//! - `pub fn breakpoints(kind: Kind, parameters: []const f64, end: f64, out: ?[]f64) u32`
-//! - `pub fn span(kind: Kind, parameters: []const f64) [2]f64`
+//! - `pub fn breakpoints(kind: Kind, parameters: []const f64, end: f64, out: ?[]f64) u32`, `pub fn steadyBreakpoints`, alike
+//! - `pub fn span(kind: Kind, parameters: []const f64) [2]f64`, `pub fn haveCorners(kinds: []const Kind, starts: []const u32, parameters: []const f64, held: u32) bool`
 //! - `pub fn valuesAt(kinds: []const Kind, starts: []const u32, parameters: []const f64, times: []const f64, held: []const u32, held_volts: []const f64, out: []f64) void`, `pub fn steadyValuesAt`, alike
 
 const std = @import("std");
@@ -249,6 +249,15 @@ pub fn span(kind: Kind, parameters: []const f64) [2]f64 {
     };
 }
 
+/// Whether a source, but for the row `held` (`maxInt` for none), moves by corners: a pulse or a wave by points.
+pub fn haveCorners(kinds: []const Kind, starts: []const u32, parameters: []const f64, held: u32) bool {
+    return for (kinds, starts[0..kinds.len], 0..) |kind, first, source| {
+        if (source == held or (kind != .pulse and kind != .pwl)) continue;
+        const least, const greatest = span(kind, parameters[first..]);
+        if (least < greatest) break true;
+    } else false;
+}
+
 /// Every source's value on every lane at the lane's own time, into
 /// `out[laneIndex(source, lane, lane_count)]`: source `k` has shape `kinds[k]` with
 /// its parameters from `parameters[starts[k]..]`; a lane holds source
@@ -299,6 +308,16 @@ pub fn breakpoints(kind: Kind, parameters: []const f64, end: f64, out: ?[]f64) u
     }
     if (std.debug.runtime_safety) if (out) |list| if (count > 1) for (list[1..count], list[0 .. count - 1]) |later, earlier| assert(later > earlier);
     return count;
+}
+
+/// `breakpoints` of one period of a circuit that repeats, `end` seconds long: the corners of `steadyValue`, which a sine has none of.
+pub fn steadyBreakpoints(kind: Kind, parameters: []const f64, end: f64, out: ?[]f64) u32 {
+    if (kind == .sine) return 0;
+    if (kind != .pulse or parameters[6] == 0) return breakpoints(kind, parameters, end, out);
+    // From the last of its beginnings at or before zero, as `steadyValue`.
+    var moved = parameters[0..7].*;
+    moved[2] -= moved[6] * @ceil(moved[2] / moved[6]);
+    return breakpoints(.pulse, &moved, end, out);
 }
 
 // ---- private ----
@@ -389,6 +408,22 @@ test "a shape repeats with a period it divides, and is then what a run has long 
     for ([_]Shape{ .{ .sine = .{ .offset = 0, .amplitude = 1, .frequency = 1, .damping = 1 } }, .{ .step = .{ .from = 0, .to = 1 } }, .{ .exponential = .{ .from = 0, .to = 1, .rise_delay = 0, .rise = 1, .fall_delay = 2, .fall = 1 } } }) |shape| {
         try testing.expect(!repeats(shape, stored(shape, &buffer), 10));
     }
+}
+
+test "the corners of a shape that repeats are its own wherever its first one began" {
+    // Oracle: by hand. A pulse of 8 that first begins at 7 has begun at -1, 7 and 15 once it repeats, and has its corners 0, 1, 4 and 6 behind each; one without a period of
+    // its own is run once in each, a sine has none, and its delay is over.
+    var buffer: [16]f64 = undefined;
+    const pulse = stored(.{ .pulse = .{ .low = 0, .high = 2, .delay = 7, .rise = 1, .fall = 2, .width = 3, .period = 8 } }, &buffer);
+    var corners: [8]f64 = undefined;
+    try testing.expectEqual(8, steadyBreakpoints(.pulse, pulse, 16, null));
+    try testing.expectEqual(8, steadyBreakpoints(.pulse, pulse, 16, &corners));
+    try testing.expectEqualSlices(f64, &.{ 3, 5, 7, 8, 11, 13, 15, 16 }, &corners);
+    const once = stored(.{ .pulse = .{ .low = 0, .high = 2, .delay = 7, .rise = 1, .fall = 2, .width = 3 } }, &buffer);
+    try testing.expectEqual(4, steadyBreakpoints(.pulse, once, 16, &corners));
+    try testing.expectEqualSlices(f64, &.{ 7, 8, 11, 13 }, corners[0..4]);
+    const sine = stored(.{ .sine = .{ .offset = 0, .amplitude = 1, .frequency = 1, .delay = 3 } }, &buffer);
+    try testing.expectEqual(0, steadyBreakpoints(.sine, sine, 16, null));
 }
 
 test "a shape's span is the range of the values it takes" {

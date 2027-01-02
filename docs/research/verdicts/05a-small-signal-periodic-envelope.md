@@ -765,7 +765,7 @@ So a step begins at the point that the run's own last points foretell, as many o
 - **What it does not reach.** A switch has a corner where its current turns round, and its third order moves by 10 to 30% with the phases at any affordable count.
 - **On the way.** A cut of each step at 0.3 V, as the plan had, cost a 1 V source more rounds than there are; devices limit their own volts as in a transient, from where the wave stood at that phase. And `.hb` of one tone solves with twice the harmonics it gives out: beside it the box needs twice the first tone's to agree to 1e-10, and does.
 - **On a card.** See [ES-HBS](08a-gpu-runtime-and-evaluation.md): the phases are lanes as samples are.
-- **Evidence.** built. [DECISIONS P36](../../DECISIONS.md); `tests/frontend/tones.zig`.
+- **Evidence.** built. [DECISIONS P37](../../DECISIONS.md); `tests/frontend/tones.zig`.
 
 ### hb-asleep Devices that sleep along a weak tone of a box: DISCARDED
 
@@ -780,4 +780,4 @@ So a step begins at the point that the run's own last points foretell, as many o
 - **What it is.** `.hbac`, `.hbxf` and `.hbnoise` behind such a card, for a receiver beside a blocker. The operator of [hb-tones](#hb-tones-several-tones-as-a-box-of-phases-taken) at `k.w + w`, its mean's factors by frequency, GMRES to 1e-12, and its transposed for a noise. One sum over the side bands for white noise and 1/f noise alike, each where it comes from.
 - **Result, 2 January 2027.** Side bands within 2e-7 of the largest of those about the shared tone, the noise within 5e-6, on three circuits. With a second tone of nothing it is one tone's noise to 1e-9, 1/f noise in it, which two programs of ours sum in different ways. Beside a blocker of 50 mV a mixer's gain is that of two transients' difference to 1.6e-4.
 - **Improve or reopen.** Each frequency is solved alone. Where a sweep has many, one space for all of them ([pac-space](#pac-space-one-space-of-directions-for-all-frequencies-of-a-small-signal-about-a-period-taken)).
-- **Evidence.** built. [DECISIONS P37](../../DECISIONS.md); `tests/frontend/tones.zig`.
+- **Evidence.** built. [DECISIONS P38](../../DECISIONS.md); `tests/frontend/tones.zig`.

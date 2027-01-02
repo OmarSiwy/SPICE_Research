@@ -3,7 +3,7 @@
 //! strongest tone's phases at a time, whatever the box, and what they stage goes with the row: what stays is the matrix's slots at every phase.
 //! A product needs the slopes' own derivative along the last axis, `d(G v)/dp = G v' + G' v`. `G'` is no plane: it is made of the values at all phases of that
 //! axis, which are in the first cache when `G` is read.
-//! Cites: as `steady.box`; docs/DECISIONS.md P36.
+//! Cites: as `steady.box`; docs/DECISIONS.md P37.
 //!
 //! Contents:
 //! - `pub fn Phases(comptime T: type) type`: a circuit on technique `T` at the phases of a box.

@@ -45,6 +45,8 @@ test "a period that no circuit keeps is told with what a push of it grows by, an
     const cases = [_]struct { []const u8, usize, []const []const u8 }{
         .{ "e\n" ++ push ++ "g1 x 0 x 0 -1m\nc1 x 0 1n\n.hb 1meg 8\n", 1, &.{ kept, "a small push of v(x) grows 2.718 times in a period. Run a '.tran'" } },
         .{ "e in steps\n" ++ push ++ "g1 x 0 x 0 -1m\nc1 x 0 1n\n.pss 1meg 256\n", 1, &.{ kept, "v(x) grows 2.718 times in a period. Run a '.tran'" } },
+        // Steps of unlike lengths, for a clock beside it.
+        .{ "e behind edges\nvp p 0 pulse(0 1 0 1n 1n 300n 1u)\nrp p q 1k\ncq q 0 10p\n" ++ push ++ "g1 x 0 x 0 -1m\nc1 x 0 1n\n.pss 1meg 256\n", 1, &.{ kept, "v(x) grows 2.718 times in a period. Run a '.tran'" } },
         // Two lanes of one batch, one of them two periods of the drive long.
         .{ "e twice\n" ++ push ++ "g1 x 0 x 0 -1m\nc1 x 0 1n\n.pss 1meg 256\n.pss 500k 256\n", 2, &.{ "v(x) grows 2.718 times", "v(x) grows 7.389 times" } },
         // Four nodes that settle hide the one that does not, of which the start holds little: exp(0.368).

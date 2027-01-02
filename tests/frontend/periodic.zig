@@ -151,7 +151,7 @@ test "a period has a source as it is once its delay is over" {
     try expectNear(.init(-1, 0), try at(table, "v(c)", 1), 1e-12);
     try expectNear(.init(0.5, 0), try at(table, "v(d)", 0), 2e-3);
     const wave = (try answer(arena.allocator(), deck ++ ".pss 1k 100\n")).results[0];
-    for ([_]usize{ 0, 10, 40, 60, 100 }, [_]f64{ 1, 1, 0, 0, 1 }) |point, high| try expectNear(.init(high, 0), try at(wave, "v(b)", point), 1e-9);
+    for ([_]f64{ 0, 0.1, 0.4, 0.6, 1 }, [_]f64{ 1, 1, 0, 0, 1 }) |share, high| try testing.expectApproxEqAbs(high, try asks.valueAt(wave, "v(b)", share * 1e-3), 1e-9);
 }
 
 test "the harmonics of a clipper are those of the transient it settles to" {
@@ -684,16 +684,16 @@ test "a period that its own transient does not keep is told where it was asked f
     const held = "held\ni1 0 x 1n\nr1 x 0 1g\nc1 x 0 1f\nb1 x 0 i='v(x)*1m*max(0,v(lo))'\nvl lo 0 sin(0 1 1meg) ac 1\n";
     // A deck, how many cards say that the period is not kept, and what is said.
     const cases = [_]struct { []const u8, usize, []const []const u8 }{
-        .{ held ++ ".hb 1meg 8\n.hbac lin 1 1k 1k\n", 2, &.{ "v(x) is off by", "ask for a '.pss' of 1024 steps", "this is about a period that is not kept" } },
+        .{ held ++ ".hb 1meg 8\n.hbac lin 1 1k 1k\n", 2, &.{ "v(x) is off by", "ask for a '.pss'", "this is about a period that is not kept" } },
         .{ "short\nv1 a 0 pulse(0 1 100n 1n 1n 3n 1u)\nr1 a b 1k\nr2 b 0 1k\n.hb 1meg 8\n", 1, &.{"is off by"} },
         .{ "filter\nv1 a 0 pulse(0 1 100n 1n 1n 499n 1u)\nr1 a b 10k\nc1 b 0 1n\n.hb 1meg 8\n", 1, &.{"v(a) is off by"} },
         .{ "aliased\nv1 a 0 sin(0 1 65meg 0 0 90)\nr1 a 0 1k\n.hb 1meg 8\n", 1, &.{ "is off by 50.0%", "'v1' has 65000000 Hz, 65 times the card's" } },
         .{ "above all\nv1 a 0 sin(0 1 256meg 0 0 90)\nr1 a 0 1k\n.hb 1meg 100\n", 0, &.{"Ask for 4096 steps of a '.pss' or more"} },
-        .{ "missed\nv1 a 0 pulse(0 1 100n 0.1n 0.1n 0.5n 1u)\nr1 a b 1k\nd1 b 0 dm\n.model dm d is=1e-14\n.hb 1meg 8\n", 0, &.{"'v1' has a pulse of 6.0e-10 s that falls between the 65 points of the period this is solved at: they see 0% of its swing. Ask for 7693 steps of a '.pss' or more"} },
-        .{ "missed by steps\nv1 a 0 pulse(0 1 102.5n 0.1n 0.1n 3n 1u)\nr1 a 0 1k\n.pss 1meg 128\n", 0, &.{"between the 128 points"} },
+        .{ "missed\nv1 a 0 pulse(0 1 100n 0.1n 0.1n 0.5n 1u)\nr1 a b 1k\nd1 b 0 dm\n.model dm d is=1e-14\n.hb 1meg 8\n", 0, &.{"'v1' has a pulse of 6.0e-10 s that falls between the 65 points of the period this is solved at: they see 0% of its swing. Ask for a '.pss', whose steps land on its corners"} },
+        .{ "missed by steps\nv1 a 0 pulse(0 1 102.5n 0.1n 0.1n 3n 1u)\nr1 a 0 1k\n.pss 1meg 128\n", 0, &.{} },
         .{ "a short gap\nv1 a 0 pulse(1 0 101.5n 0.5n 0.5n 3n 1u)\nr1 a 0 1k\n.hb 1meg 32\n", 1, &.{ "falls between the 129 points", "Ask for 81 harmonics or more" } },
         .{ "sawtooth\nv1 a 0 pulse(0 1 3n 998n 1n 0 1u)\nr1 a 0 1k\n.pss 1meg 65\n", 0, &.{} },
-        .{ "corners\nv1 a 0 pwl(0 0 101.5n 0 102n 1 105n 1 105.5n 0 1u 0)\nr1 a 0 1k\n.pss 1meg 128\n", 0, &.{"'v1' has corners that fall between the 128 points"} },
+        .{ "corners\nv1 a 0 pwl(0 0 101.5n 0 102n 1 105n 1 105.5n 0 1u 0)\nr1 a 0 1k\n.hb 1meg 32\n", 1, &.{"'v1' has corners that fall between the 129 points"} },
         .{ "folded\nv1 a 0 sin(0 1 2meg)\nr1 a 0 1k\nb1 0 x i='1m*tanh(1000*v(a))'\nr2 x 0 1k\nc1 x 0 1p\n.hb 1meg 8\n", 1, &.{"is off by 1."} },
         .{ "two states\nv1 a 0 sin(0.5477 2.307 1.822e5 0 0 338)\nr1 a x 1.115k\nb1 x 0 i='-1m*v(x)+1m*v(x)*v(x)*v(x)'\nc1 x 0 40f\n.hb 1.822e5 32\n", 1, &.{"a step of that run is not solved"} },
         .{ "slow\nv1 a 0 sin(0 1 32meg 0 0 90)\nr1 a 0 1k\n.hb 1meg 8\n", 0, &.{} },
@@ -772,7 +772,7 @@ test "a balance that goes round has its period by letting the sources in by part
         errdefer std.debug.print("{s}", .{deck});
         const length = (try answer(arena.allocator(), try arena.allocator().print("{s}.pss {s} 1024\n", .{ deck, tone }))).results[0];
         const balance = (try answer(arena.allocator(), try arena.allocator().print("{s}.hb {s} 16\n", .{ deck, tone }))).results[0];
-        const want = try meanAndFirst(length, node, 0, (try at(length, "time", 1024)).re);
+        const want = try meanAndFirst(length, node, 0, (try at(length, "time", length.npoints - 1)).re);
         try expectNear(.init(want[0], 0), try at(balance, node, 0), tolerance);
         try expectNear(.init(want[1], -want[2]), try at(balance, node, 1), tolerance);
     }

@@ -446,11 +446,8 @@ fn sayUnsolved(deck: *const Deck, notes: *Notes, job: *const Job, report: *const
     for (report.statuses, report.refusals, report.results, job.session.queries, job.asks) |status, refusal, result, query, asked| {
         if (status != .failed or refusal != null) continue;
         const control = deck.outline.controls.items[asked.control];
-        const sweep, const rows = if (asked.shape == .mixed)
-            .{ job.session.parameters.qpac[query.params].sweep, asked.shape.mixed.products.len }
-        else if (query.analysis == comptime run.tagOf("qpnoise"))
-            .{ job.session.parameters.qpnoise[query.params].sweep, 1 }
-        else switch (control.kind) {
+        const several_noise = query.analysis == comptime run.tagOf("qpnoise");
+        const sweep, const rows = if (asked.shape == .mixed) .{ job.session.parameters.qpac[query.params].sweep, asked.shape.mixed.products.len } else if (several_noise) .{ job.session.parameters.qpnoise[query.params].sweep, 1 } else switch (control.kind) {
             .pac, .hbac, .pxf, .hbxf => .{ job.session.parameters.pac[query.params].sweep, 2 * @as(usize, asked.shape.sidebands.count) + 1 },
             .pnoise, .hbnoise, .ptdnoise => .{ job.session.parameters.pnoise[query.params].sweep, 1 },
             .trannoise => {
@@ -480,13 +477,15 @@ fn sayStrayed(deck: *const Deck, notes: *Notes, job: *const Job, report: *const 
         const arena = notes.arena.allocator();
         if (strayed.push.growth > 0) try notes.once(&deck.outline.files, .unsettled, control.card, try pushOf(arena, job, strayed.push, control.kind == .hb or control.kind == .pss));
         if (strayed.push.partly) try notes.once(&deck.outline.files, .unsettled, control.card, "equal parts of this circuit were run as one, and whether a small push would part them was not looked at in every way: '.option fold=0' runs them all, and looks");
-        if (strayed.share < @TypeOf(strayed).told) continue;
+        if (!strayed.isTold()) continue;
         const place, const percent = .{ try placeOf(arena, job, strayed.unknown), 100 * strayed.share };
         // Not more harmonics: a period told at 32 was further off at 64, and silent.
         const text = if (control.kind == .pss)
-            try arena.print("run once more with finer steps from its own start, this period is not kept: {s} is off by {d:.1}% of its swing, and a slow node may be by more. Its edges fall between the steps: ask for four times as many", .{ place, percent })
+            try arena.print("with steps half as long this period moves by {d:.1}% of its swing at {s}: what is given is theirs, and may still be off by as much. Ask for four times as many", .{ percent, place })
         else if (asked.shape == .harmonics)
-            try arena.print("run once more in time from its own start, this period is not kept: {s} is off by {d:.1}% of its swing, and a slow node may be by more. {d} harmonics are too few here: ask for a '.pss' of 1024 steps", .{ place, percent, asked.shape.harmonics })
+            try arena.print("run once more in time from its own start, this period is not kept: {s} is off by {d:.1}% of its swing, and a slow node may be by more. {d} harmonics are too few here: ask for a '.pss'", .{ place, percent, asked.shape.harmonics })
+        else if (strayed.halved)
+            try arena.print("this is about a period that moves by {d:.1}% of its swing at {s} with steps half as long, and may still be off by as much", .{ percent, place })
         else
             try arena.print("this is about a period that is not kept when it is run once more in time: {s} is off by {d:.1}% of its swing", .{ place, percent });
         try notes.once(&deck.outline.files, .unsettled, control.card, text);

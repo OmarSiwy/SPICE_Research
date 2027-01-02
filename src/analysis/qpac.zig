@@ -2,7 +2,7 @@
 //! that is listened at, a frequency sweep, and the products that are asked for) in; per frequency `f` and product `k` every unknown's complex response at
 //! `f + k.f_tones` out, or the transfer into the output from a unit that enters each unknown's equation there. The circuit is linearised once about the state that the `qpss`
 //! row published, at the phases of its box (`periodic.About`). Each frequency is a solve from nothing, so a lane's bytes are its run alone.
-//! Cites: as `steady.box`; docs/DECISIONS.md P37.
+//! Cites: as `steady.box`; docs/DECISIONS.md P38.
 //!
 //! Contents:
 //! - `pub const name`, `pub const requires`, `pub const drops_positions`, `pub const family`, `pub const iterations_estimate`

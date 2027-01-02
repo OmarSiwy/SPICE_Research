@@ -4,7 +4,7 @@
 //! tones, `m^2` its density at 1 Hz. So what it brings from `f - k.f_tones` is the harmonic `k` of `m y`, `y` the answer as a wave of the phases, and its share is the sum of
 //! their squares over all products, each by the density where it comes from: for every source, white or falling, the one sum over the side bands.
 //! The phases that `m y` is taken at are as many as a box of two harmonics more on the last axis has: twice those of the state.
-//! Cites: as `steady.box`; docs/DECISIONS.md P37, NO5 (the sign of a density).
+//! Cites: as `steady.box`; docs/DECISIONS.md P38, NO5 (the sign of a density).
 //!
 //! Contents:
 //! - `pub const name`, `pub const requires`, `pub const carried_noise`, `pub const drops_positions`, `pub const family`, `pub const iterations_estimate`

@@ -1,6 +1,6 @@
 //! Suite: circuits driven by several tones, from the deck to the answer: `.hb tones=` and `.qpss`, each product against what is worked out by hand or
 //! against another way to the same answer; what is told of a product that the phases still move, and what is refused by name.
-//! Cites: docs/DECISIONS.md P36; HSPICE's `.hb` as ESpice reads it.
+//! Cites: docs/DECISIONS.md P37; HSPICE's `.hb` as ESpice reads it.
 //!
 //! Contents: tests only.
 

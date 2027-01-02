@@ -32,6 +32,7 @@ const models = @import("models.zig");
 const names = @import("reader").names;
 const Nodes = @import("nodes.zig").Nodes;
 const outlines = @import("reader").outline;
+const Template = @import("reader").template.Template;
 const starts_module = @import("starts.zig");
 const ohms_min = @import("passive.zig").ohms_min;
 const Builder = core.circuit.Builder;
@@ -129,6 +130,8 @@ pub const Placer = struct {
     impedances: std.ArrayList(Port) = .empty,
     /// Of the body at hand, the node of each row of `Variant.inner`.
     inner: std.ArrayList(NodeId) = .empty,
+    /// By their whole path, the nodes inside a call that an element outside of it is at: they stand before the call does.
+    joined: std.AutoHashMapUnmanaged(names.Key, NodeId) = .empty,
     /// The elements inside the calls that are open whose current a formula outside of them follows.
     watched: std.ArrayList(inside.Watched) = .empty,
 
@@ -140,12 +143,14 @@ pub const Placer = struct {
         const extent = &placer.extents[row];
         const files = &placer.elaborator.outline.files;
         const first = placer.builder.node_count;
-        for (0..template.named.len) |node| {
+        const numbers: ?[]const u32 = if (placer.joined.count() > 0) try placer.numbersOf(template, extent.ranks) else null;
+        if (numbers == null) for (0..template.named.len) |node| {
             if (extent.ranks.len != 0 and extent.ranks[node] == outlines.none) continue;
             _ = placer.builder.node(try placer.inPath(template.spelling(files, @intCast(node))));
-        }
+        };
+        const nodes: Nodes = .{ .placer = placer, .template = template, .ranks = numbers orelse extent.ranks, .first = if (numbers == null) first else 0, .base = base };
+        for (extent.joined) |node| try placer.joined.put(placer.arena, names.of(try placer.inPath(template.spelling(files, node))), nodes.numbered(node));
         if (base == 0 and placer.path.items.len == 0) try placer.putGlobals();
-        const nodes: Nodes = .{ .placer = placer, .template = template, .ranks = extent.ranks, .first = first, .base = base };
 
         // What a formula follows inside a call has its number once the call stands.
         const looks_in = inside.isAsked(variant);
@@ -239,6 +244,18 @@ pub const Placer = struct {
 
         if (!looks_in) try placer.putCalls(variant, nodes);
         try starts_module.stand(placer, variant, nodes);
+    }
+
+    /// The body's own nodes put into the circuit where some stand there already, for an element outside of the call is at them: each one's number, `none` of one that `ranks` leaves out.
+    noinline fn numbersOf(placer: *Placer, template: *const Template, ranks: []const u32) Allocator.Error![]const u32 {
+        const numbers = try placer.arena.alloc(u32, template.named.len);
+        for (numbers, 0..) |*number, node| {
+            number.* = outlines.none;
+            if (ranks.len != 0 and ranks[node] == outlines.none) continue;
+            const name = try placer.inPath(template.spelling(&placer.elaborator.outline.files, @intCast(node)));
+            number.* = @intCast((placer.joined.get(names.of(name)) orelse placer.builder.node(name)).index());
+        }
+        return numbers;
     }
 
     fn putCalls(placer: *Placer, variant: *const Variant, nodes: Nodes) Error!void {

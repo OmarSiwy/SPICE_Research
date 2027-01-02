@@ -2,7 +2,7 @@
 //! `(G0 + j v C0)^-1` of a plane of products out. Products whose frequencies lie within a tenth of each other share one factor, at the middle of them: of two near tones
 //! they come in bunches, 19 for the 116 products of 16 and 3 harmonics. A factor at a frequency under zero is the conjugate of that above it. Nothing here depends on another
 //! product, so the bunches go to the workers, some products side by side as the lanes of one solve.
-//! Cites: docs/DECISIONS.md P36.
+//! Cites: docs/DECISIONS.md P37.
 //!
 //! Contents:
 //! - `pub const Bunches = struct`: the factors of one circuit's mean at the frequencies of its products.

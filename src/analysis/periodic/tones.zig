@@ -9,7 +9,7 @@
 //! the smallest that is. A linear step is no finer than the round can use.
 //! The phases move by a third of a spacing each round. What an answer owes to where they stand shows by itself: a round that
 //! moves the products that are asked for no less than the one before says what the count of phases is worth, and that is told.
-//! Cites: as `steady.box`; Y. Saad, SIAM J. Sci. Comput. 14(2), 1993 (flexible GMRES); docs/DECISIONS.md P36.
+//! Cites: as `steady.box`; Y. Saad, SIAM J. Sci. Comput. 14(2), 1993 (flexible GMRES); docs/DECISIONS.md P37.
 //!
 //! Contents:
 //! - `pub const Order = struct`: the tones in the order of the axes.

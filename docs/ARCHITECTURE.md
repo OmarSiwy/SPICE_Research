@@ -976,20 +976,22 @@ solved on its own and its bytes are its run alone.
 
 | Piece | File | What it does |
 |---|---|---|
-| `Flow` | `src/analysis/periodic/flow.zig` | one period of `steps` equal trapezoid steps, the first opened with TR-BDF2 (DECISIONS BA1), on the transient's pieces (companion, device stage, Newton's acceptance, the direct factor), every lane at once; carries the sensitivity of the end to the start, and to the period, column by column on each step's own factor (P2, P3) |
+| `Flow` | `src/analysis/periodic/flow.zig` | one period of `steps` equal trapezoid steps, the first opened with TR-BDF2 (DECISIONS BA1), or on one lane of steps of their own lengths and orders (`Grid`, P36), on the transient's pieces (companion, device stage, Newton's acceptance, the direct factor), every lane at once; carries the sensitivity of the end to the start, and to the period, column by column on each step's own factor (P2, P3) |
+| `stepped` | `src/analysis/periodic/stepped.zig` | one period on the steps that the transient's clock (`integrate.clock`) chooses, landing on the sources' corners; the points of equal parts put among them; and whether equal steps would stand in a transient (P36) |
+| `kept` | `src/analysis/periodic/kept.zig` | whether a found period is the circuit's: a balance against its own run in time (P15), a shot one against steps half as long, whose mismatch its map carries into the slow nodes (P36) |
 | `steady.shooting` | `src/solver/steady/shooting.zig` | the dense update `(M - I) dx = -(x(T) - x(0))`, bordered for an oscillator with the period's column and the phase row |
 | `Balance` | `src/analysis/periodic/balance.zig` | Newton on `f(x_n) - b(t_n) + sum_m D_nm q(x_m)` at `S = 2K + 1` samples, flexible GMRES (`matrix.gmres`) preconditioned by the mean `G + jkwC` per harmonic, one complex factor with `K + 1` lanes; the oscillator's `w` bordered (P4) |
 | `steady.spectral` | `src/solver/steady/spectral.zig` | the real and complex transforms on the samples and the spectral differentiation matrix (odd and even `S`) |
 | `Conversion` | `src/analysis/periodic/conversion.zig` | `(G_n + jwC_n) p_n + sum_m D_nm C_m p_m` at the published samples, forward (PAC) and transposed (PNOISE), by GMRES on the real equivalent, preconditioned by the mean per sideband and a march through the samples behind it, to 1e-12 of the answer (P6, P8, r3-S7) |
-| `steady.box` | `src/solver/steady/box.zig` | the products of several tones' harmonics, the phases they are evaluated at, and the sums between the two; its head has the rules of the design (P36) |
+| `steady.box` | `src/solver/steady/box.zig` | the products of several tones' harmonics, the phases they are evaluated at, and the sums between the two; its head has the rules of the design (P37) |
 | `Phases` | `src/analysis/periodic/phases.zig` | the devices, currents, charges and slopes at a box's phases, a row of the strongest tone's phases the lanes of one stage; the operator on the products, forward, in two parts and transposed |
 | `Bunches` | `src/analysis/periodic/bunches.zig` | the strongest tone's mean `G + jwC`, one factor for all products within a tenth in frequency |
-| `Tones` | `src/analysis/periodic/tones.zig` | Newton on all products at once from the strongest tone's `Balance`, what it is weighed by, where it ends and what of it is settled (P36) |
-| `About` | `src/analysis/periodic/beside.zig` | `J0 + j w C` on the products of a box, forward and transposed, to 1e-12 (P37) |
+| `Tones` | `src/analysis/periodic/tones.zig` | Newton on all products at once from the strongest tone's `Balance`, what it is weighed by, where it ends and what of it is settled (P37) |
+| `About` | `src/analysis/periodic/beside.zig` | `J0 + j w C` on the products of a box, forward and transposed, to 1e-12 (P38) |
 
 | Analysis | Params | Publishes | Oracle |
 |---|---|---|---|
-| `pss` | period (or a guess), steps, harmonics, start, oscillator (entry, level), settle | "Periodic Steady State": the period's points with their times, the state at t = 0 | `s06_pss.py`'s orbit and multipliers, the core's own transient settled over 20 periods, `s06_pss.py`'s Van der Pol oscillator, `s05_hb.py` and `s05b.py` |
+| `pss` | period (or a guess), steps and whether they may be chosen, harmonics, start, oscillator (entry, level), settle | "Periodic Steady State": the period's points with their times, the state at t = 0 | `s06_pss.py`'s orbit and multipliers, the core's own transient settled over 20 periods, `s06_pss.py`'s Van der Pol oscillator, `s05_hb.py` and `s05b.py` |
 | `pac` | the `pss` row, source, magnitude, sweep, sidebands | one row per frequency and sideband, every unknown complex | `s05b.py`'s PAC sidebands and its two-tone transient |
 | `pnoise` | the `pss` row, output node, sweep | the output density per root hertz and each source's share | `s08_sup.py`'s cyclostationary diode noise, 20.9988 nV per root hertz; its stationary limit against `noise` |
 | `qpss` | tones, harmonics of each, the unknowns that decide when it ends | a row a product: its frequency, its harmonic of each tone, the level at which it is not settled, every unknown complex | cubes and squares by hand, ngspice's settled transient of two tones in a diode, `pss` by harmonic balance of the tone that two share |

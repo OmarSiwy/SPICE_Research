@@ -13,6 +13,7 @@ const core = @import("core");
 const exec = @import("exec");
 const probe = @import("probe");
 const matrix = @import("matrix");
+const device = @import("device");
 const assembly = @import("assembly");
 const technique = @import("technique");
 const circuits = @import("circuits");
@@ -215,20 +216,24 @@ test "the Newton matrix and residual pulled at the slots devices touch are bitwi
             try expectSameBits(want_tran_residual, planes.residual);
             try expectSameBits(want_charge, planes.charge);
         };
-        // What is rounding (SC18): here against the terms' magnitudes summed row by row. Drawn residuals are none.
+        // What is rounding (SC18): here against the terms' magnitudes summed row by row, a device's slope at the farthest node of any device that has the column. Drawn residuals are none.
+        const scratch = try gpa.alloc(f64, n);
+        defer gpa.free(scratch);
         stage.cells[stage.cells.len / 2] = 1;
         const step: technique.Companion = .{ .weights = weights, .jacobian_step = jacobian_step, .history = history };
         const accuracy: core.Accuracy = .{};
         const lane = lanes - 1;
-        try testing.expect(!technique.isRounding(&system, &planes, stage.cells, x, step, accuracy.vntol, lane, products[0..n]));
+        try testing.expect(!technique.isRounding(&system, &circuit, layout, &planes, stage.cells, x, step, accuracy.vntol, lane, .{ products[0..n], scratch }));
         @memset(planes.residual, 0);
-        try testing.expect(technique.isRounding(&system, &planes, stage.cells, x, step, accuracy.vntol, lane, products[0..n]));
+        try testing.expect(technique.isRounding(&system, &circuit, layout, &planes, stage.cells, x, step, accuracy.vntol, lane, .{ products[0..n], scratch }));
         for (0..n) |row| {
             const at = laneIndex(row, lane, lanes);
             var terms = @abs(planes.offset[at]) + @abs(weights[lane] * planes.charge[at]) + @abs(history[at]);
             for (0..n) |column| for (g_pattern.column_starts[column]..g_pattern.column_starts[column + 1]) |slot| {
                 if (g_pattern.row_of[slot].index() != row) continue;
-                var slope = @abs(jacobian_step[laneIndex(slot, lane, lanes)]);
+                const own = @max(@abs(x[laneIndex(column, lane, lanes)]), if (system.voltage[column]) accuracy.vntol else 0);
+                terms += @abs(jacobian_step[laneIndex(slot, lane, lanes)]) * own;
+                var slope: f64 = 0;
                 const k = touched_at[slot];
                 if (k != std.math.maxInt(u32)) for (segment(system.jacobian.conductance, k)) |term| {
                     slope += @abs(stage.cells[laneIndex(term.cell, lane, lanes)]);
@@ -236,14 +241,26 @@ test "the Newton matrix and residual pulled at the slots devices touch are bitwi
                 if (std.mem.findScalar(u32, system.capacitance_slots, @intCast(slot))) |inner| for (segment(system.capacitance_iteration, inner)) |term| {
                     slope += @abs(weights[lane] * stage.cells[laneIndex(term.cell, lane, lanes)]);
                 };
-                terms += slope * @max(@abs(x[laneIndex(column, lane, lanes)]), if (system.voltage[column]) accuracy.vntol else 0);
+                var most = own;
+                for (circuit.batches, layout.offsets) |batch, offsets| if (batch.plane == .iteration) for (0..offsets.instance_count) |instance| {
+                    const count = device.layoutOf(device.kindOf(batch)).unknown_count;
+                    var has = false;
+                    var far: f64 = 0;
+                    for (0..count) |row_of| {
+                        const entry = layout.entries[offsets.first_unknown + row_of * offsets.instance_count + instance];
+                        has = has or entry == column;
+                        if (entry < n and system.voltage[entry]) far = @max(far, @abs(x[laneIndex(entry, lane, lanes)]));
+                    }
+                    if (has and system.voltage[column]) most = @max(most, far);
+                };
+                terms += slope * most;
             };
             const allowed = 1e-12 * terms + if (system.voltage[row]) 0 else accuracy.vntol;
             for ([_]f64{ 0.99 * allowed, -1.01 * allowed, std.math.nan(f64) }, [_]bool{ true, false, false }) |residual, rounding| {
                 planes.residual[at] = residual;
                 // Another lane's row says nothing of this one.
                 if (lanes > 1) planes.residual[laneIndex(row, 0, lanes)] = 1;
-                try testing.expectEqual(rounding, technique.isRounding(&system, &planes, stage.cells, x, step, accuracy.vntol, lane, products[0..n]));
+                try testing.expectEqual(rounding, technique.isRounding(&system, &circuit, layout, &planes, stage.cells, x, step, accuracy.vntol, lane, .{ products[0..n], scratch }));
             }
             planes.residual[at] = 0;
         }

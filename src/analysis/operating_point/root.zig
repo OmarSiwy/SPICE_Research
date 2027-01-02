@@ -646,9 +646,9 @@ pub fn Batch(comptime T: type) type {
             const stood = batch.stood;
             batch.stood = !batch.state.limited[0] and newton.voltsStand(unknowns, batch.step, context.system.voltage, optionsOf(context), 0, 1);
             if (!batch.stood or !stood or batch.state.verdicts[0] != .active or batch.state.iterations[0] + 1 != batch.state.limits[0]) return;
-            const room = try gpa.alloc(f64, unknowns.len);
+            const room = try gpa.alloc(f64, 2 * unknowns.len);
             defer gpa.free(room);
-            if (!T.isRounding(context.system, &batch.planes, batch.stage.padded(), unknowns, null, context.accuracy.vntol, 0, room)) return;
+            if (!T.isRounding(context.system, context.circuit, context.layout, &batch.planes, batch.stage.padded(), unknowns, null, context.accuracy.vntol, 0, .{ room[0..unknowns.len], room[unknowns.len..] })) return;
             batch.state.verdicts[0] = .converged;
             batch.state.iterations[0] += 1;
         }

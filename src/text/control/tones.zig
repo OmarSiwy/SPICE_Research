@@ -3,7 +3,7 @@
 //! the amplitude of every product of both signs. `intmodmax` chooses among the products those that are printed, and nothing else: the harmonics solved for are those of
 //! `nharms`, as they are typed.
 //! `subharms=s` divides the lowest tone by `s`, `ss_tone=i` leaves tone `i` to a small signal; where one tone is left the card is a `.hb` of one.
-//! Cites: HSPICE's `.hb` as ESpice reads it; docs/DECISIONS.md P36.
+//! Cites: HSPICE's `.hb` as ESpice reads it; docs/DECISIONS.md P37.
 //!
 //! Contents:
 //! - `pub const Shape = struct`, `pub const Sidebands = struct`: which products a result gives, and how.
@@ -431,7 +431,7 @@ fn mustFit(asker: *Asker, control: Control, axes: []const boxes.Axis) Error!void
         } else false;
         // As many harmonics see what as many points do.
         if (fits and kind != .sine) for (axes) |axis| if (waveform.repeats(kind, parameters, 1 / axis.hertz)) {
-            try periodic.sayUnseen(asker, control, axis.hertz, 2 * @as(u32, axis.harmonics) + 1, named.name, kind, parameters);
+            try periodic.sayUnseen(asker, control, axis.hertz, 2 * @as(u32, axis.harmonics) + 1, 2, named.name, kind, parameters);
             break;
         };
         if (!fits) return asker.evaluator.refuse(.value, control.card, "'{s}' moves with none of these tones: a sine stands at one of them or at a product of the harmonics that are asked for, undamped, and any other source repeats with one of them", .{named.name});

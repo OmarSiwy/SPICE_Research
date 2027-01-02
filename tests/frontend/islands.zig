@@ -101,6 +101,14 @@ test "beside an island a resistor of micro-ohms leaves a point as it does withou
     for ([_]?[1]f64{ try rest(&.{"v(c)"}, slow), try rest(&.{"v(c)"}, slow ++ island) }) |volts| try testing.expectApproxEqAbs(4, volts.?[0], 1e-6);
 }
 
+test "resistors of no ohm join their nodes, and the divider they lie in keeps its level" {
+    // Oracle: by hand. 1 kohm beside two times 5 k in the middle of a divider of 3 V, and a node that nothing else is at. Each of no ohm is 1e12 siemens, as in ngspice, whose last digit is as much as all that holds
+    // the four nodes: 3% off here until a wire had a row of its own (C27's), and up to 50 million volts in a longer one, complete.
+    const found = (try rest(&.{ "v(b)", "v(c)", "v(s)", "v(t)" }, "v1 a 0 3\nr1 a b 15k\nr2 b c 1k\nr3 c 0 15k\nr4 b p 5k\nr5 c q 5k\nr6 p s 0\nr7 q s 0\nr8 t s 0\n")).?;
+    const half = 1.5 * (1e4 / 11.0) / (30e3 + 1e4 / 11.0);
+    for (found, [_]f64{ 1.5 + half, 1.5 - half, 1.5, 1.5 }) |volts, due| try testing.expectApproxEqAbs(due, volts, 1e-6);
+}
+
 test "a source that gives nothing at rest moves no gate that stands by its charge" {
     // Oracle: the same circuit without the source. The input of a charge amplifier: a source of 0 A, or two that cancel, bring a gate no charge.
     const gate = "vdd d 0 1.8\nrd d o 10k\nm1 o g 0 0 n w=2u l=1u\n.model n nmos level=1 vto=0.4 kp=200u\nc1 d g 10f\nc2 g 0 10f\n";

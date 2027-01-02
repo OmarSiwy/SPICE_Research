@@ -192,3 +192,38 @@ test "a junction with a small emission coefficient is not let pass on its way at
         try testing.expect(least > -18.6 and least < -15);
     }
 }
+
+test "a node that nobody gave volts beside a charged capacitor starts where a round at zero volts puts it" {
+    // Oracle: by hand. Nothing drives the loop of coil and core, so m follows p, and p falls as 400 exp(-t/1us). From 0 V, 400 under p, the core carries all it can and
+    // Newton goes to and fro between its two ends. ngspice 47 has 242.612 V too, whose formulas stand at 0 V in the first round. A node that an `.ic` names keeps its volts.
+    const deck = "core\nc1 p 0 1n ic=400\nr1 p 0 1k\nl1 p m 1u\nb1 m p i=0.1*tanh(v(m,p)/50)+1e-4*v(m,p)\nc2 q 0 1n\nr2 q 0 1k\nr3 s 0 1k\n.ic v(q)=2 v(s)=3\n.tran 1n 1u uic\n";
+    for ([_]u32{ 1, 4 }) |steps| {
+        errdefer std.debug.print("{d} together\n", .{steps});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = try asks.answerAs(arena.allocator(), &notes, 1, deck, Together{ .steps = steps });
+        try testing.expectEqual(.complete, told.statuses[0]);
+        for ([_]f64{ 0, 0.2e-6, 0.5e-6 }) |time| for ([_][]const u8{ "v(m)", "v(p)", "v(q)" }, [_]f64{ 400, 400, 2 }) |node, volts| {
+            try testing.expectApproxEqRel(volts * @exp(-time / 1e-6), try valueAt(told.results[0], node, time), 1e-3);
+        };
+    }
+}
+
+test "at a careful user's tolerances a source's current that is all rounding holds neither a point nor a step up" {
+    // Oracle: by hand. A diode that is off draws 1 pS a volt and its 10 fA through 10 ohm; and a thyristor of two bipolars that nothing triggers leaves its supply at 5 V. Beside a micro-ohm at 20 V the last digit of the
+    // supply's current is 3.6 nA, and beside a milliohm at 5 V 1 pA: Newton never stands still to `abstol`. The first had no point, the second crept by 1e-11 s from 1.3 ms on.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const off = try asks.answer(arena.allocator(), "off\nvdd dd 0 20\nrl dd q 2\nrd q c 1u\nd1 s c dm\nrs s 0 10\n.model dm d is=1e-14 cjo=900p rs=0.1\n.options reltol=1e-6 vntol=1e-9\n.op\n");
+    try testing.expectEqual(.complete, off.statuses[0]);
+    try testing.expectApproxEqAbs(20, (try asks.at(off.results[0], "v(c)", 0)).re, 1e-7);
+    try testing.expectApproxEqAbs(10 * (20e-12 + 1e-14), (try asks.at(off.results[0], "v(s)", 0)).re, 1e-13);
+    if (!@hasField(device.Kind, "gummel_poon")) return;
+    const still = try asks.answer(arena.allocator(), "crowbar\nvi in 0 pwl(0 0 1m 5)\nr1 in a 10\nra a 1 1m\nqp 6 4 1 pfor\nqn 4 6 5 nfor\nrshort 6 5 1k\nron 5 0 82.5m\n" ++
+        ".model pfor pnp(is=5e-15 bf=.95 cje=5p cjc=1p tf=0.3u)\n.model nfor npn(is=1e-12 ise=1e-9 bf=100 rc=.25 cje=100p cjc=100p tf=0.3u)\n.options reltol=1e-6 vntol=1e-9 abstol=1e-14\n.tran 10u 2m 0 1u\n");
+    try testing.expectEqual(.complete, still.statuses[0]);
+    try testing.expect(still.results[0].npoints < 12_000);
+    try testing.expectApproxEqAbs(5, try valueAt(still.results[0], "v(a)", 1.9e-3), 1e-5);
+}

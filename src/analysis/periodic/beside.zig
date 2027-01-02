@@ -3,7 +3,7 @@
 //! the transfers from everywhere stand on. It is the box's own matrix with `k.w + w` for `k.w`, `J(w) = J0 + jw C`, by the same phases, the same projection and the same slopes as
 //! a round of `tones.zig`, for answers that are no conjugate pairs: such a wave is two real ones, `a + jb`, and goes through the phases as those. Behind GMRES stands the mean of
 //! the slopes over the box at the bunches of `|k.w + w|`.
-//! Cites: as `tones.zig`; docs/DECISIONS.md P37.
+//! Cites: as `tones.zig`; docs/DECISIONS.md P38.
 //!
 //! Contents:
 //! - `pub fn About(comptime T: type) type`: the circuit linearised about one steady state on technique `T`.

@@ -4,7 +4,7 @@
 //! strongest one small signal a tone at the operating point says; its orbit alone, by harmonic balance, is where the box
 //! of all tones begins (`periodic.tones`). Of the other tones the one with the most harmonics takes the slopes as
 //! samples. Each lane is solved on its own, so its bytes are its run alone.
-//! Cites: as `steady.box`; docs/DECISIONS.md P36.
+//! Cites: as `steady.box`; docs/DECISIONS.md P37.
 //!
 //! Contents:
 //! - `pub const name`, `pub const requires`, `pub const drops_positions`, `pub const family`, `pub const iterations_estimate`
