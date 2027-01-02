@@ -8,6 +8,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | What | Result | Where |
 |---|---|---|
 | in (vera-shared): VerA at 1875f488, whose record says of PSP103 and HiSIM2 that they fold and of BSIM4 that nothing reads its state | 169 texts: no line of a function differs; three `copies`, one `aside` and a field of `build/properties.zig` are gone | DECISIONS ML25 |
+| in (vera-shared): a deck's own module by VerA alone, which writes the library | the same bytes on 308 decks with such modules but for one `.dc` that runs now; a first use of a resistor 0.155 s for 0.180, of a BSIM4 some 10 for 12.5; no Zig beside the program any more | DECISIONS ML26, [verdict](verdicts/10d-device-contract.md#own-module-a-module-of-the-decks-own-compiled-and-opened-while-the-program-runs-taken) |
 
 ## 1 January 2027
 

@@ -8,7 +8,7 @@
 #                                   /home/claude/work and /bin/bash exist. A mount namespace: same kernel, same clocks
 #   nix build .#core-models -o core-models
 #                                   VerA, the compiler of the production models, where build.zig looks for it (docs/MODEL_COMPILER.md);
-#                                   `nix develop` has linked it there already
+#                                   `nix develop` has linked it there already. It alone compiles a deck's own modules (`.hdl`): VERA=./core-models
 #   nix develop -c spice-setup      once: fills that workspace (the scripts of tools/desk, ngspice, the testbed's
 #                                   transistor, every deck and layout, checked against cases.json and matrices.json)
 #

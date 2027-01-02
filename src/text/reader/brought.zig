@@ -1,11 +1,10 @@
 //! A module of Verilog-A that a deck brings (`.hdl`): the path of its source in; the model it is to the core out, and what of it the user has to
-//! know. VerA writes its text, Zig makes a library of that (`libraryOf`, the one step that goes once VerA writes the library itself), and the
-//! library is opened. All of it lies in the user's cache folder, where a second run finds it: a record a source, named by the source's path and
-//! the two programs, says which files it was made of and what came of them; a library is named by what it was made of.
+//! know. VerA makes a library of it, which is opened. All of it lies in the user's cache folder, where a second run finds it: a record a source,
+//! named by the source's path and the compiler, says which files it was made of and what came of them; a library is named by its own bytes.
 //! What is opened there is run, so the folder and the library have to be the user's own, and nobody else's to write. Each first use works in a
 //! folder of its own and gives its library the last name at the end, so that two at once both end, and no half of one is ever seen.
 //! Nothing of this is asked for by a deck without an `.hdl`.
-//! Cites: docs/MODEL_COMPILER.md; docs/DECISIONS.md NL47; ESpice `docs/using/devices.md` ("Your own Verilog-A").
+//! Cites: docs/MODEL_COMPILER.md; docs/DECISIONS.md NL47, ML26; ESpice `docs/using/devices.md` ("Your own Verilog-A").
 //!
 //! Contents:
 //! - `pub const Module = struct`: what a source came to.
@@ -25,11 +24,20 @@ pub const Module = struct { kind: device.Kind, asks_ports: bool = false, notes: 
 
 const Error = Allocator.Error || error{Failed};
 
-/// The two programs a first use needs, the environment's name for each, what they are called on the PATH, and how to get them.
-const Program = struct { variable: [:0]const u8, called: []const []const u8 };
-const vera: Program = .{ .variable = "VERA", .called = &.{"vera"} };
-const zig: Program = .{ .variable = "ZIG", .called = &.{ "zig", "python-zig" } };
-const how = "a module of Verilog-A is compiled by two programs: VerA (github.com/Scouren/VerA has it; 'vera' on the PATH, or VERA=<its path>) and Zig 0.17.1 (pip install ziglang==0.17.1; 'zig' or 'python-zig' on the PATH, or ZIG=<its path>)";
+const how = "a module of Verilog-A is compiled by VerA: take the commit of github.com/Scouren/VerA that this program's flake.nix names, and have 'vera' on the PATH, or VERA=<its path>";
+const elsewhere = "make room or let this program write there, or name other folders by XDG_CACHE_HOME and, for what VerA puts aside, TMPDIR";
+
+/// The processor that this program was built for, in LLVM's words, which VerA's are: a library runs wherever this program does, with the same answers.
+const processor = words: {
+    @setEvalBranchQuota(100_000);
+    const asked: std.Target.Query = .fromTarget(&builtin.target);
+    var words: []const u8 = builtin.cpu.model.llvm_name orelse "generic";
+    for (builtin.cpu.arch.allFeaturesList(), 0..) |feature, index| if (feature.llvm_name) |name| {
+        if (asked.cpu_features_sub.isEnabled(index)) words = words ++ ",-" ++ name;
+        if (asked.cpu_features_add.isEnabled(index)) words = words ++ ",+" ++ name;
+    };
+    break :words words;
+};
 
 /// The first line of a record: another one is another program's, or an older one's, and is made anew.
 const opening = "circuit-spice module 3";
@@ -64,54 +72,49 @@ const Task = struct {
 
     fn module(task: Task, path: []const u8) Error!Module {
         const arena, const io = .{ task.arena, task.io };
-        const compilers = [2][]const u8{ try task.find(vera), try task.find(zig) };
+        const compiler = try task.find();
         const place = try task.folder();
         var cache = Dir.cwd().openDir(io, place, .{}) catch |err| return task.fail("the folder of compiled modules, '{s}', cannot be opened: {t}", .{ place, err });
         defer cache.close(io);
         if (!isOwn(cache.handle, "", 0o077)) return task.fail("compiled modules are run as a part of this program, so their folder has to be yours and closed to everybody else, and '{s}' is not (chmod 700, or remove it)", .{place});
 
-        // What no file of it says: who makes it, and for which processor. That of this program, so that its answers are the same wherever this one runs.
-        const processor = try std.Target.Query.fromTarget(&builtin.target).serializeCpuAlloc(arena);
-        var makers: std.ArrayList(u8) = .empty;
-        try makers.print(arena, "{s}\n{d}\n{s}\n", .{ opening, abi.version, processor });
-        for (compilers) |program| {
-            const status = Dir.cwd().statFile(io, program, .{}) catch |err| return task.fail("'{s}' cannot be asked for its size: {t}", .{ program, err });
-            try makers.print(arena, "{s}\n{d}\n{d}\n", .{ program, status.size, status.mtime.nanoseconds });
-        }
-        const named = try arena.print("{s}.txt", .{try task.digest(&.{ makers.items, path })});
+        // What no file of it says: who makes it, and for which processor.
+        const status = Dir.cwd().statFile(io, compiler, .{}) catch |err| return task.fail("'{s}' cannot be asked for its size: {t}", .{ compiler, err });
+        const maker = try arena.print("{s}\n{d}\n{s}\n{s}\n{d}\n{d}\n", .{ opening, abi.version, processor, compiler, status.size, status.mtime.nanoseconds });
+        const named = try arena.print("{s}.txt", .{try task.digest(&.{ maker, path })});
 
         const record = try task.known(cache, named) orelse made: {
             var seed: [8]u8 = undefined;
             io.random(&seed);
             const own = try arena.print("{s}/making.{x}", .{ place, seed });
-            Dir.cwd().createDir(io, own, .fromMode(0o700)) catch |err| return task.fail("'{s}' cannot be made: {t}", .{ own, err });
+            Dir.cwd().createDir(io, own, .fromMode(0o700)) catch |err| return task.fail("'{s}' cannot be made ({t}): {s}", .{ own, err, elsewhere });
             defer Dir.cwd().deleteTree(io, own) catch {};
-            break :made try task.make(cache, own, named, path, compilers, processor, makers.items);
+            break :made try task.make(cache, own, named, path, compiler);
         };
         if (!isOwn(cache.handle, try arena.dupeSentinel(u8, record.library, 0), 0o022)) return task.fail("the library '{s}/{s}' is not yours alone to write, and it would be run: remove it", .{ place, record.library });
         return .{ .kind = try task.load(cache, record), .asks_ports = record.asks_ports, .notes = record.notes };
     }
 
-    /// The program `asked` as a path without a link in it: what the environment names, else the first of its names on the PATH.
-    fn find(task: Task, asked: Program) Error![]const u8 {
-        if (environment(asked.variable)) |written| return Dir.cwd().realPathFileAlloc(task.io, written, task.arena) catch |err| switch (err) {
+    /// VerA's program as a path without a link in it: what the environment names, else the one on the PATH.
+    fn find(task: Task) Error![]const u8 {
+        if (environment("VERA")) |written| return Dir.cwd().realPathFileAlloc(task.io, written, task.arena) catch |err| switch (err) {
             error.OutOfMemory => error.OutOfMemory,
-            else => task.fail("{s}={s} names no program ({t}); {s}", .{ asked.variable, written, err, how }),
+            else => task.fail("VERA={s} names no program ({t}); {s}", .{ written, err, how }),
         };
         var folders = std.mem.tokenizeScalar(u8, environment("PATH") orelse "", ':');
-        while (folders.next()) |one| for (asked.called) |name| {
-            const whole = try std.fs.path.join(task.arena, &.{ one, name });
+        while (folders.next()) |one| {
+            const whole = try std.fs.path.join(task.arena, &.{ one, "vera" });
             Dir.cwd().access(task.io, whole, .{ .execute = true }) catch continue;
             return Dir.cwd().realPathFileAlloc(task.io, whole, task.arena) catch continue;
-        };
-        return task.fail("there is no '{s}' on the PATH; {s}", .{ asked.called[0], how });
+        }
+        return task.fail("there is no 'vera' on the PATH; {s}", .{how});
     }
 
     /// The folder of everything compiled, made where it is not there, for its user alone.
     fn folder(task: Task) Error![]const u8 {
         const base = environment("XDG_CACHE_HOME") orelse try std.fs.path.join(task.arena, &.{ environment("HOME") orelse return task.fail("there is no folder to keep a compiled module in: name one by HOME or XDG_CACHE_HOME", .{}), ".cache" });
         const place = try std.fs.path.resolveAlloc(task.arena, &.{ base, "circuit-spice", "hdl" });
-        _ = Dir.cwd().createDirPathStatus(task.io, place, .fromMode(0o700)) catch |err| return task.fail("the folder of compiled modules, '{s}', cannot be made: {t}", .{ place, err });
+        _ = Dir.cwd().createDirPathStatus(task.io, place, .fromMode(0o700)) catch |err| return task.fail("the folder of compiled modules, '{s}', cannot be made ({t}): {s}", .{ place, err, elsewhere });
         return place;
     }
 
@@ -142,35 +145,25 @@ const Task = struct {
     }
 
     /// Compiles the source at `path` in the folder `own`, and leaves the library and the record `named` in `cache`.
-    fn make(task: Task, cache: Dir, own: []const u8, named: []const u8, path: []const u8, compilers: [2][]const u8, processor: []const u8, makers: []const u8) Error!Record {
+    fn make(task: Task, cache: Dir, own: []const u8, named: []const u8, path: []const u8, compiler: []const u8) Error!Record {
         const arena, const io = .{ task.arena, task.io };
         const began: std.Io.Timestamp = .now(io, .real);
-        var paths: [5][]const u8 = undefined;
-        for (&paths, [_][]const u8{ "model.ll", "values.ll", "files", "library", "record" }) |*whole, name| whole.* = try std.fs.path.join(arena, &.{ own, name });
-        const first, const second, const rule, const library, const written = paths;
-        const compiler = compilers[0];
-        const spoken = versionIn((try task.run(&.{ compiler, "--version" }, null)).output);
-        if (spoken != abi.version) return task.fail("VerA, '{s}', writes {s} of the interface to models and this program reads version {d}: take the commit of github.com/Scouren/VerA that this program's flake.nix names", .{ compiler, if (spoken) |other| try arena.print("version {d}", .{other}) else "no version", abi.version });
+        var paths: [3][]const u8 = undefined;
+        for (&paths, [_][]const u8{ "library", "files", "record" }) |*whole, name| whole.* = try std.fs.path.join(arena, &.{ own, name });
+        const library, const rule, const written = paths;
         // Where the source cannot be read at all, VerA says so.
-        const command = [_][]const u8{ compiler, "--error-format=short", "--color=never", "--emit=core", "--depfile", rule, "-o", first, path };
-        const told = try task.run(&command, null);
-        if (!told.succeeded) return task.fail("{s}", .{try task.complaints(told.errors, path)});
+        const told = try task.run(&.{ compiler, "--error-format=short", "--color=never", "--emit=core", "--shared", "--values", "--messages", "--target-cpu=" ++ processor, "-j3", "--depfile", rule, "-o", library, path });
+        if (!told.succeeded) return task.fail("{s}", .{try task.complaints(compiler, told.errors, path)});
         const left_out = try task.linesOf(told.errors, "warning[VA09", &.{ "VA0909", "VA0911", "VA0912", "VA0913" });
         if (left_out.len > 0) return task.fail("this program refuses it, for VerA leaves a part of it out: {s}", .{left_out});
-        const values = try task.run(&.{ compiler, "-w", "--color=never", "--emit=core", "--values", "-DINSIDE", "-o", second, path }, null);
-        if (!values.succeeded) return task.fail("{s}", .{try task.complaints(values.errors, path)});
 
-        const text = try task.read(first);
-        const name = nameIn(text) orelse return task.fail("'{s}' writes a text without a device of version {d}: {s}", .{ compiler, abi.version, std.mem.sliceTo(text, '\n') });
-        var record: Record = .{ .module = name, .files = try task.filesOf(try task.read(rule)) };
-        try task.look(try task.run(&.{ compiler, "-w", "--dump=amir", path }, null), told.errors, &record);
+        const bytes = try task.read(library);
+        const name = nameIn(bytes) orelse return task.fail("'{s}' writes no device of version {d} of the interface to models; {s}", .{ compiler, abi.version, how });
+        var record: Record = .{ .module = name, .library = try arena.print("{s}.{s}.so", .{ name, try task.digest(&.{bytes}) }), .files = try task.filesOf(try task.read(rule)) };
+        try task.look(try task.run(&.{ compiler, "-w", "--dump=amir", path }), told.errors, &record);
 
-        record.library = try arena.print("{s}.{s}.so", .{ name, try task.digest(&.{ makers, text, try task.read(second) }) });
-        if (cache.access(io, record.library, .{})) |_| {} else |_| {
-            try task.libraryOf(compilers[1], processor, own, .{ first, second }, library);
-            Dir.cwd().setFilePermissions(io, library, .fromMode(0o700), .{}) catch |err| return task.fail("'{s}': {t}", .{ library, err });
-            Dir.cwd().rename(library, cache, record.library, io) catch |err| return task.fail("'{s}' cannot be kept: {t}", .{ record.library, err });
-        }
+        Dir.cwd().setFilePermissions(io, library, .fromMode(0o700), .{}) catch |err| return task.fail("'{s}': {t}", .{ library, err });
+        Dir.cwd().rename(library, cache, record.library, io) catch |err| return task.fail("'{s}' cannot be kept in '{s}' ({t}): {s}", .{ record.library, std.fs.path.dirname(own).?, err, elsewhere });
         var lines: std.ArrayList(u8) = .empty;
         try lines.print(arena, "{s}\nmodule {s}\nlibrary {s}\n{s}", .{ opening, name, record.library, if (record.asks_ports) "ports\n" else "" });
         for (record.files) |file| try lines.print(arena, "file {s} {s}\n", .{ file[0], file[1] });
@@ -180,23 +173,6 @@ const Task = struct {
         Dir.cwd().writeFile(io, .{ .sub_path = written, .data = lines.items }) catch return record;
         Dir.cwd().rename(written, cache, named, io) catch {};
         return record;
-    }
-
-    /// Makes the library `into` of the two `sources`, LLVM's text. The one thing that Zig is needed for: VerA has an LLVM of its own, and this goes
-    /// once it writes the library itself. Its cache is the folder at hand, for two `zig cc` of one text that share one may wait for each other's
-    /// locks for ever (Zig 0.17.1).
-    fn libraryOf(task: Task, program: []const u8, processor: []const u8, own: []const u8, sources: [2][]const u8, into: []const u8) Error!void {
-        var variables: std.process.Environ.Map = .init(task.arena);
-        // From here and not by the C library's `environ`: a name more that the loader looks up at every start, and `dlerror` one more, are 1% of a small deck.
-        var entries = std.mem.splitScalar(u8, try task.read("/proc/self/environ"), 0);
-        while (entries.next()) |entry| {
-            const name, const value = std.mem.cutScalar(u8, entry, '=') orelse continue;
-            try variables.put(name, value);
-        }
-        try variables.put("ZIG_LOCAL_CACHE_DIR", own);
-        try variables.put("ZIG_GLOBAL_CACHE_DIR", own);
-        const done = try task.run(&.{ program, "cc", "-shared", "-nostdlib", "-fPIC", "-O3", try task.arena.print("-mcpu={s}", .{processor}), "-Wno-override-module", "-o", into, sources[0], sources[1] }, &variables);
-        if (!done.succeeded) return task.fail("Zig, '{s}', makes no library of what VerA wrote: {s}", .{ program, std.mem.trim(u8, done.errors, " \n") });
     }
 
     /// Opens the library of `record`, which lies in `cache` and is the user's own; its kind, the same at a second time.
@@ -263,12 +239,18 @@ const Task = struct {
         return list.items;
     }
 
-    /// Why VerA made no device of `path`, by what it said, `errors`.
-    fn complaints(task: Task, errors: []const u8, path: []const u8) Allocator.Error![]const u8 {
+    /// Why VerA, `compiler`, made no library of `path`, by what it said, `errors`.
+    fn complaints(task: Task, compiler: []const u8, errors: []const u8, path: []const u8) Allocator.Error![]const u8 {
+        if (std.mem.find(u8, errors, "unknown option") != null) return task.arena.print("'{s}' is too old for this program, which has it write a library ('--shared'); {s}", .{ compiler, how });
         const lines = try task.linesOf(errors, "error[", &.{});
         // Its advice there is a word of its own command line.
         const several = if (std.mem.find(u8, lines, "the source has more than one device") != null) "; a file that '.hdl' names holds one module: give each a file of its own" else "";
-        return if (lines.len > 0) task.arena.print("VerA refuses it: {s}{s}", .{ lines, several }) else task.arena.print("VerA ends without a device for '{s}': {s}", .{ path, std.mem.trim(u8, errors, " \n") });
+        // Its linker ends by a signal where the disk is full.
+        const room = for ([_][]const u8{ "cannot write", "cannot create", "failed with status" }) |word| {
+            if (std.mem.find(u8, errors, word) != null) break "; " ++ elsewhere;
+        } else "";
+        if (lines.len > 0) return task.arena.print("VerA refuses it: {s}{s}{s}", .{ lines, several, room });
+        return task.arena.print("VerA ends without a device for '{s}': {s}{s}", .{ path, std.mem.trim(u8, errors, " \n"), room });
     }
 
     /// The lines of `errors`, VerA's messages, a line each, that have `mark` and none of the codes `but`, as one; of more than `told_most` how many more.
@@ -288,8 +270,8 @@ const Task = struct {
 
     const Done = struct { succeeded: bool, output: []const u8, errors: []const u8 };
 
-    fn run(task: Task, command: []const []const u8, variables: ?*const std.process.Environ.Map) Error!Done {
-        const done = std.process.run(task.arena, task.io, .{ .argv = command, .environ_map = variables }) catch |err| return if (err == error.OutOfMemory) error.OutOfMemory else task.fail("'{s}' does not run: {t}; {s}", .{ command[0], err, how });
+    fn run(task: Task, command: []const []const u8) Error!Done {
+        const done = std.process.run(task.arena, task.io, .{ .argv = command }) catch |err| return if (err == error.OutOfMemory) error.OutOfMemory else task.fail("'{s}' does not run: {t}; {s}", .{ command[0], err, how });
         return .{ .succeeded = done.term == .exited and done.term.exited == 0, .output = done.stdout, .errors = done.stderr };
     }
 
@@ -347,19 +329,12 @@ fn isOwn(folder: std.posix.fd_t, name: [:0]const u8, barred: u16) bool {
     return linux.errno(answer) == .SUCCESS and status.uid == linux.geteuid() and status.mode & barred == 0;
 }
 
-/// The version of the interface that VerA says it writes in `said`, its answer to `--version`; null where it says none.
-fn versionIn(said: []const u8) ?u32 {
-    const before = "interface version ";
-    const at = std.mem.find(u8, said, before) orelse return null;
-    return std.fmt.parseInt(u32, std.mem.sliceTo(said[at + before.len ..], '\n'), 10) catch null;
-}
-
-/// The module whose device `text` is, by the name of its layout; null for one of another version of the interface.
-fn nameIn(text: []const u8) ?[]const u8 {
-    const before = std.fmt.comptimePrint("@vera_v{d}_", .{abi.version});
-    const end = std.mem.find(u8, text, "__layout = ") orelse return null;
-    const start = std.mem.findLast(u8, text[0..end], before) orelse return null;
-    return text[start + before.len .. end];
+/// The module whose device the library `bytes` has, by the name of its layout; null for one of another version of the interface.
+fn nameIn(bytes: []const u8) ?[]const u8 {
+    const before = std.fmt.comptimePrint("vera_v{d}_", .{abi.version});
+    const end = std.mem.find(u8, bytes, "__layout\x00") orelse return null;
+    const start = std.mem.findLast(u8, bytes[0..end], before) orelse return null;
+    return bytes[start + before.len .. end];
 }
 
 /// Whether the intermediate form `form` calls the task `name`.
