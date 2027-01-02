@@ -22,6 +22,7 @@
 //!     - `pub fn init(gpa: Allocator, lists: []const []const Crossing) Allocator.Error!Watch`
 //!     - `pub fn deinit(watch: *Watch, gpa: Allocator) void`
 //!     - `pub fn settle(watch: *Watch, lane: usize, x: []const f64, time: f64, longest: f64) bool`
+//!     - `pub fn turns(watch: Watch, lane: usize, x: []const f64, step: []const f64) bool`
 //!     - `pub fn restless(watch: Watch, lane: usize) ?u32`
 //!     - `pub fn earliest(watch: Watch, ends: dense_output.Ends, lane: usize, minimum: f64, sent: bool) ?f64`
 //! - `pub fn passes(static: []const f64, dynamic: []const f64, voltage: []const bool, accuracy: core.Accuracy, lane: usize) bool`
@@ -121,6 +122,16 @@ pub const Watch = struct {
         return !rests;
     }
 
+    /// Whether a watched node of lane `lane` would stand across its level after the Newton step `step` from `x`.
+    pub fn turns(watch: Watch, lane: usize, x: []const f64, step: []const f64) bool {
+        const count = watch.lists.len;
+        assert(lane < count and step.len <= x.len);
+        return for (watch.lists[lane], watch.sides[watch.starts[lane]..watch.starts[lane + 1]]) |crossing, side| {
+            const at = laneIndex(crossing.node.index(), lane, count);
+            if (sideOf(x[at] + step[at], levelOf(crossing, side)) != side) break true;
+        } else false;
+    }
+
     /// Of a run that failed, the crossing of lane `lane`, by its place in the lane's list, with the most turns in a row that
     /// the next point undid; null where none has a hundred, for a few undo themselves in a run that fails for another reason.
     pub fn restless(watch: Watch, lane: usize) ?u32 {
@@ -218,6 +229,18 @@ test "a crossing is located only where a node ended its step across its level, a
     // Once lane 0 settles above both levels, the same step locates nothing.
     _ = watch.settle(0, &.{ 1, 0.2 }, 0, 1);
     try testing.expectEqual(@as(?f64, null), watch.earliest(ends, 0, 0, false));
+}
+
+test "a Newton step across a watched level is seen before it is taken" {
+    // Oracle: by hand. Two lanes of one node, a level of 1 V with a band of 0.2: a node under it turns at 1 V, one over it at 0.8 V.
+    const crossings = [_]Crossing{.{ .node = .from(0), .threshold = 1, .band = 0.2 }};
+    var watch: Watch = try .init(testing.allocator, &.{ &crossings, &crossings });
+    defer watch.deinit(testing.allocator);
+    for ([_]f64{ 0.5, 1.5 }, 0..) |volts, lane| _ = watch.settle(lane, &.{ volts, volts }, 0, 1);
+    const x = [_]f64{ 0.9, 0.9 };
+    for ([_][2]f64{ .{ 0.09, -0.09 }, .{ 0.11, -0.11 } }, [_]bool{ false, true }) |step, turned| {
+        for (0..2) |lane| try testing.expectEqual(turned, watch.turns(lane, &x, &step));
+    }
 }
 
 test "a crossing at the step's start, an ulp short of the last cut, is passed over for a later one" {

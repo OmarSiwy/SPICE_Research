@@ -112,6 +112,8 @@
 
 ### NG-Trtol `trtol` as the knob for less error: DISCARDED
 
+**2027-01-01: the ground was too narrow.** On 375 circuits as people type them the test does hold the steps, and `trtol=1` leaves 0.42, 0.21 and 0.35 of the error. What came of it is [sh-own](04a-steps-and-skipping.md#sh-own-steps-of-our-own-for-a-deck-that-names-no-trtol-taken); `trtol` stays the way to ask for ngspice's own steps.
+
 - **What it is.** SC5 told a user who wants a more careful grid to lower `trtol`. The ground was a table of ngspice's runs on logic, SRAM, samplers and one family of rings.
 - **What it gives, on 80 circuits of nine kinds.** `trtol=1` leaves 0.76 of the rms error for 1.16 of the iterations on the mean, but 0.93 to 1.02 on logic, amplifiers, resonators and layouts. SRAM keeps 0.15 to 0.39, power circuits 0.29.
 - **What works everywhere.** The longest step at a half: 0.40 for 1.56, between 0.29 and 0.61 in every kind.

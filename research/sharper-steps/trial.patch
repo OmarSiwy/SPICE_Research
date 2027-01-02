@@ -1,0 +1,567 @@
+diff --git a/src/analysis/tran.zig b/src/analysis/tran.zig
+index f7ac1dd7..024b4e36 100644
+--- a/src/analysis/tran.zig
++++ b/src/analysis/tran.zig
+@@ -251,6 +251,7 @@ fn once(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.a
+         for (outcome.values[row.index() * n ..][0..n], 0..) |*value, unknown| value.* = batch.x[laneIndex(unknown, lane, count)];
+         outcome.converged[row.index()] = batch.clock.column(.status)[lane] == .done;
+         outcome.tellSolves(row, batch.iterations[lane], batch.numeric.totals(), batch.numeric.smallPivot(context.linear, lane));
++        if (context.accuracy.told != 0) std.debug.print("TOLD accepted {d} rejected {d} iterations {d}; lands {d}, longest {d}, grows {d}, test {d}; refused by the test {d}, by Newton {d}; of order one {d}, cured {d}; iterations refused early {d}, by the test {d}, by Newton {d}; once {d}\n", .{ batch.clock.column(.accepted)[lane], batch.clock.column(.rejected)[lane], batch.iterations[lane], integrate.policy.held[0], integrate.policy.held[1], integrate.policy.held[2], integrate.policy.held[3], integrate.policy.held[4], integrate.policy.held[5], integrate.policy.held[6], integrate.policy.held[7], integrate.policy.wasted[0], integrate.policy.wasted[1], integrate.policy.wasted[2], integrate.policy.onces });
+         outcome.steps[row.index()] = .{
+             .accepted = batch.clock.column(.accepted)[lane],
+             .rejected = batch.clock.column(.rejected)[lane],
+@@ -339,7 +340,7 @@ fn Batch(comptime T: type) type {
+         jacobian_step: []f64,
+         stamped: []f64,
+         /// The attempt's weights per lane: of `C` and on each plane `Past.reads` gives.
+-        weights: [5][]f64,
++        weights: [6][]f64,
+         /// Each lane's bound at its order, and at order 2.
+         bounds: [2][]f64,
+         /// Where in its step each lane's crossing lies.
+@@ -378,6 +379,11 @@ fn Batch(comptime T: type) type {
+         planes: T.Planes,
+         numeric: direct.Numeric,
+         state: nonlinear.newton.State,
++        trial_third_step: f64 = 0,
++        trial_rhs: []f64 = &.{},
++        trial_out: []f64 = &.{},
++        trial_low: []f64 = &.{},
++        trial_high: []f64 = &.{},
+ 
+         const Self = @This();
+ 
+@@ -385,11 +391,14 @@ fn Batch(comptime T: type) type {
+         /// breakpoints and first step. Errors: `OutOfMemory`, with nothing
+         /// left allocated.
+         fn init(gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params) Allocator.Error!Self {
++            integrate.policy.trial = context.accuracy;
+             const count = lanes.count();
+             const n: usize = context.system.unknown_count;
+             const plane = n * count;
+             var self: Self = undefined;
+             self.lane_count = count;
++            self.trial_third_step = 0;
++            self.trial_rhs = &.{};
+             self.arena = .init(gpa);
+             errdefer self.arena.deinit();
+             const own = self.arena.allocator();
+@@ -496,7 +505,7 @@ fn Batch(comptime T: type) type {
+         fn attempt(self: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void {
+             const site = context.site;
+             const count = self.lane_count;
+-            const weights: clock.Weights = .{ .current = self.weights[0], .previous = self.weights[1], .before = self.weights[2], .slope = self.weights[3], .predict = self.weights[4] };
++            const weights: clock.Weights = .{ .current = self.weights[0], .previous = self.weights[1], .before = self.weights[2], .slope = self.weights[3], .predict = self.weights[4], .older = self.weights[5] };
+ 
+             // The attempt, its weights, and its first iterate limited against the point it leaves.
+             const controlled = probe.begin(site.io, site.ledger);
+@@ -508,6 +517,11 @@ fn Batch(comptime T: type) type {
+             for (self.clock.column(.patient), self.clock.column(.accepted), self.given, 0..) |patient, accepted, given, lane| if (patient and given and accepted == 0) assembly.zeroLimits(&self.stage, lane);
+             for (self.flags[0], self.clock.column(.status)) |*running, status| running.* = status == .running;
+             self.unknowns.predict(self.weights[4], self.flags[0], self.x, context.pool, context.width);
++            if (context.accuracy.curve > 1e-200 and count == 1 and self.clock.column(.behind)[0] >= 2 and self.weights[4][0] > 0) {
++                const h0, const h1, const h2 = .{ self.clock.column(.step)[0], self.clock.column(.taken)[0], self.clock.column(.taken_before)[0] };
++                const share = context.accuracy.curve * h0 * (h0 + h1) / (h1 + h2);
++                for (self.x[0..self.dx.len], self.unknowns.at[1], self.unknowns.at[2], self.unknowns.at[3]) |*x, a, b, c| x.* += share * ((a - b) / h1 - (b - c) / h2);
++            }
+             probe.end(controlled, site.io, site.ledger, site.worker, site.query, .step_control, attempting);
+ 
+             const stamping = probe.begin(site.io, site.ledger);
+@@ -530,9 +544,30 @@ fn Batch(comptime T: type) type {
+ 
+             try self.solve(gpa, context);
+             self.measure(context);
++            if (context.accuracy.volts > 1e-200 and self.lane_count == 1 and self.state.verdicts[0] == .converged) try self.felt(gpa, context);
+             self.locate(context);
+             const settled = probe.begin(site.io, site.ledger);
++            self.trial_third_step = self.clock.column(.taken_before)[0];
+             self.clock.settle(self.outcomes, self.results);
++            if (self.results[0] == .rejected) {
++                integrate.policy.wasted[if (integrate.policy.early) 0 else if (self.outcomes[0].converged) 1 else 2] += self.state.iterations[0];
++            }
++            if (context.accuracy.swing > 1e-200 and self.results[0] == .accepted) {
++                const now = self.bounding.past.at[0];
++                if (integrate.policy.seen == null) {
++                    const first = self.bounding.past.at[1];
++                    integrate.policy.seen = .{ try std.heap.page_allocator.dupe(f64, first), try std.heap.page_allocator.dupe(f64, first) };
++                }
++                for (integrate.policy.seen.?[0], integrate.policy.seen.?[1], now) |*low, *high, q| {
++                    low.* = @min(low.*, q);
++                    high.* = @max(high.*, q);
++                }
++            }
++            if (self.trial_rhs.len > 0 and self.results[0] == .accepted) for (self.trial_low[0..self.dx.len], self.trial_high[0..self.dx.len], self.x[0..self.dx.len]) |*low, *high, x| {
++                low.* = @min(low.*, x);
++                high.* = @max(high.*, x);
++            };
++            if (context.accuracy.fit != 0 and self.results[0] == .accepted) self.clock.column(.lambda)[0] = if (self.clock.column(.behind)[0] >= 3) self.fitted(context) else 0;
+             if (self.watch.sides.len > 0) for (self.results, self.clock.column(.status), 0..) |result, *status, lane| if (result == .accepted and self.watch.settle(lane, self.x, self.clock.column(.time)[lane], self.lanes[lane].grid.step_max) and status.* == .running) { status.* = .failed; };
+             probe.end(settled, site.io, site.ledger, site.worker, site.query, .step_control, attempting);
+             try self.lines.accept(self.arena.allocator(), self.x, &self.clock, self.results);
+@@ -555,6 +590,9 @@ fn Batch(comptime T: type) type {
+         fn solve(self: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void {
+             const unknowns = self.x[0 .. @as(usize, context.system.unknown_count) * self.lane_count];
+             const site = context.site;
++            integrate.policy.early = false;
++            const count_one = self.lane_count == 1;
++            if ((context.accuracy.once > 1e-200 or context.accuracy.moved != 0) and self.stage.kept == null) self.published[0] = if (context.accuracy.moved == 1) .updated else .linearised;
+             @memset(self.state.verdicts, .converged);
+             for (self.clock.column(.status), self.clock.column(.patient), 0..) |status, patient, lane| if (status == .running) self.state.restart(lane, clock.iterations(patient, context.accuracy));
+             const step: T.Companion = .{ .weights = self.weights[0], .jacobian_step = self.jacobian_step, .history = self.history[0] };
+@@ -564,11 +602,22 @@ fn Batch(comptime T: type) type {
+             const renewed = !linear or self.cache.stale(.{ .epoch = 0, .block = 0, .steps = self.weights[0] });
+             // The updated point is moved by the last iteration, so both run where it is published. And in the first step from given
+             // voltages, whose balance is read from the residual of an iteration's start (`refuseUnbalanced`): alone it is those voltages'.
+-            const options: nonlinear.newton.Options = if ((self.room.len == 0 or std.mem.min(u32, self.clock.column(.accepted)) > 0) and (if (renewed) linear and self.numeric.member == .held_factor else self.cache.confirmed) and std.mem.findScalar(Published, self.published, .updated) == null) .linear else .of(context.accuracy);
++            var tight = context.accuracy;
++            tight.reltol *= tight.newton;
++            const options: nonlinear.newton.Options = if ((self.room.len == 0 or std.mem.min(u32, self.clock.column(.accepted)) > 0) and (if (renewed) linear and self.numeric.member == .held_factor else self.cache.confirmed) and std.mem.findScalar(Published, self.published, .updated) == null) .linear else .of(tight);
+             for (0..@max(context.accuracy.itl1, context.accuracy.itl4)) |iteration| {
+                 if (!self.state.running()) break;
+                 for (self.flags[1], self.state.verdicts) |*running, verdict| running.* = verdict == .active;
+                 assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
++                if (context.accuracy.early != 0 and iteration == context.accuracy.early and self.lane_count == 1 and !linear and self.stage.kept == null and self.clock.column(.accepted)[0] > 0) {
++                    self.bounding.measure(context.circuit, &self.stage, self.x, self.onPast(), self.weights[0], context.pool, context.width);
++                    self.clock.bounds(&self.bounding.past, context.accuracy, self.bounds, context.pool, context.width);
++                    if (self.bounds[0][0] * context.accuracy.sure < 0.9 * self.clock.column(.step)[0]) {
++                        self.state.verdicts[0] = .converged;
++                        integrate.policy.early = true;
++                        break;
++                    }
++                }
+                 if (!linear and std.mem.findScalar(bool, self.flags[0], true) != null) assembly.carryCharges(context.circuit, context.layout, &self.stage, .stored, self.flags[0]);
+                 T.assembleTransient(context.system, &self.stage, &self.planes, unknowns, step, context.pool, context.width, site);
+ 
+@@ -594,10 +643,27 @@ fn Batch(comptime T: type) type {
+                     verdict.* = .converged;
+                     self.state.iterations[lane] += 1;
+                 };
+-                nonlinear.newton.accept(&self.state, unknowns, self.dx, context.system.voltage, options, context.pool, context.width);
++                if (context.accuracy.once > 1e-200 and !linear and iteration == 0 and count_one and self.clock.column(.accepted)[0] > 2) {
++                    var quick = options;
++                    quick.first_counts = true;
++                    quick.reltol *= context.accuracy.once;
++                    nonlinear.newton.accept(&self.state, unknowns, self.dx, context.system.voltage, quick, context.pool, context.width);
++                    if (self.state.verdicts[0] == .converged and !linear) {
++                        self.published[0] = .updated;
++                        integrate.policy.onces += 1;
++                    }
++                } else nonlinear.newton.accept(&self.state, unknowns, self.dx, context.system.voltage, options, context.pool, context.width);
+                 if (self.room.len > 0) for (self.state.verdicts, self.state.iterations, 0..) |verdict, taken, lane| if (verdict == .converged and taken == iteration + 1) self.refuseUnbalanced(context, lane);
+                 probe.end(converged, site.io, site.ledger, site.worker, site.query, .converge, iterating);
+             }
++            // The last update is taken where it is more than a tenth of what the test lets pass.
++            if (context.accuracy.moved == 2 and count_one and !linear and self.stage.kept == null and self.state.verdicts[0] == .converged) {
++                const share = context.accuracy.small;
++                self.published[0] = for (unknowns, self.dx[0..unknowns.len], context.system.voltage) |x, by, is_voltage| {
++                    if (@abs(by) > share * (context.accuracy.reltol * @abs(x) + (if (is_voltage) context.accuracy.vntol else context.accuracy.abstol))) break .updated;
++                } else .linearised;
++                integrate.policy.wasted[0] += @intFromBool(self.published[0] == .updated);
++            }
+             if (renewed) self.cache.confirmed = std.mem.max(u16, self.state.iterations) <= 2 and std.mem.findScalar(nonlinear.newton.Verdict, self.state.verdicts, .failed) == null;
+             for (self.iterations, self.state.iterations, self.clock.column(.status)) |*total, taken, status| total.* += if (status == .running) taken else 0;
+         }
+@@ -615,6 +681,79 @@ fn Batch(comptime T: type) type {
+             nonlinear.balance.refuse(self.room, context, .{ .lanes = self.lane_count, .x = self.x, .planes = &self.planes, .cells = self.stage.padded(), .residual = self.planes.residual }, &self.state, self.dx, lane);
+         }
+ 
++        /// TRIAL: the step's bound by the error that the circuit feels: the current that the formula leaves out, through the step's matrix.
++        noinline fn felt(self: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void {
++            const acc = context.accuracy;
++            const n: usize = context.system.unknown_count;
++            if (self.trial_rhs.len == 0) {
++                const own = self.arena.allocator();
++                inline for (.{ "trial_rhs", "trial_out", "trial_low", "trial_high" }) |field| {
++                    @field(self, field) = try own.alloc(f64, n + 1);
++                    @memset(@field(self, field), 0);
++                }
++                @memcpy(self.trial_low[0..n], self.unknowns.at[1][0..n]);
++                @memcpy(self.trial_high[0..n], self.unknowns.at[1][0..n]);
++            }
++            const h0, const h1, const h2 = .{ self.clock.column(.step)[0], self.clock.column(.taken)[0], self.clock.column(.taken_before)[0] };
++            const order = self.clock.column(.order)[0];
++            const past = &self.charges;
++            for ([_]u8{ order, 2 }, 0..) |asked, which| {
++                if (which == 1 and order == 2) {
++                    self.outcomes[0].promoted = self.outcomes[0].bound;
++                    break;
++                }
++                for (self.trial_rhs[0..n], past.at[0], past.at[1], past.at[2], past.at[3], past.rates[0], past.rates[1]) |*out, q0, q1, q2, q3, r0, r1| {
++                    const d0, const d1, const d2 = .{ (q0 - q1) / h0, (q1 - q2) / h1, (q2 - q3) / h2 };
++                    const s0, const s1 = .{ (d0 - d1) / (h0 + h1), (d1 - d2) / (h1 + h2) };
++                    const third = if (acc.near != 0 and integrate.policy.nearby and !integrate.policy.forgets and order == 2) ((r0 - r1) / h0 - 2 * (r1 - d1) / h1) / (h0 + 0.5 * h1) / 3 else (s0 - s1) / (h0 + h1 + h2);
++                    out.* = if (asked == 1) h0 * s0 else 0.5 * h0 * h0 * third;
++                }
++                try direct.step(context.linear, &self.numeric, self.trial_rhs[0..self.planes.residual.len], self.trial_out[0..self.dx.len], gpa, context.pool, context.width);
++                var worst: f64 = 0;
++                for (self.trial_out[0..n], self.x[0..n], self.trial_low[0..n], self.trial_high[0..n], context.system.voltage) |e, x, low, high, is_voltage| {
++                    const size = if (acc.span != 0) @max(high, x) - @min(low, x) else @abs(x);
++                    worst = @max(worst, @abs(e) / (acc.reltol * size + (if (is_voltage) acc.vntol * 10 else acc.abstol * 10)));
++                }
++                const ratio = @max(worst / acc.volts, 1e-6);
++                const bound = h0 * std.math.pow(f64, ratio, if (asked == 1) -1.0 / 2.0 else -1.0 / 3.0);
++                if (which == 0) self.outcomes[0].bound = bound else self.outcomes[0].promoted = bound;
++            }
++        }
++
++        /// TRIAL: the ratio of third to first derivative that fits the charges' last four points best, each weighed by its tolerance.
++        noinline fn fitted(self: *Self, context: Context(T)) f64 {
++            const past = &self.bounding.past;
++            const acc = context.accuracy;
++            // settle has moved the steps on
++            const h0, const h1 = .{ self.clock.column(.taken)[0], self.clock.column(.taken_before)[0] };
++            const h2 = self.trial_third_step;
++            const t = [4]f64{ 0, -h0, -h0 - h1, -h0 - h1 - h2 };
++            const center = (t[1] + t[2] + t[3]) / 4;
++            const mid = [3]f64{ (t[0] + t[1]) / 2, (t[1] + t[2]) / 2, (t[2] + t[3]) / 2 };
++            const newer = center > mid[1];
++            const a, const b = if (newer) .{ mid[0], mid[1] } else .{ mid[1], mid[2] };
++            const share = (center - b) / (a - b);
++            var upper: f64 = 0;
++            var lower: f64 = 0;
++            var most: f64 = 0;
++            for (0..past.at[0].len) |k| {
++                const q = [4]f64{ past.at[0][k], past.at[1][k], past.at[2][k], past.at[3][k] };
++                const d0, const d1, const d2 = .{ (q[0] - q[1]) / h0, (q[1] - q[2]) / h1, (q[2] - q[3]) / h2 };
++                const s0, const s1 = .{ (d0 - d1) / (h0 + h1), (d1 - d2) / (h1 + h2) };
++                const third = 6 * (s0 - s1) / (h0 + h1 + h2);
++                const first = if (newer) d1 + share * (d0 - d1) else d2 + share * (d1 - d2);
++                const tolerance = @max(acc.abstol + acc.reltol * @max(@abs(past.rates[0][k]), @abs(past.rates[1][k])), acc.reltol * @max(@abs(q[0]), @abs(q[1]), acc.chgtol) / h0);
++                const x, const y = .{ third / tolerance, first / tolerance };
++                if (acc.fit == 2) {
++                    if (@abs(x) > most and @abs(y) * 30 > @abs(x) * h0 * h0) most, upper, lower = .{ @abs(x), x * y, y * y };
++                } else {
++                    upper += x * y;
++                    lower += y * y;
++                }
++            }
++            return if (lower > 0 and std.math.isFinite(upper / lower)) upper / lower else 0;
++        }
++
+         /// The new point's charges and rates, the devices' own and theirs, and each lane's bound,
+         /// ngspice's at the lane's order and, at order 1, at order 2
+         /// (`step_control`).
+@@ -635,6 +774,14 @@ fn Batch(comptime T: type) type {
+             self.bounding.measure(context.circuit, &self.stage, self.x, self.onPast(), self.weights[0], context.pool, context.width);
+             self.clock.bounds(&self.bounding.past, context.accuracy, self.bounds, context.pool, context.width);
+             for (self.outcomes, self.state.verdicts, self.bounds[0], self.bounds[1], 0..) |*outcome, verdict, bound, promoted, lane| outcome.* = .{ .converged = verdict == .converged, .bound = bound, .promoted = promoted, .lost = verdict == .failed and !self.unknowns.isFinite(lane) };
++            if (context.accuracy.cure != 0 and self.lane_count == 1 and self.clock.column(.order)[0] == 2) {
++                var plain: [2][1]f64 = undefined;
++                integrate.policy.plain = true;
++                self.clock.bounds(&self.bounding.past, context.accuracy, .{ &plain[0], &plain[1] }, context.pool, context.width);
++                integrate.policy.plain = false;
++                self.outcomes[0].plain = plain[0][0];
++                self.outcomes[0].rings = self.bounds[0][0] * context.accuracy.ratio < plain[0][0] and self.bounds[0][0] < 2 * self.clock.column(.step)[0];
++            }
+             probe.end(measured, context.site.io, context.site.ledger, context.site.worker, context.site.query, .step_control, self.lane_count);
+         }
+ 
+@@ -719,8 +866,8 @@ fn Batch(comptime T: type) type {
+         }
+ 
+         /// The weights an attempt puts on its past, as `Past.reads` gives it.
+-        fn onPast(self: *const Self) [3][]const f64 {
+-            return .{ self.weights[1], self.weights[2], self.weights[3] };
++        fn onPast(self: *const Self) [4][]const f64 {
++            return .{ self.weights[1], self.weights[2], self.weights[3], self.weights[5] };
+         }
+ 
+         /// The interpolant's ends: the last accepted point and the attempt's new one.
+diff --git a/src/base/core/accuracy.zig b/src/base/core/accuracy.zig
+index 35b2bfd4..61f692b0 100644
+--- a/src/base/core/accuracy.zig
++++ b/src/base/core/accuracy.zig
+@@ -49,6 +49,31 @@ pub const Accuracy = struct {
+     srcsteps: u16 = 1,
+     /// The largest factor a gmin rung divides the diagonal conductance by, dimensionless.
+     gminfactor: f64 = 10.0,
++    /// TRIAL knobs.
++    tr1: f64 = 1,
++    tr2: f64 = 1,
++    behind: f64 = 0.1,
++    newton: f64 = 1,
++    third: f64 = 1e-300,
++    grow: f64 = 2,
++    restart: u16 = 0,
++    fit: u16 = 0,
++    resid: u16 = 0,
++    near: u16 = 0,
++    root: u16 = 0,
++    told: u16 = 0,
++    cure: u16 = 0,
++    early: u16 = 0,
++    sure: f64 = 2,
++    volts: f64 = 1e-300,
++    span: u16 = 0,
++    moved: u16 = 0,
++    small: f64 = 0.1,
++    once: f64 = 1e-300,
++    curve: f64 = 1e-300,
++    ratio: f64 = 2,
++    after: f64 = 0.61,
++    swing: f64 = 1e-300,
+ };
+ 
+ /// One tag per accuracy option, for naming the option a caller got wrong.
+@@ -65,9 +90,9 @@ pub fn invalidOption(accuracy: Accuracy) ?Option {
+         const value = @field(accuracy, @tagName(option));
+         const valid = switch (option) {
+             .reltol, .pivrel => std.math.isFinite(value) and value > 0 and value < 1,
+-            .abstol, .vntol, .chgtol, .trtol, .gmin, .pivtol => std.math.isFinite(value) and value > 0,
++            .abstol, .vntol, .chgtol, .trtol, .gmin, .pivtol, .tr1, .tr2, .behind, .newton, .third, .grow, .swing, .ratio, .after, .sure, .volts, .once, .curve, .small => std.math.isFinite(value) and value > 0,
+             .itl1, .itl2, .itl4 => value >= 1,
+-            .gminsteps, .srcsteps => true,
++            .gminsteps, .srcsteps, .restart, .fit, .resid, .near, .root, .told, .cure, .early, .span, .moved => true,
+             .gminfactor => std.math.isFinite(value) and value > 1,
+         };
+         if (!valid) return option;
+diff --git a/src/device/assembly/step_charges.zig b/src/device/assembly/step_charges.zig
+index bab5905d..c856da9b 100644
+--- a/src/device/assembly/step_charges.zig
++++ b/src/device/assembly/step_charges.zig
+@@ -180,7 +180,7 @@ pub const StepCharges = struct {
+     /// the step: `weights` on what `Past.reads` gives and `current` on the
+     /// new charge, as the rows' own. Allocates nothing.
+     /// Asserts one weight a lane and the plane's length.
+-    pub fn measure(charges: *StepCharges, circuit: *const Circuit, stage: *const Stage, x: []const f64, weights: [3][]const f64, current: []const f64, pool: *exec.Pool, width: exec.Width) void {
++    pub fn measure(charges: *StepCharges, circuit: *const Circuit, stage: *const Stage, x: []const f64, weights: [4][]const f64, current: []const f64, pool: *exec.Pool, width: exec.Width) void {
+         assert(current.len == stage.lane_count);
+         charges.read(circuit, stage, x, charges.past.at[0], pool, width);
+         integrate.companion.history(pool, width, weights ++ .{current}, charges.past.reads() ++ .{charges.past.at[0]}, charges.past.rates[0]);
+diff --git a/src/solver/integrate/clock.zig b/src/solver/integrate/clock.zig
+index ce639f73..5a0969a9 100644
+--- a/src/solver/integrate/clock.zig
++++ b/src/solver/integrate/clock.zig
+@@ -102,10 +102,11 @@ pub const Weights = struct {
+     /// first iterate is the point the attempt starts from plus this times
+     /// its difference from the point before (`Past.predict`).
+     predict: []f64,
++    older: []f64,
+ };
+ 
+ /// `Weights` of one attempt.
+-pub const StepWeights = struct { current: f64, previous: f64, before: f64, slope: f64, predict: f64 };
++pub const StepWeights = struct { current: f64, previous: f64, before: f64, slope: f64, predict: f64, older: f64 = 0 };
+ 
+ /// What one lane's attempt ended with.
+ pub const Outcome = struct {
+@@ -116,6 +117,9 @@ pub const Outcome = struct {
+     promoted: f64,
+     /// What an event located inside the attempt's step decided.
+     event: events.locate.Decision = .none,
++    /// TRIAL: whether the currents ring, and the bound by the charges alone.
++    rings: bool = false,
++    plain: f64 = 0,
+     /// Whether it failed and left a value that is no number, which no further iteration mends.
+     lost: bool = false,
+ };
+@@ -198,6 +202,10 @@ pub const State = struct {
+     patient: bool = false,
+     /// The step the next attempt starts from, before any clip; the attempt keeps it until its verdict.
+     proposed: f64,
++    /// TRIAL: steps since the last corner; the ratio the next step is fitted to.
++    behind: u8 = 0,
++    forget: u8 = 0,
++    lambda: f64 = 0,
+     /// The last accepted step, and the one before it (ngspice's `CKTdeltaOld`).
+     taken: f64,
+     taken_before: f64,
+@@ -353,7 +361,33 @@ pub inline fn propose(lane: Lane, all: []const f64, state: State) struct { State
+     const w = coefficients.weights(method, next.step, state.taken);
+     // Before the first accepted step the point before is the start itself.
+     const predict = if (state.accepted == 0 or state.unguessed) 0 else next.step / state.taken;
+-    return .{ next, .{ .current = w.current, .previous = w.previous, .before = w.before, .slope = w.slope, .predict = predict } };
++    var own: StepWeights = .{ .current = w.current, .previous = w.previous, .before = w.before, .slope = w.slope, .predict = predict };
++    const trial = policy.trial;
++    policy.lambda = 0;
++    policy.forgets = method == .trapezoid and state.forget != 0;
++    if (policy.forgets) {
++        const g = coefficients.weights(.gear2, next.step, state.taken);
++        own.current, own.previous, own.before, own.slope = .{ g.current, g.previous, g.before, g.slope };
++    } else if (method == .trapezoid) {
++        const h0, const h1, const h2 = .{ next.step, state.taken, state.taken_before };
++        if (trial.restart != 0 and state.behind == 1 and h0 > 1.2 * h1) {
++            const both = h0 + h1;
++            const late = both * (both / 2 - h1) / h0;
++            own.current, own.previous, own.before, own.slope = .{ 1 / late, 0, -1 / late, -(both - late) / late };
++        } else if (trial.fit != 0) {
++            const epsilon = @min(@max(state.lambda * h0 * h0 / 12, -0.15), 0.15);
++            policy.lambda = 12 * epsilon / (h0 * h0);
++            own.current *= 1 + epsilon;
++            own.previous *= 1 + epsilon;
++        } else if (trial.third > 1e-200 and state.behind >= 2) {
++            const s = trial.third * h0 * h0;
++            own.current += s / (h0 * (h0 + h1) * (h0 + h1 + h2));
++            own.previous -= s / (h0 * h1 * (h1 + h2));
++            own.before += s / ((h0 + h1) * h1 * h2);
++            own.older -= s / ((h0 + h1 + h2) * (h1 + h2) * h2);
++        }
++    }
++    return .{ next, own };
+ }
+ 
+ /// Where `outcome` leaves `state`, whose attempt it ended, and what became
+@@ -429,6 +463,15 @@ inline fn decide(lane: *const Lane, breakpoints: []const f64, next: *State, outc
+             }
+         },
+     };
++    if (judged.accept) policy.held[if (next.lands) 0 else if (judged.next >= lane.grid.step_max) 1 else if (judged.next >= 1.99 * step) 2 else 3] += 1 else policy.held[if (outcome.converged) 4 else 5] += 1;
++    if (policy.early and !judged.accept) judged.next = @max(judged.next, step / 8);
++    policy.held[6] += @intFromBool(judged.accept and state.order == 1);
++    if (judged.accept) next.forget = 0;
++    if (judged.accept and policy.trial.cure != 0 and outcome.rings and state.order == 2 and judged.order == 2 and !first) {
++        policy.held[7] += 1;
++        judged.next = @max(judged.next, @min(policy.trial.grow * step, policy.trial.after * outcome.plain));
++        if (policy.trial.cure == 2) judged.order = 1 else next.forget = 1;
++    }
+     next.order = judged.order;
+     if (!judged.accept) {
+         next.rejected += 1;
+@@ -452,6 +495,9 @@ inline fn decide(lane: *const Lane, breakpoints: []const f64, next: *State, outc
+     next.patient = false;
+     next.accepted += 1;
+     next.missed = 0;
++    next.behind = if (next.lands) 0 else @min(state.behind, 200) + 1;
++    policy.nearby = state.order == 2;
++
+     next.taken_before = state.taken;
+     next.taken = next.step;
+     next.proposed = @min(judged.next, lane.grid.step_max);
+@@ -465,6 +511,7 @@ inline fn decide(lane: *const Lane, breakpoints: []const f64, next: *State, outc
+     if (next.lands) switch (lane.kind) {
+         .ngspice => {
+             next.order = 1;
++            next.forget = 0;
+             const gap = if (next.time < lane.end) breakpoints[state.passed + ahead] - next.time else next.proposed;
+             next.proposed = policy.afterLanding(next.proposed, unclipped, gap, lane.grid);
+         },
+diff --git a/src/solver/integrate/past.zig b/src/solver/integrate/past.zig
+index bf1aa337..218c817c 100644
+--- a/src/solver/integrate/past.zig
++++ b/src/solver/integrate/past.zig
+@@ -78,9 +78,9 @@ pub const Past = struct {
+ 
+     /// The planes an attempt's history reads, in the order of its weights:
+     /// the accepted point, the one before, the rate there.
+-    pub fn reads(past: Past) [3][]const f64 {
++    pub fn reads(past: Past) [4][]const f64 {
+         assert(past.at[1].len == past.rates[1].len);
+-        return .{ past.at[1], past.at[2], past.rates[1] };
++        return .{ past.at[1], past.at[2], past.rates[1], past.at[3] };
+     }
+ 
+     /// The rate at the new point, `current[lane] at[0] + history`, into
+diff --git a/src/solver/integrate/policy.zig b/src/solver/integrate/policy.zig
+index 55894692..cdaaf66d 100644
+--- a/src/solver/integrate/policy.zig
++++ b/src/solver/integrate/policy.zig
+@@ -71,6 +71,20 @@ pub const Verdict = struct {
+     order: u8,
+ };
+ 
++pub var trial: core.Accuracy = .{};
++pub var lambda: f64 = 0;
++/// TRIAL: whether the last two steps were the trapezoid's; what held the accepted steps.
++pub var nearby: bool = false;
++pub var forgets: bool = false;
++pub var plain: bool = false;
++/// TRIAL: whether Newton was left because the error refuses the step; iterations in refused steps.
++pub var early: bool = false;
++pub var wasted: [3]u32 = @splat(0);
++pub var onces: u32 = 0;
++pub var held: [8]u32 = @splat(0);
++/// TRIAL: the least and the most each charge has been.
++pub var seen: ?[2][]f64 = null;
++
+ /// Accepted steps between two looks at how far a run has come (`creeps`).
+ pub const look_every = 10_000;
+ 
+@@ -153,10 +167,10 @@ pub fn judge(order: u8, step: f64, bound: f64, promoted: f64, first: bool) Verdi
+     assert(order == 1 or order == 2);
+     if (first) return .{ .accept = true, .next = step, .order = order };
+     if (std.math.isNan(bound)) return afterFailure(step);
+-    const next = @min(2 * step, bound);
++    const next = @min(trial.grow * step, bound);
+     if (!(next > 0.9 * step)) return .{ .accept = false, .next = next, .order = order };
+     if (order == 2 or std.math.isNan(promoted)) return .{ .accept = true, .next = next, .order = order };
+-    const raised = @min(2 * step, promoted);
++    const raised = @min(trial.grow * step, promoted);
+     return .{ .accept = true, .next = raised, .order = if (raised > 1.05 * step) 2 else 1 };
+ }
+ 
+@@ -201,7 +215,7 @@ pub fn afterLanding(next: f64, saved: f64, gap: f64, grid: Grid) f64 {
+     assert(next > 0);
+     assert(saved > 0);
+     assert(gap > 0);
+-    return @max(@min(next, 0.1 * @min(saved, gap)), @min(2 * grid.step_min, 0.1 * gap));
++    return @max(@min(next, trial.behind * @min(saved, gap)), @min(2 * grid.step_min, 0.1 * gap));
+ }
+ 
+ /// Whether a run to `end` can be stepped through at a longest step of `step_max`: such a step still moves the time at the
+@@ -303,7 +317,12 @@ fn boundGroup(comptime G: type, asked: *const Asked, first: usize, from: usize,
+         const q2 = F.load(history.charges[2], at);
+         const q3 = F.load(history.charges[3], at);
+         poison += (q0 - q0) + (q1 - q1) + (q2 - q2) + (q3 - q3);
+-        const charge = reltol * @max(@max(@abs(q0), @abs(q1)), F.splat(accuracy.chgtol));
++        var size = @max(@abs(q0), @abs(q1));
++        if (seen) |ends| {
++            const low, const high = .{ @min(F.load(ends[0], at), q0), @max(F.load(ends[1], at), q0) };
++            size = @min(size, (high - low) + F.splat(trial.swing) * size);
++        }
++        const charge = reltol * @max(size, F.splat(accuracy.chgtol));
+         const near0 = (q0 - q1) * inverse[0];
+         const near1 = (q1 - q2) * inverse[1];
+         const near2 = (q2 - q3) * inverse[2];
+@@ -311,14 +330,14 @@ fn boundGroup(comptime G: type, asked: *const Asked, first: usize, from: usize,
+         const rate1 = if (history.rates) |rates| F.load(rates[1], at) else near1;
+         poison += (rate0 - rate0) + (rate1 - rate1);
+         // The first vector has nothing to go under yet.
+-        if (row > from) {
++        if (row > from and trial.resid == 0 and trial.near == 0 and trial.root == 0) {
+             const near_second = (near0 - near1) * inverse01;
+             const near_third = (near_second - (near1 - near2) * inverse12) * inverse012;
+             const sum_second = (@abs(near0) + @abs(near1)) * inverse01;
+             const sum_third = (sum_second + (@abs(near1) + @abs(near2)) * inverse12) * inverse012;
+             const sum = F.select(second, sum_third, sum_second);
+             const most = @abs(F.select(second, near_third, near_second)) + F.splat(slack) * sum;
+-            const least = F.splat(accuracy.trtol * (1 - slack)) * @max(abstol + reltol * @max(@abs(rate0), @abs(rate1)), charge * inverse[0]);
++            const least = F.select(second, F.splat(accuracy.trtol * accuracy.tr2 * (1 - slack)), F.splat(accuracy.trtol * accuracy.tr1 * (1 - slack))) * @max(abstol + reltol * @max(@abs(rate0), @abs(rate1)), charge * inverse[0]);
+             const over = F.both(F.cmp(.gt, least, smallest * @max(abstol, constant * most)), F.cmp(.lt, sum, F.splat(1e290)));
+             if (F.all(over)) continue;
+         }
+@@ -329,9 +348,22 @@ fn boundGroup(comptime G: type, asked: *const Asked, first: usize, from: usize,
+         const tolerance = @max(abstol + reltol * @max(@abs(rates[0]), @abs(rates[1])), charge / h0);
+         const second_difference = (newest_difference - first_difference) / sum01;
+         const third_difference = (second_difference - (first_difference - (q2 - q3) / h2) / sum12) / sum012;
+-        const difference = F.select(second, third_difference, second_difference);
+-        const bound = F.splat(accuracy.trtol) * tolerance / @max(abstol, constant * @abs(difference));
++        const nearer = ((rates[0] - rates[1]) / h0 - F.splat(2) * (rates[1] - first_difference) / h1) / (h0 + F.splat(0.5) * h1) / F.splat(3);
++        const third = if (trial.near != 0 and nearby and !forgets and !plain and asked.orders != null) nearer else third_difference;
++        const difference = F.select(second, third, second_difference);
++        const wrong = if (trial.resid != 0) F.select(second, constant * third_difference - F.splat(lambda / 72) * (if (trial.resid == 2) first_difference else newest_difference), constant * difference) else constant * difference;
++        const bound = F.select(second, F.splat(accuracy.trtol * accuracy.tr2), F.splat(accuracy.trtol * accuracy.tr1)) * tolerance / @max(abstol, @abs(wrong));
+         poison += F.select(F.cmp(.eq, bound, bound), F.splat(0), bound);
++        if (trial.root != 0) {
++            // (h / h0)^6, by the currents' part as a square and the charges' as a cube; at order 1 as the first power and a square.
++            const scale = F.select(second, F.splat(accuracy.trtol * accuracy.tr2), F.splat(accuracy.trtol * accuracy.tr1)) / (@max(F.splat(1e-300), constant * @abs(difference)) * F.select(second, h0 * h0, h0));
++            const by_current = scale * (abstol + reltol * @max(@abs(rates[0]), @abs(rates[1])));
++            const by_charge = scale * charge / h0;
++            const sixth = F.select(second, @max(by_current * by_current * by_current, by_charge * by_charge), @max(by_current * by_current, by_charge));
++            smallest = @min(smallest, sixth);
++            if (G.step > 1) smallest = F.splat(@reduce(.Min, smallest));
++            continue;
++        }
+         smallest = @min(smallest, bound);
+         // One lane's rows are held to the smallest of them all.
+         if (G.step > 1) smallest = F.splat(@reduce(.Min, smallest));
+@@ -342,7 +374,9 @@ fn boundGroup(comptime G: type, asked: *const Asked, first: usize, from: usize,
+ /// Writes each lane's bound: `found`'s smallest, its root at order 2, or NaN.
+ fn finish(comptime F: type, asked: *const Asked, first: usize, found: [2]F.V) void {
+     const second = if (asked.orders) |orders| elements.Group(F.width, .lanes).where(orders, first, 2) else F.every;
+-    const rooted = F.select(second, @sqrt(found[0]), found[0]);
++    const h0 = elements.Group(F.width, .lanes).perLane(asked.history.steps[0], first);
++    const usual = F.select(second, @sqrt(found[0]), found[0]);
++    const rooted = if (trial.root != 0) h0 * F.select(second, F.splat(std.math.pow(f64, F.lane(@min(found[0], F.splat(1e30)), 0), 1.0 / 6.0)), @sqrt(@min(found[0], F.splat(1e30)))) else usual;
+     F.store(asked.out, first, F.select(F.cmp(.eq, found[1], found[1]), rooted, F.splat(std.math.nan(f64))));
+ }
+ 

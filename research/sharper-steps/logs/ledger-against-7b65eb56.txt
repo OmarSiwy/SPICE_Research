@@ -1,0 +1,228 @@
+a build that does not say its commit against a build that does not say its commit
+RED  typed.small                        instructions -16.50%  prints 786c68a2af4d to 75eac5e565d8; answers 25522cf9ead1 to 6f1c07304ee7; ask the clock
+        8.6%  Frozen structure replayed
+        8.0%  First iterate on a line
+        8.0%  Lanes of one sequence replayed side by side
+        7.8%  Two value planes
+        7.7%  Unknowns' rates only where watched
+        7.6%  Matrix and residual in one run, cut by work
+        7.2%  Outputs of merged unknowns added as they are staged
+        7.1%  Outputs written sixteen elements at a time
+RED  typed.monte_carlo                  instructions -6.81%  prints a03b9322a6b2 to 93bedf35461c; answers c6aca18df575 to 618c5b03694e; ask the clock
+       48.4%  Outputs of merged unknowns added as they are staged
+       48.2%  Outputs written sixteen elements at a time
+       48.2%  Currents and charges from one pass
+        7.2%  Assertions that scan run in checked builds only
+        7.0%  Matrix and residual in one run, cut by work
+        7.0%  New device state evaluated once
+        6.8%  No acceptance pass without a state
+        6.4%  Evaluation as one run cut by cost
+ok   typed.monte_carlo_kit              instructions +0.04%  answers daa78765fd8b
+RED  typed.step                         instructions -5.95%  prints f032805014b5 to 44c975b9def8; answers e394f1fb5d5e to 67b6f2788c9c; ask the clock
+       30.6%  Outputs of merged unknowns added as they are staged
+       30.6%  Outputs written sixteen elements at a time
+       30.6%  Currents and charges from one pass
+        9.8%  Matrix and residual in one run, cut by work
+        9.0%  First iterate on a line
+        8.7%  Two value planes
+        8.7%  Unknowns' rates only where watched
+        5.7%  Assertions that scan run in checked builds only
+RED  typed.kit                          instructions -2.28%  prints 27035d22f21e to cde8b132b9e2; answers 5ba20bdabf12 to 5abb8e186f6f; ask the clock
+       20.6%  Words of text by bit masks
+        9.0%  Offsets written eight at a time
+        4.6%  Outputs of merged unknowns added as they are staged
+        4.6%  Outputs written sixteen elements at a time
+        4.6%  Currents and charges from one pass
+        3.0%  Matrix and residual in one run, cut by work
+        2.3%  First iterate on a line
+        2.0%  Unknowns' rates only where watched
+ok   typed.rare                         instructions +0.12%  answers a1329a04ca73
+RED  typed.periodic                     instructions -0.56%  ask the clock
+        6.2%  Opening step of one weight
+        6.2%  Matrix and residual in one run, cut by work
+        6.2%  Lanes of one sequence replayed side by side
+        5.0%  Tables only listed for short sessions
+        3.8%  Replay bodies in single precision
+        3.8%  Pool of one runs in place
+        3.8%  Lane batches in vectors
+        3.8%  Caller takes the block of a helper that is late
+ok   typed.balance                      instructions -0.01%  answers 73a824535695
+ok   typed.poles                        instructions +0.00%  answers cb0d69c4ca8f
+RED  typed.instants                     instructions -0.19%  answers 6855a4bb399a to e5f5e3647b10
+RED  typed.measured                     instructions +0.87%  prints 07a9f6144dd7 to 7070197aab3c; answers af14f2ca478a to 5005558e6a5f; ask the clock
+RED  typed.columns                      instructions +1.16%  answers bed0cc22d126 to 561bebceda0d; ask the clock
+ok   typed.cards                        instructions -0.00%  answers b8d5ebc22085
+ok   typed.coils                        instructions +0.00%  answers 1af311bc6a53
+ok   typed.vias                         instructions +0.00%  answers 39bf3bb398b1
+RED  typed.switches                     instructions +15.80%  prints 9fcb4eb7d4a8 to cd00a0bf291a; answers bc0722ee4899 to 56d19722e6ff; ask the clock
+RED  typed.lines                        instructions +3.18%  prints 321a7bce14ae to bc1df5762a74; answers cdd431bf3bfd to 12e70385c4e8; ask the clock
+RED  typed.network                      instructions -13.69%  prints c519ac31c521 to 0924e25d5069; answers f42b34cc2cba to f320648c186e; ask the clock
+RED  typed.coupled                      instructions +4.06%  prints de7ad9059bc9 to c4c4da654db1; answers 25e3302e1bd3 to 69708eac9e1b; ask the clock
+ok   read.plain                         instructions +0.02%  answers da39a3ee5e6b
+ok   read.called                        instructions +0.00%  answers da39a3ee5e6b
+ok   typed.names                        instructions -0.00%  answers f0b2d2ad0e7e
+RED  typed.found                        instructions +0.78%  answers e254e62d875a to b36f36a7099e; ask the clock
+ok   typed.saved                        instructions +0.00%  answers d6c2daad618a
+RED  typed.unlike                       instructions -0.75%  prints e19502313d65 to fc6c54cb0b15; answers 7f6cce59d348 to 6ac26e67d8ff; ask the clock
+        9.9%  One run over blocks of every card
+        9.9%  One lane's own way in replay and closing
+        9.2%  A sleeper closed once a step
+        5.1%  Charges moved without an evaluation
+        4.7%  The awake collected and dealt in packs
+        4.5%  A sleeper's rows off one line
+        4.3%  Absent outputs read a column of zeros
+        3.8%  Sleepers' points set by eights
+ok   typed.unlike.dc                    instructions -0.00%  answers ba7e6f1a0ada
+ok   typed.unlike.sp                    instructions -0.00%  answers 21ef85cda6ac
+RED  typed.unlike.kit                   instructions -2.58%  answers c40c0a8c7d00 to 6be459ab5aec; ask the clock
+ok   typed.finfet                       instructions +0.01%  answers de2a68d2e81f
+ok   typed.finfet.unlike                instructions +0.01%  answers ad1f1ce6ac05
+RED  typed.measured, raw                instructions +1.15%  prints 07a9f6144dd7 to 7070197aab3c; answers 8c811a0e16fa to fab51dd0fc0d; ask the clock
+RED  typed.logic_10k_awake.tran         instructions -4.17%  answers af5c8b382643 to 66e26e3d903a; ask the clock
+       18.2%  The awake collected and dealt in packs
+       12.6%  Replay compiled apart with and without blocks
+       12.4%  What an evaluation teaches worked out in columns at fixed places
+       11.4%  Transistor's block before the slots
+       11.4%  Curvature table turned four by eight
+       11.4%  Curvature in f32, an element's own together
+       11.4%  A sleeper's rows off one line
+        9.0%  Matrix and residual in one run, cut by work
+RED  typed.logic_10k_awake.tran, folded instructions -0.15%  answers 646dc5160c95 to d25359fdbf02
+RED  typed.logic_1k.tran                instructions -4.16%  answers 3c6bb8eecef7 to 1d30c2a6f1f0; ask the clock
+       15.9%  Replay compiled apart with and without blocks
+       14.2%  Curvature table turned four by eight
+       11.7%  Sweeps by levels in slices
+       11.6%  Empty rows skipped in place
+       10.9%  Solve resumed behind new factor
+       10.9%  Values laid out once a solve
+       10.9%  Flags in place of pool barriers
+        9.8%  Lane batches in vectors
+ok   typed.grid_1m.op                   instructions +0.00%  answers ce1f868db07b
+ok   typed.opamp_two_stage.op           instructions +0.12%  answers 77cb28c7b2cb
+ok   typed.filter_bank_1k.noise         instructions +0.00%  answers 032f56c35a51
+RED  typed.sense_amp_column.tran        instructions +0.06%  answers 3de4142d625b to 3056359a1fd2
+       19.6%  Matrix and residual in one run, cut by work
+       14.6%  Eight slots of one shape summed side by side
+       13.9%  Product with the step plane inside the row sums
+       13.9%  Running sums held in a local
+       11.9%  Neighbouring cells named by one word
+       11.6%  Sign turned by its bit
+        9.3%  One run over blocks of every card
+        9.3%  One lane's own way in replay and closing
+RED  typed.digital_pll.tran             instructions +2.80%  answers c266b75bd550 to ee4d09034517; ask the clock
+       11.3%  Row indices of two bytes
+       11.3%  Indexed loads instead of gathers
+       11.1%  Sweeps by levels in slices
+       11.1%  Matrix and residual in one run, cut by work
+       11.0%  Empty rows skipped in place
+       10.5%  Values laid out once a solve
+       10.5%  Solve resumed behind new factor
+       10.5%  Flags in place of pool barriers
+ok   digital_pll, 4 workers             instructions not compared  answers 67638bd469c0
+ok   logic_10k, 4 workers               instructions not compared  answers 97c6c4964024
+ok   logic_1k, 4 workers                instructions not compared  answers a94c0fb69485
+ok   tran_chain_10k, 4 workers          instructions not compared  answers 4912aba19469
+ok   mesh_600, 4 workers                instructions not compared  answers af0e4f082ab2
+ok   dc_sweep_1024.dc, 4 workers        instructions not compared  answers 14af1fefc106
+ok   logic_10k, 16 workers              instructions not compared  answers 97c6c4964024
+ok   logic_1k_flipflop.tran             instructions +0.01%  answers 3949ba65945b
+ok   logic_1k, window                   instructions not compared  answers a29f6441b44e
+ok   ring_1k, window                    instructions not compared  answers 6ba4d0a53164
+RED  logic_1k, window on one            instructions -0.63%  ask the clock
+RED  ring_1k, window on one             instructions -1.19%  ask the clock
+ok   mesh_600, torn                     instructions +0.00%  answers e82f15c738fb
+ok   mesh_100, dense                    instructions +0.00%  answers cda3aae4117a
+ok   dc_sweep_1024.dc, cold             instructions +0.00%  answers 91b528fa44cc
+ok   op_chain_1k.op, waves              instructions +0.02%  answers b6cdddd7e193
+ok   logic_1k, torn                     instructions +0.01%  answers d78ac153a1c2
+ok   mesh_sweep_cube                    instructions +0.00%  answers 91b731e04de3
+ok   mesh_sweep_flat                    instructions +0.00%  answers 446d93349dac
+ok   ecl_chain_1k.tran                  instructions -0.01%  answers 0c1ec2803f63
+ok   logic_10k_mos1.tran                instructions -0.00%  answers 4e2e76e139dd
+ok   jge.tran                           instructions -0.01%  answers dcf1f8da3130
+ok   charge_pump.tran                   instructions +0.19%  answers 5527959e9dec
+ok   digital_pll                        instructions +0.01%  answers 67638bd469c0
+ok   sram_10k.tran                      instructions +0.00%  answers fe1919148ade
+ok   logic_1k.tran                      instructions +0.01%  answers 6fc0fe930924
+ok   logic_10k.tran                     instructions +0.00%  answers 20969beeb10e
+ok   tran_chain_10k.tran                instructions +0.00%  answers 198f25dda6ea
+ok   tran_chain_10k, rail               instructions +0.00%  answers 203207caefed
+ok   dc_sweep_1024.dc                   instructions +0.01%  answers 14af1fefc106
+ok   schmitfast.dc                      instructions +0.02%  answers 6246685179e4
+ok   ladder_20.tran                     instructions +0.49%  answers 945108c60b79
+ok   opamp_macromodel.ac                instructions +0.05%  answers 7e6db16f01a5
+ok   dc_sweep_64.dc                     instructions +0.02%  answers 54421aea6557
+RED  rlc.tran                           instructions +0.84%  ask the clock
+       15.2%  Two value planes
+       15.2%  First iterate on a line
+       14.6%  Unknowns' rates only where watched
+        8.9%  Factor kept while step holds
+        8.2%  One solve a linear step
+        8.2%  No confirming solve behind held factor
+        8.2%  Matrix and residual in one run, cut by work
+        8.2%  Lane batches in vectors
+ok   op_mesh_1k_shuffled.op             instructions +0.00%  answers 25995fd2e1eb
+ok   opamp_two_stage.op                 instructions +0.43%  answers 9b2088633bce
+ok   ac_cs_1001.ac                      instructions +0.03%  answers d3eb2456d82f
+ok   op_chain_100.op                    instructions +0.11%  answers 73a40593ceb8
+ok   jfet_preamp.op                     instructions +0.24%  answers eb245f9a389e
+ok   ldo_load_step.op                   instructions +0.42%  answers 974ded747992
+ok   mesh_100.tran                      instructions +0.01%  answers 96f87d2e8b64
+ok   sampler_100_t50.tran               instructions +0.02%  answers 4a0aa4cbf045
+ok   gilbert_mixer.noise                instructions +0.31%  answers 92cd6d6617fc
+ok   opamp_two_stage.noise              instructions +0.31%  answers c5030168dcde
+ok   mesh_16.tran                       instructions +0.03%  answers c843b2e44b46
+ok   op_mesh_1k.op                      instructions +0.00%  answers 46a3de526f9f
+RED  rc.tran                            instructions +0.87%  ask the clock
+        7.8%  Unknowns' rates only where watched
+        7.8%  Two value planes
+        7.8%  First iterate on a line
+        5.7%  One solve a linear step
+        5.7%  No confirming solve behind held factor
+        5.7%  Factor kept while step holds
+        5.0%  Lane batches in vectors
+        3.5%  A transient holds the unknowns it is asked for
+RED  lna_sige.op                        instructions +2.87%  ask the clock
+        8.9%  Planes, pointers and scratch sized once a run
+        8.9%  Outputs of merged unknowns added as they are staged
+        8.9%  No plane for blocks nobody reads
+        8.9%  Assertions that scan run in checked builds only
+        6.2%  System without charges
+        5.5%  Scratch tables cut from one allocation
+        5.5%  Order beside the tables
+        5.5%  One pattern for rest and time
+ok   ldo_load_step.ac                   instructions +0.13%  answers a24ba4b36c60
+ok   mcnc_rca.tran                      instructions +0.15%  answers df35632c17fc
+ok   gm17.tran                          instructions +0.08%  answers 094a9cc177b4
+ok   grid_ac_1k.ac                      instructions +0.00%  answers ab484ccb3b08
+ok   tran_post_200_shuffled.tran        instructions +0.01%  answers 4b2e0dbb4d56
+ok   sense_amp_column.op                instructions +0.00%  answers c4b99844bb0e
+ok   jfet_preamp.noise                  instructions +0.14%  answers 60d8410f7387
+ok   ldo_load_step.noise                instructions +0.26%  answers 03c4735cbf6d
+ok   jfet_preamp.ac                     instructions +0.08%  answers 9d6c9dc754c3
+ok   one_transistor.tran                instructions +0.39%  answers 50aacd009aab
+ok   adder_monte_carlo.op               instructions +0.12%  answers fecd8f4e4565
+ok   bandgap.dc                         instructions +0.08%  answers 95e50b531cf6
+ok   snap.tran                          instructions +0.13%  answers ffed4f504966
+ok   mesh_16_stiff.tran                 instructions +0.03%  answers 8d4488010eec
+ok   logic_100_t50.tran                 instructions +0.02%  answers 5129acc793de
+ok   tran_post_200.tran                 instructions +0.01%  answers df41e8c9f4d6
+ok   logic_1k_ammeter.tran              instructions +0.01%  answers 49b3d5281ac3
+ok   logic_1k_resistive.tran            instructions +0.00%  answers 5c93a237fdbf
+ok   mesh_600.tran                      instructions +0.00%  answers 5d612bcef811
+ok   logic_1k_coil.tran                 instructions +0.01%  answers 327a212a9228
+ok   logic_10k_asleep.tran              instructions +0.00%  answers 3ce374d50e99
+ok   logic_10k_awake.tran               instructions +0.00%  answers 9cea649ba7c5
+ok   power_grid_ibm.op                  instructions not compared  answers 05338c951595
+ok   buck_converter.tran                instructions not compared  answers 26cf242205b2
+ok   active_filter.tran                 instructions not compared  answers 9c47447dce0f
+ok   active_filter.ac                   instructions not compared  answers 458194acab13
+ok   mosrect.tran                       instructions not compared  answers 9fb137a9b843
+ok   pump.tran                          instructions not compared  answers 2f43354d1765
+ok   ring.tran                          instructions not compared  answers a7d22458ae37
+ok   cram.tran                          instructions not compared  answers 4f12c5f315f2
+ok   toronto.tran                       instructions not compared  answers 9cafd6c3d2a3
+ok   pll_with_loop.tran                 instructions not compared  answers ce9c3a5531eb
+ok   e1480.tran                         instructions not compared  answers 495ce1700237
+ok   clock_tree.tran                    instructions not compared  answers 1214e17397e8
+26 red of 122 lines

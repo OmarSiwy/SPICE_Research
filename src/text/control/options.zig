@@ -30,6 +30,8 @@ pub const Asked = struct {
     settings: Settings = .{},
     accuracy: core.Accuracy = .{},
     method: @FieldType(Row("tran"), "method") = .trapezoid,
+    /// Our steps; ngspice's for a deck that names `trtol`, which is the factor of ngspice's own test (docs/DECISIONS.md SC28).
+    grid: @FieldType(Row("tran"), "grid") = .own,
     damping: f64 = 0.5,
     /// Whether no method is to go over order one.
     first_order: bool = false,
@@ -178,6 +180,7 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
                     }
                     continue;
                 }
+                if (std.mem.eql(u8, name, "trtol")) asked.grid = .ngspice;
                 if (try accuracy(evaluator, cursor, &asked.accuracy, name)) continue;
                 cursor.skipUnbroken();
             }

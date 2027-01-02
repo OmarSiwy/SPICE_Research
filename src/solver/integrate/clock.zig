@@ -22,7 +22,8 @@
 //!
 //! Contents:
 //! - `pub const Status = enum(u8)`: where a lane stands.
-//! - `pub const Grid = enum(u8)`: ngspice's grid, or fixed steps.
+//! - `pub const Grid = enum(u8)`: ngspice's grid, fixed steps, or ours.
+//!     - `pub fn tested(grid: Grid, accuracy: core.Accuracy) core.Accuracy`
 //! - `pub const Lane = struct`: what a lane's run is asked for.
 //! - `pub const Weights = struct`: the companion weights of every lane's attempt, one column each.
 //! - `pub const StepWeights = struct`: the companion weights of one attempt.
@@ -41,6 +42,8 @@
 //!     - `pub fn bounds(clock: *const Clock, charges: *const Past, accuracy: core.Accuracy, out: [2][]f64, pool: *exec.Pool, width: exec.Width) void`
 //!     - `pub fn settle(clock: *Clock, outcomes: []const Outcome, results: []Result) void`
 //! - `pub inline fn propose(lane: Lane, all: []const f64, state: State) struct { State, StepWeights }`
+//! - `pub fn alongLine(attempt: State) f64`
+//! - `pub fn goesOn(attempt: State) bool`
 //! - `pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outcome) struct { State, Result }`
 //! - `pub inline fn iterations(patient: bool, accuracy: core.Accuracy) u16`
 
@@ -72,6 +75,17 @@ pub const Grid = enum(u8) {
     /// order from the start (Gear-2 opens with backward Euler): the grid of
     /// the research collection's hand-worked runs and of order tests.
     fixed,
+    /// Ours: ngspice's rules with the error held tighter (`tested`) and a first iterate through three points (`propose`);
+    /// what a deck gets that names no `trtol` (docs/DECISIONS.md SC28).
+    own,
+
+    /// The tolerances by which a step's error is tested on this grid (`policy.bounds`): `accuracy`'s, and on ours `own_trtol`
+    /// with a floor of `own_floor` of its `chgtol`.
+    pub fn tested(grid: Grid, accuracy: core.Accuracy) core.Accuracy {
+        var held = accuracy;
+        if (grid == .own) held.trtol, held.chgtol = .{ own_trtol, own_floor * accuracy.chgtol };
+        return held;
+    }
 };
 
 /// What one lane's run is asked for.
@@ -88,6 +102,8 @@ pub const Lane = struct {
     corner: f64 = std.math.inf(f64),
     /// Whether it starts from voltages no solve made: its first step is then short (`first_given`), and where that fails it begins once more (`State.patient`).
     given: bool = false,
+    /// Whether its guesses may leave ngspice's line (`window.leavesLine`).
+    bends: bool = true,
 };
 
 /// The companion weights of every lane's attempt (`coefficients.Weights`),
@@ -102,10 +118,12 @@ pub const Weights = struct {
     /// first iterate is the point the attempt starts from plus this times
     /// its difference from the point before (`Past.predict`).
     predict: []f64,
+    /// What it takes off of the difference before that one; 0 for a guess along a line.
+    bend: []f64,
 };
 
 /// `Weights` of one attempt.
-pub const StepWeights = struct { current: f64, previous: f64, before: f64, slope: f64, predict: f64 };
+pub const StepWeights = struct { current: f64, previous: f64, before: f64, slope: f64, predict: f64, bend: f64 };
 
 /// What one lane's attempt ended with.
 pub const Outcome = struct {
@@ -164,6 +182,8 @@ pub const State = struct {
     lands: bool = false,
     /// Whether the attempt starts from the accepted point itself, for one that was carried on from it was lost.
     unguessed: bool = false,
+    /// Accepted steps since the last corner or event, 2 for more: with two, the points a guess is drawn through lie on one side of it.
+    smooth: u8 = 0,
     unresolved: Unresolved = .{},
     /// The time at the last look at how far the run has come (`policy.creeps`).
     seen_time: f64 = 0,
@@ -206,7 +226,7 @@ pub const State = struct {
     /// (`policy.firstStep`, or the print step on a fixed grid).
     pub fn init(lane: Lane, first_breakpoint: f64) State {
         const first = switch (lane.kind) {
-            .ngspice => @min(policy.firstStep(lane.print_step, lane.end, lane.grid, first_breakpoint), if (lane.given) first_given else lane.end),
+            .ngspice, .own => @min(policy.firstStep(lane.print_step, lane.end, lane.grid, first_breakpoint), if (lane.given) first_given else lane.end),
             .fixed => lane.print_step,
         };
         assert(first > 0);
@@ -310,6 +330,14 @@ pub const Clock = struct {
     }
 };
 
+/// ngspice's `trtol` on our grid. Its error constant leaves out what makes a divided difference a derivative, a factor of six at order 2,
+/// so a step may still miss 0.7% of a charge, where ngspice's 7 lets 4% pass (docs/DECISIONS.md SC28).
+const own_trtol = 1.2;
+
+/// Times `chgtol`: a charge under this is tested as if it were this large, 0.05 pC at the defaults. With ngspice's own floor the nets of on-chip logic take a quarter
+/// more work for a tenth less error, since their answers hang on the longest step (docs/DECISIONS.md SC28).
+const own_floor = 5.0;
+
 /// The longest first step of a run from given voltages, in seconds, under any cell's own time. Over a longer one a latch has several solutions, and which
 /// of them Newton meets is chance; over a short one there is that beside the given state alone (docs/DECISIONS.md C12).
 const first_given = 1e-11;
@@ -326,7 +354,8 @@ const jumps_within = 1e-3;
 /// `all` breakpoints (the lane's, its end last) or onto the time it is aimed at. The weights are backward
 /// Euler's at order 1, else the lane's method's, from the attempt's step and
 /// the last step taken. The first iterate's factor is the attempt's step over
-/// the last step taken, 0 before the first accepted step (ESpice `host_ops.zig`).
+/// the last step taken, 0 before the first accepted step (ESpice `host_ops.zig`); on our grid
+/// it lies on the parabola through the last three points where no corner is among them.
 /// Asserts a running state short of its end.
 pub inline fn propose(lane: Lane, all: []const f64, state: State) struct { State, StepWeights } {
     assert(state.status == .running);
@@ -349,8 +378,22 @@ pub inline fn propose(lane: Lane, all: []const f64, state: State) struct { State
     const method: coefficients.Method = if (state.order == 1) .backward_euler else lane.method;
     const w = coefficients.weights(method, lane.damping, next.step, state.taken);
     // Before the first accepted step the point before is the start itself.
-    const predict = if (state.accepted == 0 or state.unguessed) 0 else next.step / state.taken;
-    return .{ next, .{ .current = w.current, .previous = w.previous, .before = w.before, .slope = w.slope, .predict = predict } };
+    const line = alongLine(next);
+    // Newton's parabola through three points, by the two differences between them.
+    const curved = lane.kind == .own and lane.bends and state.smooth == 2 and line != 0;
+    const bend = if (curved) next.step * (next.step + state.taken) / (state.taken_before * (state.taken + state.taken_before)) else 0;
+    return .{ next, .{ .current = w.current, .previous = w.previous, .before = w.before, .slope = w.slope, .predict = line + bend * state.taken_before / state.taken, .bend = bend } };
+}
+
+/// The first iterate's factor of `attempt` along a line on any grid: what a step takes that begins at points still under iteration, as in a window of steps.
+pub fn alongLine(attempt: State) f64 {
+    return if (attempt.accepted == 0 or attempt.unguessed) 0 else attempt.step / attempt.taken;
+}
+
+/// Whether `attempt` goes on from where the steps before it led and nothing was begun anew: it is of order 2, two steps past the last corner or event, no step
+/// that Newton left or lost before, and not a run's last resort. Its first iteration may then be its last (docs/DECISIONS.md SC30).
+pub fn goesOn(attempt: State) bool {
+    return attempt.order == 2 and attempt.smooth == 2 and attempt.step > attempt.unsolved and !attempt.unguessed and !attempt.patient;
 }
 
 /// Where `outcome` leaves `state`, whose attempt it ended, and what became
@@ -388,14 +431,15 @@ inline fn decide(lane: *const Lane, breakpoints: []const f64, next: *State, outc
     const step = state.step;
     const first = state.accepted == 0;
     var judged: policy.Verdict = switch (lane.kind) {
-        .ngspice => if (outcome.converged) policy.judge(state.order, step, outcome.bound, if (lane.method.order() == 2) outcome.promoted else std.math.nan(f64), first) else policy.afterFailure(step),
+        .ngspice, .own => if (outcome.converged) policy.judge(state.order, step, outcome.bound, if (lane.method.order() == 2) outcome.promoted else std.math.nan(f64), first) else policy.afterFailure(step),
         .fixed => if (outcome.converged) .{ .accept = true, .next = lane.print_step, .order = lane.method.order() } else policy.afterFailure(step),
     };
     // What is there is shorter than the run resolves: Newton has its point, and only the error asks for a step that there is not. Not
     // where the shortest step is lost beside the time: two points would share one. The next is of the method's order, but behind a corner: a row
-    // of backward Euler's would damp away what rings.
+    // of backward Euler's would damp away what rings. So it is where the run would have ended and Newton has gone back and solved it
+    // (`State.patient`), on our grid alone: what snaps there has no step that both can do with (docs/DECISIONS.md SC29).
     const grid = if (judged.accept) lane.grid else gridAt(lane.*, breakpoints[state.passed..], state.time, !outcome.converged);
-    if (!judged.accept and outcome.converged and step <= grid.step_min and state.target > state.time and !std.math.isNan(outcome.bound)) {
+    if (!judged.accept and outcome.converged and (step <= grid.step_min or (state.patient and lane.kind == .own)) and state.target > state.time and !std.math.isNan(outcome.bound)) {
         judged = .{ .accept = true, .next = step, .order = lane.method.order() };
         if (next.unresolved.places == 0) next.unresolved = .{ .first = state.time, .shortest = lane.grid.step_min };
         next.unresolved.places += @intFromBool(next.unresolved.places == 0 or state.time > next.unresolved.last + 20 * lane.grid.step_min);
@@ -449,6 +493,7 @@ inline fn decide(lane: *const Lane, breakpoints: []const f64, next: *State, outc
     next.patient = false;
     next.accepted += 1;
     next.missed = 0;
+    next.smooth = if (next.lands) 0 else @min(state.smooth + 1, 2);
     next.taken_before = state.taken;
     next.taken = next.step;
     next.proposed = @min(judged.next, lane.grid.step_max);
@@ -460,7 +505,7 @@ inline fn decide(lane: *const Lane, breakpoints: []const f64, next: *State, outc
     const ahead = events.breakpoints.ahead(breakpoints[state.passed..], next.time);
     next.passed = @intCast(state.passed + ahead -| 1);
     if (next.lands) switch (lane.kind) {
-        .ngspice => {
+        .ngspice, .own => {
             next.order = 1;
             const gap = if (next.time < lane.end) breakpoints[state.passed + ahead] - next.time else next.proposed;
             next.proposed = policy.afterLanding(next.proposed, unclipped, gap, lane.grid);
@@ -538,6 +583,37 @@ test "a run that Newton would end goes back to the longest step it left and take
     }
 }
 
+test "a step that Newton solves where the run would have ended stands, whatever its error, and is told" {
+    // Oracle: by hand, as the test before. Newton fails on every length down to the shortest and the run goes back to 1 ms; there it is solved, and the error asks
+    // for a millionth of it. The step stands at its length, one place is noted from its start to its end, and the next attempt has its ten iterations and is judged again.
+    // On ngspice's grid, which a deck with `trtol` asks for, the same attempt is refused (`dctran.c`: `newdelta > .9 * CKTdelta`).
+    const lane: Lane = .{ .end = 10, .print_step = 1, .grid = .of(2), .kind = .own, .method = .trapezoid };
+    var state: State = .init(lane, 10);
+    state.accepted = 1;
+    while (!state.patient) {
+        try testing.expectEqual(Status.running, state.status);
+        state, _ = propose(lane, &.{10}, state);
+        state, const result = verdict(lane, &.{10}, state, .{ .converged = false, .bound = 0, .promoted = 0 });
+        try testing.expectEqual(Result.rejected, result);
+    }
+    const refused: Outcome = .{ .converged = true, .bound = 1e-9, .promoted = 1e-9 };
+    state, _ = propose(lane, &.{10}, state);
+    try testing.expectEqual(1e-3, state.step);
+    var theirs = lane;
+    theirs.kind = .ngspice;
+    _, const sent = verdict(theirs, &.{10}, state, refused);
+    try testing.expectEqual(Result.rejected, sent);
+    state, const stood = verdict(lane, &.{10}, state, refused);
+    try testing.expectEqual(Result.accepted, stood);
+    try testing.expectEqual(1e-3, state.time);
+    try testing.expectEqual(1, state.unresolved.places);
+    try testing.expectEqual(1e-3, state.unresolved.last);
+    try testing.expect(!state.patient);
+    state, _ = propose(lane, &.{10}, state);
+    _, const judged = verdict(lane, &.{10}, state, refused);
+    try testing.expectEqual(Result.rejected, judged);
+}
+
 test "a lane lands on each breakpoint exactly, restarts at order 1 a tenth short, and ends on its end" {
     // Oracle: dctran.c's rules worked by hand. One lane to 10 s with a breakpoint at
     // 4 s and an end of 10 s, steps that always pass (bound 1e9). The first step is
@@ -548,8 +624,8 @@ test "a lane lands on each breakpoint exactly, restarts at order 1 a tenth short
     const lane: Lane = .{ .end = 10, .print_step = 1, .grid = .of(2), .kind = .ngspice, .method = .trapezoid };
     var clock: Clock = try .init(gpa, &.{lane}, &.{ 4, 10 }, &.{ 0, 2 });
     defer clock.deinit(gpa);
-    var columns: [5][1]f64 = undefined;
-    const weights: Weights = .{ .current = &columns[0], .previous = &columns[1], .before = &columns[2], .slope = &columns[3], .predict = &columns[4] };
+    var columns: [6][1]f64 = undefined;
+    const weights: Weights = .{ .current = &columns[0], .previous = &columns[1], .before = &columns[2], .slope = &columns[3], .predict = &columns[4], .bend = &columns[5] };
     try testing.expectApproxEqRel(@as(f64, 1e-3), clock.column(.proposed)[0], 1e-15);
     var landed_at_four = false;
     for (0..200) |_| {
@@ -579,8 +655,8 @@ test "a step sent back to an event lands on it: order 1 and a tenth of the step 
     const lane: Lane = .{ .end = 100, .print_step = 1, .grid = .of(1), .kind = .ngspice, .method = .trapezoid };
     var clock: Clock = try .init(gpa, &.{lane}, &.{100}, &.{ 0, 1 });
     defer clock.deinit(gpa);
-    var columns: [5][1]f64 = undefined;
-    const weights: Weights = .{ .current = &columns[0], .previous = &columns[1], .before = &columns[2], .slope = &columns[3], .predict = &columns[4] };
+    var columns: [6][1]f64 = undefined;
+    const weights: Weights = .{ .current = &columns[0], .previous = &columns[1], .before = &columns[2], .slope = &columns[3], .predict = &columns[4], .bend = &columns[5] };
     var result: [1]Result = undefined;
     while (clock.column(.proposed)[0] < 1) {
         clock.attempt(weights);
@@ -638,8 +714,8 @@ test "a lane that keeps failing Newton fails under the shortest step; its neighb
     const lane: Lane = .{ .end = 10, .print_step = 1, .grid = .of(2), .kind = .ngspice, .method = .gear2 };
     var clock: Clock = try .init(gpa, &.{ lane, lane }, &.{ 10, 10 }, &.{ 0, 1, 2 });
     defer clock.deinit(gpa);
-    var columns: [5][2]f64 = undefined;
-    const weights: Weights = .{ .current = &columns[0], .previous = &columns[1], .before = &columns[2], .slope = &columns[3], .predict = &columns[4] };
+    var columns: [6][2]f64 = undefined;
+    const weights: Weights = .{ .current = &columns[0], .previous = &columns[1], .before = &columns[2], .slope = &columns[3], .predict = &columns[4], .bend = &columns[5] };
     var attempts: u32 = 0;
     while (clock.column(.status)[0] == .running) : (attempts += 1) {
         clock.attempt(weights);
@@ -825,6 +901,80 @@ test "a run that comes nowhere in ten thousand steps ends, whether its steps fai
     }
 }
 
+test "on our grid a guess lies on the parabola through three points that no corner parts" {
+    // Oracle: by hand, a parabola foretells itself. v = 3 t^2 - 2 t + 1 through whatever the last three times are gives v at the
+    // attempt's end, to rounding, once two steps lie behind the corner at 4 s or the start; before that the guess is ngspice's line, and
+    // so it is throughout on ngspice's grid, and on ours where no guess may leave it.
+    const wave = struct {
+        fn at(t: f64) f64 {
+            return 3 * t * t - 2 * t + 1;
+        }
+    }.at;
+    for ([_]Grid{ .own, .ngspice, .own }, [_]bool{ true, true, false }) |kind, bends| {
+        const lane: Lane = .{ .end = 10, .print_step = 1, .grid = .of(2), .kind = kind, .method = .trapezoid, .bends = bends };
+        var state: State = .init(lane, 4);
+        var times: [3]f64 = @splat(0);
+        var since: u32 = 0;
+        var parabolas: u32 = 0;
+        while (state.status == .running) {
+            const attempted, const weights = propose(lane, &.{ 4, 10 }, state);
+            const guess = wave(times[0]) + weights.predict * (wave(times[0]) - wave(times[1])) - weights.bend * (wave(times[1]) - wave(times[2]));
+            if (kind == .own and bends and since >= 2) {
+                parabolas += 1;
+                try testing.expectApproxEqRel(wave(attempted.target), guess, 1e-9);
+            } else {
+                try testing.expectEqual(0, weights.bend);
+                try testing.expectEqual(alongLine(attempted), weights.predict);
+            }
+            state, _ = verdict(lane, &.{ 4, 10 }, attempted, .{ .converged = true, .bound = 1.3 * attempted.step, .promoted = 1.3 * attempted.step });
+            std.mem.copyBackwards(f64, times[1..], times[0..2]);
+            times[0] = state.time;
+            since = if (state.time == 4) 0 else since + 1;
+        }
+        try testing.expectEqual(kind == .own and bends, parabolas > 20);
+    }
+}
+
+test "an attempt goes on from the steps before it but behind a corner, an event, a failure or a loss" {
+    // Oracle: by hand, the list of docs/DECISIONS.md SC30, one thing wrong at a time.
+    const lane: Lane = .{ .end = 10, .print_step = 1, .grid = .of(2), .kind = .own, .method = .trapezoid };
+    var state: State = .init(lane, 4);
+    var counted: [2]u32 = .{ 0, 0 };
+    var since: u32 = 0;
+    while (state.time < 6) {
+        state, _ = propose(lane, &.{ 4, 10 }, state);
+        try testing.expectEqual(since >= 2, goesOn(state));
+        counted[@intFromBool(goesOn(state))] += 1;
+        state, _ = verdict(lane, &.{ 4, 10 }, state, .{ .converged = true, .bound = 1.5 * state.step, .promoted = 1.5 * state.step });
+        since = if (state.time == 4) 0 else since + 1;
+    }
+    // Two behind the start and two behind the corner do not.
+    try testing.expectEqual(4, counted[0]);
+    const good = state;
+    try testing.expect(goesOn(good));
+    for (0..5) |wrong| {
+        state = good;
+        switch (wrong) {
+            0 => state.order = 1,
+            1 => state.smooth = 1,
+            2 => state.unguessed = true,
+            3 => state.patient = true,
+            else => state.unsolved = state.step,
+        }
+        try testing.expect(!goesOn(state));
+    }
+}
+
+test "on our grid the error is held tighter but for the smallest charges, and a trtol asked for is ngspice's" {
+    // Oracle: docs/DECISIONS.md SC28, its two numbers typed here once.
+    const asked: core.Accuracy = .{ .reltol = 1e-4, .trtol = 3, .chgtol = 1e-15 };
+    const ours = Grid.own.tested(asked);
+    try testing.expectEqual(1.2, ours.trtol);
+    try testing.expectApproxEqRel(5e-15, ours.chgtol, 1e-15);
+    try testing.expectEqual(asked.reltol, ours.reltol);
+    for ([_]Grid{ .ngspice, .fixed }) |grid| try testing.expectEqual(asked, grid.tested(asked));
+}
+
 test "an attempt that ends in no number is tried again whole from the accepted point, and cut if that ends so too" {
     // Oracle: by hand. After two steps the guess carries the last difference on, a factor over 0; the attempt after the
     // one lost is as long and carries nothing on. Lost again it is a failure like any other, an eighth. A step that
@@ -857,8 +1007,8 @@ test "a grid judged ahead on a copy leaves the state it started from, and the re
     const breakpoints = [_]f64{ 4, 10 };
     var clock: Clock = try .init(gpa, &.{lane}, &breakpoints, &.{ 0, 2 });
     defer clock.deinit(gpa);
-    var columns: [5][1]f64 = undefined;
-    const weights: Weights = .{ .current = &columns[0], .previous = &columns[1], .before = &columns[2], .slope = &columns[3], .predict = &columns[4] };
+    var columns: [6][1]f64 = undefined;
+    const weights: Weights = .{ .current = &columns[0], .previous = &columns[1], .before = &columns[2], .slope = &columns[3], .predict = &columns[4], .bend = &columns[5] };
     const outcomes = [_]Outcome{ .{ .converged = true, .bound = 1, .promoted = 1 }, .{ .converged = true, .bound = 1e-3, .promoted = 5e-3 }, .{ .converged = false, .bound = 0, .promoted = 0 } };
     for (0..40) |round| {
         if (!clock.running()) break;
