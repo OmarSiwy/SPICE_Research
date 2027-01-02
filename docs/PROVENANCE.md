@@ -319,6 +319,7 @@ The matrix without the fixed nodes (plan step 2, `r5s-S3`).
 | Here | From | How |
 |---|---|---|
 | `src/solver/linear/matrix/reduction.zig`, `src/device/technique/mna/reduced.zig` | round 5 `small/REPORT.md` S3 (the idea, and that the source's current must stay in the convergence test); ngspice 45.2 `vsrcload.c` (the branch rows) | written here |
+| `src/device/technique/mna/wires.zig`, `links.zig`, `rested.zig`, `src/analysis/operating_point/wires.zig` | Vavasis, SIAM J. Matrix Anal. Appl. 15(4), 1994, 1108 (networks whose conductances lie decades apart); Kruskal 1956 (the order of the links); Gomory and Hu 1961 (a graph's cuts are a tree's) | written here (DECISIONS C27) |
 | `research/assembly/` | branch `c-machine`, `research/campaign/machine/assemble_loop.cpp` (what to time apart) | written here on the core's own assembly |
 
 A smaller circuit out of a circuit (branch `build-reduced`).
