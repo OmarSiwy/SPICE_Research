@@ -9,10 +9,10 @@
 //! - `pub const index`, `pub const number`, `pub const names`: words and cards by bit masks, numbers as ngspice reads them, names as keys.
 //! - `pub const files`, `pub const cursor`, `pub const notes`: a deck's files, one card read byte by byte, what is said to the user.
 //! - `pub const outline`, `pub const walk`, `pub const template`: the structure, the walk that finds it, a body's elements.
-//! - `pub const builtin`, `pub const dice`, `pub const range`, `pub const expression`: ngspice's functions, drawn numbers, the range of a search, the evaluator.
+//! - `pub const builtin`, `pub const dice`, `pub const variation`, `pub const range`, `pub const expression`: ngspice's functions, drawn numbers, what strays by a block, the range of a search, the evaluator.
 //! - `pub const formula`, `pub const polynomial`: an expression that follows the circuit, written down.
 //! - `pub const measured`: an expression that computes with results, written down.
-//! - `pub const noted`: the values that a draw or a step reaches.
+//! - `pub const noted`, `pub const tape`: the values that a draw or a step reaches, and one without its text.
 //! - `pub const passes`: how often a deck runs, and with what changed.
 
 /// Where the words and the cards of a text are.
@@ -37,6 +37,8 @@ pub const template = @import("template.zig");
 pub const builtin = @import("builtin.zig");
 /// Numbers drawn at random for a Monte Carlo.
 pub const dice = @import("dice.zig");
+/// The rows of a `.variation` block.
+pub const variation = @import("variation.zig");
 /// Where a search may move a parameter.
 pub const range = @import("range.zig");
 /// The value of an expression in the names of a frame.
@@ -49,6 +51,8 @@ pub const polynomial = @import("polynomial.zig");
 pub const measured = @import("measured.zig");
 /// The values that a draw or a step reaches.
 pub const noted = @import("noted.zig");
+/// A value that hangs on drawn numbers alone, without its text.
+pub const tape = @import("tape.zig");
 /// How often a deck runs, and with what changed.
 pub const passes = @import("passes.zig");
 
@@ -64,5 +68,6 @@ test {
     _ = walk;
     _ = template;
     _ = builtin;
+    _ = dice;
     _ = @import("brought.zig");
 }

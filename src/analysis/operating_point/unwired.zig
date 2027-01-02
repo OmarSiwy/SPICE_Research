@@ -33,7 +33,7 @@ pub fn start(comptime T: type, gpa: Allocator, context: anytype, own: *const ass
     const circuit = &quotient.circuit;
     var layout: assembly.Layout = try .init(gpa, circuit);
     defer layout.deinit(gpa);
-    layout.widths = context.layout.widths;
+    layout.own = context.layout.own;
     const voltage = try T.voltagesOf(gpa, circuit);
     defer gpa.free(voltage);
     const nodes = try adrift.of(gpa, circuit, context.pool, context.site, null);

@@ -206,3 +206,86 @@ test "a deck in which nothing is drawn is told so, and without the card nothing 
         try testing.expectError(error.Refused, answerWith(arena.allocator(), &notes, 1, try std.mem.concat(arena.allocator(), u8, &.{ deck, card })));
     }
 }
+
+test "a row of a .variation is a draw for every device, every element or one for its model" {
+    // Oracle: by hand. A diode-connected level-1 transistor at a fixed current stands at vto + sqrt(2 I L / (KP W)), so its sigma is that of its
+    // vto: 5 mV um over the root of its area, 5 and 2.5 mV here. 1 mA through 1 k that strays by 2% strays by 20 mV, a source by its own 3 mV. What
+    // the model draws once moves both transistors of a pair alike, and their difference not at all.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const circuit = ".param avt=5m\n.model nch nmos level=1 vto=0.5 kp=100u\ni1 0 a 10u\ni2 0 b 10u\nm1 a a 0 0 nch w=1u l=1u\nm2 b b 0 0 nch w=4u l=1u\n" ++
+        "i3 0 c 1m\nr1 c 0 1k\nv1 d 0 1\nr2 d 0 1k\n.op\n.mc 2000\n";
+    const table = try tableOf(arena.allocator(), "pair\n" ++ circuit ++ ".variation\n.local_variation\nnmos nch vto='avt*1u/sqrt(w*l)'\n.element_variation\nr r=2 %\nv dc=3m\n.end_element_variation\n.end_local_variation\n.end_variation\n");
+    const g1 = 0.5 + @sqrt(0.2);
+    const g2 = 0.5 + @sqrt(0.05);
+    for ([_][]const u8{ "v(a)", "v(b)", "v(c)", "v(d)" }, [_]f64{ g1, g2, 1, 1 }, [_]f64{ 5e-3, 2.5e-3, 20e-3, 3e-3 }) |name, mean, sigma| {
+        errdefer std.debug.print("{s}\n", .{name});
+        try expectSpread(try column(arena.allocator(), table, name), mean, sigma);
+    }
+    const shared = try tableOf(arena.allocator(), "pair\n" ++ circuit ++ ".variation\n.global_variation\nnmos nch vto=1% kp=2%\n.end_global_variation\n.end_variation\n");
+    const one, const two = .{ try column(arena.allocator(), shared, "v(a)"), try column(arena.allocator(), shared, "v(b)") };
+    try expectSpread(one, g1, @sqrt(5e-3 * 5e-3 + 0.01 * 0.01 * 0.2));
+    for (one, two) |a, b| {
+        // v = vto + root / sqrt(kp): two transistors give both numbers, and the second of a pair none of its own.
+        const root = (a - b) / (@sqrt(0.2) - @sqrt(0.05));
+        try testing.expectApproxEqAbs(a - root * @sqrt(0.2), b - root * @sqrt(0.05), 1e-9);
+    }
+}
+
+test "what a .variation says and cannot do is told" {
+    // Oracle: each row written wrong, with the words of its refusal.
+    const wrong = [_][2][]const u8{
+        .{ ".local_variation\nnmos nch gamma=1%\n", "gives it no value" },
+        .{ ".local_variation\nnmos nch vto='avt/sqrt(q)'\n", "q" },
+        .{ ".element_variation\nr tc1=1%\n", "its 'r'" },
+        .{ ".frobnicate\n", ".frobnicate" },
+        .{ ".local_variation\nnmos nch vto\n", "name=sigma" },
+    };
+    for (wrong) |row| {
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        const text = try std.mem.concat(arena.allocator(), u8, &.{ "t\n.param avt=5m\n.model nch nmos level=1 vto=0.5\ni1 0 a 10u\nm1 a a 0 0 nch w=1u l=1u\nr1 a 0 1meg\n.op\n.mc 2\n.variation\n", row[0], ".end_variation\n" });
+        try testing.expectError(error.Refused, answerWith(arena.allocator(), &notes, 1, text));
+        for (notes.rows.items) |note| {
+            if (std.mem.find(u8, note.text, row[1]) != null) break;
+        } else {
+            for (notes.rows.items) |note| std.debug.print("{s}\n", .{note.text});
+            return error.NotTold;
+        }
+    }
+}
+
+test "a run of a .variation is the one that reads its deck whole" {
+    // Oracle: run 7 alone, `first=7`, whose first job is built from the text (docs/DECISIONS.md KR16), against the same among ten; and no `.variation` a deck's .op without .mc.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const circuit = "pair\n.model dm d is=1e-14\nv1 a 0 2\nr1 a b {r}\n.param r=agauss(1k,20,1)\nd1 b c dm\nr2 c 0 100\n.op\n.variation\n.local_variation\nd dm is=10%\n.element_variation\nr r=1%\n.end_variation\n";
+    const all = try tableOf(arena.allocator(), circuit ++ ".mc 10\n");
+    const one = try tableOf(arena.allocator(), circuit ++ ".mc 1 first=7\n");
+    try testing.expectEqualSlices(f64, all.data[7 * all.varnames.len ..][0..all.varnames.len], one.data);
+}
+
+test "a number of three values has a normal one's mean and sigma, and is a run's whoever computes it" {
+    // Oracle: by hand. 0 and root 3 to either side by 2/3, 1/6 and 1/6: the variance is 3 / 3, and the fourth moment 9 / 3, a normal number's.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "three\nv1 a 0 {agauss(2,0.3,3)}\nr1 a 0 1\n.subckt t a\nm1 a a 0 0 n w=4u l=0.2u delvto={agauss(0,6m,1)}\n.ends\n.model n nmos level=54 version=4.8 toxe=4n vth0=0.45\n" ++
+        "i1 0 b 20u\ni2 0 c 20u\nx1 b t\nx2 c t\n.op\n.mc 3000 levels=3\n";
+    const table = try tableOf(arena.allocator(), deck);
+    const values = try column(arena.allocator(), table, "v(a)");
+    try expectSpread(values, 2, 0.1);
+    var fourth: f64 = 0;
+    for (values) |value| {
+        const z = (value - 2) / 0.1;
+        try testing.expect(@abs(z) < 1e-9 or @abs(@abs(z) - @sqrt(3.0)) < 1e-9);
+        fourth += z * z * z * z / 3000.0;
+    }
+    try testing.expectApproxEqRel(3, fourth, 0.15);
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const beside = (try answerWith(arena.allocator(), &notes, 8, deck)).results[0];
+    try testing.expectEqualSlices(u64, @ptrCast(table.data), @ptrCast(beside.data));
+    try testing.expectError(error.Refused, answerWith(arena.allocator(), &notes, 1, "three\nr1 a 0 1\n.mc 10 levels=5\n"));
+}

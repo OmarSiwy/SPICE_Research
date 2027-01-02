@@ -53,7 +53,7 @@ pub const Goal = struct {
     }
 };
 
-const analyses: std.StaticStringMap(Analysis) = .initComptime(.{ .{ "tran", .tran }, .{ "ac", .ac }, .{ "dc", .dc }, .{ "noise", .noise } });
+const analyses: std.StaticStringMap(Analysis) = .initComptime(.{ .{ "tran", .tran }, .{ "ac", .ac }, .{ "dc", .dc }, .{ "noise", .noise }, .{ "dcmatch", .dcmatch }, .{ "acmatch", .acmatch } });
 
 const functions: std.StaticStringMap(core.MeasureFunc) = .initComptime(.{
     .{ "trig", .trig_targ }, .{ "delay", .trig_targ }, .{ "find", .find },        .{ "when", .when },
@@ -71,10 +71,10 @@ const Reader = struct {
     /// Of the card at hand.
     goal: Goal = .{},
 
-    /// `tran|ac|dc|noise name function ...`.
+    /// `tran|ac|dc|noise|dcmatch|acmatch name function ...`.
     fn card(reader: *Reader, control: Control, cursor: *Cursor) Error!Measure {
         const over = cursor.name();
-        const analysis = analyses.get(names.spelled(&over)) orelse return reader.refuse(control.card, "a measurement is over 'tran', 'ac', 'dc' or 'noise'", .{});
+        const analysis = analyses.get(names.spelled(&over)) orelse return reader.refuse(control.card, "a measurement is over 'tran', 'ac', 'dc', 'noise', 'dcmatch' or 'acmatch'", .{});
         reader.over = analysis;
         const name = try reader.arena.dupe(u8, cursor.word());
         _ = std.ascii.lowerString(name, name);
@@ -106,8 +106,8 @@ const Reader = struct {
                     if (cursor.name() != comptime names.of("when")) return reader.refuse(control.card, "what follows is 'at=' or 'when'", .{});
                     try reader.clause(cursor, &made.second, .level);
                 } else if (!isPlaced(made.first)) {
-                    if (function != .find or !isTotal(made.first)) return reader.refuse(control.card, "where: 'at=' or 'when'", .{});
-                    // Of the whole band: at its end.
+                    if (function != .find or analysis != .dcmatch and !isTotal(made.first)) return reader.refuse(control.card, "where: 'at=' or 'when'", .{});
+                    // Of the whole band at its end, of a spread at rest its only point.
                     made.first.at = std.math.inf(f64);
                 }
             },
@@ -124,7 +124,7 @@ const Reader = struct {
         const outline = reader.evaluator.outline;
         var end: ?f64 = null;
         for (outline.controls.items) |control| switch (control.kind) {
-            inline .ac, .dc, .noise => |kind| if (made.analysis == @field(Analysis, @tagName(kind))) return,
+            inline .ac, .dc, .noise, .dcmatch, .acmatch => |kind| if (made.analysis == @field(Analysis, @tagName(kind))) return,
             .tran => if (made.analysis == .tran) {
                 var cursor = outline.files.at(control.rest);
                 _ = try reader.evaluator.value(&cursor);
@@ -276,6 +276,8 @@ const Reader = struct {
             if (!std.mem.startsWith(u8, end, "#branch")) return .{ .vector = .{ .name = try plots.columnOf(reader.evaluator, arena, 'v', word) } };
         } else if (reader.over == .tran) {
             if (!std.ascii.eqlIgnoreCase(word, "time")) return null;
+        } else if (reader.over == .dcmatch or reader.over == .acmatch) {
+            // A cause, `m1@vto`, or a sigma.
         } else if (reader.over != .noise or !std.ascii.startsWithIgnoreCase(word, "onoise") and !std.ascii.startsWithIgnoreCase(word, "inoise")) return null;
         return .{ .vector = .{ .name = try std.ascii.allocLowerString(arena, word) } };
     }
@@ -322,7 +324,7 @@ const Reader = struct {
 
 /// The analysis whose measurements `result` answers, by the name of its plot; null for none.
 pub fn analysisOf(result: core.Result) ?Analysis {
-    for ([_]struct { []const u8, Analysis }{ .{ "Transient Analysis", .tran }, .{ plots.exponential_plot, .tran }, .{ "AC Analysis", .ac }, .{ "DC transfer characteristic", .dc }, .{ "Noise Spectral Density Curves", .noise } }) |known| {
+    for ([_]struct { []const u8, Analysis }{ .{ "Transient Analysis", .tran }, .{ plots.exponential_plot, .tran }, .{ "AC Analysis", .ac }, .{ "DC transfer characteristic", .dc }, .{ "Noise Spectral Density Curves", .noise }, .{ "DC Mismatch", .dcmatch }, .{ "AC Mismatch", .acmatch } }) |known| {
         if (std.mem.startsWith(u8, result.plotname, known[0])) return known[1];
     }
     return null;

@@ -153,9 +153,9 @@ pub fn build(b: *std.Build) void {
         b.step(driver.name, b.fmt("Install {s}", .{driver.path})).dependOn(&program.step);
     }
 
-    // The command line of a build whose models have no kernel: only there is the table of kernels empty. Its one model stops a run, which none of the others does.
+    // The command line of a build whose models have no kernel: only there is the table of kernels empty. Its four models do what none of the others does: stop a run, ask which analysis it is, call an iterate no solution, sample.
     var bare = shared;
-    bare.models = production_models.add(b, target, "stops", compiler);
+    bare.models = production_models.add(b, target, "rejects,samples,stops,tells", compiler);
     const plain = bare.instance(target, optimize, probe);
     addTests(b, compiler, check, tests, filters, false, graph.bare.name, consumer(b, &plain, b.path(graph.bare.path), target, optimize), 1);
     for ([_][]const u8{ "circuit_core", "spice" }) |name| {

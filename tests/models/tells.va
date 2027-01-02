@@ -1,0 +1,14 @@
+// A conductance that says which analysis it is in, for the tests of the fields `$analysis` and `$static`: 1 mS for each name of LRM table 4-22 that holds, by a
+// weight of its own, and a noise of as many times 1e-20 and the volts across it, which are the operating point's. In no build but the tests' own (build/models.zig, `unjudged`).
+`include "disciplines.vams"
+
+module tells(p, n);
+    inout p, n;
+    electrical p, n;
+    real told;
+
+    analog begin
+        told = 1 * analysis("static") + 2 * analysis("tran") + 4 * analysis("ac") + 8 * analysis("noise") + 16 * analysis("dc") + 32 * analysis("ic");
+        I(p, n) <+ 1e-3 * told * V(p, n) + white_noise(1e-20 * told * V(p, n), "told");
+    end
+endmodule

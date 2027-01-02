@@ -227,7 +227,7 @@ fn Side(comptime Setup: type) type {
             if (row > side.failed.load(.monotonic)) return;
             const slot = &side.slots[row];
             const at = row + (side.nominal_of.len - side.groups.len);
-            side.fill(slot, side.workers[which], side.nominal_of[at], at == 0 or side.nominal_of[at] != side.nominal_of[at - 1], side.groups[row]) catch |failure| {
+            side.fill(slot, side.workers[which], side.nominal_of[at], side.setting.is_whole and (at == 0 or side.nominal_of[at] != side.nominal_of[at - 1]), side.groups[row]) catch |failure| {
                 slot.failure = failure;
                 _ = side.failed.fetchMin(row, .monotonic);
             };
@@ -328,6 +328,7 @@ fn inTurn(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: 
         try answers.read(asked.measured, trial.into);
         const stands = try answers.rowsRead(setting.arena, asked.measured, trial.into, trial.rows, trial.reads);
         if (trial.stands) |is| is.* = stands;
+        if (trial.taken) |taken| try answers.give(taken);
     }
     if (passes[0].scatter != outlines.none) try answers.gather(passes[passes.len - 1], asked.measured);
     try asked.tell(deck, notes, answers);

@@ -7,7 +7,7 @@
 //! Contents:
 //! - `pub const Beside = struct`: what elements are more than a value.
 //! - `pub fn passives(elaborator: *Elaborator, template: *const Template, letter: u8, parallel: f64, beside: Beside, moved: []const passes.Override) Error![]const f64`
-//! - `pub fn sourcesOf(elaborator: *Elaborator, rows: *const templates.Rows) Error![]const source.Source`
+//! - `pub fn sourcesOf(elaborator: *Elaborator, letter: u8, rows: *const templates.Rows) Error![]const source.Source`
 
 const std = @import("std");
 const behaviour = @import("behaviour.zig");
@@ -18,6 +18,7 @@ const passes = @import("reader").passes;
 const passive = @import("passive.zig");
 const source = @import("source.zig");
 const templates = @import("reader").template;
+const variation = @import("variation.zig");
 const unlessRefused = @import("reader").notes.unlessRefused;
 const absolute_zero = elaborate.absolute_zero;
 const Alternating = elaborate.Alternating;
@@ -25,6 +26,7 @@ const Elaborator = elaborate.Elaborator;
 const Placed = elaborate.Placed;
 const Reached = @import("reached.zig").Reached;
 const Start = elaborate.Start;
+const Stray = @import("reader").dice.Stray;
 const Template = templates.Template;
 const Error = @import("reader").notes.Notes.Error;
 
@@ -40,14 +42,15 @@ const open_ohms = 1e300;
 pub fn passives(elaborator: *Elaborator, template: *const Template, letter: u8, parallel: f64, beside: Beside, moved: []const passes.Override) Error![]const f64 {
     const rows = template.of(letter);
     const are_astray = strays(elaborator);
-    if (!rows.has_text and parallel == 1 and !are_astray and moved.len == 0) return rows.value;
+    const are_varied = variation.reaches(elaborator, letter);
+    if (!rows.has_text and parallel == 1 and !are_astray and !are_varied and moved.len == 0) return rows.value;
     const values = try elaborator.arena.dupe(f64, rows.value);
     const of_cards: []f64 = if (letter == 'r' and elaborator.settings.names) try elaborator.arena.alloc(f64, values.len) else &.{};
     @memset(of_cards, 1);
     if (of_cards.len > 0) beside.shares.* = of_cards;
     for (values, rows.place, 0..) |*value, place, row| {
         var formula: formulas.Formula = .{};
-        const name = if (moved.len > 0 or are_astray or std.math.isNan(value.*)) names.of(elaborator.outline.files.wordAt(place)) else 0;
+        const name = if (moved.len > 0 or are_astray or are_varied or std.math.isNan(value.*)) names.of(elaborator.outline.files.wordAt(place)) else 0;
         const before = elaborator.evaluator.drawFor(.element, name);
         defer elaborator.evaluator.giveBack(before);
         const from = elaborator.evaluator.notedCount();
@@ -82,6 +85,7 @@ pub fn passives(elaborator: *Elaborator, template: *const Template, letter: u8, 
         };
         const alone = value.*;
         if (are_astray) value.* = try astray(elaborator, value.*, from);
+        if (are_varied) value.* = try unlessRefused(variation.element(elaborator, from, letter, place, value.*), 1);
         // One that a sweep moves has its value from there. A resistor with a second value is left to a reading of the whole deck: the list would move one alone.
         if (Reached.behind(&elaborator.evaluator)) |reached| if (moved_to == null and !(letter == 'r' and hasOther(beside.alternating.items, row))) try reached.toElement(from, @intFromPtr(value), if (letter == 'c') alone * parallel else alone / parallel);
         value.* = if (letter == 'c') value.* * parallel else value.* / parallel;
@@ -90,9 +94,10 @@ pub fn passives(elaborator: *Elaborator, template: *const Template, letter: u8, 
     return values;
 }
 
-/// What the cards of the voltage or current sources of `rows` say.
-pub fn sourcesOf(elaborator: *Elaborator, rows: *const templates.Rows) Error![]const source.Source {
+/// What the cards of the voltage or current sources of `rows`, those of `letter`, say.
+pub fn sourcesOf(elaborator: *Elaborator, letter: u8, rows: *const templates.Rows) Error![]const source.Source {
     const made = try elaborator.arena.alloc(source.Source, rows.place.len);
+    const are_varied = variation.reaches(elaborator, letter);
     for (made, rows.value, rows.place) |*into, value, place| {
         const before = elaborator.evaluator.drawFor(.element, names.of(elaborator.outline.files.wordAt(place)));
         defer elaborator.evaluator.giveBack(before);
@@ -104,6 +109,7 @@ pub fn sourcesOf(elaborator: *Elaborator, rows: *const templates.Rows) Error![]c
         }
         const rest = into.constant orelse continue;
         if (strays(elaborator)) into.constant = try astray(elaborator, rest, from);
+        if (are_varied) into.constant = try unlessRefused(variation.element(elaborator, from, letter, place, into.constant.?), rest);
         // One with a shape stands at rest where that says.
         if (Reached.behind(&elaborator.evaluator)) |reached| if (into.shape == null) try reached.toElement(from, @intFromPtr(into), rest);
     }
@@ -126,6 +132,7 @@ fn strays(elaborator: *const Elaborator) bool {
 /// `value`, of the element that is drawn for and read since `from` were noted, by as much as it strays.
 fn astray(elaborator: *Elaborator, value: f64, from: usize) Error!f64 {
     const dice = elaborator.evaluator.dice.?;
-    if (Reached.behind(&elaborator.evaluator)) |reached| try reached.toStrayed(from, elaborator.evaluator.frame, value, dice.owner);
-    return value * (1 + dice.draw.sigma * dice.normal());
+    const stray: Stray = .{ .owner = dice.owner };
+    if (Reached.behind(&elaborator.evaluator)) |reached| try reached.toStrayed(from, elaborator.evaluator.frame, value, stray);
+    return stray.from(value, dice);
 }

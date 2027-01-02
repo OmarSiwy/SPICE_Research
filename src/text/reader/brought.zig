@@ -20,8 +20,8 @@ const device = @import("device");
 const abi = device.abi;
 
 /// What a source came to. `asks_ports`: it asks which of its ports an element leaves out (`$port_connected`), and VerA's answer is that none is.
-/// `noiseless`: what VerA says of a noise of it that its device has not; empty where it has all. `notes`: what of it has no part in any run.
-pub const Module = struct { kind: device.Kind, asks_ports: bool = false, noiseless: []const u8 = "", notes: []const []const u8 = &.{} };
+/// `notes`: what of it has no part in any run.
+pub const Module = struct { kind: device.Kind, asks_ports: bool = false, notes: []const []const u8 = &.{} };
 
 const Error = Allocator.Error || error{Failed};
 
@@ -32,24 +32,24 @@ const zig: Program = .{ .variable = "ZIG", .called = &.{ "zig", "python-zig" } }
 const how = "a module of Verilog-A is compiled by two programs: VerA (github.com/Scouren/VerA has it; 'vera' on the PATH, or VERA=<its path>) and Zig 0.17.1 (pip install ziglang==0.17.1; 'zig' or 'python-zig' on the PATH, or ZIG=<its path>)";
 
 /// The first line of a record: another one is another program's, or an older one's, and is made anew.
-const opening = "circuit-spice module 1";
+const opening = "circuit-spice module 2";
 /// The most of VerA's messages that are passed on: a file that is missing makes one of every line behind it.
 const told_most = 8;
 /// The largest source, include or record that is read.
 const bytes_max = 64 << 20;
 
-// Of VerA's warnings of a device that it writes (VA09..) two are no reason to refuse it: VA0909, a `$limit` without an effect, with which the answers are
-// the same, and VA0911, a noise that it has not, which a run without a noise does not miss. What another one says is left out of every run.
+// Of VerA's warnings of a device that it writes (VA09..) three are no reason to refuse it: VA0909, a `$limit` without an effect, with which the answers are
+// the same, VA0911, a noise that it has not, which its record names and a run without a noise does not miss, and VA0912, what it answers by itself where the
+// source asks the simulator, which is passed on. What another one says is left out of every run.
 
-/// What VerA says of a call of a task that nobody has defined, and the word by which it goes on.
+/// What VerA says of a call of a task that nobody has defined: a warning, and of a function an error.
 const no_task = "registered the analog system task";
-const lenient = "-Wno-unregistered-systf";
 
 /// Texts that VerA drops, and with them what they say.
 const texts = [_][]const u8{ "$strobe", "$display", "$write", "$monitor", "$debug", "$warning", "$info", "$error" };
 
 /// What the record of a source says: the files it was made of, each behind its digest, the library and the module.
-const Record = struct { module: []const u8 = "", library: []const u8 = "", files: []const [2][]const u8 = &.{}, asks_ports: bool = false, noiseless: []const u8 = "", notes: []const []const u8 = &.{} };
+const Record = struct { module: []const u8 = "", library: []const u8 = "", files: []const [2][]const u8 = &.{}, asks_ports: bool = false, notes: []const []const u8 = &.{} };
 
 /// The libraries this process has opened, by their names: a deck read again has the same models.
 var opened: [device.Brought.most]struct { library: []const u8, kind: device.Kind } = undefined;
@@ -89,7 +89,7 @@ const Task = struct {
             break :made try task.make(cache, own, named, path, compilers, processor, makers.items);
         };
         if (!isOwn(cache.handle, try arena.dupeSentinel(u8, record.library, 0), 0o022)) return task.fail("the library '{s}/{s}' is not yours alone to write, and it would be run: remove it", .{ place, record.library });
-        return .{ .kind = try task.load(cache, record), .asks_ports = record.asks_ports, .noiseless = record.noiseless, .notes = record.notes };
+        return .{ .kind = try task.load(cache, record), .asks_ports = record.asks_ports, .notes = record.notes };
     }
 
     /// The program `asked` as a path without a link in it: what the environment names, else the first of its names on the PATH.
@@ -127,7 +127,6 @@ const Task = struct {
             const key, const value = std.mem.cutScalar(u8, line, ' ') orelse .{ line, "" };
             if (std.mem.eql(u8, key, "module")) record.module = value;
             if (std.mem.eql(u8, key, "library")) record.library = value;
-            if (std.mem.eql(u8, key, "noiseless")) record.noiseless = value;
             if (std.mem.eql(u8, key, "note")) try notes.append(task.arena, value);
             if (std.mem.eql(u8, key, "ports")) record.asks_ports = true;
             if (std.mem.eql(u8, key, "file")) try files.append(task.arena, std.mem.cutScalar(u8, value, ' ') orelse return null);
@@ -150,22 +149,23 @@ const Task = struct {
         for (&paths, [_][]const u8{ "model.ll", "values.ll", "files", "library", "record" }) |*whole, name| whole.* = try std.fs.path.join(arena, &.{ own, name });
         const first, const second, const rule, const library, const written = paths;
         const compiler = compilers[0];
+        const spoken = versionIn((try task.run(&.{ compiler, "--version" }, null)).output);
+        if (spoken != abi.version) return task.fail("VerA, '{s}', writes {s} of the interface to models and this program reads version {d}: take the commit of github.com/Scouren/VerA that this program's flake.nix names", .{ compiler, if (spoken) |other| try arena.print("version {d}", .{other}) else "no version", abi.version });
         // Where the source cannot be read at all, VerA says so.
         const command = [_][]const u8{ compiler, "--error-format=short", "--color=never", "--emit=core", "--depfile", rule, "-o", first, path };
-        var told = try task.run(&command, null);
+        const told = try task.run(&command, null);
+        if (!told.succeeded) return task.fail("{s}", .{try task.complaints(told.errors, path)});
         // A call of a task that nobody has defined does nothing, as in ESpice. A function that nobody has defined has no value: there VerA's word stands.
         const idle = try task.linesOf(told.errors, no_task, &.{});
-        if (idle.len > 0 and (try task.linesOf(told.errors, "error[", &.{no_task})).len == 0) told = try task.run(&(command ++ .{lenient}), null);
-        if (!told.succeeded) return task.fail("{s}", .{try task.complaints(told.errors, path)});
-        const left_out = try task.linesOf(told.errors, "warning[VA09", &.{ "VA0909", "VA0911" });
+        const left_out = try task.linesOf(told.errors, "warning[VA09", &.{ "VA0909", "VA0911", "VA0912" });
         if (left_out.len > 0) return task.fail("this program refuses it, for VerA leaves a part of it out: {s}", .{left_out});
-        const values = try task.run(&.{ compiler, "-w", lenient, "--color=never", "--emit=core", "--values", "-DINSIDE", "-o", second, path }, null);
+        const values = try task.run(&.{ compiler, "-w", "--color=never", "--emit=core", "--values", "-DINSIDE", "-o", second, path }, null);
         if (!values.succeeded) return task.fail("{s}", .{try task.complaints(values.errors, path)});
 
         const text = try task.read(first);
-        const name = nameIn(text) orelse return task.fail("'{s}' writes another interface than version {d}, which this program reads: {s}", .{ compiler, abi.version, std.mem.sliceTo(text, '\n') });
-        var record: Record = .{ .module = name, .noiseless = try task.linesOf(told.errors, "warning[VA0911]", &.{}), .files = try task.filesOf(try task.read(rule)) };
-        try task.look(try task.run(&.{ compiler, "-w", "--dump=amir", path }, null), idle, &record);
+        const name = nameIn(text) orelse return task.fail("'{s}' writes a text without a device of version {d}: {s}", .{ compiler, abi.version, std.mem.sliceTo(text, '\n') });
+        var record: Record = .{ .module = name, .files = try task.filesOf(try task.read(rule)) };
+        try task.look(try task.run(&.{ compiler, "-w", "--dump=amir", path }, null), idle, try task.linesOf(told.errors, "warning[VA0912]", &.{"$port_connected"}), &record);
 
         record.library = try arena.print("{s}.{s}.so", .{ name, try task.digest(&.{ makers, text, try task.read(second) }) });
         if (cache.access(io, record.library, .{})) |_| {} else |_| {
@@ -175,7 +175,6 @@ const Task = struct {
         }
         var lines: std.ArrayList(u8) = .empty;
         try lines.print(arena, "{s}\nmodule {s}\nlibrary {s}\n{s}", .{ opening, name, record.library, if (record.asks_ports) "ports\n" else "" });
-        if (record.noiseless.len > 0) try lines.print(arena, "noiseless {s}\n", .{record.noiseless});
         for (record.files) |file| try lines.print(arena, "file {s} {s}\n", .{ file[0], file[1] });
         for (record.notes) |note| try lines.print(arena, "note {s}\n", .{note});
         // Without a record the next run compiles again, and is right: so after a source that was written meanwhile, which VerA may have read before.
@@ -229,64 +228,32 @@ const Task = struct {
     }
 
     /// Reads from VerA's intermediate form, `dumped`, what it says nowhere else: what the device leaves out of `record`'s module. `idle`: VerA's
-    /// lines about the tasks that nobody has defined.
-    fn look(task: Task, dumped: Done, idle: []const u8, record: *Record) Error!void {
+    /// lines about the tasks that nobody has defined; `answered`: about what the device says by itself where the source asks the simulator.
+    fn look(task: Task, dumped: Done, idle: []const u8, answered: []const u8, record: *Record) Error!void {
         const form = dumped.output;
         if (!dumped.succeeded) return task.fail("VerA does not say what it calls: {s}", .{std.mem.trim(u8, dumped.errors, " \n")});
-        var at: usize = 0;
-        // Whether it is a noise it is told as it should be (LRM 4.6.1); of any other analysis the answer is an operating point's.
-        while (std.mem.findPos(u8, form, at, "calln analysis, ")) |call| {
-            at = call + "calln analysis, ".len;
-            for (try task.argumentsOf(form, at)) |asked| if (!std.mem.eql(u8, asked, "const \"noise\"")) return task.fail("this program refuses it: it asks for analysis({s}), and the device that VerA writes is told of an operating point in every analysis", .{std.mem.cutPrefix(u8, asked, "const ") orelse "..."});
-        }
-        // An integral with a reset is its `ic` while that holds (LRM 4.5.4), and so has VerA's interpreter it; its device goes there within seconds (0.30.0).
-        at = 0;
-        while (std.mem.findPos(u8, form, at, "callop idt, ")) |call| {
-            at = call + "callop idt, ".len;
-            if ((try task.argumentsOf(form, at)).len > 2) return task.fail("this program refuses it: it resets an integral, 'idt(x, ic, reset)', and the device that VerA writes does not stand at 'ic' while the reset holds", .{});
-        }
-        // `$discontinuity(-1)` says that this iterate is no solution (LRM 9.17.1), and the device does not pass it on (0.30.1); version 15 of the interface
-        // has a byte for it. What only a limiter of the module's own says stands not in the form, and need not: the device has no such limiter (VA0909).
-        at = 0;
-        while (std.mem.findPos(u8, form, at, "systask $discontinuity, ")) |call| {
-            at = call + "systask $discontinuity, ".len;
-            for (try task.argumentsOf(form, at)) |degree| {
-                const order = std.fmt.parseFloat(f64, std.mem.cutPrefix(u8, degree, "const ") orelse "") catch -1;
-                if (order < 0) return task.fail("this program refuses it: by '$discontinuity(-1)' module {s} rejects an iterate, and the device that VerA writes does not say so, which could give a wrong answer (see {s})", .{ record.module, try task.placesOf(record.files) });
-            }
-        }
         record.asks_ports = std.mem.find(u8, form, "calln $port_connected,") != null;
         var notes: std.ArrayList([]const u8) = .empty;
         for (texts) |name| if (calls(form, name)) try notes.append(task.arena, try task.arena.print("what '{s}' of module {s} says is not shown", .{ name, record.module }));
-        if (calls(form, "$discontinuity")) try notes.append(task.arena, try task.arena.print("'$discontinuity' of module {s} makes no step smaller", .{record.module}));
+        if (try task.jumps(form)) try notes.append(task.arena, try task.arena.print("'$discontinuity' of module {s} makes no step smaller", .{record.module}));
         for ([_][]const u8{ "$finish", "$stop" }) |name| if (calls(form, name)) try notes.append(task.arena, try task.arena.print("'{s}' of module {s} ends no run", .{ name, record.module }));
         if (idle.len > 0) try notes.append(task.arena, try task.arena.print("no standard knows a task that module {s} calls, and nothing that would define it is loaded (VPI): the call does nothing. VerA: {s}", .{ record.module, idle }));
+        if (answered.len > 0) try notes.append(task.arena, try task.arena.print("module {s} asks this program for something that VerA answers itself: {s}", .{ record.module, answered }));
         record.notes = notes.items;
     }
 
-    /// Where `files` call `$discontinuity` of anything but a plain number of 0 or more, as `file:line`: VerA's form has its calls and not their places.
-    fn placesOf(task: Task, files: []const [2][]const u8) Error![]const u8 {
-        const word = "$discontinuity";
-        var all: std.ArrayList(u8) = .empty;
-        for (files) |file| {
-            const text = try task.read(file[1]);
-            var at: usize = 0;
-            var line: usize = 1;
-            while (at < text.len) {
-                const rest = text[at..];
-                const length = for ([_][2][]const u8{ .{ "//", "\n" }, .{ "/*", "*/" }, .{ "\"", "\"" } }) |ends| {
-                    if (std.mem.startsWith(u8, rest, ends[0])) break if (std.mem.findPos(u8, rest, ends[0].len, ends[1])) |end| end + ends[1].len else rest.len;
-                } else if (std.mem.startsWith(u8, rest, word)) word.len else 1;
-                const behind = std.mem.trimStart(u8, rest[length..], " \t");
-                if (length == word.len and rest[0] == '$' and std.mem.startsWith(u8, behind, "(")) {
-                    const order = std.fmt.parseFloat(f64, std.mem.trim(u8, std.mem.sliceTo(behind[1..], ')'), " \t")) catch -1;
-                    if (order < 0) try all.print(task.arena, "{s}{s}:{d}", .{ if (all.items.len > 0) ", " else "", std.fs.path.basename(file[1]), line });
-                }
-                line += std.mem.countScalar(u8, rest[0..length], '\n');
-                at += length;
+    /// Whether `form` calls `$discontinuity` of an order of 0 or more, or of one that is no number there: -1 rejects an iterate, which the device says itself.
+    fn jumps(task: Task, form: []const u8) Allocator.Error!bool {
+        const call = "systask $discontinuity";
+        var at: usize = 0;
+        while (std.mem.findPos(u8, form, at, call)) |found| {
+            at = found + call.len;
+            if (!std.mem.startsWith(u8, form[at..], ", ")) return true;
+            for (try task.argumentsOf(form, at + ", ".len)) |degree| {
+                if ((std.fmt.parseFloat(f64, std.mem.cutPrefix(u8, degree, "const ") orelse "") catch 0) >= 0) return true;
             }
         }
-        return all.items;
+        return false;
     }
 
     /// What the arguments of a call are in the intermediate form `form`, whose list begins with the value named at `first`: `%7 = arg %6, 0` is the last
@@ -413,6 +380,13 @@ fn isOwn(folder: std.posix.fd_t, name: [:0]const u8, barred: u16) bool {
     var status: linux.Statx = undefined;
     const answer = linux.statx(folder, name, linux.AT.EMPTY_PATH | linux.AT.SYMLINK_NOFOLLOW, .{ .MODE = true, .UID = true }, &status);
     return linux.errno(answer) == .SUCCESS and status.uid == linux.geteuid() and status.mode & barred == 0;
+}
+
+/// The version of the interface that VerA says it writes in `said`, its answer to `--version`; null where it says none.
+fn versionIn(said: []const u8) ?u32 {
+    const before = "interface version ";
+    const at = std.mem.find(u8, said, before) orelse return null;
+    return std.fmt.parseInt(u32, std.mem.sliceTo(said[at + before.len ..], '\n'), 10) catch null;
 }
 
 /// The module whose device `text` is, by the name of its layout; null for one of another version of the interface.

@@ -22,7 +22,11 @@
 //! - `pub const Generator = extern struct`: a noise source's rows.
 //! - `pub const NoiseKind = enum(u8)`: how its density goes with frequency.
 //! - `pub const Omitted = extern struct`: a noise source no entry gives.
+//! - `pub const Memory = enum(u8)`: who reads what a model keeps from point to point.
+//! - `pub const Analysis = enum(u8)`: what the field `$analysis` says.
+//! - `pub const Watch = extern struct`, `pub const Delay = extern struct`: what a model waits for, and a delay line of it.
 //! - `pub const no_row: u8`: a generator with no return row.
+//! - `pub const no_state: u32`: no number of a state.
 //! - `pub const Coupling = extern struct`: which entries the reference unknown has.
 //! - `pub const Layout = extern struct`: what one model declares.
 //! - `pub const Chunk = extern struct`: one range of one batch's columns.
@@ -40,7 +44,7 @@ const std = @import("std");
 /// The ABI's version. It is part of every symbol, so a core and a library
 /// built from different versions of this file do not link, and every
 /// layout records it, so a library that links is checked at start.
-pub const version: u32 = 14;
+pub const version: u32 = 15;
 
 /// What a card or instance entry answers.
 pub const Status = enum(u8) {
@@ -65,7 +69,7 @@ pub const Flags = packed struct(u32) {
     _nothing: u1 = 0,
     /// `$fatal`, or an evaluation that could not be completed: its outputs are NaN.
     fatal: bool = false,
-    /// A point was limited.
+    /// A point was limited, or the model says that this iterate is no solution (`$discontinuity(-1)`, `Layout.rejects`).
     limited: bool = false,
     /// `$finish` or `$stop`.
     finish: bool = false,
@@ -91,17 +95,43 @@ pub const QStamp = extern struct { site: u8, row: u8, minus: bool };
 /// for they add as amplitudes; a row alone has a density as it is, never negative.
 pub const Generator = extern struct { name: [*:0]const u8, row: u8, return_row: u8, kind: NoiseKind = .white, first: u8 };
 
-/// How a generator's density goes with frequency: not at all, or as one over
-/// the frequency to its exponent.
-pub const NoiseKind = enum(u8) { white, flicker };
+/// How a generator's density goes with frequency: not at all, as one over
+/// the frequency to its exponent, or through the knots of a table, in straight lines
+/// or in those between the logarithms, whose factor alone `noise` gives.
+pub const NoiseKind = enum(u8) { white, flicker, table, table_log };
 
-/// A noise source the model has and this ABI cannot carry, because its
-/// density is a table over frequency. Named so that a run can say what it
-/// leaves out; no entry gives its density.
+/// A noise source the model has and no entry gives: a table over frequency whose
+/// file cannot be read, or whose numbers are not the card's alone. Named so that a run can say what it
+/// leaves out.
 pub const Omitted = extern struct { name: [*:0]const u8 };
 
 /// The return row of a generator drawn from no row.
 pub const no_row: u8 = std.math.maxInt(u8);
+
+/// No number of a state.
+pub const no_state: u32 = std.math.maxInt(u32);
+
+/// Who reads what a model keeps from one accepted point to the next.
+pub const Memory = enum(u8) {
+    /// It keeps nothing.
+    none,
+    /// No output of `linearize`.
+    aside,
+    /// Charges and their partials alone: a charge that only the path gives.
+    charge,
+    /// A current or a conductance, as the position of a switch is read, or the compiler cannot tell.
+    position,
+};
+
+/// What the instance field `$analysis` of a model that asks says, for the operating point of an analysis as for the analysis itself;
+/// with `$static` the answers of `analysis()` in LRM table 4-22. 3 before anybody writes it.
+pub const Analysis = enum(u8) { nodeset = 2, dc, tran, ac, noise };
+
+/// A column of the entry `watch`: what it is (`VAMS_CORE_LEVEL` and the others of VerA's `vams_core.h`) and the event it is of, 255 for none.
+pub const Watch = extern struct { kind: u8, site: u8 };
+
+/// A delay line: its unknown, the numbers of the two fields that the simulator writes, and the columns of `watch` that say its input and its delay.
+pub const Delay = extern struct { unknown: u8, delayed: u8, ahead: u8, input: u8, delay: u8 };
 
 /// The entries of the reference unknown in one plane, one bit an unknown:
 /// the columns of its own row, and the rows of its own column.
@@ -131,8 +161,8 @@ pub const Layout = extern struct {
     omitted_count: u8 = 0,
     /// Whether `limit` moves a point; when false the core never calls it.
     limits: bool,
-    /// False: a kernel's `limit` reads its table, as the rest of it does. The byte goes with version 15.
-    limits_by_card: bool = false,
+    /// Whether one instance of `mfactor` m is m devices side by side, its inner unknowns too. False where the model reads `$mfactor`, if only for what it prints.
+    copies: bool = false,
     /// Whether no partial depends on the unknowns and nothing is remembered: every
     /// output is then its value at zero plus the partials times the unknowns, and is
     /// staged once a step size.
@@ -164,6 +194,8 @@ pub const Layout = extern struct {
     /// Where charges are their nodes' sums, as a kernel's are: the state fields the model keeps the charges in that
     /// ngspice bounds a step by, the gate's three of the old MOS levels. `no_row` where there are none.
     bounding_states: [3]u8 = @splat(no_row),
+    /// Who reads the state.
+    remembers: Memory = .none,
     /// Outputs of `linearize`, in staging order: `f` per row, `g` per row
     /// and column, `q` per site, `c` per site and column.
     linearize_count: u32,
@@ -178,6 +210,19 @@ pub const Layout = extern struct {
     /// The instance fields' names, for a caller that labels them.
     field_names: [*]const [*:0]const u8,
     state_defaults: [*]const f64,
+    /// The unknowns' names: a net's, `flow(a,b)` of a branch's current, `ddt0` of a derivative that is no charge of a node. Null for a hand-written model.
+    unknown_names: ?[*]const [*:0]const u8 = null,
+    /// Per column of `watch`, what it is; `watch_count` of them.
+    watches: [*]const Watch = &.{},
+    delays: [*]const Delay = &.{},
+    /// The state that is 1 after an `accept` in which something happened, else 0. `no_state` in a model without events.
+    jumped: u32 = no_state,
+    watch_count: u8 = 0,
+    delay_count: u8 = 0,
+    /// Whether nothing here says what it does by frequency, for it samples (`zi_*`): a small signal and a period with it are refused.
+    no_small_signal: bool = false,
+    /// Whether an evaluation can return `Flags.limited`: the iterate is then no solution, though Newton's steps are small. The word is one for the chunk.
+    rejects: bool = false,
 };
 
 /// Elements `first` up to `end` of one batch's columns: element `e` of a
@@ -357,8 +402,16 @@ pub fn externs(comptime Entries: type, comptime prefix: []const u8, comptime mod
     return entries;
 }
 
+// What C makes of `runtime/vams_core.h` of VerA's version 15 and of `docs/model_abi.h`, on a 64-bit machine.
 comptime {
-    std.debug.assert(@offsetOf(Layout, "return_row") == 35 and @sizeOf(Layout) == 176);
-    std.debug.assert(@sizeOf(Output) == 3);
-    std.debug.assert(@sizeOf(QStamp) == 3);
+    for ([_]struct { []const u8, usize }{
+        .{ "name", 16 },            .{ "unknown_count", 24 },   .{ "limits", 31 },           .{ "copies", 32 },      .{ "constant", 33 },         .{ "reference", 34 },
+        .{ "return_row", 35 },      .{ "floating", 40 },        .{ "conductive", 48 },       .{ "capacitive", 64 },  .{ "flows", 80 },            .{ "seeds", 88 },
+        .{ "word_count", 96 },      .{ "state_count", 100 },    .{ "bounding_states", 104 }, .{ "remembers", 107 },  .{ "linearize_count", 108 }, .{ "q_stamp_count", 112 },
+        .{ "prepared_words", 116 }, .{ "outputs", 120 },        .{ "q_stamps", 128 },        .{ "generators", 136 }, .{ "omitted", 144 },         .{ "field_defaults", 152 },
+        .{ "field_names", 160 },    .{ "state_defaults", 168 }, .{ "unknown_names", 176 },   .{ "watches", 184 },    .{ "delays", 192 },          .{ "jumped", 200 },
+        .{ "watch_count", 204 },    .{ "delay_count", 205 },    .{ "no_small_signal", 206 }, .{ "rejects", 207 },
+    }) |field| std.debug.assert(@offsetOf(Layout, field[0]) == field[1]);
+    std.debug.assert(@sizeOf(Layout) == 208 and @sizeOf(Chunk) == 72 and @sizeOf(Window) == 120);
+    std.debug.assert(@sizeOf(Output) == 3 and @sizeOf(QStamp) == 3 and @sizeOf(Generator) == 16 and @sizeOf(Watch) == 2 and @sizeOf(Delay) == 5);
 }

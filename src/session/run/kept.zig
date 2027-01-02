@@ -37,11 +37,14 @@ pub const Kept = struct {
     /// The unknowns of every row of the schedule, as `Outcome.values`; not a number for a row where nobody may start. Empty
     /// where they are not wanted, and where a device remembers a position, which its volts do not tell.
     points: []f64 = &.{},
+    /// The same for every row, whatever other state its circuit may have: for a run whose values are so near that it stays in this one.
+    rests: []f64 = &.{},
 
     /// Frees what the run left. No run beside may read it any more.
     pub fn deinit(kept: *Kept) void {
         if (kept.topology) |*topology| topology.deinit(kept.gpa);
         kept.gpa.free(kept.points);
+        kept.gpa.free(kept.rests);
         kept.* = undefined;
     }
 
@@ -72,6 +75,7 @@ pub const Kept = struct {
         }
         kept.session = session;
         kept.points = try kept.gpa.dupe(f64, points);
+        kept.rests = try kept.gpa.dupe(f64, points);
         const width = points.len / @max(alone.len, 1);
         for (alone, 0..) |is_alone, row| if (!is_alone) @memset(kept.points[row * width ..][0..width], std.math.nan(f64));
     }

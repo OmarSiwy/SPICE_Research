@@ -43,17 +43,17 @@
         "nixpkgs": "nixpkgs_2"
       },
       "locked": {
-        "lastModified": 1798821268,
-        "narHash": "sha256-8+UdQWr3RX1AZA63CdQJoCLkeuQ+dbi5h34BrG43iI8=",
+        "lastModified": 1798845874,
+        "narHash": "sha256-d/LcA6WMIiayGXS5NbWkSc4lCLNBb6iq2rVAogLpLa8=",
         "owner": "Scouren",
         "repo": "VerA",
-        "rev": "92779265e289c9058772d8c8b05349bbeaa9437d",
+        "rev": "ad8133c3dcff210045426dc731083cef5c1cd072",
         "type": "github"
       },
       "original": {
         "owner": "Scouren",
         "repo": "VerA",
-        "rev": "92779265e289c9058772d8c8b05349bbeaa9437d",
+        "rev": "ad8133c3dcff210045426dc731083cef5c1cd072",
         "type": "github"
       }
     }
