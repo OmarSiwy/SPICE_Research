@@ -156,8 +156,62 @@ test "a formula follows what stands inside a call, its own body's and a call's i
         .{ calls ++ "b1 c 0 v=v(x1.in)\n", "'x1.in', and no call of this body has a node of this name" },
         .{ calls ++ "b1 c 0 v=i(v.x1.v7)\n", "'v.x1.v7'" },
         .{ calls ++ "b1 c 0 v=v(nobody)\n", "'nobody'" },
-        // Silently another node of the same name, until this was written.
-        .{ calls ++ "r7 x1.m c 1k\n", "'x1.m' is a node inside a call" },
+    });
+}
+
+test "an element outside of a call at a node inside it is at that node" {
+    // Oracle: by hand, and ngspice 47 says the same: 1 V over three resistors of 1 kohm, the first two inside a call, and what stands at the node between those.
+    const divider = ".subckt div in out\nr4 in m 1k\nr1 m out 1k\n.ends\n.subckt deep in out\nx9 in out div\n.ends\n.tran 1n 10n\n.meas tran y find v(x1.m) at=5n\n";
+    try expectEach(&.{
+        // 1 kohm to ground beside 2: 2/3 kohm behind 1 kohm.
+        .{ "t\nv1 a 0 1\nx1 a b div\nr2 b 0 1k\nr7 x1.m 0 1k\n" ++ divider, &.{0.4}, &.{} },
+        // Written before the call, and in capitals.
+        .{ "t\nv1 a 0 1\nr7 X1.M 0 1k\nx1 a b div\nr2 b 0 1k\n" ++ divider, &.{0.4}, &.{} },
+        // Two calls, a wire from one to the other: twice the conductance on both sides.
+        .{ "t\nv1 a 0 1\nx1 a b div\nx2 a b div\nr2 b 0 1k\nv7 x1.m x2.m 0\nr8 x2.m 0 1k\n" ++ divider, &.{1.0 / (1 + 0.5 * (1 + 1.0 / 1.5))}, &.{} },
+        // A node inside one call is the port of another, which stands before it.
+        .{ "t\nv1 a 0 1\nx2 x1.m 0 div\nx1 a b div\nr2 b 0 1k\n" ++ divider, &.{0.5}, &.{} },
+        // Followed by a formula as well.
+        .{ "t\nv1 a 0 1\nx1 a b div\nr2 b 0 1k\nr7 x1.m 0 1k\nb1 c 0 v=v(x1.m)\nr3 c 0 1k\n.meas tran z find v(c) at=5n\n" ++ divider, &.{ 0.4, 0.4 }, &.{} },
+        // In a body that is called twice, and two calls deep from outside, whose own formula follows it.
+        .{ "t\nv1 a 0 1\nx1 a c outer\nx2 a d outer\nr5 c d 1k\nr9 x2.x2.m 0 1k\n.subckt outer in o\nx2 in b div\nr2 b 0 1k\nr7 x2.m 0 1k\nb1 o 0 v=v(x2.m)\n.ends\n.tran 1n 10n\n.subckt div in out\nr4 in m 1k\nr1 m out 1k\n.ends\n" ++
+            ".meas tran y find v(c) at=5n\n.meas tran z find v(d) at=5n\n.meas tran w find v(x2.x2.m) at=5n\n", &.{ 0.4, 1.0 / 3.5, 1.0 / 3.5 }, &.{} },
+        // The port of a body is its caller's node, and a name of that kind a node of its own, as in ngspice.
+        .{ "t\nv1 a 0 1\nx1 a b div\nr2 b 0 1k\nr7 x1.out 0 1k\n" ++ divider, &.{2.0 / 3.0}, &.{} },
+    });
+}
+
+test "a BSIM4 card of version 4.5 is told to have the later noise, where a noise is asked" {
+    // Oracle: ngspice 47's C: 4.5 divides the conductances at source and drain by what `tnoimod` adds to them, 4.6 and later multiply (`b4v5noi.c`, `b4v6noi.c`).
+    for ([_]struct { []const u8, usize }{
+        .{ "4.5 tnoimod=1)\n.noise v(d) vg lin 1 1meg 1meg\n", 1 }, .{ "4.5 tnoimod=1)\n.op\n", 0 },
+        .{ "4.5 tnoimod=0)\n.noise v(d) vg lin 1 1meg 1meg\n", 0 }, .{ "4.6 tnoimod=1)\n.noise v(d) vg lin 1 1meg 1meg\n", 0 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        _ = try asked.answerWith(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ "t\nvd v 0 1.8\nvg g 0 0.9 ac 1\nrl v d 1k\nm1 d g 0 0 n w=10u l=1u\n.model n nmos(level=54 toxe=4n vth0=0.45 version=", case[0] }));
+        try testing.expectEqual(case[1], notes.rows.items.len);
+        for (notes.rows.items) |note| try testing.expect(std.mem.find(u8, note.text, "'tnoimod'") != null);
+    }
+}
+
+test "a diode's charge has both of its names" {
+    // Oracle: ngspice 47, 0.834103 pC by either.
+    try expectEach(&.{.{ "t\nv1 a 0 0.5\nd1 a 0 dm\n.model dm d is=1e-14 tt=100n cjo=1p rs=9\n.dc v1 0 0.5 0.5\n.meas dc y find @d1[qd] at=0.5\n.meas dc z find @d1[charge] at=0.5\n", &.{ 8.341026e-13, 8.341026e-13 }, &.{} }});
+}
+
+test "a card on the first line is told to be the title" {
+    // Oracle: ESpice reads the first line as the title whatever it says; ngspice 47 reads an '.include' there.
+    const rest = "\nv1 a 0 1\nr1 a 0 1k\n.tran 1n 10n\n.meas tran y find v(a) at=5n\n";
+    try expectEach(&.{
+        .{ ".include \"load.inc\"" ++ rest, &.{1}, &.{"this '.include' is not read"} },
+        .{ " .PARAM x=2" ++ rest, &.{1}, &.{"this '.PARAM' is not read"} },
+        .{ ".title a divider" ++ rest, &.{1}, &.{} },
+        .{ "r1 is a resistor" ++ rest, &.{1}, &.{} },
+        .{ ".5 V and more" ++ rest, &.{1}, &.{} },
     });
 }
 

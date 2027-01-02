@@ -17,6 +17,7 @@
 //! - `pub const Push = struct`: what a small push of a period that was found does.
 //! - `pub const Strayed = struct`: how far a period that was found is from its own transient.
 //!     - `pub const told`: from how far on that is told.
+//!     - `pub fn isTold(strayed: Strayed) bool`
 //! - `pub const Excess = struct`: a number past what the core holds.
 //! - `pub const Outcome = struct`: the session's tables a lane batch writes its results into.
 //!     - `pub fn remember(outcome: Outcome, stage: *const assembly.Stage, lane: usize, row: core.QueryId) void`
@@ -288,8 +289,17 @@ pub const Strayed = struct {
     unsolved: bool = false,
     push: Push = .{},
 
+    /// Whether `share` is between two periods by steps, of which the finer is given: nearer than that by itself.
+    halved: bool = false,
+
     /// From here on the period does not stand: its samples are too few.
     pub const told = 3e-3;
+
+    /// Whether the period is told to be off: one by steps from twice as far on, for what is given is the nearer of its two.
+    pub fn isTold(strayed: Strayed) bool {
+        const line: f64 = if (strayed.halved) 2 * told else told;
+        return !(strayed.share < line);
+    }
 };
 
 /// The session's tables a lane batch writes its results into, one entry

@@ -903,3 +903,4 @@ No optimization, or one that nobody can reach. The cleanup starts best here. Eac
 - `shared-noise`: a sum that has to be so (LRM 4.6.4.6); no optimization.
 - `shoot-again`: an answer where there was none, no time gained; held by `tests/frontend/periodic.zig`, "a converter has its period in time".
 - `hb-parts`: an answer where there was none, no time gained; held by `tests/frontend/periodic.zig`, "a balance that goes round has its period by letting the sources in by parts".
+- `D-P2f`: a right answer where there was a wrong one, no time gained; held by `tests/frontend/edges.zig`, "a converter's period is right at any number of steps, whatever part of one its edges fall in".

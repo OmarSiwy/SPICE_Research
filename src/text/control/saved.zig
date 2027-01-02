@@ -141,8 +141,10 @@ pub fn withInside(arena: Allocator, saved: []Saved, built: *const Built, solved:
         const kind = device.kindOf(batch);
         one.remembers = device.isBrought(kind) and device.layoutOf(kind).state_count > 0;
         if (one.remembers) continue;
+        const word = one.column["@[".len + name.len .. one.column.len - 1];
         const which = for (offers, 0..) |offer, at| {
-            if (std.ascii.eqlIgnoreCase(std.mem.span(offer), one.column["@[".len + name.len .. one.column.len - 1])) break at;
+            // A diode's `charge` is its `qd` too (`dio.c`); no other model names one.
+            if (std.ascii.eqlIgnoreCase(std.mem.span(offer), word) or (std.mem.eql(u8, word, "qd") and std.mem.eql(u8, std.mem.span(offer), "charge"))) break at;
         } else continue;
         one.found = true;
         const values = try arena.alloc(f64, offers.len * points);

@@ -122,7 +122,8 @@ pub const Refusal = union(enum) {
             if (path.moves and (record.watch_count > 0 or record.jumped != device.abi.no_state)) return .{ .events = kind };
             if ((path.strays or path.drops_positions) and device.timeField(kind) != null) return .{ .module = kind };
             if (path.delays and kind == .line) return .{ .delay = .from(index) };
-            if (path.drops_positions and device.holdsPosition(batch)) return .{ .position = kind };
+            // A switch without a band remembers nothing: each evaluation takes where it stands from its own control. What has no path cannot follow it over its edge.
+            if (path.drops_positions and device.holdsPosition(batch) and (path.strays or device.handWrittenOf(kind) != null or try device.hasHysteresis(gpa, batch))) return .{ .position = kind };
             if (path.sweeps and try device.hasHysteresis(gpa, batch)) return .{ .hysteresis = kind };
             if (path.strays and try device.chargeOfPath(gpa, batch)) return .{ .charge = device.modelOfKernel(kind) };
         }

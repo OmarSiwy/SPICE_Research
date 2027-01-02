@@ -27,8 +27,24 @@ pub const Plane = struct { values: []const f64, entry_stride: usize, sample_stri
 
 /// A period of `steps` equal steps, `per_second` of them a second, and the circuit at `samples` of its points in a row: `G + held C` and `C`. A push goes through
 /// `points` of them at the most, or `points_min`: as many as cost a twenty-fifth of what the period cost to find, which is all where it was hard to find.
-/// `free` is memory that nobody reads any more, the last of it taken first.
-pub const Period = struct { samples: usize, points: usize, steps: usize, per_second: f64, conductance: Plane, held: f64 = 0, capacitance: Plane, free: []const []f64 };
+/// `free` is memory that nobody reads any more, the last of it taken first. Where the steps are not equal, `unlike` has for each sample its time in seconds
+/// and what holds `C` in its matrix, and `length` the period's.
+pub const Period = struct {
+    samples: usize,
+    points: usize,
+    steps: usize,
+    per_second: f64,
+    conductance: Plane,
+    held: f64 = 0,
+    capacitance: Plane,
+    free: []const []f64,
+    unlike: []const [2]f64 = &.{},
+    length: f64 = 0,
+
+    fn heldAt(period: Period, sample: usize) f64 {
+        return if (period.unlike.len == 0) period.held else period.unlike[sample][1];
+    }
+};
 
 const Complex = std.math.Complex(f64);
 
@@ -73,6 +89,12 @@ const Walk = struct {
 
     /// `w` into point `point`; the first step takes up what the stride leaves of the period.
     fn weightOf(walk: Walk, point: usize) f64 {
+        const unlike = walk.period.unlike;
+        if (unlike.len != 0) {
+            const own = point % walk.points.len;
+            const before = if (own == 0) unlike[(walk.points.len - 1) * walk.stride][0] - walk.period.length else unlike[(own - 1) * walk.stride][0];
+            return 2 / (unlike[own * walk.stride][0] - before);
+        }
         const steps = if (point % walk.points.len == 0) walk.period.steps - (walk.points.len - 1) * walk.stride else walk.stride;
         return 2 * walk.period.per_second / @as(f64, @floatFromInt(steps));
     }
@@ -279,13 +301,15 @@ fn look(gpa: Allocator, context: anytype, period: Period, autonomous: bool) Allo
     }
     for (system.capacitance_slots, mean, 0..) |slot, *across, entry| {
         across.* = 0;
+        var held: f64 = 0;
         for (0..count) |point| {
             farads[point * slots + entry] = at(period.capacitance, entry, point * stride);
             across.* += share * farads[point * slots + entry];
+            held += share * period.heldAt(point * stride) * farads[point * slots + entry];
         }
         // Of an entry that is `C` alone only the last digits are left.
-        const left = matrix[slot] - period.held * across.*;
-        matrix[slot] = if (@abs(left) <= 1e-12 * @abs(period.held * across.*)) 0 else left;
+        const left = matrix[slot] - held;
+        matrix[slot] = if (@abs(left) <= 1e-12 * @abs(held)) 0 else left;
         largest = @max(largest, walk.weightOf(1) * @abs(across.*));
     }
     if (!try oneway.returns(room, system, .{ matrix, mean })) return .{};
@@ -305,7 +329,7 @@ fn look(gpa: Allocator, context: anytype, period: Period, autonomous: bool) Allo
             factors.is_tiled = false;
             made += 1;
             for (matrix, 0..) |*value, entry| value.* = at(period.conductance, entry, point * stride);
-            for (system.capacitance_slots, farads[point * slots ..][0..slots]) |slot, held| matrix[slot] += (walk.weightOf(point) - period.held) * held;
+            for (system.capacitance_slots, farads[point * slots ..][0..slots]) |slot, held| matrix[slot] += (walk.weightOf(point) - period.heldAt(point * stride)) * held;
             // Held by an entry on the diagonal beside which the others are none; a source's current has none.
             for (sizes, 0..) |size, unknown| if (size <= resting) for (pattern.column_starts[unknown]..pattern.column_starts[unknown + 1]) |entry| {
                 if (pattern.row_of[entry].index() == unknown) matrix[entry] += stiff * largest;
