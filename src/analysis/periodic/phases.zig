@@ -27,7 +27,6 @@ const probe = @import("probe");
 const device = @import("device");
 const assembly = @import("assembly");
 const Rows = @import("rows.zig").Rows;
-const tones_asleep = @import("tones_asleep.zig");
 const Box = @import("steady").box.Box;
 
 /// The entries a worker takes at a time: some 30 us of a mixer's.
@@ -57,9 +56,6 @@ pub fn Phases(comptime T: type) type {
         limited: []bool,
         /// Whether some model limits its own volts.
         limits: bool,
-        /// The devices that sleep along the last axis, once it is seen which do; and that look, while it is taken.
-        asleep: ?tones_asleep.Asleep = null,
-        bends: ?*tones_asleep.Bends = null,
         /// A worker's own, `room` values each.
         rooms: []f64,
         room: usize,
@@ -75,7 +71,6 @@ pub fn Phases(comptime T: type) type {
             const all: usize = box.all;
             const counts = [2]usize{ system.conductance.pattern.slotCount(), system.capacitance.pattern.slotCount() };
             var phases: Self = undefined;
-            phases.asleep, phases.bends = .{ null, null };
             phases.box, phases.n, phases.span = .{ box, n, 2 * box.mixes.len };
             phases.room = @max(box.room + 4 * all + 3 * phases.span, least);
             const sources = context.circuit.voltage_sources.volts.len;
@@ -111,7 +106,6 @@ pub fn Phases(comptime T: type) type {
 
         /// Frees everything with the `gpa` that `init` used.
         pub fn deinit(phases: *Self, gpa: Allocator) void {
-            if (phases.asleep) |*asleep| asleep.deinit(gpa);
             phases.planes.deinit(gpa);
             phases.stage.deinit(gpa);
             for (&phases.rows) |*rows| rows.deinit(gpa);
@@ -137,8 +131,6 @@ pub fn Phases(comptime T: type) type {
                 @memcpy(phases.currents, phases.values);
             };
             phases.spread(context, harmonics);
-            if (phases.bends) |bends| bends.begin(box, phases.values);
-            if (phases.asleep) |*asleep| asleep.evaluate(context, box, phases.values);
             var limited = false;
             for (0..box.rows) |row| {
                 const first = row * strong;
@@ -147,8 +139,7 @@ pub fn Phases(comptime T: type) type {
                 };
                 assembly.seedLimits(context.circuit, context.layout, &phases.stage, phases.point, context.pool);
                 for (0..n) |unknown| @memcpy(phases.point[unknown * strong ..][0..strong], phases.at(phases.values, unknown)[first..][0..strong]);
-                if (phases.asleep) |*asleep| asleep.linearize(context, &phases.stage, phases.point) else assembly.linearize(.iteration, context.circuit, context.layout, &phases.stage, phases.point, context.pool, context.width, context.site);
-                if (phases.bends) |bends| bends.look(context.circuit, context.layout, &phases.stage, box, row);
+                assembly.linearize(.iteration, context.circuit, context.layout, &phases.stage, phases.point, context.pool, context.width, context.site);
                 assembly.limitedLanes(context.circuit, context.layout, &phases.stage, phases.limited);
                 limited = limited or std.mem.findScalar(bool, phases.limited, true) != null;
                 T.assemble(system, phases.stage, &phases.planes, phases.point[0 .. n * strong], context.pool, context.width, context.site);
@@ -166,12 +157,8 @@ pub fn Phases(comptime T: type) type {
                     var room = whole;
                     const by = take(&room, own.box.all);
                     const both = [2][]f64{ take(&room, own.span), take(&room, own.span) };
-                    for (own.rows, own.slots, [2][]f64{ own.currents, own.charges }, both, 0..) |rows, slots, samples, into, part| {
+                    for (own.rows, own.slots, [2][]const f64{ own.currents, own.charges }, both) |rows, slots, samples, into| {
                         rows.times(row, slots, own.slopes, by);
-                        if (own.asleep) |*asleep| {
-                            asleep.add(part, row, own.slopes, by);
-                            asleep.addValues(part, row, own.values, own.at(samples, row));
-                        }
                         own.box.project(own.at(samples, row), by, into, room);
                     }
                     own.withRates(both, shared.out[row * own.span ..][0..own.span]);
@@ -283,15 +270,11 @@ pub fn Phases(comptime T: type) type {
                     if (shared.into == .split) for (&both, shared.into.split) |*part, plane| {
                         part.* = plane[row * own.span ..][0..own.span];
                     };
-                    for (own.rows, own.slots, both, 0..) |rows, slots, out, part| {
+                    for (own.rows, own.slots, both) |rows, slots, out| {
                         @memset(made, 0);
                         @memset(sloped, 0);
                         for (rows.slots[rows.starts[row]..rows.starts[row + 1]], rows.columns[rows.starts[row]..rows.starts[row + 1]]) |slot, column| {
                             own.times(own.at(slots, slot), own.at(own.values, column), own.at(own.slopes, column), made, sloped);
-                        }
-                        if (own.asleep) |*asleep| {
-                            asleep.add(part, row, own.values, made);
-                            asleep.add(part, row, own.slopes, sloped);
                         }
                         own.box.project(made, sloped, out, room);
                     }
