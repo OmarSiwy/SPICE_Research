@@ -159,6 +159,23 @@ test "a formula follows what stands inside a call, its own body's and a call's i
     });
 }
 
+test "a BSIM4 card of version 4.5 is told to have the later noise, where a noise is asked" {
+    // Oracle: ngspice 47's C: 4.5 divides the conductances at source and drain by what `tnoimod` adds to them, 4.6 and later multiply (`b4v5noi.c`, `b4v6noi.c`).
+    for ([_]struct { []const u8, usize }{
+        .{ "4.5 tnoimod=1)\n.noise v(d) vg lin 1 1meg 1meg\n", 1 }, .{ "4.5 tnoimod=1)\n.op\n", 0 },
+        .{ "4.5 tnoimod=0)\n.noise v(d) vg lin 1 1meg 1meg\n", 0 }, .{ "4.6 tnoimod=1)\n.noise v(d) vg lin 1 1meg 1meg\n", 0 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        _ = try asked.answerWith(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ "t\nvd v 0 1.8\nvg g 0 0.9 ac 1\nrl v d 1k\nm1 d g 0 0 n w=10u l=1u\n.model n nmos(level=54 toxe=4n vth0=0.45 version=", case[0] }));
+        try testing.expectEqual(case[1], notes.rows.items.len);
+        for (notes.rows.items) |note| try testing.expect(std.mem.find(u8, note.text, "'tnoimod'") != null);
+    }
+}
+
 test "a diode's charge has both of its names" {
     // Oracle: ngspice 47, 0.834103 pC by either.
     try expectEach(&.{.{ "t\nv1 a 0 0.5\nd1 a 0 dm\n.model dm d is=1e-14 tt=100n cjo=1p rs=9\n.dc v1 0 0.5 0.5\n.meas dc y find @d1[qd] at=0.5\n.meas dc z find @d1[charge] at=0.5\n", &.{ 8.341026e-13, 8.341026e-13 }, &.{} }});

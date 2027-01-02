@@ -94,6 +94,8 @@ pub const before_4_8 = [_]struct { f64, f64, []const u8 }{
     .{ 4.8, 0, "mtrlmod" },
     .{ 4.7, 0, "dmcgt dvtp2 dvtp3 dvtp4 dvtp5 gidlmod igcmod teta0 tnfactor tvoffcv" },
     .{ 4.6, 2, "mobmod tempmod" },
+    // In a noise alone: by how much source and drain are the louder divides their conductances there, and multiplies them since (`b4v5noi.c:184`, `b4noi.c:199`).
+    .{ 4.6, 0, "tnoimod" },
     .{ 4.6, 0, "ados agisl aigd aigs bdos bgisl bigd bigs cgisl cigd cigs cvchargemod dlcigd egisl geomod jtweff njtsd njtsswd njtsswgd tnjtsd tnjtsswd tnjtsswgd voffcvl" },
 };
 

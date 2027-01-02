@@ -95,7 +95,7 @@ Of several values on one `.param` card, `.param b=1 a=b * 2`, the second ends at
 - A `T` line with `z0=` alone is refused. ngspice takes it for one of 0.25 ns without a word.
 - Coupled coils that no real ones could be are refused. ngspice warns "not positive definite" and runs on, in one case to 1e62 V.
 - `.option scale` applies to a BSIM4 transistor's `sa`, `sb` and `sd` as to its other lengths. ngspice does so for cards of `version` 4.5 and below, and not above, where `sa=0.28` is then 28 centimetres.
-- Every BSIM4 card runs by the equations of version 4.8. On SkyWater's cards, which say 4.5, that is at most 0.4% of the current and 0.5% of the largest capacitance.
+- Every BSIM4 card runs by the equations of version 4.8. On SkyWater's cards, which say 4.5, that is at most 0.4% of the current and 0.5% of the largest capacitance. Their noise, which says `tnoimod=1`, has the later law too, 3 to 8% from ngspice's at 1 GHz; `version=4.8` on the card gives ngspice the same one. A `.noise` says so.
 - A level 2 transistor with `vmax` and without `nfs` carries nothing under its threshold. ngspice lets it carry up to 0.3 mA there. The deck's reader names such a card.
 - A level 2 transistor with `vmax` and neither `gamma` nor `nsub` has its velocity limit at every gate voltage. ngspice gives such a one NaN or, by a rounding, one of two laws, with the limit or without. The reader names such a card.
 - Three rules of a diode are those of ngspice's own source since release 47: recombination (`isr`) grows with the reverse voltage, `ibv` counts per `area`, and `m` counts once beside `w` and `l` at level 3. The reader names a card that one of them moves.

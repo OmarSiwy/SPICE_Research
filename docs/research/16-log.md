@@ -7,6 +7,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| told (last-faults): the noise of a BSIM4 card of version 4.5 with `tnoimod=1` is the later law's | 3.7 times ngspice's at 10 GHz in one deck, 3 to 8% at 1 GHz on SkyWater's 801 cards: its C divides in 4.5 where it multiplies from 4.6 on. The number stays, the silence is gone | `before_4_8` in `src/text/netlist/models.zig` |
+| out (last-faults): a level of a `.meas` that names a `param=` result | ngspice 47 stops at every spelling of it, "Undefined parameter", also at one that names a plain result, which ours takes; ESpice finds nothing | |
 | in (last-faults): `@d1[qd]`, ngspice's second name for a diode's charge | one word; the value was there as `@d1[charge]` | `src/text/control/saved.zig` |
 | in (memory-bound): the points of a long transient lie on the disk and are read as if in memory | ten million points of seven columns: peak 2,522 to 61 MB for a file of 560 MB, the same bytes in every format | DECISIONS KM12, [disk-points](verdicts/11b-cpu-memory.md#disk-points-the-points-of-a-long-transient-on-the-disk-read-as-if-in-memory-taken) |
 | out: to ask at every sample whether what is read can be let go | 10 to 16% more instructions for `.meas` over long waves, on runs that never touch the disk; a loop around the loop costs nothing | DECISIONS KM12 |
