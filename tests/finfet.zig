@@ -494,3 +494,21 @@ test "a card that the model stops on is refused by the parameter that does it" {
     try testing.expect(std.mem.indexOf(u8, said.items, "bsimcmg refuses") != null);
     try testing.expect(std.mem.indexOf(u8, said.items, "lint") != null);
 }
+
+test "a channel whose charge lags keeps its gate's, whichever way a model writes it" {
+    // Oracle: the same card with `nqsmod=0`, whose gate has the channel's charge itself: at rest nothing lags. By slow rises 0.8374 V, and 1.137 V behind 2 fF (ngspice 47 with another
+    // compiler's library of the model). With `nqsmod=2` the charge stands at a node of the model's own, by 1 V a volt there, and reaches the gate as a current that is nothing at rest, of
+    // a pMOS with the other sign: the gate's own charge is not kept, only its sum with that, and there was no point.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const n = "vdd vdd 0 1.2\nm0 d g 0 0 x l=20n nfin=3\nrd d vdd 10k\nca w vdd {s}\n.model x nmos(level=72 nqsmod={d})\n.op\n";
+    const p = "vdd vdd 0 1.2\nm0 d g vdd vdd x l=20n nfin=3\nrd d 0 10k\nca w 0 {s}\n.model x pmos(level=72 nqsmod={d})\n.op\n";
+    inline for (.{ n, n, p }, .{ "0.2f", "2f", "0.2f" }, .{ 0.8374, 1.1369, 0.37825 }) |stage, farads, want| inline for (.{ "rw w g 1m\n", "rw w g 10\n" }) |wire| inline for (.{ 0, 2 }) |lags| {
+        errdefer std.debug.print("{s}{s}", .{ wire, std.fmt.comptimePrint(stage, .{ farads, lags }) });
+        const result = try only(arena.allocator(), "lag\n" ++ wire ++ std.fmt.comptimePrint(stage, .{ farads, lags }));
+        try testing.expectApproxEqAbs(want, (try at(result, 0, "v(g)"))[0], 1e-4);
+    };
+    // No wire at all: the gate alone.
+    const bare = try only(arena.allocator(), "lag\nvdd vdd 0 1.2\nm0 d g 0 0 x l=20n nfin=3\nrd d vdd 10k\nca g vdd 0.2f\n.model x nmos(level=72 nqsmod=2)\n.op\n");
+    try testing.expectApproxEqAbs(0.8374, (try at(bare, 0, "v(g)"))[0], 1e-4);
+}

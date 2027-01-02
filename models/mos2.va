@@ -9,6 +9,7 @@
 // Changed here, 24 December 2026: MJ and MJSW past 1, FC of 0 and a negative LD are taken, as mos2temp.c takes them; NRD and NRS are 1 where not given (mos2set.c:159), not 0.
 //
 // Changed in circuit-core on 24 December 2026, not VerA's or ESpice's bytes any more: docs/PROVENANCE.md.
+// 1 January 2027: it takes a 0 by which a card switches a term off (UO, NEFF, AF), as ngspice does; it was refused (docs/DECISIONS.md M28).
 //
 // Laid out section for section like mos1.va; the parameter set and the drain
 // current section are what differ.
@@ -89,10 +90,10 @@ module mos2(d, g, s, b);
     parameter real nsub   = 0.0    from [0:inf); // substrate doping    [cm^-3]
     parameter real nss    = 0.0    from [0:inf); // surface state dens. [cm^-2]
     parameter real nfs    = 0.0    from [0:inf); // fast surface states [cm^-2]
-    parameter real neff   = 1.0    from (0:inf); // channel-charge coeff
+    parameter real neff   = 1.0    from [0:inf); // channel-charge coeff
     parameter real delta  = 0.0    from [0:inf); // narrow-width factor
     parameter real ld     = 0.0; // lateral diffusion        [m]
-    parameter real uo     = 600.0  from (0:inf); // surface mobility  [cm2/V-s]
+    parameter real uo     = 600.0  from [0:inf); // surface mobility  [cm2/V-s]
     aliasparam u0 = uo;
     parameter real ucrit  = 1.0e4  from (0:inf); // mobility crit field  [V/cm]
     parameter real uexp   = 0.0    from [0:inf); // mobility exponent
@@ -124,7 +125,7 @@ module mos2(d, g, s, b);
 
     // ---- noise ---------------------------------------------------------
     parameter real kf   = 0.0 from [0:inf);      // flicker coefficient
-    parameter real af   = 1.0 from (0:inf);      // flicker exponent
+    parameter real af   = 1.0 from [0:inf);      // flicker exponent
     parameter integer nlev = 2 from [0:3];       // noise model selection
     parameter real gdsnoi = 1.0 from [0:inf);    // channel shot noise coefficient (NLEV=3)
 

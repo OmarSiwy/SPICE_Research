@@ -25,6 +25,7 @@ const periodic = @import("periodic.zig");
 const hidden = @import("netlist").place.hidden;
 const refused = @import("refused.zig");
 const restless = @import("restless.zig");
+const room = @import("room.zig");
 const settle = @import("settle.zig");
 const Answers = @import("answers.zig").Answers;
 const Asked = groups_module.Asked;
@@ -126,7 +127,7 @@ pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes:
     var passing: Crew = .{ .system = system };
     defer passing.deinit();
     const crew = setting.crew orelse &passing;
-    const free = if (freeBytes(setting.io)) |bytes| bytes / 2 else std.math.maxInt(u64);
+    const free = if (core.freeMemory(setting.io)) |bytes| bytes / 2 else std.math.maxInt(u64);
     var context: Side(@TypeOf(setup)) = .{ .setting = within, .setup = setup, .answers = answers, .groups = groups, .slots = slots, .workers = &.{}, .nominals = nominals, .nominal_of = nominal_of };
     var told = setting.seen orelse told: {
         // Of a card's memory only a run says what it takes, so the first goes alone. A caller who does not say what one run is best given may have it run there.
@@ -274,20 +275,11 @@ fn mayTake(job: *const Job) u64 {
     return 4 * (job.arena.queryCapacity() + job.built.circuit.arena.queryCapacity() + wave);
 }
 
-/// The bytes a program can have before others are pushed out; null where the system does not say.
-fn freeBytes(io: std.Io) ?u64 {
-    var buffer: [4096]u8 = undefined;
-    const text = std.Io.Dir.cwd().readFile(io, "/proc/meminfo", &buffer) catch return null;
-    const at = std.mem.find(u8, text, "MemAvailable:") orelse return null;
-    var words = std.mem.tokenizeScalar(u8, text[at + "MemAvailable:".len ..], ' ');
-    return 1024 * (std.fmt.parseInt(u64, words.next() orelse return null, 10) catch return null);
-}
-
 /// Runs the passes of one step or run. Of a point of a search what the deck measures is kept and nothing else; one that is
 /// refused, by a model or by an analysis, has measured nothing.
 fn group(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: []const Pass, answers: *Answers) Error!Told {
     const trial = passes[0].trial orelse return inTurn(deck, setting, notes, setup, passes, answers);
-    defer answers.rows.clearRetainingCapacity();
+    defer answers.clear();
     @memset(trial.into, std.math.nan(f64));
     return inTurn(deck, setting, notes, setup, passes, answers) catch |err| if (err == error.Refused) .{} else err;
 }
@@ -347,6 +339,10 @@ fn inTurn(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: 
 fn solve(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, job: *Job, answers: *Answers) Error!exec.Room {
     const gpa = setting.memory.allocator();
     setup.prepare(&job.session);
+    // What is inside a device is worked out from all points at once.
+    for (answers.saved) |one| if (one.column[0] == '@') {
+        job.session.stays = true;
+    };
     if (try periodic.findStarts(gpa, job.arena.allocator(), setting.io, setting.pool, &job.session, job.initial, &answers.folded)) |still| {
         const card = deck.outline.controls.items[job.asks[still].control].card;
         return notes.refuse(&deck.outline.files, .value, card, "the node this card names does not swing: let go from rest it stays there, or it takes far longer than the frequency given says", .{});
@@ -365,6 +361,7 @@ fn solve(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, job: *Job
         var again = found.job;
         defer again.deinit();
         try restless.say(deck, notes, job, &report, found.rests);
+        answers.release(&report);
         var alone = setting;
         alone.nominal, alone.leads = .{ null, false };
         return solve(deck, alone, notes, setup, &again, answers);
@@ -388,6 +385,7 @@ fn solve(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, job: *Job
     if (report.loop) |loop| if (loop.goes_round) try refused.sayRound(deck, notes, job, loop.coil.index());
     if (report.undecided.cells > 0) try sayUndecided(deck, notes, job, report.undecided.cells, report.undecided.node, report.forsaken != null);
     if (report.forsaken) |node| try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "a .nodeset gave way, at {s} first: it says where to look, and this circuit was found in no such state; an .ic holds a node until a transient begins", .{job.built.circuit.nodeName(.from(node.index()))});
+    answers.release(&report);
     return report.on_card;
 }
 
@@ -535,6 +533,11 @@ fn sayStopped(deck: *const Deck, notes: *Notes, job: *const Job, report: *const 
         const control = deck.outline.controls.items[asked.control];
         const columns = result.varnames.len;
         if (control.kind != .tran or status != .failed or refusal != null) continue;
+        if (steps.lacks != .nothing and result.npoints > 0) {
+            const where = if (steps.lacks == .memory) "in memory" else "on the disk, a twentieth of which, or 20 GB, is left to others";
+            try notes.warn(&deck.outline.files, .unsettled, control.card, "the run ends at {e:.6} s, for no room is left {s}: its {d} points are kept. {s}", .{ result.data[(result.npoints - 1) * columns], where, result.npoints, room.needs_less });
+            continue;
+        }
         if (try refused.stopOf(notes.arena.allocator(), job, steps.stopped)) |stop| {
             const reached = if (result.npoints == 0) 0 else result.data[(result.npoints - 1) * columns];
             try notes.warn(&deck.outline.files, .unsettled, control.card, "{s} behind {e:.6} s: the run ends there", .{ stop, reached });

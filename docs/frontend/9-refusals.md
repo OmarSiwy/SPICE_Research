@@ -28,6 +28,7 @@ It goes on after a fault, so one run tells you of all of them. `circuit-spice` t
 | an analysis or option card in an .if that a step turns | such cards are the whole deck's: outside the `.if`, or two decks |
 | the values of this .step go by what a .step behind it moves | put that `.step` first |
 | diode has no 'jtun' here, which ngspice's model has | the build's model does less than ngspice's, and its answer would be another's; a parameter ngspice does not know either is only named in a warning |
+| no room: at least 1000 million points of 7 columns | the step of a `.tran` is short beside its length, or a sweep has more points than memory; the message has what is free and what needs less ([saving](8-test-benches.md#saving)) |
 | what stands from here on this card is not read | more words than the card takes: HSPICE's `sweep` |
 | more nodes than this element has here | a missing model name, or a blank inside an expression without braces |
 | VerA refuses it: ... error[VA0908] | a module that the deck brings (`.hdl`) asks for something its compiler has no device for; the line is the module's |
@@ -42,6 +43,7 @@ A transient that gave up on its way says at what time, `time step too small at 5
 A long run has long steps, and its shortest is 1e-11 of its longest: in 50 s that is 0.01 ns. An edge or a ringing faster than that is walked over at the shortest step, and a warning says when, how often, and which source has the edge. A source's own corners are stepped on however near they are, so that a pulse of a picosecond counts whole in a run of a minute; but what the circuit does meanwhile may be faster than the steps, and what comes after may be wrong, not only less exact. What helps is a shorter run or a smaller longest step, the fourth number of `.tran`. If a ringing goes on so for ten thousand steps, the run ends.
 Times that are no numbers beside each other are refused: `.tran 1n 1e-300`, or a line with `td=1e-300`, whose half is the longest step a run takes.
 A model that calls `$fatal` at a voltage ends the run there: the message names the device (by its nodes where no analysis needed its name), the model and the time, and what was solved until then stays. A card at which a model calls it is refused before anything runs. `$finish` and `$stop` in a model end nothing: the run goes on without them.
+`the run ends at 1.25e-3 s, for no room is left in memory`, or `on the disk`, is said of a transient that came to more points than there was room for. It ends before the system ends it, and what it has until then is kept ([a long run](8-test-benches.md#saving)).
 Where the engine would not run the analysis at all, the last line says why: `refused: its matrix is singular whatever its values` is, for one, two voltage sources across one node, whose currents nothing decides.
 
 ## Not built

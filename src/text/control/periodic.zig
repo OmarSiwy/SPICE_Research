@@ -264,6 +264,7 @@ pub fn findStarts(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool
 /// The first row of `name` alone, of the session `asked`; null where it did not get to its end. In `arena`.
 pub fn runAlone(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, asked: *run.Session, comptime name: []const u8, folded: *?run.Sizes) (Allocator.Error || run.Error)!?Result {
     asked.queries = &.{.{ .analysis = run.tagOf(name), .params = 0 }};
+    asked.spool = null; // nobody would give back what lies there
     const report = try run.run(gpa, arena, io, pool, null, asked.*);
     folded.* = folded.* orelse report.folded;
     return if (report.refusals[0] == null and report.statuses[0] == .complete) report.results[0] else null;

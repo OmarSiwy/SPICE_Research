@@ -147,7 +147,7 @@ pub fn run(
     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, count) * n * @sizeOf(f64));
     // Whether other runs may start here.
     if (is_plain and outcome.alone.len > 0 and outcome.converged[lanes.rows[0].index()]) {
-        outcome.alone[lanes.rows[0].index()] = batch.ladder.records[0].undecided.cells == 0 and try operating_point.near.isAlone(T, gpa, context, first, batch.x[0..n]);
+        outcome.alone[lanes.rows[0].index()] = batch.ladder.records[0].undecided.cells == 0 and !batch.ladder.records[0].summed and try operating_point.near.isAlone(T, gpa, context, first, batch.x[0..n]);
     }
     batch.deinit(gpa);
 }

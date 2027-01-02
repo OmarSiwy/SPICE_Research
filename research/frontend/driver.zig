@@ -92,7 +92,7 @@ pub fn main(init: std.process.Init) !void {
 // ---- private ----
 
 /// Prints why a deck was refused and ends the process with 2.
-fn refused(out: *std.Io.Writer, notes: *const frontend.Notes, err: anyerror) !void {
+fn refused(out: *std.Io.Writer, notes: *frontend.Notes, err: anyerror) !void {
     if (err != error.Refused) return err;
     try notes.write(out);
     try out.flush();

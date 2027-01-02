@@ -627,6 +627,7 @@ four-stop	measured: 0.4 of a run of 5 periods, where the owner allows it	as on a
 ground-row	taken for BSIM4 alone, measured: 0.930 of the instructions; two lines missed by little, the owner's word; over its added error on FinFETs	worth nothing without ce-certify: evaluations are cheap there
 guess-period	measured on one amplifier: wins from 50 steps a period down	one more array read a step; it wins what an iteration less wins
 kept-cards	taken, measured: the peak falls 6.7 and 11.6 times	taken: only what is kept goes home each step
+disk-points	taken, measured: the peak no longer grows with the points	taken: the points come home each step and go the same way
 cmg-replay	taken, built and measured: 0.59 of the instructions on 45 circuits	as BSIM4's: every transistor of a window is evaluated there, choosing costs more than it saves
 cmg-width	taken, built and measured: 0.88 to 0.90 of the time	does not apply: a card's lanes are its threads
 wake-floor	closed, measured: 0.879 with the ground row, but over its added error on a ring and on resonators	nothing: a card evaluates every transistor of a window
@@ -655,6 +656,7 @@ kept-nodesets	built: named cells stand on their side whatever rung found the poi
 named-loops	built: 0.02 to 0.05 of the operating point where the deck names its latches	nothing: the start is the host's, and a card's run begins sooner by as much
 model-text	built: the build writes every model of the default and of `all` as a text where the compiler stands beside it (ML18)	built for NVIDIA's: images from the same texts, the kernel's bits, 0.98 to 0.99 of their time with BSIM4, 0.88 and 0.95 with FinFETs; AMD's have the bits on a processor and have run on no card
 vdmos-ladder	closed: the iterations do not fall	closed: no kernel serves this model
+wire-sum	taken, built: asked only behind a pivot of rounding or a climb without a point, and by a run's strongest resistor; 1.00 to 1.07 of six layouts' operating points	not built: a card refuses a run that wants these rows, and the processor has it
 own-module	built: it runs in lanes, on threads and in every analysis as a built-in model without a kernel does	none: an image takes a shape known before, and the program refuses to send a circuit with such a module to a card
 shoot-again	built	a chain of steps, as shooting is: a processor's
 hb-parts	built	built with the balance: a part is a balance, and the parts a chain

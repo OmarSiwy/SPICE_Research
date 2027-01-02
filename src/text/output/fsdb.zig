@@ -32,7 +32,7 @@ pub fn encode(w: *Io.Writer, plot: Plot) Io.Writer.Error!void {
     try writeString(w, plot.title);
     try writeString(w, plot.result.plotname);
     for (plot.result.varnames) |name| try writeString(w, name);
-    try w.writeAll(std.mem.sliceAsBytes(plot.result.data));
+    try plot.writeSamples(w);
 }
 
 // ---- private ----

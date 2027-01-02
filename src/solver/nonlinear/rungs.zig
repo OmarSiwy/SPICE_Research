@@ -51,6 +51,8 @@ pub const Record = struct {
     adrift: bool = false,
     /// The first node that nothing holds at the point the lane came to, though something would at others (DECISIONS C18).
     stray: ?u32 = null,
+    /// Whether the point stands on a system with the sums of wires that are too weakly held for its own rows (DECISIONS C27): what starts from it has to as well.
+    summed: bool = false,
     /// The coil that closes a loop of coils and sources, whose flux alone says what goes round, of several the one with the most current; `maxInt` where the
     /// point needed none. And whether anything goes round (DECISIONS C23).
     loop: u32 = std.math.maxInt(u32),
