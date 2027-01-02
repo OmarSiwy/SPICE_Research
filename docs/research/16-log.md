@@ -7,7 +7,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
-| in (abi-15): the interface to models at version 15; the sources without the waveforms and timers that no evaluation reached; `copies` and `remembers` by VerA's record; a deck's module by its record in the place of VerA's intermediate form | @@LOG@@ | DECISIONS ML24 |
+| in (abi-15): the interface to models at version 15; the sources without the waveforms and timers that no evaluation reached; `copies` and `remembers` by VerA's record; a deck's module by its record in the place of VerA's intermediate form | the same bytes on 1,044 circuits at 1, 4 and 16 threads, 0 of the corpus worse or moved, no line of the ledger over 1.001; 47 of 50 `copies` and 7 of 9 `remembers` written by hand are gone | DECISIONS ML24 |
 | fault, mended (floating-wires; found by `bugs-floating`): a wire that only a leak, a shut device or a capacitor holds stood where rounding left it, or nowhere | one row says what enters the whole wire, term by term, with its charge: 2,000 of 2,000 drawn wires right for 1,046, 1 of 384 hard circuits lost beside two bare capacitors for 92, all 546 with batteries and coils for 341; BSIM-CMG with `nqsmod=2` on a floating gate 0.837 V for none | DECISIONS C27 |
 | out (floating-wires): that row given to every wire from the start | the trial's way: another state on `caravel_clocking_use`, 11 to 25 times the instructions of a layout's operating point. The climb stays as it was, and the row confirms it | DECISIONS C27 |
 | open: Newton ends at the threshold of a transistor, where its steps halve | 5 of 600 drawn circuits, one node as well as a wire: 1.771 V for 0.755 behind a `.nodeset` | ISSUES, `held_wires.py` seed 481 |

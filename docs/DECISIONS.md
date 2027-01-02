@@ -3170,7 +3170,8 @@ nothing to a step's worth, never less. A reset by a source's corner at steps of 
 About both turns refused steps leave no trace, by 20 refused ones. One that hangs on its own output has no point where it switches, and the run ends aloud.
 The entry `noise` gets the fields of the stage it follows, where it got those the circuit was built with. We never say `nodeset`.
 *`rejects`:* a lane whose device says that this iterate is no solution counts as one whose limiter moved (`run.rejected`), at every place that asks for those. Each device of such a model is evaluated once more, alone, for its word; only they pay. *`no_small_signal`* and what a model waits for in time are refused by name.
-*Judged:* @@JUDGED@@
+*Judged:* against main 7b65eb56, whose models are 0.30.1's. The corpus 0 worse and 0 moved (759 pass). 1,044 circuits with the same bytes at 1, 4 and 16 threads, 349 refused by both, and one that runs only now (`hdl/a09_analog_initial_once_lanes.sp`). The ledger: the answers of 122 lines all the same; of the 101 whose instructions are compared none over 1.001 (the most `ldo_load_step.op`, +0.08%), and
+a transient of few parts pays less for its source. `rc.tran` at -0.52% is the one line that passes the ledger's half a percent, by costing less; the clock was not asked. The command with all models is 0.05% smaller.
 *Held* by `tests/stops.zig` (three texts of our own in `tests/models/`, each test red without its line), `tests/models.zig` (the start check) and, for the place of every field, `abi.zig` at compile time; C gives the same numbers for VerA's `vams_core.h` and our `docs/model_abi.h`. A compiler of version 14 ends the build in a sentence.
 
 ## Straight-line kernels (round-5 plan, item 1A)
