@@ -315,5 +315,8 @@ test "the first iterate is the line through each flagged lane's own two points, 
         defer past.at[3][1] = 2;
         past.predict(&.{ 0.5, 2, 3 }, &.{ 0, 0.25, 7 }, &.{ true, true, false }, &iterate, &pool, width);
         try testing.expectEqualSlices(f64, &.{ 4, 4, 9, 40, 95, 9, 0 }, &iterate);
+        // The least bend there is asks the same and leaves the other on its line, to the bit.
+        past.predict(&.{ 0.5, 2, 3 }, &.{ 0, std.math.floatMin(f64), 7 }, &.{ true, true, false }, &iterate, &pool, width);
+        try testing.expectEqualSlices(f64, &.{ 4, 4, 9, 40, 100, 9, 0 }, &iterate);
     }
 }

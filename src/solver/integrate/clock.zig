@@ -102,7 +102,7 @@ pub const Lane = struct {
     corner: f64 = std.math.inf(f64),
     /// Whether it starts from voltages no solve made: its first step is then short (`first_given`), and where that fails it begins once more (`State.patient`).
     given: bool = false,
-    /// Whether every device holds Newton near a guess, by a limiter of its own. Else the guess stays on the line: on a parabola BSIM-CMG, which has none, lost Newton in
+    /// Whether every device holds Newton near a guess, by a limiter of its own. Else the guess does not bend: on a parabola BSIM-CMG, which has none, lost Newton in
     /// 4 steps of 88 where the line lost none, and in 9 of 100 for 4.
     near: bool = true,
 };
@@ -119,7 +119,7 @@ pub const Weights = struct {
     /// first iterate is the point the attempt starts from plus this times
     /// its difference from the point before (`Past.predict`).
     predict: []f64,
-    /// What it takes off of the difference before that one; 0 for a guess along a line.
+    /// What it takes off of the difference before that one: 0 for a guess along a line, `bend_least` for such a guess of a lane with three points to ask which unknown alternates.
     bend: []f64,
 };
 
@@ -342,6 +342,8 @@ const own_floor = 5.0;
 /// The longest first step of a run from given voltages, in seconds, under any cell's own time. Over a longer one a latch has several solutions, and which
 /// of them Newton meets is chance; over a short one there is that beside the given state alone (docs/DECISIONS.md C12).
 const first_given = 1e-11;
+/// A bend that moves no guess by a last digit and is none the less not 0.
+const bend_least = std.math.floatMin(f64);
 
 /// A first step of fewer of the grid's shortest steps leaves the next one, which the error test may want shorter, no room.
 const room = 100.0;
@@ -381,8 +383,8 @@ pub inline fn propose(lane: Lane, all: []const f64, state: State) struct { State
     // Before the first accepted step the point before is the start itself.
     const line = alongLine(next);
     // Newton's parabola through three points, by the two differences between them.
-    const curved = lane.kind == .own and lane.near and state.smooth == 2 and line != 0;
-    const bend = if (curved) next.step * (next.step + state.taken) / (state.taken_before * (state.taken + state.taken_before)) else 0;
+    const curved = lane.kind == .own and state.smooth == 2 and line != 0;
+    const bend = if (!curved) 0 else if (!lane.near) bend_least else next.step * (next.step + state.taken) / (state.taken_before * (state.taken + state.taken_before));
     return .{ next, .{ .current = w.current, .previous = w.previous, .before = w.before, .slope = w.slope, .predict = line + bend * state.taken_before / state.taken, .bend = bend } };
 }
 
@@ -911,6 +913,7 @@ test "on our grid a guess lies on the parabola through three points that no corn
             return 3 * t * t - 2 * t + 1;
         }
     }.at;
+    // There it is still known to have three points, by a bend that moves nothing (`Past.predict`).
     for ([_]Grid{ .own, .ngspice, .own }, [_]bool{ true, true, false }) |kind, near| {
         const lane: Lane = .{ .end = 10, .print_step = 1, .grid = .of(2), .kind = kind, .method = .trapezoid, .near = near };
         var state: State = .init(lane, 4);
@@ -924,7 +927,7 @@ test "on our grid a guess lies on the parabola through three points that no corn
                 parabolas += 1;
                 try testing.expectApproxEqRel(wave(attempted.target), guess, 1e-9);
             } else {
-                try testing.expectEqual(0, weights.bend);
+                try testing.expectEqual(if (kind == .own and since >= 2) bend_least else 0, weights.bend);
                 try testing.expectEqual(alongLine(attempted), weights.predict);
             }
             state, _ = verdict(lane, &.{ 4, 10 }, attempted, .{ .converged = true, .bound = 1.3 * attempted.step, .promoted = 1.3 * attempted.step });
