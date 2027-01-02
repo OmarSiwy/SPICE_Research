@@ -266,3 +266,26 @@ test "a run of a .variation is the one that reads its deck whole" {
     const one = try tableOf(arena.allocator(), circuit ++ ".mc 1 first=7\n");
     try testing.expectEqualSlices(f64, all.data[7 * all.varnames.len ..][0..all.varnames.len], one.data);
 }
+
+test "a number of three values has a normal one's mean and sigma, and is a run's whoever computes it" {
+    // Oracle: by hand. 0 and root 3 to either side by 2/3, 1/6 and 1/6: the variance is 3 / 3, and the fourth moment 9 / 3, a normal number's.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "three\nv1 a 0 {agauss(2,0.3,3)}\nr1 a 0 1\n.subckt t a\nm1 a a 0 0 n w=4u l=0.2u delvto={agauss(0,6m,1)}\n.ends\n.model n nmos level=54 version=4.8 toxe=4n vth0=0.45\n" ++
+        "i1 0 b 20u\ni2 0 c 20u\nx1 b t\nx2 c t\n.op\n.mc 3000 levels=3\n";
+    const table = try tableOf(arena.allocator(), deck);
+    const values = try column(arena.allocator(), table, "v(a)");
+    try expectSpread(values, 2, 0.1);
+    var fourth: f64 = 0;
+    for (values) |value| {
+        const z = (value - 2) / 0.1;
+        try testing.expect(@abs(z) < 1e-9 or @abs(@abs(z) - @sqrt(3.0)) < 1e-9);
+        fourth += z * z * z * z / 3000.0;
+    }
+    try testing.expectApproxEqRel(3, fourth, 0.15);
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const beside = (try answerWith(arena.allocator(), &notes, 8, deck)).results[0];
+    try testing.expectEqualSlices(u64, @ptrCast(table.data), @ptrCast(beside.data));
+    try testing.expectError(error.Refused, answerWith(arena.allocator(), &notes, 1, "three\nr1 a 0 1\n.mc 10 levels=5\n"));
+}

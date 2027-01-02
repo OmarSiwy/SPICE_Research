@@ -27,8 +27,10 @@ const core = @import("core");
 const device = @import("device");
 const Circuit = core.circuit.Circuit;
 const none = @import("reader").outline.none;
+const Card = @import("cards.zig").Card;
 const Model = @import("cards.zig").Model;
 const Exchange = @import("exchange.zig").Exchange;
+const Hoard = @import("exchange.zig").Hoard;
 const Like = @import("exchange.zig").Like;
 const Built = @import("place.zig").Built;
 const Key = @import("reader").names.Key;
@@ -62,6 +64,7 @@ pub const Reached = struct {
     /// Per card that changes its part, which of `sets` are its own and by which card it is told; those of one such card stand together.
     changed: []const Changed = &.{},
     sets: []const Set = &.{},
+    hoard: ?Hoard = null,
     /// Which entries are the values of one parameter of one card or of one formula, and which parameters those of one body, for two
     /// elements or calls whose values were equal: where a run parts them it has other cards.
     twins: std.ArrayList([2]u32) = .empty,
@@ -84,6 +87,8 @@ pub const Reached = struct {
         first: u32,
         count: u32,
         like: Like,
+        /// What all cards have in common that differ in these values alone.
+        family: u64,
 
         /// By the card that tells them, then in the order of the parts.
         fn before(_: void, one: Changed, other: Changed) bool {
@@ -254,10 +259,11 @@ pub const Reached = struct {
             if (own.items.len != card.asked * (sets.items.len - begun) and own.items.len > 0) reached.is_whole = false;
             if (sets.items.len == first) continue;
             const like: Like = try .of(arena, circuit, part, (try firsts.getOrPutValue(arena, card.model, null)).value_ptr);
-            try changed.append(arena, .{ .part = part, .first = @intCast(first), .count = @intCast(sets.items.len - first), .like = like });
+            try changed.append(arena, .{ .part = part, .first = @intCast(first), .count = @intCast(sets.items.len - first), .like = like, .family = familyOf(card, circuit.parts[part].batch, sets.items[first..]) });
         }
         std.mem.sort(Changed, changed.items, {}, Changed.before);
         reached.changed, reached.sets, reached.parts, reached.likes = .{ changed.items, sets.items, parts, likes };
+        reached.hoard = try .init(arena, changed.items.len);
     }
 
     /// `built`, which was noted, with the values that `evaluator`, in the frame of the deck's own body, gives the entries;
@@ -288,6 +294,7 @@ pub const Reached = struct {
             if (!try exchange.change(part, like, moved.items)) return null;
         }
         const parameters = try arena.alloc(device.Parameter, reached.sets.len);
+        const hoard: ?*const Hoard = if (evaluator.dice) |dice| if (!dice.draw.repeats()) null else if (reached.hoard) |*known| known else null else null;
         for (reached.changed) |*changed| {
             const sets = reached.sets[changed.first..][0..changed.count];
             var is_still = true;
@@ -297,7 +304,12 @@ pub const Reached = struct {
             }
             // Most of them where one number alone is moved.
             if (is_still) continue;
+            if (hoard) |known| if (known.find(changed.family, parameters[0..sets.len])) |kept| {
+                try exchange.put(changed.part, kept.card, kept.moved);
+                continue;
+            };
             if (!try exchange.change(changed.part, &changed.like, parameters[0..sets.len])) return null;
+            if (hoard) |known| try known.keep(changed.family, parameters[0..sets.len], &exchange.parts[changed.part]);
         }
         try exchange.finish();
         const batches = exchange.batches;
@@ -486,6 +498,21 @@ fn isEqual(one: []const device.Parameter, other: []const device.Parameter) bool 
 /// Whether both have the same bits, as two values must for one card.
 fn isSame(one: f64, other: f64) bool {
     return @as(u64, @bitCast(one)) == @as(u64, @bitCast(other));
+}
+
+/// A hash of all that a card is made of but the values of `sets`: cards that have it in common and are given the same values are the same words.
+/// In one batch `batch`, for what a card may be changed to is its kernel's to say.
+fn familyOf(card: *const Card, batch: u32, sets: anytype) u64 {
+    var hash: std.hash.Wyhash = .init(batch);
+    hash.update(std.mem.asBytes(&@backingInt(card.model.kind.?)));
+    for ([_][]const device.Parameter{ card.model.parameters, card.geometry }) |list| for (list) |parameter| {
+        hash.update(parameter.name);
+        const moves = for (sets) |set| {
+            if (std.ascii.eqlIgnoreCase(set.name, parameter.name)) break true;
+        } else false;
+        hash.update(if (moves) "?" else std.mem.asBytes(&parameter.value));
+    };
+    return hash.final();
 }
 
 fn isAmong(parameters: []const device.Parameter, name: []const u8) bool {

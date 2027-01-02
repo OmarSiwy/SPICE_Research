@@ -285,26 +285,30 @@ pub fn isElement(evaluator: *const Evaluator, name: Key) bool {
 
 // ---- private ----
 
-/// `.mc runs [sigma] [seed=n] [first=n]`, by `seed` where it says none: how many runs, and the first of them.
+/// `.mc runs [sigma] [seed=n] [first=n] [levels=3]`, by `seed` where it says none: how many runs, and the first of them.
 fn scatterOf(evaluator: *Evaluator, control: Control, seed: u64) Error!struct { runs: u32, first: Draw } {
     var cursor = evaluator.outline.files.at(control.rest);
     var draw: Draw = .{ .seed = seed, .run = 0 };
     var runs: u32 = 0;
     var numbers: usize = 0;
     while (cursor.item()) |item| {
-        const Key_ = enum { seed, first, none };
+        const Key_ = enum { seed, first, levels, none };
         const key: Key_ = if (item.key == 0) .none else std.meta.stringToEnum(Key_, names.spelled(&item.key)) orelse
             return evaluator.refuse(.form, item.place, "'{s}' of a .mc is not read", .{names.spelled(&item.key)});
         const value = try evaluator.value(&cursor);
         if (key == .none and numbers == 1) {
             if (!(value >= 0) or !std.math.isFinite(value)) return evaluator.refuse(.form, item.place, "elements stray by a share of themselves, not by {d}", .{value});
             draw.sigma = value;
+        } else if (key == .levels) {
+            if (value != 3) return evaluator.refuse(.value, item.place, "'levels=3' gives every normal number one of three values; no other count is built", .{});
+            draw.is_leveled = true;
         } else {
-            if (!(value >= 0 and value <= std.math.maxInt(u32)) or value != @trunc(value) or (key == .none and numbers > 1)) return evaluator.refuse(.form, item.place, "it is '.mc runs [sigma] [seed=n] [first=n]', the runs counted from 0", .{});
+            if (!(value >= 0 and value <= std.math.maxInt(u32)) or value != @trunc(value) or (key == .none and numbers > 1)) return evaluator.refuse(.form, item.place, "it is '.mc runs [sigma] [seed=n] [first=n] [levels=3]', the runs counted from 0", .{});
             switch (key) {
                 .seed => draw.seed = @intFromFloat(value),
                 .first => draw.run = @intFromFloat(value),
                 .none => runs = @intFromFloat(value),
+                .levels => unreachable, // read above
             }
         }
         numbers += @intFromBool(key == .none);

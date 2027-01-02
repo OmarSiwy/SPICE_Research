@@ -136,6 +136,21 @@ test "a run made of the values it reaches is its deck read whole" {
             defer job.deinit();
             try sameCircuit(rooms, &job, &whole);
         }
+        // Three values a number: a card that was set up for another run or transistor, against one that is set up each time.
+        for (0..2) |_| for (passes) |leveled| {
+            var three = leveled;
+            three.draw.?.is_leveled = true;
+            const hoard = reached.hoard;
+            reached.hoard = null;
+            // A value that is one to the bit may have another kernel.
+            var plain_job = try deck.buildFrom(&reached, &noted, gpa, &notes, &machine, three);
+            reached.hoard = hoard;
+            defer if (plain_job) |*job| job.deinit();
+            var kept = try deck.buildFrom(&reached, &noted, gpa, &notes, &machine, three);
+            defer if (kept) |*job| job.deinit();
+            try testing.expectEqual(plain_job == null, kept == null);
+            if (kept) |*job| try sameCircuit(rooms, job, &plain_job.?);
+        };
         const all = try arena.allocator().alloc(f64, names.rows.count());
         for (all, names.rows.keys()) |*z, owner| z.* = frontend.numbers.normalOf(passes[1].draw.?.seed, 1, owner);
         given = .{ .names = &names, .all = all };

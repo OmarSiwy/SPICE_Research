@@ -10,6 +10,7 @@
 //!
 //! Contents:
 //! - `pub const Draw = struct`: which run, of which seed.
+//!     - `pub fn repeats(draw: Draw) bool`
 //! - `pub const Dice = struct`
 //!     - `pub fn own(dice: *Dice, path: u64, what: What, name: Key) Owner`: what is drawn next is for `name`.
 //!     - `pub fn even(dice: *Dice) f64`: from -1 to 1.
@@ -34,8 +35,24 @@ const Noted = @import("noted.zig").Noted;
 /// `is_still`: the circuit that the runs spread about: every number drawn is a billionth of itself, so that what is drawn
 /// apart stays apart, as two cards do that would else be one, by an amount that moves no answer.
 /// `by_units`: every source and every resistor strays by one unit of its value, for a deck that draws nothing (`variation.units`).
+/// `is_leveled`: a normal number has one of three values, 0 in two runs of three and root 3 of its sigma to either side in one of six: then mean, sigma and the next
+/// three moments are a normal one's, its ends are not, and a transistor of one size has 27 cards and not one a run.
 /// `names`: where the undrawn circuit says which numbers it asks for; `given`: these in place of what the run would draw.
-pub const Draw = struct { seed: u64 = 1, run: u32, sigma: f64 = 0, is_still: bool = false, by_units: bool = false, names: ?*Names = null, given: ?*const Given = null };
+pub const Draw = struct {
+    seed: u64 = 1,
+    run: u32,
+    sigma: f64 = 0,
+    is_still: bool = false,
+    by_units: bool = false,
+    is_leveled: bool = false,
+    names: ?*Names = null,
+    given: ?*const Given = null,
+
+    /// Whether other runs draw the same values for the devices of a size.
+    pub fn repeats(draw: Draw) bool {
+        return draw.is_leveled or if (draw.given) |given| given.all.len == 0 else false;
+    }
+};
 
 /// A resistor, a parameter and a model may have one name, and are not one.
 pub const What = enum(u64) { call = 0, parameter = 1, element = 2, model = 3 };
@@ -107,6 +124,11 @@ pub const Dice = struct {
     /// Normally distributed, mean 0 and sigma 1. Never beyond 8.6 of them, for the least uniform number is 2^-54.
     pub fn normal(dice: *Dice) f64 {
         if (dice.asked(.normal, 2)) |z| return z;
+        if (dice.draw.is_leveled and !dice.draw.is_still) {
+            const which = dice.uniform();
+            dice.owner.drawn += 1;
+            return if (which > 1.0 / 3.0) 0 else if (which > 1.0 / 6.0) @sqrt(3.0) else -@sqrt(3.0);
+        }
         const radius = @sqrt(-2 * @log(dice.uniform()));
         return dice.share() * radius * @cos(2 * std.math.pi * dice.uniform());
     }

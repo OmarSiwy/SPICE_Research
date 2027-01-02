@@ -34,9 +34,9 @@ pub const Tape = struct {
     /// The value in the run of `dice`, which draw for others from here on. It may be no finite number, as the expression may.
     pub fn value(tape: *const Tape, dice: *Dice) f64 {
         var drawn: [numbers_max]f64 = undefined;
-        for (drawn[0..tape.numbers.len], tape.numbers) |*number, of| {
-            dice.owner = of.owner;
-            number.* = if (of.is_even) dice.even() else dice.normal();
+        for (drawn[0..tape.numbers.len], tape.numbers) |*number, one| {
+            dice.owner = one.owner;
+            number.* = if (one.is_even) dice.even() else dice.normal();
         }
         var stack: [core.measure_stack]f64 = undefined;
         var top: usize = 0;
