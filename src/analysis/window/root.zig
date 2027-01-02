@@ -43,7 +43,7 @@
 //! - `pub var card_directions`: in a test build, the most directions of a card's solve.
 //! - `pub const card`: a card's `kernels`, the transistors' (`images`), their `view`, the held `inverse`, `barOf`, a `Bar`: what keeps a circuit off a card, and `hasImage`: whether a card has a kernel.
 //! - `pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem, waveform: *registry.analysis.Waveform, last: []f64) Allocator.Error!Outcome`
-//! - `pub fn isHeldNear(circuit: *const core.circuit.Circuit) bool`
+//! - `pub fn leavesLine(circuit: *const core.circuit.Circuit) bool`
 //!
 //! `Window` is what the phases (`enter.zig`, `pass.zig` with `crossing.zig`,
 //! `grade.zig`) share, with its `Technique`:
@@ -227,10 +227,13 @@ pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem,
     return .{ .ran = window.totals() };
 }
 
-/// Whether every device that Newton iterates on in `circuit` has a limiter of its own, which holds it near a guess.
-pub fn isHeldNear(circuit: *const core.circuit.Circuit) bool {
+/// Whether a first iterate on `circuit` may leave the line through the last two points. Not with a device that stores charge and has no limiter to hold Newton
+/// near a guess: on a parabola BSIM-CMG lost it in 4 steps of 88 where the line lost none, and in 9 of 100 for 4. A formula has no limiter either and may: by
+/// measurement, for a comparator of formulas is short of its period on the line and right on the other (DECISIONS SC28).
+pub fn leavesLine(circuit: *const core.circuit.Circuit) bool {
     return for (circuit.batches) |batch| {
-        if (batch.plane == .iteration and batch.instance_count > 0 and !device.layoutOf(device.kindOf(batch)).limits) break false;
+        const model = device.layoutOf(device.kindOf(batch));
+        if (batch.plane == .iteration and batch.instance_count > 0 and !model.limits and model.q_stamp_count > 0) break false;
     } else true;
 }
 
@@ -285,7 +288,9 @@ fn bandOf(sources: *const core.circuit.VoltageSources, held_volts: f64) [2]f64 {
 /// The most a node moves in one iteration, on the host and on a card: `stride` of the range of the sources in `band` where a device of `circuit` has no
 /// limiter of its own, for nothing holds Newton near a guess then; else no bound.
 fn strideOf(circuit: *const core.circuit.Circuit, band: [2]f64) f64 {
-    return if (isHeldNear(circuit)) std.math.inf(f64) else stride * (band[1] - band[0]);
+    return for (circuit.batches) |batch| {
+        if (batch.plane == .iteration and batch.instance_count > 0 and !device.layoutOf(device.kindOf(batch)).limits) break stride * (band[1] - band[0]);
+    } else std.math.inf(f64);
 }
 
 /// One window on technique `T`, as its owners share it.

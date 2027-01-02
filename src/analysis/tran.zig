@@ -304,7 +304,7 @@ fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: regis
 
 /// What the clock is asked for by `row` on `circuit`.
 fn laneOf(row: Params, circuit: *const Circuit) clock.Lane {
-    return .{ .end = row.end, .print_step = row.print_step, .grid = .of(assembly.longestStep(circuit, row)[0]), .kind = row.grid, .method = row.method, .damping = row.damping, .given = row.start == .initial, .corner = row.corner(), .near = windowed.isHeldNear(circuit) };
+    return .{ .end = row.end, .print_step = row.print_step, .grid = .of(assembly.longestStep(circuit, row)[0]), .kind = row.grid, .method = row.method, .damping = row.damping, .given = row.start == .initial, .corner = row.corner(), .bends = windowed.leavesLine(circuit) };
 }
 
 /// The source row `row` holds constant, `maxInt` for none.
