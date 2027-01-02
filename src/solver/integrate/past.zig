@@ -20,7 +20,7 @@
 //!     - `pub fn rate(past: *Past, current: []const f64, history: []const f64, pool: *exec.Pool, width: exec.Width) void`
 //!     - `pub fn accept(past: *Past, lanes: []const bool) void`
 //!     - `pub fn discard(past: *const Past, lanes: []const bool, into: []f64) void`
-//!     - `pub fn predict(past: *const Past, factors: []const f64, lanes: []const bool, into: []f64, pool: *exec.Pool, width: exec.Width) void`
+//!     - `pub fn predict(past: *const Past, factors: []const f64, bends: []const f64, lanes: []const bool, into: []f64, pool: *exec.Pool, width: exec.Width) void`
 //!     - `pub fn isFinite(past: *const Past, lane: usize) bool`
 //!     - `pub fn mover(past: *const Past, circuit: *const core.circuit.Circuit, lane: usize) ?core.UnknownId`
 //!     - `pub fn replace(past: *Past, lane: usize, values: []const f64, rates: []const f64) void`
@@ -133,12 +133,18 @@ pub const Past = struct {
     /// Writes the first iterate of every lane flagged in `lanes` into
     /// `into` (which may be longer: an iterate with its ground entry),
     /// ngspice's MODEINITPRED: the accepted point plus `factors[lane]`
-    /// times its difference from the one before. Asserts one entry per lane.
-    pub fn predict(past: *const Past, factors: []const f64, lanes: []const bool, into: []f64, pool: *exec.Pool, width: exec.Width) void {
-        assert(factors.len == past.lane_count);
+    /// times its difference from the one before, less `bends[lane]` times the
+    /// difference before that (`clock.propose`). Where a lane bends its guess, an entry whose last two moves went
+    /// opposite ways is taken to go back to the point before the last: so goes a node that is too fast for the trapezoid, to and fro
+    /// undamped, and a parabola would foretell that sevenfold and lie where a switch stands the other way.
+    /// Asserts one entry per lane.
+    pub fn predict(past: *const Past, factors: []const f64, bends: []const f64, lanes: []const bool, into: []f64, pool: *exec.Pool, width: exec.Width) void {
+        assert(factors.len == past.lane_count and bends.len == past.lane_count);
         assert(lanes.len == past.lane_count and into.len >= past.at[1].len);
-        const context: Prediction = .{ .last = past.at[1], .before = past.at[2], .factors = factors, .lanes = lanes, .into = into };
-        elements.run(pool, width, past.lane_count, past.at[1].len / past.lane_count, &context, predictEntries);
+        const context: Prediction = .{ .last = past.at[1], .before = past.at[2], .oldest = past.at[3], .factors = factors, .bends = bends, .lanes = lanes, .into = into };
+        const entries = past.at[1].len / past.lane_count;
+        if (std.mem.allEqual(f64, bends, 0)) return elements.run(pool, width, past.lane_count, entries, &context, Predicted(.along_a_line).pass);
+        elements.run(pool, width, past.lane_count, entries, &context, Predicted(.along_a_parabola).pass);
     }
 
     /// Whether every entry of lane `lane`'s new point is a finite number.
@@ -151,14 +157,14 @@ pub const Past = struct {
     }
 
     /// The node of `circuit`, whose unknowns these are, that moved most from one to the next of the three accepted points lane `lane` still has; not one that a source
-    /// ties to ground, which moves and has its value. Null where none moved.
+    /// ties to ground, which moves and has its value. What lies within the rounding of a node's volts is no move. Null where none moved.
     pub fn mover(past: *const Past, circuit: *const core.circuit.Circuit, lane: usize) ?core.UnknownId {
         const at, const sources = .{ past.at, circuit.voltage_sources };
         var most: f64 = 0;
         var found: ?core.UnknownId = null;
         for (0..circuit.nodeCount()) |node| {
             const own = laneIndex(node, lane, past.lane_count);
-            const step = @max(@abs(at[1][own] - at[2][own]), @abs(at[2][own] - at[3][own]));
+            const step = @max(@abs(at[1][own] - at[2][own]), @abs(at[2][own] - at[3][own])) - 4 * std.math.floatEps(f64) * @abs(at[1][own]);
             if (step <= most) continue;
             const is_given = for (sources.plus, sources.minus) |plus, minus| {
                 if ((if (minus == core.circuit.ground) plus else if (plus == core.circuit.ground) minus else continue) == core.circuit.NodeId.from(node)) break true;
@@ -184,23 +190,36 @@ pub const Past = struct {
 };
 
 /// What `Past.predict` passes to its entries.
-const Prediction = struct { last: []const f64, before: []const f64, factors: []const f64, lanes: []const bool, into: []f64 };
+const Prediction = struct { last: []const f64, before: []const f64, oldest: []const f64, factors: []const f64, bends: []const f64, lanes: []const bool, into: []f64 };
 
 // ---- private ----
 
-/// `Past.predict` on entries `first .. end` of the lanes a vector of `G` holds from `lane` on.
-fn predictEntries(comptime G: type, of: *const Prediction, lane: usize, first: usize, end: usize) void {
-    const F = G.F;
-    const moves = G.where(of.lanes, lane, true);
-    if (!F.any(moves)) return;
-    const factor = G.perLane(of.factors, lane);
-    var entry = first;
-    while (entry < end) : (entry += G.step) {
-        const at = G.at(entry, lane, of.lanes.len);
-        const from = F.load(of.last, at);
-        const behind = F.load(of.before, at);
-        F.store(of.into, at, F.select(moves, from + factor * (from - behind), F.load(of.into, at)));
-    }
+/// `Past.predict` on entries `first .. end` of the lanes a vector of `G` holds from `lane` on; along a line the oldest point is not read.
+fn Predicted(comptime shape: enum { along_a_line, along_a_parabola }) type {
+    return struct {
+        fn pass(comptime G: type, of: *const Prediction, lane: usize, first: usize, end: usize) void {
+            const F = G.F;
+            const moves = G.where(of.lanes, lane, true);
+            if (!F.any(moves)) return;
+            const factor = G.perLane(of.factors, lane);
+            const bend = G.perLane(of.bends, lane);
+            const bends = F.cmp(.neq, bend, F.splat(0));
+            var entry = first;
+            while (entry < end) : (entry += G.step) {
+                const at = G.at(entry, lane, of.lanes.len);
+                const from = F.load(of.last, at);
+                const behind = F.load(of.before, at);
+                const moved = from - behind;
+                var guess = from + factor * moved;
+                if (shape == .along_a_parabola) {
+                    const earlier = behind - F.load(of.oldest, at);
+                    const alternates = F.both(bends, F.cmp(.lt, moved * earlier, F.splat(0)));
+                    guess = F.select(alternates, behind, guess - bend * earlier);
+                }
+                F.store(of.into, at, F.select(moves, guess, F.load(of.into, at)));
+            }
+        }
+    };
 }
 
 /// `destination = source` on every lane whose flag is set, entry by entry.
@@ -276,27 +295,33 @@ test "a lane alone keeps the points its batch-mates' copies would give it" {
     }
     var one: [2]f64 = undefined;
     var two: [4]f64 = undefined;
-    alone.predict(&.{0.5}, &.{true}, &one, &pool, .w4);
-    beside.predict(&.{ 0.5, 0.5 }, &.{ true, true }, &two, &pool, .w2);
+    alone.predict(&.{0.5}, &.{0}, &.{true}, &one, &pool, .w4);
+    beside.predict(&.{ 0.5, 0.5 }, &.{ 0, 0 }, &.{ true, true }, &two, &pool, .w2);
     try testing.expectEqualSlices(f64, &.{ two[0], two[2] }, &one);
 }
 
-test "the first iterate is the line through each flagged lane's own two points; other lanes keep theirs" {
+test "the first iterate is the line through each flagged lane's own two points, or bent by the third; other lanes keep theirs" {
     // Oracle: the line `from + factor (from - behind)` worked by hand. Two entries, three
     // lanes: lane 0 from its accepted point 3 (behind 1) by 0.5 gives 4 and from 30 (behind
     // 10) gives 40; lane 1 from 6 (behind 4) by 2 gives 10 and from 60 (behind 40) gives
-    // 100; lane 2 is not flagged.
+    // 100, less a quarter of what it moved before that, 2 and 20: 9.5 and 95; lane 2 is not flagged. Where
+    // what it moved before that was the other way, -2, its guess is the point before its last, and lane 0's stays the line.
     const gpa = testing.allocator;
     var past: Past = try .init(gpa, 2, 3);
     defer past.deinit(gpa);
     @memcpy(past.at[1], &[_]f64{ 3, 6, 5, 30, 60, 50 });
     @memcpy(past.at[2], &[_]f64{ 1, 4, 0, 10, 40, 0 });
+    @memcpy(past.at[3], &[_]f64{ 7, 2, 7, 7, 20, 7 });
     var iterate = [7]f64{ 9, 9, 9, 9, 9, 9, 0 };
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
     for (std.enums.values(exec.Width)) |width| {
         iterate = .{ 9, 9, 9, 9, 9, 9, 0 };
-        past.predict(&.{ 0.5, 2, 3 }, &.{ true, true, false }, &iterate, &pool, width);
-        try testing.expectEqualSlices(f64, &.{ 4, 10, 9, 40, 100, 9, 0 }, &iterate);
+        past.predict(&.{ 0.5, 2, 3 }, &.{ 0, 0.25, 7 }, &.{ true, true, false }, &iterate, &pool, width);
+        try testing.expectEqualSlices(f64, &.{ 4, 9.5, 9, 40, 95, 9, 0 }, &iterate);
+        past.at[3][1] = 6;
+        defer past.at[3][1] = 2;
+        past.predict(&.{ 0.5, 2, 3 }, &.{ 0, 0.25, 7 }, &.{ true, true, false }, &iterate, &pool, width);
+        try testing.expectEqualSlices(f64, &.{ 4, 4, 9, 40, 95, 9, 0 }, &iterate);
     }
 }

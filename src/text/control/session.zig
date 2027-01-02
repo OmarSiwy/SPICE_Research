@@ -245,7 +245,10 @@ pub const Asker = struct {
         if (!(from >= 0) or !(from < end) or !(longest >= 0)) return asker.refuse(.value, control.card, "a transient from {e} to {e} by {e} at most", .{ from, end, longest });
         // Only what the card itself says: an `.option delmax` may be for another.
         if (rest[1] > end) try evaluator.notes.warn(&evaluator.outline.files, .ignored, control.card, "the longest step is longer than the run and bounds nothing: the card is '.tran step end [from [longest step]]', and a second pair of step and end, as in HSPICE, is not read", .{});
-        var row: Row("tran") = .{ .end = end, .print_step = step, .step_max = longest, .method = asker.asked.method, .from = from, .damping = asker.asked.damping };
+        var row: Row("tran") = .{ .end = end, .print_step = step, .step_max = longest, .method = asker.asked.method, .from = from, .damping = asker.asked.damping, .grid = asker.asked.grid };
+        // Beside steps of our own the point after Newton's last update: the one before it leaves that update's charge out, which a node that floats never gets back
+        // (docs/DECISIONS.md SC28). A linear circuit's step is one solve, and its point the last.
+        if (row.grid == .own and !asker.built.circuit.isLinear()) row.published = .updated;
         // ngspice's own bound rests on what is printed, the core's on the whole run.
         if (from > 0 and longest == 0) row.step_max = @min(step, (end - from) / 50);
         if (given) {

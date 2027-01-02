@@ -43,6 +43,7 @@
 //! - `pub var card_directions`: in a test build, the most directions of a card's solve.
 //! - `pub const card`: a card's `kernels`, the transistors' (`images`), their `view`, the held `inverse`, `barOf`, a `Bar`: what keeps a circuit off a card, and `hasImage`: whether a card has a kernel.
 //! - `pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem, waveform: *registry.analysis.Waveform, last: []f64) Allocator.Error!Outcome`
+//! - `pub fn leavesLine(circuit: *const core.circuit.Circuit) bool`
 //!
 //! `Window` is what the phases (`enter.zig`, `pass.zig` with `crossing.zig`,
 //! `grade.zig`) share, with its `Technique`:
@@ -181,13 +182,13 @@ const rounds_max = std.math.maxInt(u32) - 1;
 /// before it returns; a waveform's growth and a fresh pivoted factor are
 /// the only allocations inside the loop. With `context.backend` a card the
 /// rounds are its (`card/loop.zig`), and the steps the same. Errors: `OutOfMemory`.
-/// Asserts ngspice's grid and between 1 and `lanes_max` lanes.
+/// Asserts ngspice's grid or ours and between 1 and `lanes_max` lanes.
 pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem, waveform: *registry.analysis.Waveform, last: []f64) Allocator.Error!Outcome {
     const n: usize = context.system.unknown_count;
     assert(problem.lanes >= 1);
     assert(problem.lanes <= lanes_max);
     assert(problem.lanes == 1 or problem.published == .updated);
-    assert(problem.lane.kind == .ngspice);
+    assert(problem.lane.kind != .fixed);
     assert(problem.start.len == n);
     assert(last.len == n);
     const site = context.site;
@@ -224,6 +225,16 @@ pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem,
     if (window.out_of_memory.load(.acquire)) return error.OutOfMemory;
     @memcpy(last, window.last.updated[0..n]);
     return .{ .ran = window.totals() };
+}
+
+/// Whether a first iterate on `circuit` may leave the line through the last two points. Not with a device that stores charge and has no limiter to hold Newton
+/// near a guess: on a parabola BSIM-CMG lost it in 4 steps of 88 where the line lost none, and in 9 of 100 for 4. A formula has no limiter either and may: by
+/// measurement, for a comparator of formulas is short of its period on the line and right on the other (DECISIONS SC28).
+pub fn leavesLine(circuit: *const core.circuit.Circuit) bool {
+    return for (circuit.batches) |batch| {
+        const model = device.layoutOf(device.kindOf(batch));
+        if (batch.plane == .iteration and batch.instance_count > 0 and !model.limits and model.q_stamp_count > 0) break false;
+    } else true;
 }
 
 // ---- private ----

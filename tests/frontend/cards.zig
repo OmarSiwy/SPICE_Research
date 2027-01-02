@@ -73,12 +73,12 @@ test "maxord, xmu and bdf: every step of a discharge is the one their rule gives
 }
 
 test "a tank swings as far, and a source rings, as by ngspice's own steps" {
-    // Oracle: ngspice 47 on the same cards, its points and its measurement. Of order one the steps go by second differences of the charges, which feed a last digit
+    // Oracle: ngspice 47 on the same cards, its points and its measurement; `trtol=7` asks for its steps (SC28). Of order one the steps go by second differences of the charges, which feed a last digit
     // back into the next step: from one of 1e-16 at the fifteenth step to the seventh digit at the sixtieth, so there the count is near and not the same.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
-    const tank = "tank\nv1 a 0 pulse(0 1 10n 1n 1n 1 2)\nr1 a n 1k\nr2 n 0 300\nl1 n 0 1u\nc1 n 0 1n\n.tran 10n 1u 0 20n\n.meas tran x pp v(n) from=100n to=300n\n.options ";
-    const edge = "edge\nvin in 0 pwl(0 0 1u 1)\nb1 out 0 v=tanh(50*(v(in)-0.5))\nvm out a 0\nc1 a 0 1n\n.tran 10n 1u\n.meas tran x pp i(vm) from=0.7u to=1u\n.options ";
+    const tank = "tank\nv1 a 0 pulse(0 1 10n 1n 1n 1 2)\nr1 a n 1k\nr2 n 0 300\nl1 n 0 1u\nc1 n 0 1n\n.tran 10n 1u 0 20n\n.meas tran x pp v(n) from=100n to=300n\n.options trtol=7 ";
+    const edge = "edge\nvin in 0 pwl(0 0 1u 1)\nb1 out 0 v=tanh(50*(v(in)-0.5))\nvm out a 0\nc1 a 0 1n\n.tran 10n 1u\n.meas tran x pp i(vm) from=0.7u to=1u\n.options trtol=7 ";
     for ([_]struct { []const u8, f64, usize, f64 }{
         .{ tank ++ "maxord=1", 2.93859e-2, 337, 1e-4 },
         .{ tank ++ "method=gear maxord=1", 2.93859e-2, 337, 1e-4 },

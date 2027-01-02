@@ -103,6 +103,9 @@ pub const State = struct {
     /// Lanes some device limited in the current iteration's load; the
     /// device stage writes it before `accept`.
     limited: []bool,
+    /// Lanes whose first iteration may be their solve's last, as `Options.first_counts` has it for all. False until a caller says so, who takes it back
+    /// in that iteration where something speaks against it (docs/DECISIONS.md SC30).
+    first_may: []bool,
 
     /// Allocates the arrays of `lane_count` lanes, every lane active on a
     /// solve of at most `limit` iterations and none limited. Caller owns
@@ -118,11 +121,14 @@ pub const State = struct {
         const limits = try gpa.alloc(u16, lane_count);
         errdefer gpa.free(limits);
         const limited = try gpa.alloc(bool, lane_count);
+        errdefer gpa.free(limited);
+        const first_may = try gpa.alloc(bool, lane_count);
+        @memset(first_may, false);
         @memset(verdicts, .active);
         @memset(iterations, 0);
         @memset(limits, limit);
         @memset(limited, false);
-        return .{ .verdicts = verdicts, .iterations = iterations, .limits = limits, .limited = limited };
+        return .{ .verdicts = verdicts, .iterations = iterations, .limits = limits, .limited = limited, .first_may = first_may };
     }
 
     /// Frees the arrays with the `gpa` that `init` allocated them from.
@@ -131,6 +137,7 @@ pub const State = struct {
         gpa.free(state.iterations);
         gpa.free(state.limits);
         gpa.free(state.limited);
+        gpa.free(state.first_may);
         state.* = undefined;
     }
 
@@ -196,7 +203,7 @@ const alone_chunk = 4 * exec.chunk_len;
 /// from its iterate `x`, its Newton step `step` and `state.limited`, and
 /// moves each lane that is still active to `x + options.scale * step`. A
 /// lane limited, or on the first iteration of its solve unless
-/// `options.first_counts`, is not accepted.
+/// `options.first_counts` or `state.first_may`, is not accepted.
 /// A lane that converges keeps `x`, or with `options.keeps_last_step` takes
 /// its last step too; one still active once its solve has
 /// taken its limit fails; each active lane counts the iteration. `voltage`
@@ -220,7 +227,7 @@ pub fn accept(state: *State, x: []f64, step: []const f64, voltage: []const bool,
                 const at = first + lane;
                 active = F.either(active, maskOf(F, lane, shared.state.verdicts[at] == .active));
                 // ngspice's `noncon`: a limited load, or the first iteration of a solve.
-                refused = F.either(refused, maskOf(F, lane, shared.state.limited[at] or (shared.state.iterations[at] == 0 and !shared.options.first_counts)));
+                refused = F.either(refused, maskOf(F, lane, shared.state.limited[at] or (shared.state.iterations[at] == 0 and !shared.options.first_counts and !shared.state.first_may[at])));
             }
             const converged = update(F, shared.x.ptr, shared.step.ptr, shared.voltage, lanes, first, active, refused, shared.options);
             for (0..F.width) |lane| shared.state.count(first + lane, bitOf(F, converged, lane));
@@ -268,7 +275,7 @@ fn acceptAlone(state: *State, x: []f64, step: []const f64, voltage: []const bool
     assert(state.verdicts.len == 1);
     if (state.verdicts[0] != .active) return;
     const Context = struct { x: []f64, step: []const f64, voltage: []const bool, options: Options, moved: *std.atomic.Value(bool) };
-    var moved: std.atomic.Value(bool) = .init(state.limited[0] or (state.iterations[0] == 0 and !options.first_counts));
+    var moved: std.atomic.Value(bool) = .init(state.limited[0] or (state.iterations[0] == 0 and !options.first_counts and !state.first_may[0]));
     const context: Context = .{ .x = x, .step = step, .voltage = voltage, .options = options, .moved = &moved };
     if (!moved.load(.monotonic)) elements.runIn(alone_chunk, pool, width, 1, x.len, &context, struct {
         fn pass(comptime G: type, of: *const Context, _: usize, first: usize, end: usize) void {
@@ -405,6 +412,38 @@ test "a lane alone gets ngspice's verdict and moves as one unknown after another
         try std.testing.expectEqual(@as(Verdict, if (within) .converged else if (case == 4) .failed else .active), state.verdicts[0]);
         try std.testing.expectEqual(before + 1, state.iterations[0]);
         try std.testing.expectEqualSlices(u64, @ptrCast(want), @ptrCast(got));
+    };
+}
+
+test "a first iteration ends its solve where the caller says so, by the test of every other" {
+    // Oracle: ngspice's row test by hand (`niconv.c`): 2 V may move by 2 mV and 1 uV, 1 mA by 1 uA and 1 pA. At the last digit under each the lane that may end does, one
+    // over either goes on, and so do one that a device limited, one that is no number and one that may not; they move on by their step, as at any iteration. Alone and side by side.
+    const gpa = std.testing.allocator;
+    var pool: exec.Pool = try .init(gpa, std.testing.io, 1);
+    defer pool.deinit(gpa);
+    const volts = 1e-3 * 2.002001001 + 1e-6;
+    const amperes = 1e-3 * 1.001001e-3 + 1e-12;
+    const Case = struct { by: [2]f64, may: bool = true, limited: bool = false, ends: bool };
+    const cases = [_]Case{
+        .{ .by = .{ 0.999 * volts, 0.999 * amperes }, .ends = true }, .{ .by = .{ 1.001 * volts, 0 }, .ends = false },
+        .{ .by = .{ 0, 1.001 * amperes }, .ends = false },            .{ .by = .{ 0, 0 }, .limited = true, .ends = false },
+        .{ .by = .{ std.math.nan(f64), 0 }, .ends = false },          .{ .by = .{ 0, 0 }, .may = false, .ends = false },
+    };
+    for ([_]usize{ 1, cases.len }) |lanes| for (0..cases.len / lanes) |batch| {
+        var state: State = try .init(gpa, @intCast(lanes), 10);
+        defer state.deinit(gpa);
+        var x: [2 * cases.len]f64 = undefined;
+        var step: [2 * cases.len]f64 = undefined;
+        for (cases[batch..][0..lanes], 0..) |case, lane| {
+            state.first_may[lane], state.limited[lane] = .{ case.may, case.limited };
+            for (0..2) |row| x[laneIndex(row, lane, lanes)], step[laneIndex(row, lane, lanes)] = .{ ([_]f64{ 2, 1e-3 })[row], case.by[row] };
+        }
+        accept(&state, x[0 .. 2 * lanes], step[0 .. 2 * lanes], &.{ true, false }, .of(.{}), &pool, .w4);
+        for (cases[batch..][0..lanes], 0..) |case, lane| {
+            errdefer std.debug.print("{any}\n", .{case});
+            try std.testing.expectEqual(if (case.ends) Verdict.converged else .active, state.verdicts[lane]);
+            if (case.ends) try std.testing.expectEqual(2, x[laneIndex(0, lane, lanes)]);
+        }
     };
 }
 
