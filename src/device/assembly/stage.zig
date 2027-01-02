@@ -8,9 +8,11 @@
 //! Contents:
 //! - `pub const Offsets = struct`: where one batch sits in the layout.
 //! - `pub const Asked = struct`, `pub const Shared = struct`: the run shared out over batches, kept between iterations.
+//! - `pub const Own = struct`: what one lane batch has of its own.
 //! - `pub const Layout = struct`: the offsets of every batch and the gather tape.
 //!     - `pub const unblocked`: a batch without blocks.
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit) Allocator.Error!Layout`
+//!     - `pub fn with(layout: Layout, own: *const Own) Layout`
 //!     - `pub fn withCards(layout: Layout, memory: Allocator, circuit: *const Circuit) Allocator.Error!Layout`
 //!     - `pub fn closeInner(layout: *Layout, circuit: *const Circuit, replays: bool) Allocator.Error!void`
 //!     - `pub fn opened(layout: Layout) Layout`
@@ -71,6 +73,10 @@ pub const Shared = struct { asked: ?Asked = null, count: usize = 0, elements: u6
 /// columns and its staging cells; which batch it is, and how many instances are in those before it.
 pub const Offsets = struct { first_unknown: u32, first_field: u32, first_state: u32, first_cell: u32, instance_count: u32, batch: u32, first_instance: u32 };
 
+/// What one lane batch has of its own. `widths`: the SIMD width each batch of devices is evaluated at, in their order, where a plan gives them; empty, and
+/// every one takes the width of the call. The cells do not depend on it. `within`: the analysis that its stages tell the models which ask (`$analysis`).
+pub const Own = struct { widths: []const exec.Width = &.{}, within: device.abi.Analysis = .dc };
+
 /// The offsets of every batch and the gather tape, built once per topology.
 /// Cells are laid out for `linearize`.
 pub const Layout = struct {
@@ -100,10 +106,8 @@ pub const Layout = struct {
     block_cell_count: u32,
     /// Cells behind those, which whoever pulls a stage fills: what devices with several nodes on a wire give it (`technique`, `mna/wires.zig`). Of a layout without blocks.
     share_cell_count: u32 = 0,
-    /// The SIMD width each batch is evaluated at, in batch order, where a
-    /// plan gives them; empty, and every batch takes the width of the call.
-    /// The cells do not depend on it.
-    widths: []const exec.Width = &.{},
+    /// What one lane batch has of its own, behind a pointer, for a layout is handed from call to call by its value.
+    own: *const Own = &.{},
     arena: std.heap.ArenaAllocator,
     /// Instance field values of all batches together.
     field_count: u32,
@@ -208,6 +212,13 @@ pub const Layout = struct {
         };
     }
 
+    /// The layout for one lane batch, which has `own`. That outlives it, and all else is the layout's.
+    pub fn with(layout: Layout, own: *const Own) Layout {
+        var other = layout;
+        other.own = own;
+        return other;
+    }
+
     /// The layout for `circuit`, which has other cards than its own and the same shape (`run.Kept.holds`): what its batches of several cards
     /// differ in is made anew. That lives in `memory`, all else is the layout's, which must outlive it; it is never to be freed by `deinit`.
     pub fn withCards(layout: Layout, memory: Allocator, circuit: *const Circuit) Allocator.Error!Layout {
@@ -278,8 +289,8 @@ pub const Layout = struct {
     /// The SIMD width batch `index` is evaluated at: its own where the
     /// layout carries one, else the call's.
     pub fn widthOf(layout: Layout, index: usize, call: exec.Width) exec.Width {
-        if (layout.widths.len == 0) return call;
-        return layout.widths[index];
+        if (layout.own.widths.len == 0) return call;
+        return layout.own.widths[index];
     }
 
     /// The batch whose evaluation stages `cell`, and which of its instances: the offsets ascend in `first_cell`.
@@ -364,7 +375,9 @@ pub const Stage = struct {
     /// Whether each lane had a branch voltage moved, or a NaN iterate, in
     /// the last `linearize`; what it says only while `moved_known`.
     moved_lanes: []bool,
-    moved_known: bool = false,
+    moved_known: enum { no, but_for_rejected, yes } = .no,
+    /// Whether the model of some batch may say that an iterate is no solution (`abi.Layout.rejects`).
+    rejects: bool = false,
     /// Whether `linearize` takes `limited` as the points to evaluate at, not
     /// as the previous ones: set only while a cold start is evaluated.
     unlimited: bool = false,
@@ -425,11 +438,13 @@ pub const Stage = struct {
         var stage: Stage = .{ .lane_count = lane_count, .staged = layout.staged, .positions = layout.positions, .unknowns = unknowns, .fields = fields, .cells = cells, .pulled = every_cell, .blocked = layout.blocked, .block_weights = block_weights, .expected_weights = expected_weights, .limited = limited, .state = state, .columns = columns, .share_columns = share_columns, .shares = shares, .junction_lanes = junction_lanes, .moved_lanes = moved_lanes };
         for (circuit.batches, layout.offsets) |batch, row| {
             const record = device.layoutOf(device.kindOf(batch));
+            stage.rejects = stage.rejects or record.rejects;
             for (record.state_defaults[0..record.state_count], 0..) |default, index| {
                 @memset(stage.stateColumn(state.committed, row, @intCast(index)), default);
                 @memset(stage.stateColumn(state.pending, row, @intCast(index)), default);
             }
         }
+        if (layout.own.within != .dc) _ = stage.tell(circuit, layout, "$analysis", @floatFromInt(@backingInt(layout.own.within)));
         return stage;
     }
 
@@ -519,16 +534,7 @@ pub const Stage = struct {
 
     /// From the next evaluation on those models stand at rest, for `still` at 1, or move, at 0; whether there is one.
     pub fn stand(stage: *Stage, circuit: *const Circuit, layout: Layout, still: f64) bool {
-        var asks = false;
-        for (circuit.batches, layout.offsets) |batch, offsets| {
-            const record = device.layoutOf(device.kindOf(batch));
-            for (record.field_names[0..record.field_count], 0..) |name, index| {
-                if (!std.mem.eql(u8, std.mem.span(name), "$static")) continue;
-                @memset(stage.field(offsets, @intCast(index)), still);
-                asks = true;
-            }
-        }
-        return asks;
+        return stage.tell(circuit, layout, "$static", still);
     }
 
     /// From the next evaluation on lane `k` stands at `times[k]` for the modules that ask for the time.
@@ -538,6 +544,16 @@ pub const Stage = struct {
         for (layout.clocks) |clock| for (stage.fields[clock[0] * times.len ..][0 .. clock[1] * times.len], 0..) |*value, element| {
             value.* = times[element % times.len];
         };
+    }
+
+    /// Writes `value` into the field `name`, one of the simulator's own, of every model that has it; whether there is one.
+    fn tell(stage: *Stage, circuit: *const Circuit, layout: Layout, name: [:0]const u8, value: f64) bool {
+        var has = false;
+        for (circuit.batches, layout.offsets) |batch, offsets| if (device.fieldOf(device.kindOf(batch), name)) |index| {
+            @memset(stage.field(offsets, index), value);
+            has = true;
+        };
+        return has;
     }
 
     /// State field `index` of the batch at `offsets` in `plane`, the

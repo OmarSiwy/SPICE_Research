@@ -17,12 +17,12 @@
 //! - namespaces: `contract` (the contract, `validate`, `Family`), `physics`,
 //!   `staging` (staging cells and the pull map), `abi` (the model library's ABI)
 //! - models (`models.zig`): `Kind`, `HandWritten`, `Device`, `nameOf`, `Brought`, `bring`, `isBrought`, `timeField`, `handWrittenOf`,
-//!   `productionOf`, `inLanes`, `modelOfKernel`, `layoutOf`, `propertiesOf`, `Properties`, `Sites`, `entriesOf`; from the model library
+//!   `productionOf`, `inLanes`, `modelOfKernel`, `layoutOf`, `propertiesOf`, `Properties`, `Sites`, `memoryOf`, `isCopies`, `fieldOf`, `entriesOf`; from the model library
 //!   (`library.zig`): `Parameter`, `CardError`, `checkLayout`
 //! - batches (`batch.zig`): `Card`, `card`, `prepare`, `cardWords`, `begin`, `finish`, `example`, `withoutKernel`, `parameterOf`, `changeCard`, `changeCardAll`, `setGmin`, `sameCard`, `ProductionCard`,
-//!   `productionCard`, `productionCardAmong`, `Among`, `joins`, `kindOf`, `sumsCharge`, `chargeOfPath`, `hasHysteresis`, `holdsPosition`, `leastEmission`, `modelOf`, `mergesOf`, `dcPatternOf`, `gated`,
+//!   `productionCard`, `productionCardAmong`, `Among`, `joins`, `kindOf`, `sumsCharge`, `chargeOfPath`, `hasHysteresis`, `holdsPosition`, `asksAnalysis`, `leastEmission`, `modelOf`, `mergesOf`, `dcPatternOf`, `gated`,
 //!   `insideOf`, `Points`, `inside`, `plane`
-//! - what noise leaves out (`omitted_noise.zig`): `Carried`, `Omission`, `omittedNoise`
+//! - what noise leaves out (`omitted_noise.zig`): `Carried`, `Omission`, `omittedNoise`, `tabled`
 
 const models = @import("models.zig");
 const batch = @import("batch.zig");
@@ -67,6 +67,11 @@ pub const modelOfKernel = models.modelOfKernel;
 pub const layoutOf = models.layoutOf;
 /// What a model promises beside that: what the core asks for in place of its name.
 pub const propertiesOf = models.propertiesOf;
+/// Who reads what a model keeps from point to point, and whether one of multiplier m is m side by side: by its record and its promises.
+pub const memoryOf = models.memoryOf;
+pub const isCopies = models.isCopies;
+/// Where a model has the instance field of a name.
+pub const fieldOf = models.fieldOf;
 pub const Properties = model_properties.Properties;
 /// Some charge sites of a model.
 pub const Sites = model_properties.Sites;
@@ -76,6 +81,8 @@ pub const Carried = omitted_noise.Carried;
 pub const Omission = omitted_noise.Omission;
 /// Every one of them.
 pub const omittedNoise = omitted_noise.omittedNoise;
+/// A source of a model that no analysis carries.
+pub const tabled = omitted_noise.tabled;
 /// A production model's library entries.
 pub const entriesOf = models.entriesOf;
 /// One named value of a production model's card or instance.
@@ -125,6 +132,8 @@ pub const chargeOfPath = batch.chargeOfPath;
 pub const hasHysteresis = batch.hasHysteresis;
 /// Whether a circuit has digital primitives or switches.
 pub const holdsPosition = batch.holdsPosition;
+/// Whether some model of a circuit asks which analysis it is in.
+pub const asksAnalysis = batch.asksAnalysis;
 pub const leastEmission = batch.leastEmission;
 /// The card of a circuit batch, typed.
 pub const modelOf = batch.modelOf;

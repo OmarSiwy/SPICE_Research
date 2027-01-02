@@ -1,7 +1,7 @@
 //! The schedule: the request tables in, waves of lane batches out. A wave is
 //! one ready set of the dependency DAG (every row whose prerequisites are in
 //! earlier waves); inside a wave, rows of one analysis that forms batches
-//! become one lane batch. The result is a pure function of the tables:
+//! become one lane batch, but for operating points whose models are told of unlike analyses (`Query.within`). The result is a pure function of the tables:
 //! no job count, no clock and no completion order enters it, so one job and
 //! N jobs execute the same batches.
 //!
@@ -135,16 +135,18 @@ pub const Schedule = struct {
         const batch_of = try scratch.alloc(u32, row_count);
         const wave_starts = try kept.alloc(u32, waves.count + 1);
         var batch_sizes: std.ArrayList(u32) = try .initCapacity(scratch, row_count);
+        const batch_within = try scratch.alloc(u16, row_count);
         const open = try scratch.alloc(?u32, limits.analysis_count);
         for (0..waves.count) |wave_index| {
             wave_starts[wave_index] = @intCast(batch_sizes.items.len);
             @memset(open, null);
             for (wave_rows.items[wave_rows.starts[wave_index]..wave_rows.starts[wave_index + 1]]) |row| {
                 const analysis = queries[row].analysis;
-                const joined: ?u32 = if (open[analysis]) |found| (if (batch_sizes.items[found] < limits.lanes_max) found else null) else null;
+                const joined: ?u32 = if (open[analysis]) |found| (if (batch_sizes.items[found] < limits.lanes_max and batch_within[found] == queries[row].within) found else null) else null;
                 const chosen = joined orelse blk: {
                     const created: u32 = @intCast(batch_sizes.items.len);
                     batch_sizes.appendAssumeCapacity(0);
+                    batch_within[created] = queries[row].within;
                     open[analysis] = created;
                     break :blk created;
                 };

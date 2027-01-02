@@ -143,7 +143,9 @@ pub fn printRefusal(why: @FieldType(Answer, "refusal"), writer: *std.Io.Writer) 
         .delay => |batch| try writer.print("batch {d} is of transmission lines, and this analysis has no way to say a delay", .{batch.index()}),
         .hysteresis => |kind| try writer.print("{s} has hysteresis: it stands where the points before left it, and the points of this sweep do not know one another", .{device.nameOf(kind)}),
         .position => |kind| try writer.print("{s} keeps a position from one point of time to the next, which this analysis does not carry; a transient does", .{device.nameOf(kind)}),
-        .module => |kind| try writer.print("{s} {s}, and this analysis does not go from one point of time to the next: a transient does", .{ device.nameOf(kind), if (device.timeField(kind) != null) "asks for the time" else "remembers something of the points before" }),
+        .samples => |kind| try writer.print("{s} takes its input at moments of its own, a filter in z, and what it does by frequency nobody here can say", .{device.nameOf(kind)}),
+        .events => |kind| try writer.print("{s} waits for something in time, an event or a delay, which this program does not watch for yet", .{device.nameOf(kind)}),
+        .module => |kind| try writer.print("{s} asks for the time, and this analysis does not go from one point of time to the next: a transient does", .{device.nameOf(kind)}),
         .steps => |steps| try writer.print("steps of {e} s at the longest{s} cannot be taken to {e} s: they are no numbers beside it", .{ steps.longest, if (steps.line != null) ", half the shortest delay of a line," else "", steps.end }),
         .structurally_singular => try writer.writeAll("its matrix is singular whatever its values"),
         .off_card => |bar| switch (bar) {

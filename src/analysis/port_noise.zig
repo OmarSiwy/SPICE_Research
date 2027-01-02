@@ -116,7 +116,7 @@ pub fn run(
     const densities = probe.begin(site.io, site.ledger);
     var sources: noise_sources.Sources = try .init(gpa, context.circuit, context.layout, count, carried_noise);
     defer sources.deinit(gpa);
-    sources.evaluate(context.circuit, context.layout, linearized.x, linearized.stage.state.committed, context.pool);
+    sources.evaluate(context.circuit, context.layout, linearized.x, &linearized.stage, context.pool);
     for (0..count) |lane| sources.silence(context.circuit, lane, table[lanes.parameterRow(lane)].silent);
     probe.end(densities, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, sources.count) * count);
 

@@ -1,0 +1,16 @@
+// A resistor of 1 kohm, with 1 S more over `knee` volts, that calls an iterate with more than `most` volts across it no solution, for the tests of `$discontinuity(-1)` (LRM 9.17.1).
+// In no build but the tests' own (build/models.zig, `unjudged`).
+`include "disciplines.vams"
+
+module rejects(p, n);
+    inout p, n;
+    electrical p, n;
+    parameter real most = 1.0;
+    parameter real knee = 1e9;
+
+    analog begin
+        I(p, n) <+ 1e-3 * V(p, n) + max(V(p, n) - knee, 0);
+        if (V(p, n) > most)
+            $discontinuity(-1);
+    end
+endmodule
