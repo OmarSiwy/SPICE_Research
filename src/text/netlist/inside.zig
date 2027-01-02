@@ -1,4 +1,4 @@
-//! What a body's formulas follow inside its calls: a node, `v(x1.n)`, or the current of an element, `i(v.x1.v2)`. The rows of
+//! What a body asks for inside its calls: a node, `v(x1.n)` of a formula or at an element, or the current of an element, `i(v.x1.v2)`. The rows of
 //! `Variant.inner` that name such in; their nodes in the circuit out. A call's nodes have numbers once it is placed, so a body that
 //! looks into one places its calls before its own elements; and the ammeter of a current stands beside an element of another body, whose
 //! variant many calls share, so the placer has it at hand while it goes through them.
@@ -9,7 +9,7 @@
 //! - `pub fn isAsked(variant: *const Variant) bool`
 //! - `pub fn watch(placer: *Placer, variant: *const Variant) Allocator.Error!void`
 //! - `pub fn metered(placer: *Placer, place: Place, minus: NodeId) Notes.Error!NodeId`
-//! - `pub fn tellShared(elaborator: *Elaborator, variant: *const Variant, name: []const u8, place: Place) Allocator.Error!void`
+//! - `pub fn holds(elaborator: *Elaborator, variant: *const Variant, name: []const u8) Allocator.Error!bool`
 //! - `pub fn nodeOf(placer: *Placer, one: Inner, first: u32, watched: []const Watched) Allocator.Error!NodeId`
 
 const std = @import("std");
@@ -77,6 +77,7 @@ pub fn nodeOf(placer: *Placer, one: Inner, first: u32, watched: []const Watched)
         try placer.fault(.unknown, one.place, "its formula follows the current of '{s}', and no V, E, H, L or B inside a call of this body is called so", .{spelledAt(placer, one)});
         return core.circuit.ground;
     }
+    if (placer.joined.count() > 0) if (placer.joined.get(names.of(try placer.inPath(spelledAt(placer, one))))) |there| return there;
     // ponytail: all nodes behind the body's first, a name at a time; a table of their names if a body ever asks for hundreds.
     const builder = placer.builder;
     for (first..builder.node_count) |node| {
@@ -87,16 +88,8 @@ pub fn nodeOf(placer: *Placer, one: Inner, first: u32, watched: []const Watched)
     return core.circuit.ground;
 }
 
-/// Refuses a node `name` of the body of `variant`, at `place`, that is one inside a call: ngspice and ESpice have one node for the two.
-pub fn tellShared(elaborator: *Elaborator, variant: *const Variant, name: []const u8, place: Place) Allocator.Error!void {
-    if (!try holds(elaborator, variant, name)) return;
-    try elaborator.evaluator.notes.fault(&elaborator.outline.files, .unsupported, place, "'{s}' is a node inside a call, and an element outside of it at one is not built: list it on the .subckt, or follow it by a formula", .{name});
-}
-
-// ---- private ----
-
-/// Whether `name`, a path from the body of `variant`, is a node of a body it calls.
-fn holds(elaborator: *Elaborator, variant: *const Variant, name: []const u8) Allocator.Error!bool {
+/// Whether `name`, a node of the body of `variant`, is a path to one of a body it calls: ngspice and ESpice have one node for the two.
+pub fn holds(elaborator: *Elaborator, variant: *const Variant, name: []const u8) Allocator.Error!bool {
     var body = variant;
     var left = name;
     while (std.mem.findScalar(u8, left, '.')) |point| {
@@ -108,6 +101,8 @@ fn holds(elaborator: *Elaborator, variant: *const Variant, name: []const u8) All
     }
     return false;
 }
+
+// ---- private ----
 
 /// What `one` follows, as its card writes it: the key of a long name does not say.
 fn spelledAt(placer: *const Placer, one: Inner) []const u8 {

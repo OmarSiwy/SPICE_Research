@@ -19,7 +19,6 @@ It goes on after a fault, so one run tells you of all of them. `circuit-spice` t
 | this call names 4 nodes and its subcircuit 5 | a node forgotten on the `X` card |
 | no parameter is called 'x' | defined in another subcircuit, or misspelled |
 | no variable of the environment and no '~' is read in a path | `$PDK_ROOT/...` in an `.include` or a `.lib`: write the path out |
-| 'x1.n' is a node inside a call, and an element outside of it ... | list the node on the `.subckt` and on the call |
 | option 'defw' is ngspice's, would change the answer and is not built | the message says what to write instead |
 | a second value: '4k7' is 4k and a 7 to ngspice and 4.7k to others | write `4.7k` |
 | this build has no model 'gummel_poon' | build with `-Dmodels=all`, or name it |

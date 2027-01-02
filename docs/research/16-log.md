@@ -7,6 +7,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in (last-faults): an element outside of a call stands at a node inside it, `r7 x1.m c 1k` | was refused; 15 lines, for a body's own nodes are numbered before its calls are placed and so no order is needed | DECISIONS NL50, `tests/frontend/words.zig` |
 | told (last-faults): a card on the first line of a deck is the title and not read | ESpice reads the first line as the title whatever it says, so ours does; ngspice reads an `.include` there. v(out) was 0 for 5 V without a word | `walkWithin`, `tests/frontend/words.zig` |
 | told (last-faults): the noise of a BSIM4 card of version 4.5 with `tnoimod=1` is the later law's | 3.7 times ngspice's at 10 GHz in one deck, 3 to 8% at 1 GHz on SkyWater's 801 cards: its C divides in 4.5 where it multiplies from 4.6 on. The number stays, the silence is gone | `before_4_8` in `src/text/netlist/models.zig` |
 | out (last-faults): a level of a `.meas` that names a `param=` result | ngspice 47 stops at every spelling of it, "Undefined parameter", also at one that names a plain result, which ours takes; ESpice finds nothing | |

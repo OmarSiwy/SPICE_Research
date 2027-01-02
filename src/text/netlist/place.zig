@@ -129,6 +129,8 @@ pub const Placer = struct {
     impedances: std.ArrayList(Port) = .empty,
     /// Of the body at hand, the node of each row of `Variant.inner`.
     inner: std.ArrayList(NodeId) = .empty,
+    /// By their whole path, the nodes inside a call that an element outside of it is at: they stand before the call does.
+    joined: std.AutoHashMapUnmanaged(names.Key, NodeId) = .empty,
     /// The elements inside the calls that are open whose current a formula outside of them follows.
     watched: std.ArrayList(inside.Watched) = .empty,
 
@@ -140,12 +142,20 @@ pub const Placer = struct {
         const extent = &placer.extents[row];
         const files = &placer.elaborator.outline.files;
         const first = placer.builder.node_count;
+        var nodes: Nodes = .{ .placer = placer, .template = template, .ranks = extent.ranks, .first = first, .base = base };
+        // Beside a node that stands already the others are not numbered in a row.
+        const numbers: []u32 = if (placer.joined.count() > 0) try placer.arena.alloc(u32, template.named.len) else &.{};
+        @memset(numbers, outlines.none);
         for (0..template.named.len) |node| {
             if (extent.ranks.len != 0 and extent.ranks[node] == outlines.none) continue;
-            _ = placer.builder.node(try placer.inPath(template.spelling(files, @intCast(node))));
+            const name = try placer.inPath(template.spelling(files, @intCast(node)));
+            const there = if (numbers.len > 0) placer.joined.get(names.of(name)) else null;
+            const made = there orelse placer.builder.node(name);
+            if (numbers.len > 0) numbers[node] = @intCast(made.index());
         }
+        if (numbers.len > 0) nodes.ranks, nodes.first = .{ numbers, 0 };
+        for (extent.joined) |node| try placer.joined.put(placer.arena, names.of(try placer.inPath(template.spelling(files, node))), nodes.numbered(node));
         if (base == 0 and placer.path.items.len == 0) try placer.putGlobals();
-        const nodes: Nodes = .{ .placer = placer, .template = template, .ranks = extent.ranks, .first = first, .base = base };
 
         // What a formula follows inside a call has its number once the call stands.
         const looks_in = inside.isAsked(variant);

@@ -154,8 +154,28 @@ test "a formula follows what stands inside a call, its own body's and a call's i
         .{ calls ++ "b1 c 0 v=v(x1.in)\n", "'x1.in', and no call of this body has a node of this name" },
         .{ calls ++ "b1 c 0 v=i(v.x1.v7)\n", "'v.x1.v7'" },
         .{ calls ++ "b1 c 0 v=v(nobody)\n", "'nobody'" },
-        // Silently another node of the same name, until this was written.
-        .{ calls ++ "r7 x1.m c 1k\n", "'x1.m' is a node inside a call" },
+    });
+}
+
+test "an element outside of a call at a node inside it is at that node" {
+    // Oracle: by hand, and ngspice 47 says the same: 1 V over three resistors of 1 kohm, the first two inside a call, and what stands at the node between those.
+    const divider = ".subckt div in out\nr4 in m 1k\nr1 m out 1k\n.ends\n.subckt deep in out\nx9 in out div\n.ends\n.tran 1n 10n\n.meas tran y find v(x1.m) at=5n\n";
+    try expectEach(&.{
+        // 1 kohm to ground beside 2: 2/3 kohm behind 1 kohm.
+        .{ "t\nv1 a 0 1\nx1 a b div\nr2 b 0 1k\nr7 x1.m 0 1k\n" ++ divider, &.{0.4}, &.{} },
+        // Written before the call, and in capitals.
+        .{ "t\nv1 a 0 1\nr7 X1.M 0 1k\nx1 a b div\nr2 b 0 1k\n" ++ divider, &.{0.4}, &.{} },
+        // Two calls, a wire from one to the other: twice the conductance on both sides.
+        .{ "t\nv1 a 0 1\nx1 a b div\nx2 a b div\nr2 b 0 1k\nv7 x1.m x2.m 0\nr8 x2.m 0 1k\n" ++ divider, &.{1.0 / (1 + 0.5 * (1 + 1.0 / 1.5))}, &.{} },
+        // A node inside one call is the port of another, which stands before it.
+        .{ "t\nv1 a 0 1\nx2 x1.m 0 div\nx1 a b div\nr2 b 0 1k\n" ++ divider, &.{0.5}, &.{} },
+        // Followed by a formula as well.
+        .{ "t\nv1 a 0 1\nx1 a b div\nr2 b 0 1k\nr7 x1.m 0 1k\nb1 c 0 v=v(x1.m)\nr3 c 0 1k\n.meas tran z find v(c) at=5n\n" ++ divider, &.{ 0.4, 0.4 }, &.{} },
+        // In a body that is called twice, and two calls deep from outside, whose own formula follows it.
+        .{ "t\nv1 a 0 1\nx1 a c outer\nx2 a d outer\nr5 c d 1k\nr9 x2.x2.m 0 1k\n.subckt outer in o\nx2 in b div\nr2 b 0 1k\nr7 x2.m 0 1k\nb1 o 0 v=v(x2.m)\n.ends\n.tran 1n 10n\n.subckt div in out\nr4 in m 1k\nr1 m out 1k\n.ends\n" ++
+            ".meas tran y find v(c) at=5n\n.meas tran z find v(d) at=5n\n.meas tran w find v(x2.x2.m) at=5n\n", &.{ 0.4, 1.0 / 3.5, 1.0 / 3.5 }, &.{} },
+        // The port of a body is its caller's node, and a name of that kind a node of its own, as in ngspice.
+        .{ "t\nv1 a 0 1\nx1 a b div\nr2 b 0 1k\nr7 x1.out 0 1k\n" ++ divider, &.{2.0 / 3.0}, &.{} },
     });
 }
 

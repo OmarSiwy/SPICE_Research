@@ -34,7 +34,7 @@ Operating Point: 1 point
 ```
 
 - The nodes on the `.subckt` line are its connections, matched by position with those of the call.
-- All other nodes inside are its own. From outside, `mid` in `xb` is `xb.mid`, and an element inside is `xb.x1.mn`, or with its letter before the path, as ngspice and ESpice write it: `i(v.xb.v1)` is the current of `v1` in `xb`. A `.save`, a `.meas` and a formula may name both. An element outside cannot stand at a node inside: list that node on the `.subckt`.
+- All other nodes inside are its own. From outside, `mid` in `xb` is `xb.mid`, and an element inside is `xb.x1.mn`, or with its letter before the path, as ngspice and ESpice write it: `i(v.xb.v1)` is the current of `v1` in `xb`. A `.save`, a `.meas` and a formula may name both. An element outside may stand at a node inside, `r7 xb.mid 0 1k`; a node that the `.subckt` lists is its caller's, and has the caller's name.
 - `wn=1u` on the `.subckt` line is a parameter with a default. A call may give another value. A `.param` inside the body is a parameter too, and a call may give it as well.
 - A value on a call may name the call's others: `xm d g s b nfet w=2u nf=4 ad='w/nf*0.2u'`, the way layout tools write it. It means the block's plain numbers first, given or default, then what the call computes before it in the block's order, and only then what the caller calls so.
 - A name that a body does not define is its caller's, or the caller's caller's, and at last the deck's: a `{w}` in a block without a `w` of its own is that of whoever calls it.
