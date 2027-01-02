@@ -155,9 +155,9 @@ test "a product that the phases still move is told by its frequency and the tone
     try testing.expectEqual(0, quiet.rows.items.len);
 }
 
-test "the third order of a weakly driven amplifier falls by three for each of the drive from 60 dB under the tones to 120, and nothing is told" {
+test "the third order of a weakly driven amplifier falls by three for each of the drive from 60 dB under the tones to 120, and what is told to be unsettled is under it" {
     // Oracle: by hand. At a tenth of the drive the product at `2 f1 - f2` is a hundredth as large beside the tone, but for the fifth order, which is as far under the third as that
-    // is under the tone: a thousandth of it at the first step, and the most that is let pass at the others is what the default `reltol` allows.
+    // is under the tone: what is off a step of 20 dB falls by ten with each.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const circuit = "amplifier\n.model n nmos level=1 vto=0.5 kp=200u lambda=0.05 cbd=5f cbs=5f cgso=1n cgdo=1n\nvdd v 0 1.8\nv1 g b sin(0.9 {a} 1g)\nv2 b 0 sin(0 {a} 1.01g)\nrd v d 2k\ncd d 0 20f\nm1 d g s 0 n w=5u l=1u\nrs s 0 500\n.save v(d)\n";
@@ -167,11 +167,15 @@ test "the third order of a weakly driven amplifier falls by three for each of th
         defer notes.deinit();
         errdefer for (notes.rows.items) |note| std.debug.print("{s}\n", .{note.text});
         const result = (try asks.answerWith(arena.allocator(), &notes, try arena.allocator().print("{s}.param a={e}\n.hb tones=1g 1.01g nharms=5 5\n", .{ circuit, drive }))).results[0];
-        try testing.expectEqual(0, notes.rows.items.len);
         const size = 20 * @log10((try at(result, "v(d)", try rowOf(result, 0.99e9))).magnitude() / (try at(result, "v(d)", try rowOf(result, 1e9))).magnitude());
         errdefer std.debug.print("{d} dB at {d} V\n", .{ size, drive });
+        const before = "products under ";
+        for (notes.rows.items) |note| {
+            try testing.expect(std.mem.startsWith(u8, note.text, before));
+            try testing.expect(try std.fmt.parseFloat(f64, note.text[before.len..std.mem.find(u8, note.text, " dB").?]) < size);
+        }
         try testing.expectApproxEqAbs(-62 - 20 * @as(f64, @floatFromInt(step)), size, 0.5);
-        if (step > 0) try testing.expectApproxEqAbs(-20, size - last, @as(f64, if (step == 1) 0.02 else 0.005));
+        if (step > 0) try testing.expectApproxEqAbs(-20, size - last, 0.5 * std.math.pow(f64, 0.1, @floatFromInt(step)));
         last = size;
     }
 }
