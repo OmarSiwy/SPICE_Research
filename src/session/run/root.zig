@@ -53,7 +53,6 @@ const technique = @import("technique");
 const analyses = @import("analyses");
 const sched = @import("sched");
 const operating_point = @import("operating_point");
-const small_signal = @import("small_signal");
 const plan = @import("plan");
 const features = @import("features.zig");
 const admission = @import("admission.zig");
@@ -62,10 +61,10 @@ const Topology = @import("topology.zig").Topology;
 const names = @import("names.zig").names;
 const Planning = @import("planning.zig").Planning;
 const publish = @import("publish.zig").publish;
+const wired = @import("wired.zig");
 const request = @import("request.zig").request;
 const sparse_lu = @import("sparse_lu");
 const dense_lu = @import("matrix").dense_lu;
-const linear = @import("linear");
 const torn_krylov = @import("torn_krylov");
 const Circuit = core.circuit.Circuit;
 
@@ -333,18 +332,48 @@ const Spine = struct {
         if (count == 0) return;
         // Of a run made for its operating points nobody reads anything else.
         if (spine.session.keep) |kept| if (kept.wants_points and view.analysis != tagOf("op")) return spine.settle(view, lane_outcomes, null);
+        // A row whose matrix wants the sums of wires has a topology of its own, and is run by itself.
+        const topology = if (spine.topology.*) |*built| built else return spine.settle(view, lane_outcomes, if (spine.structurally_singular) .structurally_singular else .out_of_memory);
+        count = 0;
+        for (view.lanes, lane_outcomes, 0..) |lane, *status, at| if (status.* == .pending) {
+            var alone = view;
+            alone.lanes = view.lanes[at..][0..1];
+            spine.runWired(alone, lane_outcomes[at..][0..1], topology, worker, whole_pool) catch spine.settle(alone, lane_outcomes[at..][0..1], .out_of_memory);
+            live[count] = lane;
+            count += @intFromBool(status.* == .pending);
+        };
+        if (count == 0) return;
         var running = view;
         running.lanes = live[0..count];
-        spine.settle(view, lane_outcomes, spine.runLanes(running, worker, whole_pool));
+        spine.settle(view, lane_outcomes, spine.runLanes(running, topology, worker, whole_pool));
+    }
+
+    /// Runs the one lane of `view` on a topology of its own where its analysis wants the sums of wires (`wired.zig`), and leaves it pending elsewhere.
+    fn runWired(spine: *Spine, view: sched.Batch, status: []sched.Status, topology: *const Topology, worker: u32, whole_pool: ?*exec.Pool) Allocator.Error!void {
+        switch (@as(analyses.Tag, @fromBackingInt(view.analysis))) {
+            inline else => |tag| {
+                const A = analyses.Module(tag);
+                if (comptime !wired.wanted(A)) return else if (spine.planning != null) return;
+                const row = @field(spine.session.parameters, A.name)[spine.row_queries[view.lanes[0].index()].params];
+                const needs = spine.schedule.prerequisitesOf(view.lanes[0]);
+                const n: usize = spine.session.circuit.unknown_count;
+                const started: ?wired.Started = if (needs.len == 0) null else .{ .record = &spine.rows.items(.continuation)[needs[0].index()], .point = spine.solutions[needs[0].index() * n ..][0..n] };
+                var arena: std.heap.ArenaAllocator = .init(spine.gpa);
+                defer arena.deinit();
+                const site: assembly.Site = .{ .io = spine.io, .ledger = spine.ledger, .worker = worker, .query = view.lanes[0] };
+                var own = try wired.topologyOf(A, spine.gpa, arena.allocator(), spine.session.circuit, topology.layout, whole_pool orelse &spine.solo, site, row, started) orelse return;
+                defer own.deinitSummed(spine.gpa);
+                spine.settle(view, status, spine.runLanes(view, &own, worker, whole_pool));
+            },
+        }
     }
 
     /// Runs the lanes of `view`: their features and plan, then their
     /// analysis on the technique and linear solver the plan names. Returns
     /// why they did not run, or null.
-    fn runLanes(spine: *Spine, view: sched.Batch, worker: u32, whole_pool: ?*exec.Pool) ?Refusal {
+    fn runLanes(spine: *Spine, view: sched.Batch, topology: *const Topology, worker: u32, whole_pool: ?*exec.Pool) ?Refusal {
         assert(view.lanes.len >= 1);
         const first = view.lanes[0];
-        const topology = if (spine.topology.*) |*built| built else return if (spine.structurally_singular) .structurally_singular else .out_of_memory;
         switch (@as(analyses.Tag, @fromBackingInt(view.analysis))) {
             inline else => |tag| {
                 const A = analyses.Module(tag);
@@ -376,7 +405,7 @@ const Spine = struct {
                     .chooses_start = chooses_start,
                     .replay_bar = replay_bar,
                 }, models, kernel_of);
-                var overrides = features.pinsFor(spine.session.overrides, problem.family, chooses_start);
+                var overrides = features.pinsFor(spine.session.overrides, problem.family, chooses_start, topology.system.summed != null);
                 // A row that asks for ngspice's point has its steps one at a time, unless the session pins otherwise.
                 if (@hasField(A.Params, "published")) for (view.lanes) |lane| {
                     if (rows[spine.row_queries[lane.index()].params].published == .linearised and overrides.window == null) overrides.window = 1;
@@ -400,22 +429,7 @@ const Spine = struct {
                     const asked = rows[spine.row_queries[lane.index()].params].published;
                     spine.rows.items(.published)[lane.index()] = integrate.published.publishedBy(asked, placed.where.window, placed.what.bypass == .budget) orelse return .{ .published = asked.? };
                 };
-                // A derivative by a parameter that cannot move is refused by name.
-                if (@hasField(A.Params, "devices")) for (view.lanes) |lane| {
-                    const fault = small_signal.changed.faultOf(spine.gpa, spine.session.circuit, rows[spine.row_queries[lane.index()].params].devices) catch return .out_of_memory;
-                    if (fault) |found| return .{ .parameter = found };
-                };
-                // So is a transient whose steps cannot be numbers.
-                if (@hasField(A.Params, "step_max")) for (view.lanes) |lane| {
-                    const row = rows[spine.row_queries[lane.index()].params];
-                    const longest, const line = assembly.longestStep(spine.session.circuit, row);
-                    if (!integrate.policy.isSteppable(longest, row.end)) return .{ .steps = .{ .longest = longest, .end = row.end, .line = line } };
-                };
-                // So is a node to be held at other volts than a source gives it.
-                if (@hasField(A.Params, "held")) for (view.lanes) |lane| switch (operating_point.held.of(spine.gpa, .{ .circuit = spine.session.circuit, .system = &topology.system }, rows[spine.row_queries[lane.index()].params]) catch return .out_of_memory) {
-                    .clash => |clash| return .{ .held = clash },
-                    .free => |free| spine.gpa.free(free),
-                };
+                for (view.lanes) |lane| if (Refusal.ofRow(A, spine.gpa, spine.session.circuit, &topology.system, rows[spine.row_queries[lane.index()].params]) catch return .out_of_memory) |why| return why;
                 // So is what walks no path where a charge is only given along one: a periodic analysis but for a period by shooting, and an
                 // alternating sensitivity, which moves a device from a point it remembers.
                 const strays = for (view.lanes) |lane| {
@@ -432,20 +446,6 @@ const Spine = struct {
                 if (placed.what.linear == .held_factor and unmet(A, @import("held").provides)) return .{ .not_built = .linear };
                 // N2 is torn where the session pins it or its trial ran; a plan that chose it otherwise is refused.
                 if (placed.what.linear == .torn_krylov and topology.torn == null) return .{ .not_built = .linear };
-                const exact: sparse_lu.exact.Exact = .{
-                    .symbolic = switch (placed.where.ordering) {
-                        .minimum_degree, .independent_sets => &topology.sparse,
-                        .nested_dissection => &topology.dissected.?,
-                    },
-                    .lanes = if (placed.where.ordering == .independent_sets) &topology.lanes.? else null,
-                };
-                const member: linear.Member = switch (placed.what.linear) {
-                    .sparse_lu => .{ .sparse_lu = exact },
-                    .dense_lu => .{ .dense_lu = &topology.dense.? },
-                    .torn_krylov => .{ .torn_krylov = .{ .symbolic = &topology.torn.?, .precision = placed.where.preconditioner } },
-                    // A pinned one holds whatever it costs; a chosen one leaves a length of step that comes out dearer.
-                    .held_factor => .{ .held_factor = .{ .structure = &topology.held.?.structure, .taken = if (topology.held.?.currents) |*taken| taken else null, .exact = exact, .price = if (placed.reasonOf(.linear) == .pinned) null else admission.heldPrice(&problem) } },
-                };
                 assert(placed.what.technique == .charge_flux_mna);
                 // The caller's pool is the most a run may use; the plan says how much of it this batch wakes, by the price of the devices'
                 // evaluation. An analysis that hands out whole solves (`wakes_all`) wakes them all, as far as there are cores, unless pinned.
@@ -454,7 +454,7 @@ const Spine = struct {
                     .circuit = spine.session.circuit,
                     .layout = layout,
                     .system = &topology.system,
-                    .linear = .{ .member = member, .split = if (topology.system.reduced) |*reduced| &reduced.split else null, .tied = if (topology.tied) |*tied| tied else null },
+                    .linear = .{ .member = topology.memberOf(&placed, &problem), .split = if (topology.system.reduced) |*reduced| &reduced.split else null, .tied = if (topology.tied) |*tied| tied else null },
                     .accuracy = spine.session.accuracy,
                     .pool = &team,
                     .width = placed.where.lane_width,
@@ -516,8 +516,7 @@ const Spine = struct {
             spine.out_of_memory = true;
         };
         for (view.lanes, lane_outcomes) |lane, *status| {
-            if (status.* == .cancelled) continue;
-            assert(status.* == .pending);
+            if (status.* != .pending) continue; // or a row that had a topology of its own
             spine.rows.items(.refusal)[lane.index()] = why;
             // A preview takes every query it plans as solved, so those that need it are planned too.
             if (spine.planning) |planning| planning.refuse(lane, why);

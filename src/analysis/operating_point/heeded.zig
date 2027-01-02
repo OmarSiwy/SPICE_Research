@@ -54,7 +54,7 @@ pub fn turn(comptime T: type, gpa: Allocator, context: anytype, batch: anytype) 
         for (found, 0..) |*value, unknown| value.* = batch.x[laneIndex(unknown, lane, lanes)];
         const span = spanOf(found[0..context.circuit.nodeCount()]);
         const before = forsaken(holds, lane, found, span);
-        if (before.count > 0 and record.converged_on != .plain and !record.adrift and record.stray == null) {
+        if (before.count > 0 and record.converged_on != .plain and !record.adrift and record.stray == null and !record.summed) {
             if (try turned(T, gpa, context, batch, lane, found, span, before.count)) continue;
         }
         record.forsaken = before.first;

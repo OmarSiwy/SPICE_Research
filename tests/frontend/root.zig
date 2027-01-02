@@ -3382,11 +3382,11 @@ test "every level whose card may say tnom hears the option where it does not" {
 
 test "a HICUM transistor names its three nodes or four, and its temperature is its own" {
     // Oracle: VACASK with openvaf-r's build of the same HICUM/L2 3.2.0, the temperature's node at ground: the gain of a
-    // stage with 1 kohm. ngspice 47 has release 2.4.0. With self-heating the gain is another.
+    // stage with 1 kohm. ngspice 47 has release 2.4.0. With self-heating the gain is another. By `flcomp=310` the card has that release's constants.
     if (!@hasField(device.Kind, "hicumL2_va")) return error.SkipZigTest; // `-Dmodels=all` has it
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
-    const deck = "t\n.model qm npn level=8 c10=2e-30 qp0=2e-14 {s}\nvdd vdd 0 3\nv1 g 0 dc 0.8 ac 1\nrd vdd d 1k\nq1 d g 0 {s}qm\n.ac lin 1 1k 1k\n.end\n";
+    const deck = "t\n.model qm npn level=8 flcomp=310 c10=2e-30 qp0=2e-14 {s}\nvdd vdd 0 3\nv1 g 0 dc 0.8 ac 1\nrd vdd d 1k\nq1 d g 0 {s}qm\n.ac lin 1 1k 1k\n.end\n";
     var gains: [3]f64 = undefined;
     for (&gains, [_][2][]const u8{ .{ "", "0 " }, .{ "", "" }, .{ "flsh=1 rth=1e4", "0 " } }) |*gain, words| {
         var buffer: [256]u8 = undefined;

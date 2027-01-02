@@ -10,6 +10,9 @@
 // the least saturation conductance, 1e-12, is that of all M devices; a CBD or CBS of 0 that is given is none, whatever CJ says.
 //
 // Changed in circuit-core on 24 December 2026, not VerA's or ESpice's bytes any more: docs/PROVENANCE.md.
+// 1 January 2027: a junction's exponential goes on to 1e13 A where its saturation current is tiny (silicon carbide; any in the cold),
+// not to 80 kT/q alone, where such a one carries nothing yet; C has no limit there (docs/DECISIONS.md M26).
+// The same day: it takes a 0 by which a card switches a term off (KP, UO, AF), as ngspice does; it was refused (docs/DECISIONS.md M28).
 //
 // Laid out section for section like mos1.va; the parameter set and the drain
 // current section are what differ.
@@ -36,7 +39,7 @@ module mos3(d, g, s, b);
     parameter integer tpg      = 1 from [-1:1];            // gate: +1 opp, -1 same, 0 aluminium
     parameter real    vto    = 0.0;                      // zero-bias threshold [V]
     aliasparam vt0 = vto;                    // ngspice mos3.c:115 IOPR spelling
-    parameter real    kp     = 2.07189e-5 from (0:inf);  // transconductance [A/V^2]
+    parameter real    kp     = 2.07189e-5 from [0:inf);  // transconductance [A/V^2]
     parameter real    gamma  = 0.0 from [0:inf);         // body effect [sqrt(V)]
     parameter real    phi    = 0.6 from (0:inf);         // surface potential [V]
     parameter real    nsub   = 0.0 from [0:inf);         // substrate doping [cm^-3]
@@ -46,7 +49,7 @@ module mos3(d, g, s, b);
     parameter real    delta  = 0.0;                      // narrow-width factor
     parameter real    theta  = 0.0;                      // mobility degradation [1/V]
     parameter real    kappa  = 0.2;                      // channel-length modulation
-    parameter real    u0     = 600.0 from (0:inf);       // low-field mobility [cm^2/Vs]
+    parameter real    u0     = 600.0 from [0:inf);       // low-field mobility [cm^2/Vs]
     aliasparam uo = u0;
     parameter real    vmax   = 0.0 from [0:inf);         // max drift velocity [m/s]
     parameter real    xj     = 0.0 from [0:inf);         // junction depth [m]
@@ -96,7 +99,7 @@ module mos3(d, g, s, b);
 
     // ---- noise ---------------------------------------------------------
     parameter real    kf = 0.0 from [0:inf);  // flicker coefficient
-    parameter real    af = 1.0 from (0:inf);  // flicker exponent
+    parameter real    af = 1.0 from [0:inf);  // flicker exponent
     parameter integer nlev = 2 from [0:3];    // noise model selection
     parameter real    gdsnoi = 1.0 from [0:inf);  // channel shot noise coefficient (NLEV=3)
 
@@ -114,7 +117,7 @@ module mos3(d, g, s, b);
     real ldxj, xjleff, cscox, rdt, rst, gdrain, gsource, cgsov, cgdov, cgbov;
     real czbs, czbd, czbssw, czbdsw, isats, isatd;
     // bias-dependent
-    real ty, vcrits, vcritd, vgs, vgd, vds, vbs, vbd, vbsr, mode, vgsx, vdsx, vbx;
+    real ty, vcrits, vcritd, far, vgs, vgd, vds, vbs, vbd, vbsr, mode, vgsx, vdsx, vbx;
     real sarg, phibs, wps, wpxj, wcxj, arga, argb, argc, fshort;
     real gammas, fbody, qbonco, vbix, vth, xn, von, vgseff;
     real onfg, fgate, avds, vdsc, vdsat, vdson, cdo, id, fdrain;
@@ -125,15 +128,16 @@ module mos3(d, g, s, b);
 
     // Bulk junction current: MOS3's reverse branch is the (3Vt/(v*e))^3 form
     // (mos3load.c), not MOS1's flat -Isat. The forward exp is tangent-continued
-    // above 80*vtx: a flat clamp there would zero the restoring slope on evals
-    // at unlimited x (LTE probes, sweep warm starts).
+    // above 80*vtx, or above the volts at 1e13 A where the saturation current is
+    // tiny: a flat clamp there would zero the restoring slope on evals at
+    // unlimited x (LTE probes, sweep warm starts).
     analog function real jcur;
-        input v, isat, vtx, gm;
-        real v, isat, vtx, gm;
+        input v, isat, vtx, gm, far;
+        real v, isat, vtx, gm, far;
         real arg, u;
         begin
             if (v > -3.0 * vtx) begin
-                u = min(v / vtx, 80.0);
+                u = min(v / vtx, far);
                 jcur = isat * (exp(u) * (1.0 + (v / vtx - u)) - 1.0) + gm * v;
             end else begin
                 arg = 3.0 * vtx / (v * 2.718281828459045);
@@ -316,6 +320,8 @@ module mos3(d, g, s, b);
         ty     = type;
         vcrits = vt * ln(vt / (1.4142135623730951 * isats));
         vcritd = vt * ln(vt / (1.4142135623730951 * isatd));
+        // One bound for both: their areas part them by a few kT/q.
+        far = min(300.0, max(80.0, vcrits / vt + 34.0));
         // pnjlimds on both bulk legs: ngspice's rung limits one junction,
         // picked by the LIMITED vds, and moves only the bulk. The argument
         // after the frame sign is the MODEINITJCT seed: vgs = type*tVto,
@@ -334,8 +340,8 @@ module mos3(d, g, s, b);
         vbsr = type * V(b, si);
 
         // ============ bulk junctions ======================================
-        ibs = jcur(vbs, isats, vt, gmin);
-        ibd = jcur(vbd, isatd, vt, gmin);
+        ibs = jcur(vbs, isats, vt, gmin, far);
+        ibd = jcur(vbd, isatd, vt, gmin, far);
 
         // ============ mode swap ===========================================
         // A reversed device runs the same algebra with d/s exchanged.

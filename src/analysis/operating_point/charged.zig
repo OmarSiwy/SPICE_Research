@@ -25,7 +25,6 @@ const core = @import("core");
 const assembly = @import("assembly");
 const newton = @import("nonlinear").newton;
 const sparse_lu = @import("sparse_lu");
-const knownOf = @import("adrift.zig").knownOf;
 const Islands = @import("late.zig").Islands;
 
 /// An unknown of no island.
@@ -132,7 +131,7 @@ pub const Closed = struct {
     }
 };
 
-/// What is known before any solve: the unknowns whose volts ideal sources give (`adrift.knownOf`), and the slopes of the linear devices.
+/// What is known before any solve: the unknowns whose volts ideal sources give (`core.classes.knownOf`), and the slopes of the linear devices.
 const Given = struct { known: []const bool, linear: []const f64 };
 
 /// The system, the stage and the planes a circuit is solved on: one lane, its sources stamped, its step-size batches evaluated.
@@ -167,7 +166,7 @@ pub fn rest(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), isl
     assembly.linearize(.iteration, context.circuit, own.layout, own.stage, next, context.pool, context.width, context.site);
     T.assemble(system, own.stage.*, planes, next[0..n], context.pool, context.width, context.site);
     const island_of = try arena.dupe(u32, islands.of);
-    const given: Given = .{ .known = try knownOf(arena, context.circuit), .linear = planes.conductance_step };
+    const given: Given = .{ .known = try core.classes.knownOf(arena, context.circuit), .linear = planes.conductance_step };
     if (!areIslands(system.conductance.pattern, planes.jacobian, given, island_of, next, context.accuracy.abstol, step, scale, try arena.alloc(bool, n))) return .unsure;
 
     const closed: Closed = try .init(arena, system.conductance.pattern, system.capacitance.pattern, planes.jacobian, island_of, islands.loops, scale);

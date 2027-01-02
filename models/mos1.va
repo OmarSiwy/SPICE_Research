@@ -12,6 +12,9 @@
 // NSUB sets nothing without TOX, PHI neither; a CBD or CBS of 0 that is given is none, whatever CJ says.
 //
 // Changed in circuit-core on 24 December 2026, not VerA's or ESpice's bytes any more: docs/PROVENANCE.md.
+// 1 January 2027: a junction's exponential goes on to 1e13 A where its saturation current is tiny (silicon carbide; any in the cold),
+// not to 80 kT/q alone, where such a one carries nothing yet; C has no limit there (docs/DECISIONS.md M26).
+// The same day: it takes a 0 by which a card switches a term off (AF), as ngspice does; it was refused (docs/DECISIONS.md M28).
 //
 // Order: bias-independent defaulting, temperature and geometry first, then the
 // V()-dependent chain. gm/gds/gmbs and the junction/Meyer conductances are not
@@ -72,7 +75,7 @@ module mos1(d, g, s, b);
 
     // ---- noise (mos1noi.c) ---------------------------------------------
     parameter real    kf     = 0.0 from [0:inf);     // flicker coefficient
-    parameter real    af     = 1.0 from (0:inf);     // flicker exponent
+    parameter real    af     = 1.0 from [0:inf);     // flicker exponent
     parameter integer nlev   = 2 from [0:3];         // noise model selection
     parameter real    gdsnoi = 1.0 from [0:inf);     // channel shot noise coefficient (NLEV=3)
     parameter real    temp   = 27.0;                 // instance temperature, overrides $temperature [degC]
@@ -99,23 +102,24 @@ module mos1(d, g, s, b);
     real gdrain, gsource;
     real gmn, sid, alpha, coxn, fln;
     // bias-dependent
-    real vgs, vds, vbs, vbd, vgd, mode, vdsx, vgsx, vbx, vcrits, vcritd;
+    real vgs, vds, vbs, vbd, vgd, mode, vdsx, vgsx, vbx, vcrits, vcritd, far;
     real vonp, sarg, von, vgst, vdsat, bp, id, ibs, ibd, qbs, qbd;
     real vdsp, vddif, vddif1, vddif2, cgsp, cgsh, cgdh, cgbh, chgs, chgd;
     real capgs, capgd, capgb;
     real qmgs, qmgd, qmgb, vgsf, vgdf, vgbf, started;
 
     // Bulk junction diode (both junctions, same law). The exponent is
-    // tangent-continued above 80*vtx: pnjlim keeps Newton iterates below it,
+    // tangent-continued above 80*vtx, or above the volts at 1e13 A where the
+    // saturation current is tiny: pnjlim keeps Newton iterates below it,
     // but LTE probes and sweep warm starts evaluate unlimited, and a flat
     // clamp there would zero the restoring slope.
     analog function real jcur;
-        input v, isat, vtx, gm;
-        real v, isat, vtx, gm;
+        input v, isat, vtx, gm, far;
+        real v, isat, vtx, gm, far;
         real u;
         begin
             if (v > -3.0 * vtx) begin
-                u = min(v / vtx, 80.0);
+                u = min(v / vtx, far);
                 jcur = isat * (exp(u) * (1.0 + (v / vtx - u)) - 1.0) + gm * v;
             end else jcur = gm * v - isat;
         end
@@ -298,6 +302,8 @@ module mos1(d, g, s, b);
         // vgs = type*tVto, vds = 0, vbs = -1.
         vcrits = vt * ln(vt / (1.4142135623730951 * isats));
         vcritd = vt * ln(vt / (1.4142135623730951 * isatd));
+        // One bound for both: their areas part them by a few kT/q.
+        far = min(300.0, max(80.0, vcrits / vt + 34.0));
         // fetlim's threshold is the von the previous load stored (:351, :535):
         // VerA evaluates a solve-dependent limiter argument at that iterate.
         if (type * V(di, si) >= 0.0) vbx = type * V(b, si);
@@ -312,8 +318,8 @@ module mos1(d, g, s, b);
         vbd = type * $limit(V(b, di), "pnjlimds", vt, vcritd, type);
 
         // ============ bulk junctions ======================================
-        ibs = jcur(vbs, isats, vt, gmin);
-        ibd = jcur(vbd, isatd, vt, gmin);
+        ibs = jcur(vbs, isats, vt, gmin, far);
+        ibd = jcur(vbd, isatd, vt, gmin, far);
 
         // ============ mode swap ===========================================
         // Work in the swapped frame, sign the result with mode.

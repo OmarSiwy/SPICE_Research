@@ -11,6 +11,7 @@
 // (vdmosset.c:35, 38), not 0 and 1.
 // 31 December 2026, against ngspice 47: TCVTH adds to VTO as the card has it (vdmostemp.c:50), where releases up to 45 took it away for an
 // n channel; THETA counts the volts over the threshold and none under it, not the smoothed ones; the noise takes the current's own slope.
+// 1 January 2027: it takes a 0 by which a card switches a term off (KP, MTRIODE, A, M, FC, NBV, AF), as ngspice does; it was refused (docs/DECISIONS.md M28).
 //
 // Topology: D-RD-d', G-RG-g', S-RS-s'; channel d'-s' driven by v(g's'); RB
 // from S to b' and the body diode b'->D on the external nodes, outside RS
@@ -58,10 +59,10 @@ module vdmos(d, g, s);
 
     // --- channel -----------------------------------------------------------
     parameter real vto       = (ty > 0) ? 3.0 : -3.0;             // threshold voltage [V]
-    parameter real kp        = ((ty > 0) ? 20.0 : 10.0) from (0:inf); // transconductance [A/V^2]
+    parameter real kp        = ((ty > 0) ? 20.0 : 10.0) from [0:inf); // transconductance [A/V^2]
     parameter real lambda    = 0.0 from [0:inf); // channel-length modulation [1/V]
     parameter real theta     = 0.0 from [0:inf); // mobility degradation [1/V]
-    parameter real mtriode   = 1.0 from (0:inf); // triode-region conductance knob
+    parameter real mtriode   = 1.0 from [0:inf); // triode-region conductance knob
     parameter real ksubthres = 0.1 from (0:inf); // subthreshold width [V]
     parameter real subshift  = 0.0;              // subthreshold shift [V]
     // Quasi-saturation acts only with both given (vdmosset.c:211-221).
@@ -81,11 +82,11 @@ module vdmos(d, g, s);
     parameter real n   = 1.0   from (0:inf);   // emission coefficient
     parameter real bv  = 0.0   from [0:inf);   // reverse breakdown, 0 = none [V]
     parameter real ibv = 1e-10 from [0:inf);   // current at bv [A]
-    parameter real nbv = 1.0   from (0:inf);   // breakdown emission coefficient
+    parameter real nbv = 1.0   from [0:inf);   // breakdown emission coefficient
     parameter real cjo = 5e-10 from [0:inf);   // zero-bias junction cap [F] (vdmosset.c:46-47)
     parameter real vj  = 0.8   from (0:inf);   // junction potential [V]
-    parameter real mj  = 0.5   from (0:1);     // grading coefficient (model card key `m`)
-    parameter real fc  = 0.5   from (0:1);     // forward-bias cap coefficient
+    parameter real mj  = 0.5   from [0:1);     // grading coefficient (model card key `m`)
+    parameter real fc  = 0.5   from [0:1);     // forward-bias cap coefficient
     parameter real tt  = 0.0   from [0:inf);   // transit time [s]
     parameter real eg  = 1.11  from (0:inf);   // IS activation energy [eV]
     parameter real xti = 3.0   from [0:inf);   // IS temperature exponent
@@ -94,7 +95,7 @@ module vdmos(d, g, s);
     parameter real cgs    = 1.4e-9 from [0:inf);  // gate-source cap [F]
     parameter real cgdmin = 2e-11  from [0:inf);  // minimum gate-drain cap [F]
     parameter real cgdmax = 2e-9   from [0:inf);  // maximum gate-drain cap [F]
-    parameter real a      = 1.0 from (0:inf);  // Cgd transition steepness [1/V]
+    parameter real a      = 1.0 from [0:inf);  // Cgd transition steepness [1/V]
 
     // --- temperature (vdmostemp.c) -----------------------------------------
     parameter real tnom  = $simparam("tnom");  // nominal temperature, ngspice TNOM [degC]
@@ -116,7 +117,7 @@ module vdmos(d, g, s);
 
     // --- noise (defaults vdmosset.c:64-68) ----------------------------------
     parameter real kf    = 0.0 from [0:inf);   // flicker coefficient
-    parameter real af    = 1.0 from (0:inf);   // flicker current exponent
+    parameter real af    = 1.0 from [0:inf);   // flicker current exponent
 
     // --- instance ----------------------------------------------------------
     // beta = KP*W/(L-2*LD)*m. Defaults make W/(L-2LD) = 1 so a
@@ -419,11 +420,12 @@ module vdmos(d, g, s);
         // written overflow-free as x + ln1p(e^-2x) - ln 2. Both charges are
         // m parallel copies', as in ngspice master (2bc63e, 6bd5c2); 44.2 and
         // 45 leave the caps unscaled (vdmosload.c:71-74), a bug master fixed.
+        // At A of 0 it stays y, and the divisor only has to be no 0.
         ax = a * vgd;
         if (ax <= 0.0)
-            qgd = cgdy * vgd + cgds * (ax * atan(ax) - 0.5 * ln1p(ax * ax)) / a;
+            qgd = cgdy * vgd + cgds * (ax * atan(ax) - 0.5 * ln1p(ax * ax)) / max(a, 1.0e-30);
         else
-            qgd = cgdy * vgd + cgds * (ax + ln1p(exp(-2.0 * ax)) - 0.6931471805599453) / a;
+            qgd = cgdy * vgd + cgds * (ax + ln1p(exp(-2.0 * ax)) - 0.6931471805599453) / max(a, 1.0e-30);
 
         I(gp, sp) <+ ty * ddt(m * cgs * vgs);
         I(gp, dp) <+ ty * ddt(m * qgd);

@@ -26,6 +26,7 @@
 //!
 //! Contents:
 //! - `pub const name`, `pub const requires`, `pub const family`
+//! - `pub const sums_wires`: that its matrix may have the sums of wires.
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const Alternating = struct`: the AC response a sensitivity is of.
@@ -63,6 +64,9 @@ pub const requires: core.requirements.Set = .initMany(&.{ .fq_split, .analytic_j
 
 /// The lane family the planner prices a batch as.
 pub const family = .operating_point;
+
+/// Its rows may stand on a matrix with the sums of weakly held wires in some of its own (`technique.Wires`).
+pub const sums_wires = true;
 
 /// No Newton iteration: factors and solves at the operating point.
 pub const iterations_estimate = 0;
@@ -211,7 +215,11 @@ fn one(comptime T: type, gpa: Allocator, context: Context(T), row: Params, point
     if (afloat) {
         resting.solveTransposed(context, adjoint);
         by_charge = resting.charges(adjoint, held);
-    } else sparse_lu.solveTransposed(&numeric, adjoint, context.pool, context.width);
+        if (system.summed) |*rows| for ([_][]f64{ adjoint, held }) |by| rows.wires.spread(by, 1);
+    } else {
+        sparse_lu.solveTransposed(&numeric, adjoint, context.pool, context.width);
+        if (system.summed) |*rows| rows.wires.spread(adjoint, 1);
+    }
     var solves: u64 = 1;
     for (0..moves) |index| {
         const slope = planes[(1 + 2 * index) * n ..][0..n];
