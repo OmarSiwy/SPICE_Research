@@ -40,6 +40,9 @@ const waveform = core.circuit.waveform;
 /// The most harmonics of a tone, which may be the one that is solved alone first (`steady.spectral.samples_max`).
 const harmonics_max = (@import("steady").spectral.samples_max - 1) / 2;
 
+/// Under this share of the largest nobody is told of a product, 130 dB: a good amplifier's third order is looked for down to 120.
+const silent = 3e-7;
+
 /// Harmonics of a `.qpss` that names none, as in ESpice, and of a `.hb` of one tone.
 const qpss_default = 5;
 const one_default = 8;
@@ -217,10 +220,11 @@ pub fn checkRoom(deck: *const Deck, notes: *Notes, job: *const Job, free: u64) E
 pub fn shaped(arena: Allocator, shape: Shape, result: Result) Allocator.Error!Result {
     const count = shape.tones.len;
     const stride = result.varnames.len;
-    const unknowns = stride - 1 - count;
+    const leading = 2 + count; // the frequency, the harmonics, and where it is not settled
+    const unknowns = stride - leading;
     const varnames = try arena.alloc([]const u8, 1 + unknowns);
     varnames[0] = "frequency";
-    @memcpy(varnames[1..], result.varnames[1 + count ..]);
+    @memcpy(varnames[1..], result.varnames[leading..]);
     const plotname = if (shape.two_sided) "Quasi-Periodic Steady State" else "Harmonic Balance";
     if (result.npoints == 0) return .{ .plotname = plotname, .varnames = varnames, .is_complex = !shape.two_sided, .npoints = 0, .data = &.{} };
     if (shape.two_sided) {
@@ -243,7 +247,7 @@ pub fn shaped(arena: Allocator, shape: Shape, result: Result) Allocator.Error!Re
                 }
                 const into = data[row * varnames.len ..][0..varnames.len];
                 into[0] = hertz;
-                for (into[1..], 1 + count..) |*value, column| value.* = std.math.hypot(from[2 * column], from[2 * column + 1]);
+                for (into[1..], leading..) |*value, column| value.* = std.math.hypot(from[2 * column], from[2 * column + 1]);
             }
         }
         return .{ .plotname = plotname, .varnames = varnames, .is_complex = false, .npoints = rows, .data = data };
@@ -251,8 +255,7 @@ pub fn shaped(arena: Allocator, shape: Shape, result: Result) Allocator.Error!Re
     var data: std.ArrayList(f64) = .empty;
     for (0..result.npoints) |point| {
         const from = result.data[2 * point * stride ..][0 .. 2 * stride];
-        var mix: boxes.Mix = @splat(0);
-        for (mix[0..count], 1..) |*k, column| k.* = @intFromFloat(from[2 * column]);
+        const mix = mixOf(from, count);
         if (!shape.gives(mix)) continue;
         const width = 2 * varnames.len;
         // Products by rising frequency: one at that of the last is its row's, up to the rounding of a sum of tones.
@@ -264,7 +267,7 @@ pub fn shaped(arena: Allocator, shape: Shape, result: Result) Allocator.Error!Re
         const into = data.items[data.items.len - width ..][2..];
         // At no frequency the conjugate is there as well, and is the same.
         const share: f64 = if (std.mem.allEqual(i16, &mix, 0)) 1 else 2;
-        for (into, from[2 * (1 + count) ..], 0..) |*value, more, part| value.* += if (data.items.len == width and part % 2 == 1) 0 else share * more;
+        for (into, from[2 * leading ..], 0..) |*value, more, part| value.* += if (data.items.len == width and part % 2 == 1) 0 else share * more;
     }
     return .{ .plotname = plotname, .varnames = varnames, .is_complex = true, .npoints = data.items.len / (2 * varnames.len), .data = data.items };
 }
@@ -304,21 +307,32 @@ pub fn sidebands(arena: Allocator, shape: Sidebands, result: Result) Allocator.E
 
 /// Says of a steady state under several tones that was not found that it was not, and of one whose products the phases still move which, by how much and by what tone.
 pub fn tell(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
-    for (report.statuses, report.refusals, report.strayed, job.asks) |status, refusal, strayed, asked| {
+    for (report.statuses, report.refusals, report.strayed, report.results, job.asks) |status, refusal, strayed, result, asked| {
         if (asked.shape != .products or refusal != null) continue;
         const shape, const files, const card = .{ asked.shape.products, &deck.outline.files, deck.outline.controls.items[asked.control].card };
         if (status == .failed) {
             try notes.warn(files, .unsettled, card, "no steady state was found under these tones: one of them may be too strong for its harmonics, so ask for more, or look at each tone alone by a '.hb' of its own", .{});
             continue;
         }
-        const found = strayed orelse continue;
-        const product = found.product orelse continue;
         if (status != .complete) continue;
-        var hertz: f64 = 0;
-        for (shape.tones, product.mix[0..shape.tones.len]) |tone, k| hertz += tone * @as(f64, @floatFromInt(k));
-        const node = job.built.circuit.nodeName(.from(found.unknown.index()));
         const arena = notes.arena.allocator();
-        try notes.warn(files, .unsettled, card, "the product at {s} of v({s}) is held to {d:.1}% by {d} harmonics of {s}: ask for more of them where it matters", .{ try written(arena, @abs(hertz)), node, 100 * @min(1, found.share), shape.harmonics[product.tone], try written(arena, shape.tones[product.tone]) });
+        if (strayed) |found| if (found.product) |product| {
+            var hertz: f64 = 0;
+            for (shape.tones, product.mix[0..shape.tones.len]) |tone, k| hertz += tone * @as(f64, @floatFromInt(k));
+            const node = job.built.circuit.nodeName(.from(found.unknown.index()));
+            try notes.warn(files, .unsettled, card, "the product at {s} of v({s}) is held to {d:.1}% by {d} harmonics of {s}: ask for more of them where it matters", .{ try written(arena, @abs(hertz)), node, 100 * @min(1, found.share), shape.harmonics[product.tone], try written(arena, shape.tones[product.tone]) });
+        };
+        // The loudest row that is given and not settled. Of a far harmonic of one tone alone, which its own count of harmonics makes, nothing is said, as in a `.hb` of one.
+        const count, const stride = .{ shape.tones.len, 2 * result.varnames.len };
+        var level: f64 = silent;
+        var loudest: ?f64 = null;
+        for (0..result.npoints) |point| {
+            const row = result.data[point * stride ..][0..stride];
+            const mix = mixOf(row, count);
+            if (!shape.two_sided and !shape.gives(mix)) continue;
+            if (row[2 * (1 + count)] > level and (std.mem.countScalar(i16, mix[0..count], 0) + 1 < count or std.mem.max(i16, mix[0..count]) <= 3)) level, loudest = .{ row[2 * (1 + count)], row[0] };
+        }
+        if (loudest) |hertz| try notes.warn(files, .unsettled, card, "products under {d:.0} dB of the largest of their output are not all settled to 1%, the one at {s} the loudest: a smaller '.option reltol' settles them, or more harmonics where that does not", .{ 20 * @log10(level), try written(arena, hertz) });
     }
 }
 
@@ -337,6 +351,13 @@ fn productsOf(arena: Allocator, shape: Shape) Allocator.Error![]const boxes.Mix 
             k.* = -@as(i16, @intCast(most));
         } else return products.items;
     }
+}
+
+/// The product of a row of the core's, by its harmonic of each of `count` tones.
+fn mixOf(row: []const f64, count: usize) boxes.Mix {
+    var mix: boxes.Mix = @splat(0);
+    for (mix[0..count], 1..) |*k, column| k.* = @intFromFloat(row[2 * column]);
+    return mix;
 }
 
 /// A frequency as one reads it, without the last digits of a sum.

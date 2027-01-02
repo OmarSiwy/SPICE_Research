@@ -144,7 +144,8 @@ test "a product that the phases still move is told by its frequency and the tone
     var notes: frontend.Notes = .init(testing.allocator);
     defer notes.deinit();
     _ = try asks.answerWith(arena.allocator(), &notes, circuit ++ ".param a=0.3\n.hb tones=1k 1.3k nharms=8 2\n");
-    try testing.expectEqual(1, notes.rows.items.len);
+    try testing.expectEqual(2, notes.rows.items.len);
+    try testing.expect(std.mem.find(u8, notes.rows.items[1].text, "dB of the largest of their output are not all settled to 1%") != null);
     try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "of v(2) is held to") != null);
     try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "by 2 harmonics of 1300 Hz") != null);
     var quiet: frontend.Notes = .init(testing.allocator);
@@ -152,6 +153,27 @@ test "a product that the phases still move is told by its frequency and the tone
     errdefer for (quiet.rows.items) |note| std.debug.print("{s}\n", .{note.text});
     _ = try asks.answerWith(arena.allocator(), &quiet, circuit ++ ".param a=0.02\n.hb tones=1k 1.3k nharms=10 8\n");
     try testing.expectEqual(0, quiet.rows.items.len);
+}
+
+test "the third order of a weakly driven amplifier falls by three for each of the drive from 60 dB under the tones to 120, and nothing is told" {
+    // Oracle: by hand. At a tenth of the drive the product at `2 f1 - f2` is a hundredth as large beside the tone, but for the fifth order, which is as far under the third as that
+    // is under the tone: a thousandth of it at the first step, and the most that is let pass at the others is what the default `reltol` allows.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const circuit = "amplifier\n.model n nmos level=1 vto=0.5 kp=200u lambda=0.05 cbd=5f cbs=5f cgso=1n cgdo=1n\nvdd v 0 1.8\nv1 g b sin(0.9 {a} 1g)\nv2 b 0 sin(0 {a} 1.01g)\nrd v d 2k\ncd d 0 20f\nm1 d g s 0 n w=5u l=1u\nrs s 0 500\n.save v(d)\n";
+    var last: f64 = 0;
+    for ([_]f64{ 50e-3, 5e-3 * @sqrt(10.0), 5e-3, 0.5e-3 * @sqrt(10.0) }, 0..) |drive, step| {
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        errdefer for (notes.rows.items) |note| std.debug.print("{s}\n", .{note.text});
+        const result = (try asks.answerWith(arena.allocator(), &notes, try arena.allocator().print("{s}.param a={e}\n.hb tones=1g 1.01g nharms=5 5\n", .{ circuit, drive }))).results[0];
+        try testing.expectEqual(0, notes.rows.items.len);
+        const size = 20 * @log10((try at(result, "v(d)", try rowOf(result, 0.99e9))).magnitude() / (try at(result, "v(d)", try rowOf(result, 1e9))).magnitude());
+        errdefer std.debug.print("{d} dB at {d} V\n", .{ size, drive });
+        try testing.expectApproxEqAbs(-62 - 20 * @as(f64, @floatFromInt(step)), size, 0.5);
+        if (step > 0) try testing.expectApproxEqAbs(-20, size - last, @as(f64, if (step == 1) 0.02 else 0.005));
+        last = size;
+    }
 }
 
 test "a multiplier under two tones turns a small signal into each tone's side bands, and folds a resistor's noise by them" {

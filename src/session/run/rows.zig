@@ -40,7 +40,7 @@ pub fn rowsOf(session: Session, query: core.Query, unknowns: u64) Rows {
                 .ac => .{ .points = row.sweep.count(), .columns = 1 + unknowns, .parts = 2 },
                 .pac => .{ .points = row.sweep.count() * (2 * @as(u64, row.sidebands) + 1), .columns = 1 + unknowns, .parts = 2 },
                 .pss => .{ .points = row.steps, .columns = 1 + unknowns },
-                .qpss => .{ .points = A.productsOf(row), .columns = 1 + row.tones.len + unknowns, .parts = 2, .working = A.holds(circuit, row) },
+                .qpss => .{ .points = A.productsOf(row), .columns = 2 + row.tones.len + unknowns, .parts = 2, .working = A.holds(circuit, row) },
                 .qpac => .{ .points = row.sweep.count() * @as(u64, row.products.len), .columns = 1 + unknowns, .parts = 2 },
                 .qpnoise => .{ .points = row.sweep.count(), .columns = 2 + small_signal.noise_sources.count(circuit, A.carried_noise) },
                 .noise => .{ .points = row.sweep.count(), .columns = 5 + if (row.contributions) small_signal.noise_sources.count(circuit, A.carried_noise) else 0 },

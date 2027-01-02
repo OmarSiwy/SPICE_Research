@@ -101,16 +101,18 @@ pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis
     for (0..lanes.count()) |lane| try solve(gpa, context, lanes, lane, table[lanes.parameterRow(lane)], outcome);
 }
 
-/// The result of one row: the frequency, the harmonic of each tone and every unknown, complex, a row a product. `Y_k` of `x = sum Y_k exp(j k.p)` over both
+/// The result of one row: the frequency, the harmonic of each tone, the loudest output at which it is not settled to a hundredth, as a share of that one's largest product, and every unknown, complex, a row a product. `Y_k` of `x = sum Y_k exp(j k.p)` over both
 /// signs: a sine of one volt has half a volt at its product. Copies `points` into `arena`. Asserts whole points.
 pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result {
     assert(names.len == circuit.unknown_count + 1);
-    const columns = 1 + params.tones.len + circuit.unknown_count;
+    const leading = several.Published.leading(params.tones.len);
+    const columns = leading + circuit.unknown_count;
     assert(points.len % (2 * columns) == 0);
     const varnames = try arena.alloc([]const u8, columns);
     varnames[0] = "frequency";
     for (varnames[1..][0..params.tones.len], 1..) |*column, tone| column.* = try arena.print("k{d}", .{tone});
-    @memcpy(varnames[1 + params.tones.len ..], names[1..]);
+    varnames[leading - 1] = "unsettled";
+    @memcpy(varnames[leading..], names[1..]);
     return .{ .plotname = "Quasi-Periodic Steady State", .varnames = varnames, .is_complex = true, .npoints = points.len / (2 * columns), .data = try arena.dupe(f64, points) };
 }
 
@@ -167,6 +169,7 @@ fn solve(gpa: Allocator, context: Context(technique), lanes: registry.analysis.L
     for (box.mixes, box.omega, 0..) |mix, omega, product| {
         points.appendSliceAssumeCapacity(&.{ omega / (2 * std.math.pi), 0 });
         for (order.byTone(mix)[0..count]) |k| points.appendSliceAssumeCapacity(&.{ @floatFromInt(k), 0 });
+        points.appendSliceAssumeCapacity(&.{ tones.unsettled[product], 0 });
         for (0..n) |unknown| points.appendSliceAssumeCapacity(&.{ tones.harmonics[unknown * tones.span + product], tones.harmonics[unknown * tones.span + half + product] });
     }
     probe.end(published, context.site.io, context.site.ledger, context.site.worker, context.site.query, .output, points.items.len * @sizeOf(f64));

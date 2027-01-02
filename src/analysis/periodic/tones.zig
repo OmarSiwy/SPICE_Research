@@ -77,7 +77,8 @@ pub const Order = struct {
     }
 };
 
-/// A steady state as `qpss` publishes it, a point a product: its frequency, its harmonic of each of `count` tones and every unknown, two numbers each.
+/// A steady state as `qpss` publishes it, a point a product: its frequency, its harmonic of each of `count` tones, where it is not settled (`Tones.unsettled`) and every unknown,
+/// two numbers each.
 pub const Published = struct {
     points: []const f64,
     count: usize,
@@ -85,7 +86,12 @@ pub const Published = struct {
 
     /// The numbers of a point.
     pub fn stride(count: usize, n: usize) usize {
-        return 2 * (1 + count + n);
+        return 2 * (leading(count) + n);
+    }
+
+    /// The columns before the unknowns.
+    pub fn leading(count: usize) usize {
+        return 2 + count;
     }
 
     /// The product of a point, by its harmonic of each tone.
@@ -105,7 +111,7 @@ pub const Published = struct {
                 var first: Mix = @splat(0);
                 first[tone] = 1;
                 if (!std.meta.eql(mix, first)) continue;
-                for (voltage, 1 + published.count..) |is, column| if (is) {
+                for (voltage, leading(published.count)..) |is, column| if (is) {
                     most.* = @max(most.*, std.math.hypot(point[2 * column], point[2 * column + 1]));
                 };
             }
@@ -123,7 +129,7 @@ pub const Published = struct {
             const product = box.find(mix).?;
             const sign: f64 = if (std.meta.eql(box.mixes[product], mix)) 1 else -1;
             for (0..published.n) |unknown| {
-                const own = point[2 * (1 + published.count + unknown) ..][0..2];
+                const own = point[2 * (leading(published.count) + unknown) ..][0..2];
                 harmonics[unknown * 2 * half + product], harmonics[(unknown * 2 + 1) * half + product] = .{ own[0], sign * own[1] };
             }
         }
@@ -158,12 +164,14 @@ const depth = 80;
 const order_asked = 3;
 const faint = 1e-5;
 /// Above this share of the largest a product counts as loud. What a round moves may be the last of Newton's or the phases' own, which no round takes away: where it still moves a
-/// loud one by `doubted`, another round says which. What the phases move by `told` or more is told.
+/// loud one by `doubted`, another round says which. What the phases move of a loud one by `told` or more is told; of the others `Tones.unsettled` says.
 const loud_from = 1e-4;
 const doubted = 1e-2;
 pub const told = 5e-3;
-/// A solve ends where the next round would still find less than this share.
-const ends_at = 1e-3;
+/// A solve ends where the next round would still find less than `reltol`, and less than this share whatever that is.
+const ends_most = 1e-3;
+/// A product is settled whose next move, as the last two foretell it, is under this share of it.
+const settled = 1e-2;
 
 /// The harmonics of every source of `circuit` at the products of `box`, whose rows are `rows`, in `arena`; null where one moves with a tone that the box does not hold.
 pub fn drivesOf(arena: Allocator, circuit: *const Circuit, rows: []const u32, box: *const Box) Allocator.Error!?[]const Drive {
@@ -229,6 +237,9 @@ pub fn Tones(comptime T: type) type {
         scale: []f64,
         sizes: []f64,
         block_of: []u32,
+        /// What the last round moved of each product of each output, and of each product the loudest output where it is not settled yet, as a share of that one's largest.
+        before: []f64,
+        unsettled: []f64,
         krylov: matrix.gmres.Space,
         result: Result,
 
@@ -241,7 +252,7 @@ pub fn Tones(comptime T: type) type {
             const count = box.mixes.len;
             const plane = 2 * n * count;
             assert(orbit.sample_count == box.phases[0]);
-            const memory = try gpa.alignedAlloc(f64, .@"64", 5 * plane + 2 * count + n);
+            const memory = try gpa.alignedAlloc(f64, .@"64", 5 * plane + 3 * count + n + n * count);
             errdefer gpa.free(memory);
             const block_of = try gpa.alloc(u32, count);
             errdefer gpa.free(block_of);
@@ -268,6 +279,8 @@ pub fn Tones(comptime T: type) type {
                 .image = take(&rest, plane),
                 .weight = take(&rest, count),
                 .sizes = take(&rest, count),
+                .unsettled = take(&rest, count),
+                .before = take(&rest, n * count),
                 .scale = rest,
                 .block_of = block_of,
                 .krylov = try .init(gpa, @intCast(plane), depth, 1),
@@ -355,6 +368,7 @@ pub fn Tones(comptime T: type) type {
         fn rounds(tones: *Self, context: anytype, outputs: Outputs, share: f64, on_orbit: bool) bool {
             const result = &tones.result;
             result.converged = false;
+            const ends_at = @min(ends_most, context.accuracy.reltol);
             var moved: f64 = 1;
             for (0..rounds_max) |round| {
                 result.rounds += 1;
@@ -376,7 +390,7 @@ pub fn Tones(comptime T: type) type {
                     else => std.math.clamp(5 * ends_at / moved, 0.01, 0.3),
                 };
                 const left = tones.linear(context, part);
-                const loud, const quiet = tones.advance(outputs);
+                const loud, const quiet = tones.advance(outputs, left);
                 const move = @max(loud.share, quiet.share);
                 if (!std.math.isFinite(move)) return false;
                 if (whole and round > 1) {
@@ -389,7 +403,7 @@ pub fn Tones(comptime T: type) type {
                     if ((moved < 0.1 and move > 0.2 * moved) or (round > 3 and move > 0.5 * moved)) {
                         // What is left is the phases', and the mean of two rounds has half of it.
                         for (tones.harmonics, tones.step) |*value, change| value.* -= change / 2;
-                        result.converged, result.moved = .{ true, if (loud.share >= told) loud else quiet };
+                        result.converged, result.moved = .{ true, loud };
                         return true;
                     }
                 }
@@ -473,23 +487,31 @@ pub fn Tones(comptime T: type) type {
 
         /// Takes the step, and returns what it moves the most of `outputs`, as a share of itself: of the products above `loud` of their output's largest, and of all others
         /// down to `faint`, where one below that counts as if it stood there.
-        fn advance(tones: *Self, outputs: Outputs) [2]Moved {
+        /// And notes of each product the loudest output, as a share of its largest, at which it is not `settled`: where the next round would move it as this one did, by the same
+        /// share of the one before, or by what the linear solve has `left`.
+        fn advance(tones: *Self, outputs: Outputs, left: f64) [2]Moved {
             for (tones.harmonics, tones.step) |*value, change| value.* += change;
+            @memset(tones.unsettled, 0);
             const box, const half = .{ tones.box, tones.box.mixes.len };
             var most: [2]Moved = @splat(.{});
-            for (outputs.unknowns) |output| {
+            for (outputs.unknowns, 0..) |output, at| {
                 const own, const change = .{ tones.harmonics[output.index() * tones.span ..][0..tones.span], tones.step[output.index() * tones.span ..][0..tones.span] };
                 var largest: f64 = 0;
                 for (1..half) |product| if (isAsked(box, product)) {
                     largest = @max(largest, std.math.hypot(own[product], own[half + product]));
                 };
                 if (!(largest > outputs.least)) continue;
-                for (1..half) |product| if (isAsked(box, product)) {
+                for (1..half, tones.before[at * half + 1 ..][0 .. half - 1]) |product, *last| {
                     const size = std.math.hypot(own[product], own[half + product]);
-                    const share = std.math.hypot(change[product], change[half + product]) / @max(size, faint * largest);
+                    const by = std.math.hypot(change[product], change[half + product]);
+                    const next = by * std.math.clamp(by / last.*, left, 1);
+                    last.* = by;
+                    if (!(next <= settled * size)) tones.unsettled[product] = @max(tones.unsettled[product], size / largest);
+                    if (!isAsked(box, product)) continue;
+                    const share = by / @max(size, faint * largest);
                     const into = &most[@intFromBool(size < loud_from * largest)];
                     if (!(share <= into.share)) into.* = .{ .share = share, .unknown = output, .product = @intCast(product) };
-                };
+                }
             }
             return most;
         }
