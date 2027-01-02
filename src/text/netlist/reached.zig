@@ -74,6 +74,8 @@ pub const Reached = struct {
     /// The entry of each element, and where the elements stand in the circuit.
     elements: std.AutoHashMapUnmanaged(usize, u32) = .empty,
     spots: std.ArrayList(Spot) = .empty,
+    /// Whether a run reads the text of a value: then it has frames of its own, in which a name is worth what it is there.
+    reads_text: bool = true,
     /// The `.model` cards that move.
     units: std.ArrayList(Units) = .empty,
 
@@ -199,6 +201,9 @@ pub const Reached = struct {
         for (reached.spots.items) |spot| stands[spot.entry] = true;
         for (stands) |is| reached.is_whole = reached.is_whole and is;
         if (!reached.is_whole) return;
+        reached.reads_text = reached.formulas.items.len + reached.alike.items.len > 0 or for (reached.noted.entries.items) |entry| {
+            if (entry.place != null and entry.tape == null) break true;
+        } else false;
         var by_model: std.AutoHashMapUnmanaged(*const anyopaque, std.ArrayList(u32)) = .empty;
         const by_card = try arena.alloc(std.ArrayList(u32), cards.rows.items.len);
         @memset(by_card, .empty);
@@ -391,13 +396,15 @@ pub const Reached = struct {
     /// of one body part, or a formula follows other nodes. `computed`: per formula the parameters of its card.
     fn valuesOf(reached: *const Reached, arena: Allocator, evaluator: *Evaluator, computed: [][]const device.Parameter) Notes.Error!?[]const f64 {
         const root = evaluator.frame;
-        const owner = if (evaluator.dice) |dice| dice.owner else undefined;
+        const dice = evaluator.dice;
+        const owner = if (dice) |own| own.owner else undefined;
         defer {
             evaluator.frame = root;
-            if (evaluator.dice) |dice| dice.owner = owner;
+            if (dice) |own| own.owner = owner;
         }
-        const frames = try arena.alloc(Frame, reached.noted.frames.items.len);
-        for (frames, reached.noted.frames.items) |*own, given| {
+        // A run that draws nothing goes by the text: no tape has a function's nominal value.
+        const frames = try arena.alloc(Frame, if (reached.reads_text or dice == null) reached.noted.frames.items.len else 0);
+        for (frames, reached.noted.frames.items[0..frames.len]) |*own, given| {
             own.* = given.*;
             own.up = if (given.up) |up| &frames[reached.noted.ranks.get(up).?] else null;
             own.values = try arena.dupe(f64, given.values);
@@ -411,18 +418,24 @@ pub const Reached = struct {
         }
         const values = try arena.alloc(f64, reached.noted.entries.items.len);
         for (values, reached.noted.entries.items) |*value, entry| {
-            evaluator.frame = &frames[entry.frame];
-            if (evaluator.dice) |dice| dice.owner = entry.owner;
             value.* = entry.value;
-            if (entry.place) |place| {
-                var cursor = evaluator.outline.files.at(place);
-                value.* = try evaluator.value(&cursor);
+            if (entry.place != null and entry.tape != null and dice != null) {
+                value.* = entry.tape.?.value(dice.?);
+                // A reading of the deck says what is wrong with it.
+                if (!std.math.isFinite(value.*)) return null;
+            } else if (frames.len > 0) {
+                evaluator.frame = &frames[entry.frame];
+                if (dice) |own| own.owner = entry.owner;
+                if (entry.place) |place| {
+                    var cursor = evaluator.outline.files.at(place);
+                    value.* = try evaluator.value(&cursor);
+                }
             }
             if (entry.strays) |stray| value.* = stray.from(value.*, evaluator.dice.?);
             if (entry.into == .formula) computed[entry.into.formula] = try reached.compute(arena, evaluator, &reached.formulas.items[entry.into.formula]) orelse return null;
             for (0..entry.scales) |_| value.* *= reached.settings.scale;
             switch (entry.into) {
-                .argument => |of| {
+                .argument => |of| if (frames.len > 0) {
                     const frame = &frames[reached.noted.ranks.get(of.frame) orelse continue];
                     frame.values[of.row], frame.states[of.row] = .{ value.*, .known };
                 },

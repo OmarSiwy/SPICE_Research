@@ -64,6 +64,7 @@ const Measured = @import("measured.zig").Measured;
 const Noted = @import("noted.zig").Noted;
 const rangeOf = @import("range.zig").rangeOf;
 const What = @import("dice.zig").What;
+const tapes = @import("tape.zig");
 const Place = cursors.Place;
 const Key = names.Key;
 const Outline = outlines.Outline;
@@ -138,6 +139,8 @@ pub const Evaluator = struct {
     /// asks, and `moves` then says nothing.
     moves: bool = false,
     reached: ?*Noted = null,
+    /// Where what is drawn is written down in place of a number.
+    taping: ?*tapes.Taping = null,
 
     /// The value at the cursor, which moves past it: a number, a name, or an
     /// expression in braces, in quotes or bare. A bare one goes on over an
@@ -176,10 +179,13 @@ pub const Evaluator = struct {
     fn noted(evaluator: *Evaluator, reached: *Noted, cursor: *Cursor, into: ?Sink, closed: bool) Error!f64 {
         evaluator.moves = false;
         _ = cursor.peek();
-        const place = cursor.place();
-        const owner: Owner = if (evaluator.dice) |dice| dice.owner else .{};
+        const before = cursor.*;
+        const dice: ?Dice = if (evaluator.dice) |dice| dice.* else null;
         const result = try evaluator.read(cursor, into, closed);
-        if (evaluator.moves) try reached.note(evaluator.frame, .{ .place = place, .owner = owner, .value = result });
+        if (evaluator.moves) {
+            const tape = if (dice != null and into == null) try tapes.of(evaluator, before, cursor.at, dice.?, closed) else null;
+            try reached.note(evaluator.frame, .{ .place = before.place(), .owner = if (dice) |own| own.owner else .{}, .value = result, .tape = tape });
+        }
         return result;
     }
 
@@ -503,6 +509,7 @@ pub const Evaluator = struct {
             if (arguments.len < least or arguments.len > most) return evaluator.refuse(.expression, place, "'{s}' takes {d} arguments, not {d}{s}", .{ written, least, arguments.len, if (arguments.len == 3) builtins.elsewhere(written) else "" });
             for (arguments) |argument| if (isFollowing(argument)) {
                 const into = evaluator.writes orelse return unwritten;
+                if (evaluator.taping) |taping| taping.is_broken = taping.is_broken or known.isDrawn();
                 if (into == .results) return into.results.call(evaluator.arena, known, arguments);
                 return try into.circuit.call(evaluator.arena, known, arguments) orelse evaluator.refuse(.unsupported, place, "'{s}' of what follows the circuit is not built", .{written});
             };
@@ -511,7 +518,7 @@ pub const Evaluator = struct {
                 .pwr => return evaluator.powerInSource(.pwr, arguments[0], arguments[1]),
                 else => {},
             };
-            return evaluator.drawn(known, arguments) orelse known.of(arguments);
+            return try evaluator.drawn(known, arguments) orelse known.of(arguments);
         };
         if (own.arguments.len != arguments.len) return evaluator.refuse(.expression, place, "'{s}' takes {d} arguments, not {d}", .{ written, own.arguments.len, arguments.len });
         var given: [arguments_max]Argument = undefined;
@@ -543,8 +550,14 @@ pub const Evaluator = struct {
 
     /// What `known` draws, null where it is none that does or nothing is drawn. As in `xpressn.c`: a spread of zero
     /// or less is none.
-    fn drawn(evaluator: *Evaluator, known: Builtin, given: []const f64) ?f64 {
+    fn drawn(evaluator: *Evaluator, known: Builtin, given: []const f64) Error!?f64 {
         const dice = evaluator.dice orelse return null;
+        if (!known.isDrawn()) return null;
+        if (evaluator.taping) |taping| {
+            if (evaluator.writes != null) return try taping.draw(evaluator.arena, dice, known, given);
+            // A parameter that nobody had asked for.
+            taping.is_broken = true;
+        }
         const nominal = given[0];
         const before = dice.owner.drawn;
         defer evaluator.moves = evaluator.moves or (dice.owner.drawn != before and evaluator.counts());

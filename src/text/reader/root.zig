@@ -12,7 +12,7 @@
 //! - `pub const builtin`, `pub const dice`, `pub const variation`, `pub const range`, `pub const expression`: ngspice's functions, drawn numbers, what strays by a block, the range of a search, the evaluator.
 //! - `pub const formula`, `pub const polynomial`: an expression that follows the circuit, written down.
 //! - `pub const measured`: an expression that computes with results, written down.
-//! - `pub const noted`: the values that a draw or a step reaches.
+//! - `pub const noted`, `pub const tape`: the values that a draw or a step reaches, and one without its text.
 //! - `pub const passes`: how often a deck runs, and with what changed.
 
 /// Where the words and the cards of a text are.
@@ -51,6 +51,8 @@ pub const polynomial = @import("polynomial.zig");
 pub const measured = @import("measured.zig");
 /// The values that a draw or a step reaches.
 pub const noted = @import("noted.zig");
+/// A value that hangs on drawn numbers alone, without its text.
+pub const tape = @import("tape.zig");
 /// How often a deck runs, and with what changed.
 pub const passes = @import("passes.zig");
 
