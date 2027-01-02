@@ -20,6 +20,7 @@ const plan = @import("plan");
 const run = @import("run");
 const begun = @import("begun.zig");
 const groups_module = @import("groups.zig");
+const outlines = @import("reader").outline;
 const periodic = @import("periodic.zig");
 const hidden = @import("netlist").place.hidden;
 const refused = @import("refused.zig");
@@ -108,7 +109,7 @@ pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes:
     var within = setting;
     if (setting.nominal == null) {
         within.nominal = &nominals[0];
-        if (passes[0].draw != null) try nominals[0].stand(deck, &setting, setup) else within.leads = passes.len > 1;
+        if (passes[0].scatter != outlines.none) try nominals[0].stand(deck, &setting, setup) else within.leads = passes.len > 1;
     }
     if (groups.len == 1) return group(deck, within, notes, setup, passes, answers);
     within.is_cut = groups_module.isCut(passes);
@@ -328,7 +329,7 @@ fn inTurn(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: 
         const stands = try answers.rowsRead(setting.arena, asked.measured, trial.into, trial.rows, trial.reads);
         if (trial.stands) |is| is.* = stands;
     }
-    if (passes[0].draw != null) try answers.gather(passes[passes.len - 1], asked.measured);
+    if (passes[0].scatter != outlines.none) try answers.gather(passes[passes.len - 1], asked.measured);
     try asked.tell(deck, notes, answers);
     return told;
 }

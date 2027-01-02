@@ -281,7 +281,7 @@ fn once(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.a
 /// `run` writes. Errors: `OutOfMemory`.
 fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!bool {
     const row = table[lanes.parameterRow(0)];
-    if ((context.window == 1 and context.backend == .cpu) or lanes.count() != 1 or context.bypass != .none or row.grid != .ngspice or context.system.delays.len > 0) return false;
+    if ((context.window == 1 and context.backend == .cpu) or lanes.count() != 1 or context.bypass != .none or row.grid != .ngspice or context.system.delays.len > 0 or context.layout.clocks.len > 0) return false;
     const id = lanes.rows[0].index();
     const ran = try windowed.run(T, gpa, context, .{
         .lane = laneOf(row, context.circuit),
@@ -461,25 +461,25 @@ fn Batch(comptime T: type) type {
         /// The step-size planes, once, linearised at zero (`evaluate`,
         /// `stamp_linear`), with every source at zero as the base the
         /// sources are stamped over; then each lane's start point (its
-        /// operating point's row, or its initial values), the charges there
+        /// operating point's row, or its initial values, and a module's integral where that says nothing of it), the charges there
         /// (`evaluate`), the past of both quantities at rest there, and the
         /// side of each watched node.
         fn start(self: *Self, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void {
-            const n: usize, const count, const site = .{ context.system.unknown_count, self.lane_count, context.site };
+            const n: usize, const count, const site, const begun = .{ context.system.unknown_count, self.lane_count, context.site, self.interpolated };
             @memset(self.volts, 0);
+            for (0..count) |lane| for (startOf(n, lanes, lane, table[lanes.parameterRow(lane)], outcome), 0..) |value, unknown| { begun[laneIndex(unknown, lane, count)] = value; };
+            const integrals = try assembly.seed_inner.integrals(self.arena.allocator(), context.circuit, context.layout, &self.stage, begun, self.given, context.pool, context.width, site);
+            // Linearised at zero.
             if (std.debug.runtime_safety) assert(std.mem.allEqual(f64, self.x, 0));
             assembly.linearize(.step_size, context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
             T.stampLinear(context.system, context.circuit, self.stage, &self.planes, self.volts, context.pool, context.width, site);
             @memcpy(self.base, self.planes.offset);
             // A start given by its nodes does not say where a transistor's own are: the devices at zero volts do.
             const given = for (0..count) |lane| (if (table[lanes.parameterRow(lane)].start == .initial) break assembly.seed_inner.ask(context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site)) else false;
-            for (0..count) |lane| for (startOf(n, lanes, lane, table[lanes.parameterRow(lane)], outcome), 0..) |value, unknown| {
-                self.x[laneIndex(unknown, lane, count)] = value;
-            };
+            @memcpy(self.x, begun);
             for (0..count) |lane| if (table[lanes.parameterRow(lane)].start != .initial) outcome.remind(&self.stage, lane, lanes.prerequisite(lane, 0));
-            if (given) assembly.seed_inner.seed(context.circuit, context.layout, &self.stage, self.x);
+            assembly.seed_inner.seed(context.circuit, context.layout, &self.stage, self.x, given, integrals);
             // The run begins a trace beside its start, which is what it publishes.
-            const begun = self.interpolated;
             for (self.theta, 0..) |*most, lane| most.* = table[lanes.parameterRow(lane)].trace;
             try assembly.loosen.loosen(self.arena.allocator(), context.circuit, context.layout, &self.stage, self.x, self.theta, begun, context.pool, context.width, site);
             for (0..count) |lane| _ = self.watch.settle(lane, begun, 0, self.lanes[lane].grid.step_max);
@@ -549,6 +549,7 @@ fn Batch(comptime T: type) type {
         fn stampSources(self: *Self, context: Context(T), times: []const f64) void {
             const sources = context.circuit.voltage_sources;
             waveform.valuesAt(sources.shapes, sources.parameter_starts, sources.parameters, times, self.held, self.held_volts, self.volts);
+            self.stage.tellTime(context.layout, times);
             T.stampSources(context.system, &self.planes, self.base, self.volts);
             if (self.lines.arrive(times, self.base, self.planes.offset, self.jacobian_step)) self.planes.laid_stands = false;
         }

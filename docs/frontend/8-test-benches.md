@@ -71,11 +71,12 @@ q                   =   -1.65943e-14 from=  0.00000e+00 to=  1.00000e-09
 | over a stretch | `avg`, `rms`, `min`, `max`, `pp`, `integ` with `v(out) [from=1n] [to=2n]` |
 | where the extreme is | `min_at`, `max_at` |
 | a slope | `deriv v(out) at=1n` |
-| arithmetic on earlier results | `param='(tphl+tplh)/2'` |
+| a formula of earlier results | `param='(tphl+tplh)/2'`, `param='max(tphl, tplh)'`, `param='(tpd < 50p) ? 1 : 0'` |
 | a noise, in `.meas noise` | `find inoise_spectrum at=1k` in V/√Hz; over the whole band `find onoise_total`, in V |
 
 - An event is `rise=`, `fall=` or `cross=` with a count, or `last`. `td=1n` ignores everything before 1 ns.
-- A level, a time or a window may be an expression, and may name earlier measurements: `when vdb(out)='gain-3.01'`.
+- A level, a time or a window may be an expression, and may name earlier measurements: `when vdb(out)='gain-3.01'`. Not a `param=`, though: those are worked out after all others, as in ngspice, so a level that names one finds nothing. Write its formula in its place.
+- Every formula here is one of [the language](2-language.md#expressions), with its functions, its comparisons, `a ? b : c` and your own `.func`, and is worth what it is in a `.param`. A `param=` and a value compute once, with earlier measurements; a `par()` at every point, with `v()` and `i()`, and with `time` in a transient. Its powers are those of a source: `par('v(a)^3')` is below zero where `v(a)` is. A formula of a measurement that found nothing finds nothing either.
 - The quantity is `v(node)`, `v(a,b)` for a difference, `i(source)`, or an expression: `par('v(a)*i(vsup)')`. In `ac` also `vm vdb vp vr vi`. In `noise` it is a column's name, as the table of results has it.
 - A measurement that finds nothing, and every one of a run that gave no point, has no value: `Error: measure  tphl : out of interval` on the error output, and the others go on. Where the analysis itself ran the program ends with 0 all the same, so a script looks for `Error: measure`.
 
@@ -211,6 +212,7 @@ Monte Carlo: 200 runs
 - **Threads:** the runs go side by side on all your cores, and the program says how many at a time; `threads=4` keeps it to four. The results are the same to the last bit on any number: 1,000 runs of 1,000 transistors at rest in about 35 seconds on 16 cores. So do the values of a `.step`. A warning that holds for every run is said once.
 - **Memory:** as much as the runs that go at once, not as all of them: 33 MB for 10 runs and for 160 of a small circuit, some 80 kB a transistor and run with mismatch. Waves that a `.meas` has read are let go; without one, every run's are kept, on the disk where they are many.
 - **To look at one run,** the worst perhaps: `.mc 1 first=176` is run 176 again, alone; they are counted from 0. `seed=2` is another set of numbers.
+- **One chip without a table:** `.option seed=7` and no `.mc` draws every number once. It is run 0 of `.mc 1 seed=7`, with its waves.
 - **How many?** A sigma from `n` runs is known to 1 in `√(2n)`: 13% from 30, 5% from 200, 2% from 1,000. The mean is known sooner. To say something of 1 chip in 1,000 you need several thousand. Two examples from checking this against ngspice:
 
   | SkyWater, sigma of | few runs | many runs |

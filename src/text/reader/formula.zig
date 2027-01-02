@@ -11,7 +11,7 @@
 //! Contents:
 //! - `pub const Code = enum(u8)`: an operation, numbered as `bsource.va` has it.
 //! - `pub const unwritten: f64`: what follows the circuit and has no row.
-//! - `pub fn isFollowing(value: f64) bool`
+//! - `pub fn isFollowing(value: f64) bool`, `pub fn following(row: usize) f64`, `pub fn rowOf(value: f64) u32`
 //! - `pub const Control = struct`: what a formula follows.
 //! - `pub const Tape = struct`: what one card is given.
 //! - `pub const Formula = struct`
@@ -89,7 +89,7 @@ pub const Code = enum(u8) {
     signed_power = 40,
 
     /// What it makes of numbers; what it follows is zero, and a table no number.
-    fn of(code: Code, given: [3]f64) f64 {
+    pub fn of(code: Code, given: [3]f64) f64 {
         const x, const y, const z = given;
         return switch (code) {
             .number, .across => 0,
@@ -153,7 +153,7 @@ pub const Formula = struct {
         var step: Step = .{ .code = code };
         @memcpy(step.of[0..of.len], of);
         try formula.steps.append(arena, step);
-        return @bitCast(mark << 32 | @as(u64, formula.steps.items.len - 1));
+        return following(formula.steps.items.len - 1);
     }
 
     /// The volts of `plus` over `minus`.
@@ -288,7 +288,7 @@ pub const Formula = struct {
 
     /// The part of `value` with the most operations that one card has room for; null where every part is one alone.
     pub fn largest(formula: *const Formula, arena: Allocator, value: f64) Allocator.Error!?f64 {
-        const top: u32 = @truncate(@as(u64, @bitCast(value)));
+        const top = rowOf(value);
         const is_read = try arena.alloc(bool, top + 1);
         @memset(is_read, false);
         is_read[top] = true;
@@ -303,10 +303,10 @@ pub const Formula = struct {
             // What only follows is no part: taken out it would be the same again.
             if (step.code == .volts or step.code == .across) continue;
             for (step.of[0..@max(1, step.code.arity())]) |operand| if (isFollowing(operand)) {
-                is_read[@as(u32, @truncate(@as(u64, @bitCast(operand))))] = true;
+                is_read[rowOf(operand)] = true;
             };
             if (row == top) continue;
-            const part: f64 = @bitCast(mark << 32 | @as(u64, row));
+            const part = following(row);
             var writer: Writer = .{ .formula = formula };
             writer.put(part, 0) catch continue;
             // It is to have room for a number less than itself; a table, which has numbers for all of a card, starts at none (`atZero`).
@@ -320,18 +320,18 @@ pub const Formula = struct {
     /// Puts the volts of the node of row `row` of `Variant.inner`, and `more`, in the place of `part`, wherever it is read.
     pub fn replace(formula: *Formula, arena: Allocator, part: f64, row: usize, more: f64) Allocator.Error!void {
         const at = try formula.controlRow(arena, .{ .name = row, .what = .part });
-        formula.steps.items[@as(u32, @truncate(@as(u64, @bitCast(part))))] = .{ .code = .volts, .of = .{ at, more, 0 } };
+        formula.steps.items[rowOf(part)] = .{ .code = .volts, .of = .{ at, more, 0 } };
     }
 
     /// What `value` is where all it follows is zero, as every solution starts; 0 where that is no number, or so large that
     /// taking it off and adding it again would cost digits.
     pub fn atZero(formula: *const Formula, arena: Allocator, value: f64) Allocator.Error!f64 {
-        const top: u32 = @truncate(@as(u64, @bitCast(value)));
+        const top = rowOf(value);
         const found = try arena.alloc(f64, top + 1);
         for (found, formula.steps.items[0..found.len]) |*into, step| {
             var of = step.of;
             for (&of) |*operand| if (isFollowing(operand.*)) {
-                operand.* = found[@as(u32, @truncate(@as(u64, @bitCast(operand.*))))];
+                operand.* = found[rowOf(operand.*)];
             };
             into.* = step.code.of(of);
         }
@@ -369,8 +369,7 @@ pub const Formula = struct {
     }
 
     fn stepOf(formula: *const Formula, value: f64) *const Step {
-        assert(isFollowing(value));
-        return &formula.steps.items[@as(u32, @truncate(@as(u64, @bitCast(value))))];
+        return &formula.steps.items[rowOf(value)];
     }
 
     /// What `value` is of the voltage between the nodes `own`.
@@ -557,9 +556,20 @@ const Writer = struct {
     }
 };
 
-/// Whether `value` follows the circuit and is no number: a row of a formula, or `unwritten`.
+/// Whether `value` follows the circuit, or a result, and is no number: a row of a formula, or `unwritten`.
 pub fn isFollowing(value: f64) bool {
     return @as(u64, @bitCast(value)) >> 32 == mark;
+}
+
+/// The value that stands for what the operation `row` gives.
+pub fn following(row: usize) f64 {
+    return @bitCast(mark << 32 | @as(u64, row));
+}
+
+/// The row of a value that `following` gave. Asserts one.
+pub fn rowOf(value: f64) u32 {
+    assert(isFollowing(value));
+    return @truncate(@as(u64, @bitCast(value)));
 }
 
 // ---- private ----

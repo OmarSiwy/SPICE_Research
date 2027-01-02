@@ -22,12 +22,13 @@
 //! - `pub const Evaluator = struct`
 //!     - `pub fn value(evaluator: *Evaluator, cursor: *Cursor) Error!f64`
 //!     - `pub fn formulaOf(evaluator: *Evaluator, cursor: *Cursor, into: *Formula, closed: bool) Error!f64`
+//!     - `pub fn measuredOf(evaluator: *Evaluator, cursor: *Cursor, into: *Measured, closed: bool) Error!f64`
 //!     - `pub fn notedCount(evaluator: *const Evaluator) usize`
 //!     - `pub fn becomes(evaluator: *Evaluator, into: Into, scales: u8) void`
 //!     - `pub fn noneLeft(evaluator: *Evaluator, cursor: *Cursor) Error!void`
 //!     - `pub fn parameter(evaluator: *Evaluator, name: Key, place: Place) Error!f64`
 //!     - `pub fn movesIn(evaluator: *Evaluator, frame: *Frame, name: Key, place: Place) Error!bool`
-//!     - `pub fn knowsModel(evaluator: *const Evaluator, name: Key) bool`
+//!     - `pub fn knowsModel(evaluator: *const Evaluator, name: Key) bool`, `pub fn knowsParameter(evaluator: *const Evaluator, name: Key) bool`
 //!     - `pub fn enter(evaluator: *Evaluator, frame: *Frame) Caller`
 //!     - `pub fn leave(evaluator: *Evaluator, caller: Caller) void`
 //!     - `pub fn refuse(evaluator: *const Evaluator, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Error`
@@ -59,6 +60,7 @@ const Cursor = cursors.Cursor;
 const Dice = @import("dice.zig").Dice;
 const Owner = @import("dice.zig").Owner;
 const Into = @import("noted.zig").Into;
+const Measured = @import("measured.zig").Measured;
 const Noted = @import("noted.zig").Noted;
 const rangeOf = @import("range.zig").rangeOf;
 const What = @import("dice.zig").What;
@@ -128,8 +130,8 @@ pub const Evaluator = struct {
     /// whether it took a power that ngspice's parameters have otherwise.
     probe: ?Place = null,
     is_by_source: bool = false,
-    /// Where what follows the circuit is written down; null where a value may not follow it.
-    writes: ?*Formula = null,
+    /// Where what follows the circuit, or a result, is written down; null where a value may not follow either.
+    writes: ?Sink = null,
     /// The numbers of this run of a Monte Carlo; null for a deck that has none.
     dice: ?*Dice = null,
     /// Whether the value read last hangs on a number that is drawn or on a step, and where such values are noted; null where nobody
@@ -151,7 +153,12 @@ pub const Evaluator = struct {
     /// `value`, which may follow the circuit: then it is a row of `into`, where what it computes is written down.
     /// `closed`: a bare expression goes on over blanks, as a source's does.
     pub fn formulaOf(evaluator: *Evaluator, cursor: *Cursor, into: *Formula, closed: bool) Error!f64 {
-        return if (evaluator.reached) |reached| evaluator.noted(reached, cursor, into, closed) else evaluator.read(cursor, into, closed);
+        return if (evaluator.reached) |reached| evaluator.noted(reached, cursor, .{ .circuit = into }, closed) else evaluator.read(cursor, .{ .circuit = into }, closed);
+    }
+
+    /// `value`, which may compute with results: then it is a row of `into`.
+    pub fn measuredOf(evaluator: *Evaluator, cursor: *Cursor, into: *Measured, closed: bool) Error!f64 {
+        return evaluator.read(cursor, .{ .results = into }, closed);
     }
 
     /// Says what becomes of the value read last, where that is noted: `scales` times by the option's scale.
@@ -168,7 +175,7 @@ pub const Evaluator = struct {
     }
 
     /// `read`, noted where it moves.
-    fn noted(evaluator: *Evaluator, reached: *Noted, cursor: *Cursor, into: ?*Formula, closed: bool) Error!f64 {
+    fn noted(evaluator: *Evaluator, reached: *Noted, cursor: *Cursor, into: ?Sink, closed: bool) Error!f64 {
         evaluator.moves = false;
         _ = cursor.peek();
         const place = cursor.place();
@@ -178,7 +185,7 @@ pub const Evaluator = struct {
         return result;
     }
 
-    fn read(evaluator: *Evaluator, cursor: *Cursor, into: ?*Formula, closed: bool) Error!f64 {
+    fn read(evaluator: *Evaluator, cursor: *Cursor, into: ?Sink, closed: bool) Error!f64 {
         const outer = .{ evaluator.probe, evaluator.is_by_source, evaluator.writes };
         defer evaluator.probe, evaluator.is_by_source, evaluator.writes = outer;
         evaluator.probe, evaluator.is_by_source, evaluator.writes = .{ null, false, into };
@@ -261,6 +268,15 @@ pub const Evaluator = struct {
             if (frame.scope != outlines.none and evaluator.outline.scopes.items[frame.scope].models.contains(name)) return true;
         }
         return false;
+    }
+
+    /// Whether `name` is a parameter to the evaluator's frame.
+    pub fn knowsParameter(evaluator: *const Evaluator, name: Key) bool {
+        var at: ?*Frame = evaluator.frame;
+        while (at) |frame| : (at = frame.up) {
+            if (frame.scope != outlines.none and evaluator.outline.scopes.items[frame.scope].parameters.contains(name)) return true;
+        }
+        return name == comptime names.of("temper");
     }
 
     /// Reads in the names of `frame` from here on, until `leave` is given what
@@ -372,7 +388,7 @@ pub const Evaluator = struct {
                 try evaluator.operations(cursor, closed, @fromBackingInt(@backingInt(binding) - 1), null);
             left = if (isFollowing(left) or isFollowing(right))
                 try evaluator.fold(operator, left, right, cursor.place())
-            else if (operator == .power and evaluator.writes != null)
+            else if (operator == .power and evaluator.isSource())
                 evaluator.powerInSource(.operator, left, right)
             else
                 apply(operator, left, right);
@@ -414,7 +430,7 @@ pub const Evaluator = struct {
             if (evaluator.depth > depth_max) return evaluator.refuse(.expression, cursor.place(), "expressions are nested or parameters chained more than {d} deep", .{depth_max});
             // A value that asks for no voltage is read again as a parameter's (`read`), and it is said there.
             var ahead = cursor.*;
-            if (operatorAt(&ahead, closed) == .power) if (evaluator.writes != null) {
+            if (operatorAt(&ahead, closed) == .power) if (evaluator.isSource()) {
                 evaluator.is_by_source = true;
             } else try evaluator.notes.once(&evaluator.outline.files, .expression, place, sign_note);
             break :powers try evaluator.operations(cursor, closed, .power, plain);
@@ -434,14 +450,21 @@ pub const Evaluator = struct {
         const place = cursor.place();
         const start = cursor.at;
         while (isName(cursor.text[cursor.at], cursor.at == start)) cursor.at += 1;
-        if (cursor.at == start) return evaluator.refuse(.expression, place, "a value is missing", .{});
-        const name = names.key(cursor.text, start, cursor.at);
+        const name = if (cursor.at == start) 0 else names.key(cursor.text, start, cursor.at);
+        if (evaluator.writes) |into| if (into == .results and !evaluator.isArgument(name)) {
+            const behind = cursor.*;
+            if (try into.results.leafAt(into.results.asker, cursor, cursor.text[start..cursor.at])) |op| return into.results.leaf(evaluator.arena, op);
+            cursor.* = behind;
+        };
+        if (name == 0) return evaluator.refuse(.expression, place, "a value is missing", .{});
         if (cursor.text[cursor.at] != '(' and (cursor.peek() != '(' or !isFunction(evaluator, name))) return evaluator.parameter(name, place);
         assert(cursor.take('('));
         const probes = [_]Key{ comptime names.of("v"), comptime names.of("i") };
         if (std.mem.findScalar(Key, &probes, name) != null and evaluator.function(name) == null) {
             evaluator.probe = place;
-            if (evaluator.writes) |written| {
+            if (evaluator.writes) |into| {
+                if (into == .results) return evaluator.refuse(.expression, place, "'{s}(' is a curve, and this is worked out once: give what you want of it a .meas of its own and name that", .{evaluator.spelled(place)});
+                const written = into.circuit;
                 const first = cursor.name();
                 const is_voltage = name == probes[0];
                 const minus = if (is_voltage and cursor.take(',')) cursor.name() else comptime names.of("0");
@@ -481,9 +504,10 @@ pub const Evaluator = struct {
             if (arguments.len < least or arguments.len > most) return evaluator.refuse(.expression, place, "'{s}' takes {d} arguments, not {d}{s}", .{ written, least, arguments.len, if (arguments.len == 3) builtins.elsewhere(written) else "" });
             for (arguments) |argument| if (isFollowing(argument)) {
                 const into = evaluator.writes orelse return unwritten;
-                return try into.call(evaluator.arena, known, arguments) orelse evaluator.refuse(.unsupported, place, "'{s}' of what follows the circuit is not built", .{written});
+                if (into == .results) return into.results.call(evaluator.arena, known, arguments);
+                return try into.circuit.call(evaluator.arena, known, arguments) orelse evaluator.refuse(.unsupported, place, "'{s}' of what follows the circuit is not built", .{written});
             };
-            if (evaluator.writes != null) switch (known) {
+            if (evaluator.isSource()) switch (known) {
                 .pow => return evaluator.powerInSource(.pow, arguments[0], arguments[1]),
                 .pwr => return evaluator.powerInSource(.pwr, arguments[0], arguments[1]),
                 else => {},
@@ -545,14 +569,31 @@ pub const Evaluator = struct {
         if (evaluator.dice) |dice| dice.owner = before.?;
     }
 
-    /// An operation on a value that follows the circuit: a row where it is written down, else what says that it follows.
-    fn followed(evaluator: *Evaluator, code: formulas.Code, of: []const f64) Error!f64 {
-        return if (evaluator.writes) |into| try into.record(evaluator.arena, code, of) else unwritten;
+    /// Whether powers are those of a source's formula.
+    fn isSource(evaluator: *const Evaluator) bool {
+        const into = evaluator.writes orelse return false;
+        return into == .circuit or into.results.by_source;
     }
 
-    /// `x operator y`, one of which follows the circuit. Nothing is left where a product or a quotient has a zero, for
-    /// a voltage is finite; what a one or a zero does not change is left as it is, as `inpptree.c`'s `mkb` does.
+    /// Whether `name` is an argument of the function that is worked out.
+    fn isArgument(evaluator: *const Evaluator, name: Key) bool {
+        for (evaluator.frame.arguments) |argument| if (argument.name == name) return true;
+        return false;
+    }
+
+    /// An operation on a value that follows the circuit or a result: a row where it is written down, else what says that it follows.
+    fn followed(evaluator: *Evaluator, comptime code: formulas.Code, of: []const f64) Error!f64 {
+        return switch (evaluator.writes orelse return unwritten) {
+            .circuit => |into| into.record(evaluator.arena, code, of),
+            .results => |into| into.step(evaluator.arena, code, of),
+        };
+    }
+
+    /// `x operator y`, one of which follows the circuit, or a result: with results it is done as with numbers. Of the circuit
+    /// nothing is left where a product or a quotient has a zero, for a voltage is finite; what a one or a zero does not
+    /// change is left as it is, as `inpptree.c`'s `mkb` does.
     fn fold(evaluator: *Evaluator, operator: Operator, x: f64, y: f64, place: Place) Error!f64 {
+        if (evaluator.writes) |into| if (into == .results) return into.results.operation(evaluator.arena, operator, x, y);
         const code: formulas.Code = switch (operator) {
             .times => if (x == 0 or y == 0) return 0 else if (x == 1) return y else if (y == 1) return x else .times,
             .over => if (x == 0) return 0 else if (y == 1) return x else .over,
@@ -568,7 +609,7 @@ pub const Evaluator = struct {
             .either => .either,
             .power => {
                 const into = evaluator.writes orelse return unwritten;
-                return try into.power(evaluator.arena, x, y) orelse evaluator.refuse(.unsupported, place, "a power to what follows the circuit, of a base that may be negative, is not built", .{});
+                return try into.circuit.power(evaluator.arena, x, y) orelse evaluator.refuse(.unsupported, place, "a power to what follows the circuit, of a base that may be negative, is not built", .{});
             },
             .remainder, .whole => {
                 if (evaluator.writes == null) return unwritten;
@@ -576,7 +617,7 @@ pub const Evaluator = struct {
             },
             .question, .none => unreachable,
         };
-        return evaluator.followed(code, &.{ x, y });
+        return if (evaluator.writes) |into| into.circuit.record(evaluator.arena, code, &.{ x, y }) else unwritten;
     }
 
     /// The `.func` of `name` that the evaluator's frame reaches.
@@ -597,6 +638,9 @@ pub const Evaluator = struct {
         return cursor.text[cursor.at..end];
     }
 };
+
+/// Where an expression is written down that follows the circuit, or that computes with its results.
+const Sink = union(enum) { circuit: *Formula, results: *Measured };
 
 /// The most expressions inside each other, parameters that name each other
 /// counted: each takes about a kilobyte of stack.

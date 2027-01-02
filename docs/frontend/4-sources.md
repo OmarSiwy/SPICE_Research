@@ -8,7 +8,7 @@ v1 plus minus [dc] 1.2   ac 1 0   pulse(0 1.2 1n 20p 20p 1n 2n)
                          signal
 ```
 
-- **At rest**: the value for `.op` and `.dc`, and the point `.ac` works around. Leave it out and it is the value the shape has at time zero.
+- **At rest**: the value for `.op` and `.dc`, and the point `.ac` works around. Leave it out and it is the value the shape has at time zero; a `dc` with nothing behind it is left out too.
 - **`ac magnitude phase`**: how strongly this source drives `.ac`. The phase is in degrees. Several sources may have one; their responses add. `ac` alone is `ac 1`.
 - **A shape**: what the source does in `.tran`.
 

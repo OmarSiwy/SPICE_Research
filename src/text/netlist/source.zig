@@ -3,7 +3,8 @@
 //! ngspice's default, which for a pulse, a sine and an exponential rests on
 //! the step and the end of the deck's transient.
 //! Cites: ngspice 47 `spicelib/devices/vsrc/vsrcload.c` (the defaults, and
-//! that one given as zero is left out too), `vsrcpar.c` (the keywords).
+//! that one given as zero is left out too), `vsrcpar.c` (the keywords); ESpice
+//! `src/frontend/net_cards.zig` `sourceDc` (a `dc` without a value is none).
 //!
 //! Contents:
 //! - `pub const Clock = struct`: what the defaults rest on.
@@ -55,13 +56,14 @@ pub fn read(evaluator: *Evaluator, cursor: *Cursor, clock: ?Clock) Error!Source 
             const start = cursor.at;
             const name = cursor.name();
             const known = std.meta.stringToEnum(Keyword, names.spelled(&name));
+            if (known == .dc and !valueFollows(evaluator, cursor.*)) continue;
             // A word that is no keyword is a parameter: the value at rest.
             if (known == null) cursor.at = start;
             break :word if (known) |keyword| @tagName(keyword) else "dc";
         };
         switch (std.meta.stringToEnum(Keyword, word) orelse return evaluator.refuse(.unsupported, item.place, "a source has no '{s}'", .{word})) {
             .dc => {
-                if (source.constant != null) return evaluator.refuse(.form, item.place, "a second value at rest", .{});
+                if (source.constant != null) return evaluator.refuse(.form, item.place, "'{s}' is a second value at rest, or a word that is not read", .{evaluator.outline.files.wordAt(item.place)});
                 source.constant = try evaluator.value(cursor);
                 evaluator.becomes(.value, 0);
             },
@@ -113,6 +115,34 @@ fn opensValue(byte: u8) bool {
     };
 }
 
+/// Whether what stands at `cursor` is a value, and not the card's end or its next keyword.
+fn valueFollows(evaluator: *const Evaluator, cursor: Cursor) bool {
+    var ahead = cursor;
+    const item = ahead.item() orelse return false;
+    if (item.key != 0 or !std.ascii.isAlphabetic(ahead.peek())) return item.key == 0;
+    const name = ahead.name();
+    return std.meta.stringToEnum(Keyword, names.spelled(&name)) == null or evaluator.knowsParameter(name);
+}
+
+/// Refuses what ngspice alone reads inside the brackets of a shape: a `DC=`, and a pair in brackets of its own.
+fn tellInside(evaluator: *Evaluator, cursor: Cursor) Error!void {
+    var ahead = cursor;
+    const place = cursor.place();
+    if (ahead.peek() == '(') {
+        ahead.skipEnclosed('(', ')');
+        var inside = cursor;
+        inside.end = ahead.at - 1;
+        inside.at += 1;
+        _ = inside.peek();
+        inside.skipUnbroken();
+        // Behind its first value the next one, and no operator.
+        if (inside.peek() != 0 and std.mem.findScalar(u8, "+-*/^%\\<>=!&|?", inside.peek()) == null) return evaluator.refuse(.form, place, "the numbers of a shape stand without brackets of their own: 'pwl(0 0 1u 1)'", .{});
+    } else if (std.ascii.isAlphabetic(ahead.peek())) {
+        const word = ahead.word();
+        if (ahead.peek() == '=' and ahead.text[ahead.at + 1] != '=') return evaluator.refuse(.form, place, "'{s}=' inside the brackets of a shape is not read: it stands before the shape's name", .{word});
+    }
+}
+
 /// A shape's numbers, in parentheses or not; between `least` and `most` of them.
 fn numbers(evaluator: *Evaluator, cursor: *Cursor, least: u32, most: u32) Error![]const f64 {
     const place = cursor.place();
@@ -127,6 +157,7 @@ fn numbers(evaluator: *Evaluator, cursor: *Cursor, least: u32, most: u32) Error!
         }
         // Outside parentheses a name may be the next keyword.
         if (!enclosed and !opensValue(byte)) break;
+        if (enclosed) try tellInside(evaluator, cursor.*);
         try list.append(evaluator.arena, try evaluator.value(cursor));
     }
     if (enclosed and !cursor.take(')')) return evaluator.refuse(.form, place, "a '(' without its ')'", .{});
