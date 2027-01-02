@@ -40,6 +40,9 @@ fn deckOf(kind: Kind) []const u8 {
     const filter = "v1 a 0 dc 1 ac 1 sin(0 1 1meg)\nr1 a b 1k tc1=1m\nc1 b 0 0.1n\n";
     const ports = "v1 a 0 portnum 1 z0 {p*25}\nr1 a b 30\nv2 b 0 portnum 2\n";
     return switch (kind) {
+        .dcmatch => filter ++ "r2 b 0 {agauss(1k,50,1)*p}\n.dcmatch v(b)\n",
+        .dcsens => filter ++ "r2 b 0 {agauss(1k,50,1)*p}\n.dcsens v(a,b)\n",
+        .acmatch => filter ++ "r2 b 0 {agauss(1k,50,1)*p}\n.ac dec 1 1meg 10meg\n.acmatch v(b)\n",
         .option => filter ++ "r2 b 0 1k\n.option temp={p*30}\n.op\n",
         .temperature => filter ++ "r2 b 0 1k\n.temp {p*30}\n.op\n",
         .initial => filter ++ ".ic v(b)={p/4}\n.tran 10n 0.5u uic\n",

@@ -336,6 +336,7 @@ fn inTurn(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: 
         try answers.read(asked.measured, trial.into);
         const stands = try answers.rowsRead(setting.arena, asked.measured, trial.into, trial.rows, trial.reads);
         if (trial.stands) |is| is.* = stands;
+        if (trial.taken) |taken| try answers.give(taken);
     }
     if (passes[0].scatter != outlines.none) try answers.gather(passes[passes.len - 1], asked.measured);
     try asked.tell(deck, notes, answers);

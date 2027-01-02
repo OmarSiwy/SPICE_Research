@@ -35,6 +35,8 @@ pub const ports = @import("ports.zig");
 pub const naming = @import("naming.zig");
 /// The values of a deck that a draw or a step reaches, and the circuit they change.
 pub const reached = @import("reached.zig");
+/// What the numbers that a deck draws are called.
+pub const drawn = @import("drawn.zig");
 
 // ---- tests ----
 

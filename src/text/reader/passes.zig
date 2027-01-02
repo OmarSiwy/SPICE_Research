@@ -13,6 +13,9 @@
 //! - `pub const Target = enum`: what a value stands for.
 //! - `pub const Part = enum`: which cards of a pass are asked.
 //! - `pub const Trial = struct`: what a point of a search is run for.
+//! - `pub const Output = struct`: an output that a spread is of.
+//! - `pub const Taken = struct`: what one of its circuits answered.
+//!     - `pub fn isWhole(taken: *const Taken) bool`
 //! - `pub const Pass = struct`: one run of the deck.
 //!     - `pub fn asks(pass: Pass, kind: Control.Kind) bool`
 //! - `pub const Axis = struct`: what moves, and how.
@@ -20,6 +23,7 @@
 //!     - `pub fn isPlain(sweep: Sweep) bool`, `pub fn scale(sweep: Sweep) []const u8`
 //! - `pub fn sweepOf(evaluator: *Evaluator, control: Control) Error!Sweep`
 //! - `pub fn give(frame: *Frame, outline: *const outlines.Outline, overrides: []const Override) void`
+//! - `pub fn seedOf(evaluator: *Evaluator) Error!?u64`
 //! - `pub fn stepsOf(evaluator: *Evaluator, deck: anytype) Error![]Pass`
 //! - `pub fn whole(evaluator: *Evaluator, deck: anytype, steps: []const Pass) Error![]const Pass`
 //! - `pub fn isElement(evaluator: *const Evaluator, name: Key) bool`
@@ -51,7 +55,26 @@ pub const Part = enum { all, resting, moving };
 /// What a point of a search is run for: the cards of these kinds alone, and what every `.meas` of the deck comes to.
 /// `rows`: per card of the deck the frequencies of its sweep that are solved, none for all; then `stands` is told whether what was
 /// measured at them is what the whole sweep would give. `reads` is told the rows that a point a little beside this one needs.
-pub const Trial = struct { kinds: std.EnumSet(Control.Kind), into: []f64, rows: []const []const u32 = &.{}, stands: ?*bool = null, reads: ?[][]const u32 = null };
+pub const Trial = struct { kinds: std.EnumSet(Control.Kind), into: []f64, rows: []const []const u32 = &.{}, stands: ?*bool = null, reads: ?[][]const u32 = null, taken: ?*Taken = null };
+
+/// An output of a circuit at rest, or of the small signal that the card in row `control` asks for: its column, less another where one is named.
+pub const Output = struct { control: ?u32, columns: [2][]const u8 };
+
+/// What a circuit answered of `outputs` (`control/spread.zig`): of one at rest its value, of a small signal the frequency, the real and the imaginary part, point by point;
+/// and where `has_nodes` every node and current at rest, and what they are called. All in `arena`, which several workers ask; nothing where the circuit has no answer.
+pub const Taken = struct {
+    arena: Allocator = undefined,
+    outputs: []const Output = &.{},
+    has_nodes: bool = false,
+    values: []const []const f64 = &.{},
+    nodes: []const f64 = &.{},
+    names: []const []const u8 = &.{},
+
+    /// Whether it answered.
+    pub fn isWhole(taken: *const Taken) bool {
+        return taken.values.len > 0;
+    }
+};
 
 /// One run of the deck.
 pub const Pass = struct {
@@ -129,6 +152,22 @@ pub fn sweepOf(evaluator: *Evaluator, control: Control) Error!Sweep {
     const outer = if (cursor.peek() != 0) try axisOf(evaluator, &cursor) else null;
     if (cursor.peek() != 0) return evaluator.refuse(.form, cursor.place(), "a sweep is 'name start stop step', once or twice", .{});
     return .{ .inner = inner, .outer = outer };
+}
+
+/// What `.option seed=n` says, the last of them; null for none. ngspice's `seed=random` is another number at each run, and 1 here, as in ESpice.
+pub fn seedOf(evaluator: *Evaluator) Error!?u64 {
+    var seed: ?u64 = null;
+    for (evaluator.outline.controls.items) |control| if (control.kind == .option) {
+        var cursor = evaluator.outline.files.at(control.rest);
+        while (cursor.item()) |item| : (cursor.skipUnbroken()) {
+            if (item.key != comptime names.of("seed")) continue;
+            var ahead = cursor;
+            const value = if (ahead.name() == comptime names.of("random")) 1 else try evaluator.value(&cursor);
+            if (!(value >= 0 and value <= std.math.maxInt(u32)) or value != @trunc(value)) return evaluator.refuse(.value, item.place, "a seed is a whole number from 0 on, or 'random'", .{});
+            seed = @intFromFloat(value);
+        }
+    };
+    return seed;
 }
 
 /// Every combination of the deck's `.step` cards, a pass each, in the
@@ -245,22 +284,6 @@ pub fn isElement(evaluator: *const Evaluator, name: Key) bool {
 }
 
 // ---- private ----
-
-/// What `.option seed=n` says, the last of them; null for none. ngspice's `seed=random` is another number at each run, and 1 here, as in ESpice.
-fn seedOf(evaluator: *Evaluator) Error!?u64 {
-    var seed: ?u64 = null;
-    for (evaluator.outline.controls.items) |control| if (control.kind == .option) {
-        var cursor = evaluator.outline.files.at(control.rest);
-        while (cursor.item()) |item| : (cursor.skipUnbroken()) {
-            if (item.key != comptime names.of("seed")) continue;
-            var ahead = cursor;
-            const value = if (ahead.name() == comptime names.of("random")) 1 else try evaluator.value(&cursor);
-            if (!(value >= 0 and value <= std.math.maxInt(u32)) or value != @trunc(value)) return evaluator.refuse(.value, item.place, "a seed is a whole number from 0 on, or 'random'", .{});
-            seed = @intFromFloat(value);
-        }
-    };
-    return seed;
-}
 
 /// `.mc runs [sigma] [seed=n] [first=n]`, by `seed` where it says none: how many runs, and the first of them.
 fn scatterOf(evaluator: *Evaluator, control: Control, seed: u64) Error!struct { runs: u32, first: Draw } {

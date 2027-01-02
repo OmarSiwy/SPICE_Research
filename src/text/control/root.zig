@@ -37,6 +37,7 @@
 //! - `pub const aheadIn`: what the first of a deck's passes is built in ahead of the others.
 //! - `pub const Simulated = struct`: a deck's answers.
 //!     - `pub fn printFits(simulated: *const Simulated, writer: *std.Io.Writer) std.Io.Writer.Error!void`
+//!     - `pub fn printCauses(simulated: *const Simulated, writer: *std.Io.Writer) std.Io.Writer.Error!void`
 //!     - `pub fn printMeasures(simulated: *const Simulated, writer: *std.Io.Writer) std.Io.Writer.Error!void`
 //!     - `pub fn printSpreads(simulated: *const Simulated, writer: *std.Io.Writer) std.Io.Writer.Error!void`
 //!     - `pub fn write(simulated: *const Simulated, gpa: Allocator, io: std.Io, destination: output.Selection) output.Session.Error!void`
@@ -66,6 +67,7 @@ const place = @import("netlist").place;
 const session = @import("session.zig");
 const runs = @import("runs.zig");
 const search = @import("search.zig");
+const causing = @import("spread.zig");
 const walk = @import("reader").walk;
 const Files = @import("reader").files.Files;
 const Template = @import("reader").template.Template;
@@ -122,10 +124,10 @@ pub const Deck = struct {
         return deck.outline.title;
     }
 
-    /// Whether a card asks for a search: its points go side by side, more of them than any machine has cores.
+    /// Whether a card asks for a search or a spread: their runs go side by side, more of them than any machine has cores.
     pub fn searches(deck: *const Deck) bool {
         return for (deck.outline.controls.items) |control| {
-            if (control.kind == .optimize) break true;
+            if (control.kind == .optimize or causing.isOf(control.kind)) break true;
         } else false;
     }
 
@@ -327,8 +329,9 @@ pub const Deck = struct {
         if (all[0].scatter != outlines.none and told.drawn == 0 and all[0].draw.?.sigma == 0) {
             try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[all[0].scatter].card, "nothing is drawn in this deck, and every run is the same: a kit has a switch for it ('.param mc_mm_switch=1', 'sw_stat_mismatch=1')", .{});
         }
+        const causes = try causing.all(deck, setting, notes, setup, steps, all, &answers);
         const results = try answers.finish(&evaluator);
-        return .{ .title = try arena.dupe(u8, deck.title()), .results = results, .statuses = try answers.statuses(arena), .networks = try answers.networks(arena, results), .measures = try answers.measures(arena), .wholes = try answers.wholes(arena), .fits = fits, .refusal = answers.refusal, .folded = answers.folded };
+        return .{ .title = try arena.dupe(u8, deck.title()), .results = results, .statuses = try answers.statuses(arena), .networks = try answers.networks(arena, results), .measures = try answers.measures(arena), .wholes = try answers.wholes(arena), .fits = fits, .causes = causes, .refusal = answers.refusal, .folded = answers.folded };
     }
 };
 
@@ -343,6 +346,8 @@ pub const Simulated = struct {
     wholes: []const core.Result,
     /// What the deck's search came to, one a step; the plots are of the values it found.
     fits: []const search.Fit,
+    /// What the cards about a spread came to, step by step.
+    causes: []const causing.Told,
     /// The port parameters of every `.sp`, whole.
     networks: []const Network,
     /// Why the engine did not run the first analysis it refused; `advise.printRefusal` says it in words.
@@ -353,6 +358,11 @@ pub const Simulated = struct {
     /// Prints what the deck's search came to, a parameter and a result a line.
     pub fn printFits(simulated: *const Simulated, writer: *std.Io.Writer) std.Io.Writer.Error!void {
         for (simulated.fits) |*fit| try fit.write(writer);
+    }
+
+    /// Prints how far the outputs of the `.dcmatch`, `.dcsens` and `.acmatch` cards spread, and the numbers that make the most of it.
+    pub fn printCauses(simulated: *const Simulated, writer: *std.Io.Writer) std.Io.Writer.Error!void {
+        for (simulated.causes) |*told| try told.write(writer);
     }
 
     /// Prints what the deck measures of each plot, as ngspice prints it.
@@ -491,6 +501,7 @@ fn begun(gpa: Allocator, io: std.Io) Allocator.Error!Deck {
 // ---- tests ----
 
 test {
+    _ = @import("curve.zig");
     _ = @import("groups.zig");
     _ = @import("restless.zig");
     _ = @import("runs.zig");

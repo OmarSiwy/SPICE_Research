@@ -554,7 +554,7 @@ pub const Evaluator = struct {
             .gauss => if (given[1] > 0 and given[2] > 0) nominal + nominal * given[1] / given[2] * dice.normal() else nominal,
             .aunif => nominal + given[1] * dice.even(),
             .unif => nominal + nominal * given[1] * dice.even(),
-            .limit => if (given.len == 3) null else if (dice.even() > 0) nominal + given[1] else nominal - given[1],
+            .limit => if (given.len == 3) null else if (dice.isAbove()) nominal + given[1] else nominal - given[1],
             else => null,
         };
     }

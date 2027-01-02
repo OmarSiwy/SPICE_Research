@@ -35,6 +35,7 @@ const savings = @import("saved.zig");
 const place = @import("netlist").place;
 const ports_module = @import("netlist").ports;
 const search = @import("search.zig");
+const spread = @import("spread.zig");
 const spectra = @import("spectra.zig");
 const moments = @import("moments.zig");
 const plots = @import("plots.zig");
@@ -101,6 +102,9 @@ pub const Asker = struct {
     tnoise: std.ArrayList(Row("tnoise")) = .empty,
     /// The period of the last `.hb`, and what all periods so far have in common.
     balance: ?periodic.Orbit = null,
+    /// Whether this is a circuit of a spread, and whether it is asked for its rest.
+    is_spread: bool = false,
+    rests: bool = false,
     above: periodic.Above = .nothing,
 
     fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
@@ -183,12 +187,26 @@ pub const Asker = struct {
             .four, .fft => _ = try spectra.read(evaluator, arena, asker.control),
             .moments => _ = try moments.read(evaluator, arena, asker.control),
             .optimize => _ = try search.read(evaluator, arena, asker.control),
+            .dcmatch, .dcsens, .acmatch => {
+                _ = try asker.quantity(cursor);
+                try spread.readRest(evaluator, cursor);
+                const over = if (control.kind != .acmatch) null else evaluator.outline.about(.ac, asker.control) orelse return asker.refuse(.form, control.card, "an '.acmatch' goes over the '.ac' of the deck, and there is none", .{});
+                if (!asker.is_spread) return;
+                if (over) |row| {
+                    const sweep = evaluator.outline.controls.items[row];
+                    var there = evaluator.outline.files.at(sweep.rest);
+                    return asker.ask(sweep, &there);
+                }
+                // One point at rest serves all.
+                if (!asker.rests) try asker.query("op", 0);
+                asker.rests = true;
+            },
             .option, .temperature, .initial, .nodeset, .save, .probe, .print, .measure, .step, .scatter => {},
         }
         const reads_all = switch (control.kind) {
             .op, .ac, .noise, .tf, .pz, .sp, .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .ptdnoise, .pxf, .hbxf, .trannoise => false,
             // They look at the rest of their card themselves, or in a place of their own.
-            .dc, .tran, .sens, .option, .temperature, .initial, .nodeset, .save, .probe, .print, .measure, .step, .four, .fft, .moments, .scatter, .optimize => true,
+            .dc, .tran, .sens, .option, .temperature, .initial, .nodeset, .save, .probe, .print, .measure, .step, .four, .fft, .moments, .scatter, .optimize, .dcmatch, .dcsens, .acmatch => true,
         };
         if (reads_all or cursor.peek() == 0) return;
         return asker.refuse(.unsupported, cursor.place(), "what stands from here on this card is not read", .{});
@@ -471,7 +489,7 @@ pub const Nodeset = starts.Nodeset;
 /// query its card, and what the `.ic` cards hold. Its tables live in the evaluator's arena; it borrows
 /// the circuit and `machine`. `shown_from` is `Deck.shown_from`.
 pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, machine: *const plan.machine.Machine, pass: Pass, shown_from: u32) Error!struct { run.Session, []const Ask, []const Nodeset } {
-    var asker: Asker = .{ .evaluator = evaluator, .asked = asked, .built = built, .arena = evaluator.arena, .whole = pass.control == outlines.none, .starts_given = pass.starts_given, .rows = if (pass.trial) |trial| trial.rows else &.{} };
+    var asker: Asker = .{ .evaluator = evaluator, .asked = asked, .built = built, .arena = evaluator.arena, .whole = pass.control == outlines.none, .starts_given = pass.starts_given, .rows = if (pass.trial) |trial| trial.rows else &.{}, .is_spread = pass.trial != null };
     const controls = evaluator.outline.controls.items;
     for (built.stands) |one| {
         try (if (one.is_held) &asker.initial else &asker.nodesets).append(asker.arena, one.given);
@@ -524,7 +542,7 @@ pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, 
 
 /// Whether any card asks for an analysis; refused where none does.
 pub fn asksAny(evaluator: *Evaluator) Error!void {
-    for (evaluator.outline.controls.items) |control| if (control.kind == .scatter or asks(control.kind)) return;
+    for (evaluator.outline.controls.items) |control| if (control.kind == .scatter or spread.isOf(control.kind) or asks(control.kind)) return;
     return evaluator.refuse(.form, .{ .at = 0, .file = evaluator.outline.scopes.items[0].place.file }, "the deck asks for no analysis (.op, .dc, .ac, .tran, ...; a control block is not run)", .{});
 }
 
@@ -565,6 +583,6 @@ fn isOf(batch: core.circuit.Batch, model: []const u8) bool {
 fn asks(kind: Control.Kind) bool {
     return switch (kind) {
         .op, .dc, .ac, .tran, .noise, .tf, .sens, .pz, .sp, .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .ptdnoise, .pxf, .hbxf, .trannoise, .moments => true,
-        .option, .temperature, .initial, .nodeset, .save, .probe, .print, .measure, .step, .four, .fft, .scatter, .optimize => false,
+        .option, .temperature, .initial, .nodeset, .save, .probe, .print, .measure, .step, .four, .fft, .scatter, .optimize, .dcmatch, .dcsens, .acmatch => false,
     };
 }

@@ -84,6 +84,8 @@ const meanings: std.StaticStringMap(Meaning) = .initComptime(.{
     .{ ".hbnoise", Meaning{ .ask = .hbnoise } },             .{ ".trannoise", Meaning{ .ask = .trannoise } },
     .{ ".mc", Meaning{ .ask = .scatter } },                  .{ ".ptdnoise", Meaning{ .ask = .ptdnoise } },
     .{ ".pxf", Meaning{ .ask = .pxf } },                     .{ ".hbxf", Meaning{ .ask = .hbxf } },
+    .{ ".dcmatch", Meaning{ .ask = .dcmatch } },             .{ ".dcsens", Meaning{ .ask = .dcsens } },
+    .{ ".acmatch", Meaning{ .ask = .acmatch } },
     .{ ".matex", Meaning{ .ask = .tran } },                  .{ ".variation", Meaning{ .structure = .variation } },
 });
 

@@ -110,6 +110,9 @@ pub const Nominal = struct {
         if (nominal.base != null) return deck.build(system, setting.pool, notes, setting.machine, pass);
         if (nominal.reached) |*reached| reached.noted.arena.deinit();
         nominal.reached = .{ .noted = .{ .arena = .init(system) } };
+        if (pass.draw) |draw| if (draw.names) |names| {
+            names.noted = &nominal.reached.?.noted;
+        };
         return deck.buildNoting(&nominal.reached.?, system, setting.pool, notes, setting.machine, pass);
     }
 
