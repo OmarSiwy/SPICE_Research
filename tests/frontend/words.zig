@@ -181,6 +181,18 @@ test "a diode's charge has both of its names" {
     try expectEach(&.{.{ "t\nv1 a 0 0.5\nd1 a 0 dm\n.model dm d is=1e-14 tt=100n cjo=1p rs=9\n.dc v1 0 0.5 0.5\n.meas dc y find @d1[qd] at=0.5\n.meas dc z find @d1[charge] at=0.5\n", &.{ 8.341026e-13, 8.341026e-13 }, &.{} }});
 }
 
+test "a card on the first line is told to be the title" {
+    // Oracle: ESpice reads the first line as the title whatever it says; ngspice 47 reads an '.include' there.
+    const rest = "\nv1 a 0 1\nr1 a 0 1k\n.tran 1n 10n\n.meas tran y find v(a) at=5n\n";
+    try expectEach(&.{
+        .{ ".include \"load.inc\"" ++ rest, &.{1}, &.{"this '.include' is not read"} },
+        .{ " .PARAM x=2" ++ rest, &.{1}, &.{"this '.PARAM' is not read"} },
+        .{ ".title a divider" ++ rest, &.{1}, &.{} },
+        .{ "r1 is a resistor" ++ rest, &.{1}, &.{} },
+        .{ ".5 V and more" ++ rest, &.{1}, &.{} },
+    });
+}
+
 test "a .save inside a subcircuit keeps what it names, and all else" {
     // Oracle: by hand.
     const deck = "t\nv1 a 0 1\nx1 a b s\nr2 b 0 1k\n.subckt s in out\nr1 in m 1k\nr3 m out 1k\n.save v(m)\n.ends\n.tran 1n 10n\n.meas tran x find v(x1.m) at=5n\n";
