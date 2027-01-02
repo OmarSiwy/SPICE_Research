@@ -12,6 +12,7 @@ one deck a step. So the reader's language is judged by Python and the circuit by
 and of names is not asked. `drawn.tsv` keeps its answers, a constant's under `c`: a deck's number, a checksum of its text, the voltages in order.
 A transient, under `t`, is linear parts, diodes and transistors behind one or two sources that move. ngspice's run of fine steps is its oracle: ours of
 fine steps is to have the same volts at twelve times, and ours as typed is to err no more than thrice what ngspice errs as typed, which the row holds first.
+What is asked of the run as typed is the error of its points, found against our fine run: a straight line between two points, 22 to a period, is 2% of a swing off by itself, whatever the points are worth.
 With `ngspice` it is asked instead, for cases from `first` on, and `out` writes the record anew.
 Prints every fault with its deck and ends with 1 where there is one.
 """
@@ -392,6 +393,19 @@ def at_times(told, nodes, times):
     return out
 
 
+def on_the_wave(told, fine):
+    """The run `told` with the volts of `fine` between its points, and its own error at them carried along straight lines."""
+    nodes = [name[2:-1] for name in told[0][0] if name.startswith("v(")]
+    given, wave, k, rows = [row[0] for _, row in told], [row[0] for _, row in fine], 0, []
+    off = [[a - b for a, b in zip(*pair)] for pair in zip(at_times(told, nodes, given), at_times(fine, nodes, given))]
+    for time, due in zip(wave, at_times(fine, nodes, wave)):
+        while k + 2 < len(given) and given[k + 1] < time:
+            k += 1
+        part = (time - given[k]) / (given[k + 1] - given[k])
+        rows.append((["time"] + [f"v({node})" for node in nodes], [time] + [volt + a + part * (b - a) for volt, a, b in zip(due, off[k], off[k + 1])]))
+    return rows
+
+
 def apart(found, due):
     """The largest distance of two runs at their times, a share of the node's swing."""
     return max(max(abs(a - b) for a, b in zip(mine, theirs)) / max(1e-3, max(theirs) - min(theirs)) for mine, theirs in zip(zip(*found), zip(*due)))
@@ -498,7 +512,7 @@ def judge_transient(mine, theirs, kept, number):
             return row, ""
         ours = [ask(mine, deck, folder) for deck in (fine, typed)]
     for one, deck, near in zip(ours, (fine, typed), (FINE_NEAR, max(TYPED_NEAR, 3 * points[0][0]))):
-        off = None if isinstance(one, str) else apart(at_times(one, nodes, times), points[1:])
+        off = None if isinstance(one, str) else apart(at_times(one if deck is fine else on_the_wave(one, ours[0]), nodes, times), points[1:])
         if off is None or not off <= near:
             return row, f"transient {number}: {one if off is None else f'{off:.2g} of a swing from ngspice, {near:.2g} at most'}\n{deck}"
     return row, ""
