@@ -560,22 +560,21 @@ fn Batch(comptime T: type) type {
         /// iteration then only tests the factor, and runs on a new exact one; a
         /// held one's answers are each tested on the matrix by the solve itself.
         fn solve(self: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void {
-            const unknowns = self.x[0 .. @as(usize, context.system.unknown_count) * self.lane_count];
-            const site = context.site;
+            const unknowns, const site, const linear = .{ self.x[0 .. @as(usize, context.system.unknown_count) * self.lane_count], context.site, context.circuit.isLinear() };
             @memset(self.state.verdicts, .converged);
             for (self.clock.column(.status), self.clock.column(.patient), 0..) |status, patient, lane| if (status == .running) self.state.restart(lane, clock.iterations(patient, context.accuracy));
             const step: T.Companion = .{ .weights = self.weights[0], .jacobian_step = self.jacobian_step, .history = self.history[0] };
             const linearised: T.Linearised = .{ .circuit = context.circuit, .layout = context.layout, .system = context.system, .stage = &self.stage, .planes = &self.planes };
-            const linear = context.circuit.isLinear();
-            if (!linear) for (self.flags[0], self.clock.column(.step), self.clock.column(.unsolved)) |*carries, taken, unsolved| { carries.* = taken <= unsolved; };
+            if (!linear) {
+                for (self.flags[0], self.clock.column(.step), self.clock.column(.unsolved)) |*carries, taken, unsolved| carries.* = taken <= unsolved;
+                if (self.places and self.clock.column(.accepted)[0] == 0) for (unknowns, self.interpolated[0..unknowns.len]) |*value, *given| { given.*, value.* = .{ value.*, 0 }; };
+            }
             const renewed = !linear or self.cache.stale(.{ .epoch = 0, .block = 0, .steps = self.weights[0] });
             // The updated point is moved by the last iteration, so both run where it is published. And in the first step from given
             // voltages, whose balance is read from the residual of an iteration's start (`refuseUnbalanced`): alone it is those voltages'.
             const options: nonlinear.newton.Options = if ((self.room.len == 0 or std.mem.min(u32, self.clock.column(.accepted)) > 0) and (if (renewed) linear and self.numeric.member == .held_factor else self.cache.confirmed) and std.mem.findScalar(Published, self.published, .updated) == null) .linear else .of(context.accuracy);
-            if (self.places and self.clock.column(.accepted)[0] == 0) for (unknowns, self.interpolated[0..unknowns.len]) |*value, *given| { given.*, value.* = .{ value.*, 0 }; };
             for (0..@max(context.accuracy.itl1, context.accuracy.itl4)) |iteration| {
                 if (!self.state.running()) break;
-                if (iteration == 1 and self.places and self.clock.column(.accepted)[0] == 0) self.unknowns.startPlaced(unknowns, self.interpolated[0..unknowns.len]);
                 for (self.flags[1], self.state.verdicts) |*running, verdict| running.* = verdict == .active;
                 assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
                 if (!linear and std.mem.findScalar(bool, self.flags[0], true) != null) assembly.carryCharges(context.circuit, context.layout, &self.stage, .stored, self.flags[0]);
@@ -604,7 +603,10 @@ fn Batch(comptime T: type) type {
                     self.state.iterations[lane] += 1;
                 };
                 nonlinear.newton.accept(&self.state, unknowns, self.dx, context.system.voltage, options, context.pool, context.width);
-                if (self.room.len > 0) for (self.state.verdicts, self.state.iterations, 0..) |verdict, taken, lane| if (verdict == .converged and taken == iteration + 1) self.refuseUnbalanced(context, lane);
+                if (self.room.len > 0) {
+                    for (self.state.verdicts, self.state.iterations, 0..) |verdict, taken, lane| if (verdict == .converged and taken == iteration + 1) self.refuseUnbalanced(context, lane);
+                    if (iteration == 0 and self.places and self.clock.column(.accepted)[0] == 0) self.unknowns.startPlaced(unknowns, self.interpolated[0..unknowns.len]);
+                }
                 probe.end(converged, site.io, site.ledger, site.worker, site.query, .converge, iterating);
             }
             if (renewed) self.cache.confirmed = std.mem.max(u16, self.state.iterations) <= 2 and std.mem.findScalar(nonlinear.newton.Verdict, self.state.verdicts, .failed) == null;
@@ -669,8 +671,7 @@ fn Batch(comptime T: type) type {
         fn locate(self: *Self, context: Context(T)) void {
             // A batch that watches nothing has no stage here.
             if (self.watch.sides.len == 0) return;
-            const site = context.site;
-            const located = probe.begin(site.io, site.ledger);
+            const site, const located = .{ context.site, probe.begin(context.site.io, context.site.ledger) };
             var found: u64 = 0;
             for (self.outcomes, self.theta, 0..) |outcome, *theta, lane| {
                 theta.* = 0;
@@ -742,8 +743,7 @@ fn Batch(comptime T: type) type {
         /// then device state committed for the accepted lanes and set back
         /// for the others (`assembly.acceptStep`, its own `evaluate` regions).
         fn commit(self: *Self, context: Context(T)) void {
-            const site = context.site;
-            const committed = probe.begin(site.io, site.ledger);
+            const site, const committed = .{ context.site, probe.begin(context.site.io, context.site.ledger) };
             for (self.results, self.flags[0], self.flags[1]) |result, *accepted, *rejected| accepted.*, rejected.* = .{ result == .accepted, result == .rejected };
             for ([_]*Past{ &self.charges, &self.bounding.past, &self.unknowns }) |past| past.accept(self.flags[0]);
             self.unknowns.discard(self.flags[1], self.x);
