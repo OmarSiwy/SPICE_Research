@@ -23,6 +23,7 @@ const core = @import("core");
 const registry = @import("registry");
 const shooting = @import("steady").shooting;
 const Flow = @import("flow.zig").Flow;
+const Grid = @import("flow.zig").Grid;
 const Hold = @import("balance.zig").Hold;
 const Steps = @import("stepped.zig").Steps;
 const Circuit = core.circuit.Circuit;
@@ -162,10 +163,10 @@ pub fn finer(comptime T: type, gpa: Allocator, context: anytype, hold: Hold, flo
             run.orbit[2 * at * n + unknown] += by;
             if (at > 0) run.orbit[(2 * at - 1) * n + unknown] += (before + by) / 2;
             before = by;
-            const part = ((if (at > 0) flow.grid.shareOf(at) else 0) + (if (at + 1 < points) flow.grid.shareOf(at + 1) else 0)) / 2;
-            had.add(flow.grid.places[at], part, value);
-            moved.add(flow.grid.places[at], part, run.point(2 * at)[unknown]);
+            had.add(flow.grid.places[at], partOf(flow.grid, at), value);
         }
+        // Each by all of its own points: a spike between two of the found one's is the same charge only so.
+        for (0..2 * points - 1) |at| moved.add(run.grid.places[at], partOf(run.grid, at), run.point(at)[unknown]);
         // What is left of a level behind Newton's last round, whose error goes with the square.
         const floor = context.accuracy.reltol * context.accuracy.reltol * @max(@abs(had.low), @abs(had.high)) + floorOf(context, unknown);
         const share = had.apart(moved, floor);
@@ -180,6 +181,11 @@ pub fn patience(accuracy: core.Accuracy) u16 {
 }
 
 // ---- private ----
+
+/// The share of the period that point `at` stands for, half of both steps beside it.
+fn partOf(grid: Grid, at: usize) f64 {
+    return ((if (at > 0) grid.shareOf(at) else 0) + (if (at + 1 < grid.places.len) grid.shareOf(at + 1) else 0)) / 2;
+}
 
 /// What SPICE lets open of an unknown at zero.
 fn floorOf(context: anytype, unknown: usize) f64 {
