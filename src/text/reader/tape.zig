@@ -130,6 +130,8 @@ pub fn of(evaluator: *const Evaluator, start: Cursor, end: u32, dice: Dice, clos
     var own = dice;
     var again = evaluator.*;
     again.dice, again.notes, again.taping, again.moves = .{ &own, &unheard, &taping, false };
+    // What it asks of its callers was noted the first time, in a list that is not this one's to grow.
+    again.outside = .empty;
     var cursor = start;
     const result = again.measuredOf(&cursor, &taping.written, closed) catch |err| return if (err == error.Refused) null else err;
     return if (again.moves) null else taping.done(evaluator.arena, result);

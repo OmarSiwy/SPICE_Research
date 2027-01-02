@@ -222,7 +222,8 @@ pub fn whole(evaluator: *Evaluator, deck: anytype, combinations: []const Pass) E
     var steps: std.ArrayList(Pass) = .empty;
     try steps.appendSlice(arena, combinations);
     const seed = try seedOf(evaluator);
-    if (seed) |given| for (steps.items) |*step| {
+    // A circuit of a spread brings its own numbers.
+    if (seed) |given| for (steps.items) |*step| if (step.draw == null) {
         step.draw = .{ .seed = given, .run = 0 };
     };
     for (controls, 0..) |control, row| if (control.kind == .scatter and combinations[0].asks(.scatter)) {

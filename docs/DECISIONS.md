@@ -8529,6 +8529,13 @@ where a result stands in one it writes down what it would have computed (`measur
 *Not taken:* ngspice's `max(x)`, which is `max(x, 1)`, and `min(x)` so: a typing mistake would give a number.
 *Cost:* none on a wave: the four operations stand in the fold, each a branch of its own, 150 instructions a sample of `v(c)*3+v(d)` for 189 before; every other function is a call through a pointer at each sample. As calls these four took 21 instructions a sample more, 2.2% of a run with forty averages over formulas.
 
+**NL50. A row of a `.variation` is a draw like an `agauss` of the deck.** (1 January 2027.) The block is ESpice's, which has it of HSPICE: `.local_variation`, one number a device; `.global_variation`, one for all of a model; `.element_variation`, one a resistor, capacitor, coil or source. The walk puts its rows beside the
+bodies (`reader/variation.zig`), and the elaborator has each element ask them (`netlist/variation.zig`): a parameter of the `.model` becomes the element's own, behind the card's, so that a device has a card of its own as where a kit draws it. Its number is a hash of the element, or of the model, and of the parameter's name: a row more or less moves no other draw.
+One way to stray serves it and `.mc runs sigma` (`dice.Stray`); a run is made of what was noted (KR16), to the bit as its deck read whole (`tests/frontend/reached.zig`).
+*What a sigma may name:* the deck's parameters at their nominal values and the element's own `w`, `l`, `m`, as in ESpice. It is the same in every run; where a step moves it, and where the value strays by itself as well, the runs read their deck whole, which is slow and right.
+*Refused, not guessed:* a parameter that the `.model` gives no value, for what it strays about is the model's own default and not in the deck; a sigma in volts or the like for the few parameters that the reader turns into other units (`u0`, `ndep`, `nsd`, `ngate`, a diode's `xom` and `xoi`), which have to be written as a share; another parameter of an R, C, L, V or I than its value.
+*Told:* a row that no element is of, and an `option` inside the block.
+
 **NL49. Of ngspice's spellings this language has those that ESpice's reader takes.** (The owner's word, 1 January 2027: the language is ESpice's.)
 Fourteen were asked of ngspice 47, of ESpice and of its source. *In, where both have the word, with ngspice's meaning:*
 `=` behind a card's name (`.temp=27`; `reader_directives.zig` `readArgs`); a source's `dc` with no value (`net_cards.zig` `sourceDc`); a word on a `.model` whose name the model does not know, `mfg=Vishay` (`net_cards.zig` `bindKv`), left out and told, and refused where the model

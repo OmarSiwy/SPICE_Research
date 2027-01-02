@@ -64,6 +64,26 @@ test "two calls of one text draw two numbers each" {
     try testing.expectApproxEqRel(-50e-3, try worth(told, "x2.r1@r"), 1e-6);
 }
 
+test "a kit's transistor is called by its call and the parameter of its model, at any seed" {
+    // Oracle: by hand, in the form of SkyWater's kit: a model inside the subcircuit, in bins, with a name of more than fifteen letters.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "kit\n.param mc=1\n.subckt sky__nfet_long_name d g s b w=1 l=1\nmsky__nfet_long_name d g s b sky__nfet_long_name__model l={l} w={w}\n" ++
+        ".model sky__nfet_long_name__model.1 nmos lmin=1e-8 lmax=1e-7 wmin=1e-7 wmax=1e-4 level=54 version=4.8\n" ++
+        ".model sky__nfet_long_name__model.2 nmos lmin=1e-7 lmax=1e-5 wmin=1e-7 wmax=1e-4 level=54 version=4.8 toxe=4n vth0={0.5+mc*agauss(0,1,1)*(4m/sqrt(l*w*1e12))} voff={-0.1+mc*agauss(0,1,1)*(2m/sqrt(l*w*1e12))}\n" ++
+        ".ends\ni1 0 a 10u\ni2 0 b 10u\nx1 a a 0 0 sky__nfet_long_name w=4u l=0.5u\nx2 b b 0 0 sky__nfet_long_name w=4u l=0.5u\n.op\n.dcmatch v(a,b)\n";
+    const told = try plotOf(arena.allocator(), "DC Mismatch", deck);
+    const other = try plotOf(arena.allocator(), "DC Mismatch", try std.mem.concat(arena.allocator(), u8, &.{ deck, ".option seed=7\n" }));
+    for ([_]core.Result{ told, other }) |result| {
+        try testing.expectEqual(5, result.varnames.len);
+        try testing.expectApproxEqRel(-try worth(result, "x2@vth0"), try worth(result, "x1@vth0"), 1e-3);
+        try testing.expect(try worth(result, "x1@voff") != 0);
+        try testing.expectApproxEqRel(3 * 4e-3, result.data[0], 0.1);
+    }
+    // The circuits are others, and sigma is the same but for what it may be off.
+    try testing.expect(told.data[0] != other.data[0]);
+}
+
 test "numbers that are even or one of two count by their own sigma" {
     // Oracle: by hand. An even number of half width 30 mV has the sigma 30 / root 3, one of two values 20 mV off has 20 mV.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -189,5 +209,35 @@ test "what a spread cannot say is told" {
             for (notes.rows.items) |note| std.debug.print("said: {s}\n", .{note.text});
             return error.NotTold;
         }
+    }
+}
+
+test "an output that jumps, or stands at a rail until a whole circuit falls over, has its true sigma" {
+    // Oracle: the integral. o = tanh(200 (x + b)) with x normal of sigma 10 mV, the sum of two numbers of 8 and 6 mV, over a million steps of x. Near balance
+    // (b = 1 mV) no slope at rest says it; at b = 22 mV the output does not move with any number by itself, and a node of 50 x before it does.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_]f64{ 1e-3, 22e-3 }, [_]f64{ 0.03, 0.15 }, [_]f64{ 0.02, 0.05 }) |balance, allowed, bend| {
+        var sums: [3]f64 = @splat(0);
+        for (0..1_000_000) |k| {
+            const z = -8 + 16e-6 * (@as(f64, @floatFromInt(k)) + 0.5);
+            const weight = @exp(-z * z / 2);
+            const y = std.math.tanh(200 * (10e-3 * z + balance));
+            for (&sums, [_]f64{ 1, y, y * y }) |*sum, value| sum.* += weight * value;
+        }
+        const mean = sums[1] / sums[0];
+        const sigma = @sqrt(sums[2] / sums[0] - mean * mean);
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const text = try arena.allocator().print("rail\nv1 a 0 {{agauss(0,8m,1)}}\nv2 b a {{agauss({e},6m,1)}}\nb1 x 0 v={{50*v(b)}}\nr1 x 0 1k\nb2 o 0 v={{tanh(4*v(x))}}\nr2 o 0 1k\n.dcmatch v(o)\n", .{balance});
+        const told = try answerBy(arena.allocator(), &notes, 1, text);
+        const spread = told.causes[0].spread.?;
+        errdefer std.debug.print("{d} V: sigma {e}, due {e}, told off by {d}, {d} circuits\n", .{ balance, spread.sigma, sigma, spread.off, told.causes[0].circuits });
+        try testing.expectApproxEqRel(sigma, spread.sigma, allowed);
+        try testing.expectApproxEqAbs(mean, spread.mean, allowed * sigma);
+        // 64 and 36 parts of a hundred; a move of a third of a sigma bends a little here.
+        const causes = told.causes[0].causes;
+        try testing.expectEqualStrings("v1@dc", causes[0].name);
+        try testing.expectApproxEqAbs(0.64, causes[0].share, bend);
     }
 }
