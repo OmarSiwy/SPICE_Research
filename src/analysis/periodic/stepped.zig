@@ -103,10 +103,9 @@ pub fn walk(gpa: Allocator, context: anytype, flow: anytype, start: []f64, lengt
     const longest = care.longest * length;
     const lane: clock.Lane = .{ .end = length, .print_step = longest, .grid = .of(longest), .kind = .ngspice, .method = .trapezoid };
     var starts: [2]u32 = undefined;
-    const corners = try events.breakpoints.gather(gpa, context.circuit, &.{.{ .end = length, .merge = lane.grid.merge, .held = flow.held[0], .steady = true }}, &starts);
-    defer gpa.free(corners);
-    var timed: clock.Clock = try .init(gpa, (&lane)[0..1], corners[0..starts[1]], &starts);
-    defer timed.deinit(gpa);
+    const gathered = try events.breakpoints.gather(gpa, context.circuit, &.{.{ .end = length, .merge = lane.grid.merge, .held = flow.held[0], .steady = true }}, &starts);
+    defer gpa.free(gathered);
+    const corners = gathered[0..starts[1]];
     var past: integrate.past.Past = try .init(gpa, @intCast(n), 1);
     defer past.deinit(gpa);
     steps.places.clearRetainingCapacity();
@@ -120,28 +119,27 @@ pub fn walk(gpa: Allocator, context: anytype, flow: anytype, start: []f64, lengt
     }
     const before = try gpa.dupe(f64, start);
     defer gpa.free(before);
-    var columns: [5][1]f64 = undefined;
-    const weights: clock.Weights = .{ .current = &columns[0], .previous = &columns[1], .before = &columns[2], .slope = &columns[3], .predict = &columns[4] };
-    var bounds: [2][1]f64 = undefined;
-    while (timed.running()) {
-        timed.attempt(weights);
-        const order = timed.column(.order)[0];
-        flow.weighAs(context, weights.current);
-        flow.times[0] = timed.column(.target)[0];
+    var state: clock.State = .init(lane, corners[0]);
+    while (state.status == .running) {
+        const attempt, const weights = clock.propose(lane, corners, state);
+        flow.weighAs(context, &.{weights.current});
+        flow.times[0] = attempt.target;
         flow.stampSources(context, site);
-        integrate.companion.history(context.pool, context.width, .{ weights.previous, weights.before, weights.slope }, past.reads(), flow.history);
-        flow.limit = clock.iterations(timed.column(.patient)[0], context.accuracy);
+        integrate.companion.history(context.pool, context.width, .{ &[1]f64{weights.previous}, &[1]f64{weights.before}, &[1]f64{weights.slope} }, past.reads(), flow.history);
+        flow.limit = clock.iterations(state.patient, context.accuracy);
         flow.failed[0] = false;
         // Foretold on the line through the last two points, as a transient's are; at first there is one.
-        const by = weights.predict[0];
-        for (flow.rhs, start, before) |*value, last, older| value.* = last + by * (last - older);
-        const judged = try flow.arrive(gpa, context, by != 0);
+        for (flow.rhs, start, before) |*value, last, older| value.* = last + weights.predict * (last - older);
+        const judged = try flow.arrive(gpa, context, weights.predict != 0);
         @memcpy(past.at[0], flow.charges[1]);
-        past.rate(weights.current, flow.history, context.pool, context.width);
-        timed.bounds(&past, accuracy, .{ &bounds[0], &bounds[1] }, context.pool, context.width);
-        var result: [1]clock.Result = undefined;
-        timed.settle(&.{.{ .converged = !flow.failed[0], .bound = bounds[0][0], .promoted = bounds[1][0] }}, &result);
-        const stands = result[0] == .accepted;
+        past.rate(&.{weights.current}, flow.history, context.pool, context.width);
+        const history: integrate.policy.History = .{ .charges = &past.at, .rates = &past.rates, .steps = .{ &.{attempt.step}, &.{attempt.taken}, &.{attempt.taken_before} }, .lane_count = 1 };
+        const order = state.order;
+        var bounds: [2][1]f64 = @splat(.{0});
+        integrate.policy.bounds(.trapezoid, &.{order}, history, accuracy, &bounds[0], context.pool, context.width);
+        if (order == 1) integrate.policy.bounds(.trapezoid, null, history, accuracy, &bounds[1], context.pool, context.width);
+        state, const result = clock.verdict(lane, corners, attempt, .{ .converged = !flow.failed[0], .bound = bounds[0][0], .promoted = bounds[1][0] });
+        const stands = result == .accepted;
         past.accept(&.{stands});
         if (stands) {
             @memcpy(before, start);
@@ -150,11 +148,11 @@ pub fn walk(gpa: Allocator, context: anytype, flow: anytype, start: []f64, lengt
         probe.end(judged, site.io, site.ledger, site.worker, site.query, .step_control, 1);
         if (!stands) continue;
         flow.commit(context);
-        try steps.places.append(gpa, timed.column(.time)[0] / length);
+        try steps.places.append(gpa, state.time / length);
         try steps.opening.append(gpa, order == 1);
     }
     steps.places.items[steps.places.items.len - 1] = 1;
-    return timed.column(.status)[0] == .done;
+    return state.status == .done;
 }
 
 /// Whether the equal steps of each lane's last period on `flow` would stand in a transient: its own test of the charges (`policy.bounds`),
