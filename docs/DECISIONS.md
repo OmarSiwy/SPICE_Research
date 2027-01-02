@@ -6061,8 +6061,8 @@ such a point in the last iteration allowed; and SC18 refused it. A kernel takes 
 | The line | What came | |
 |---|---|---|
 | 1. both decks end, the crowbar under 12,000 points | the point is found; 2,073 points for 2 ms | met |
-| 2. makers' parts and typed decks at those tolerances (`open/hunt-two/tight.py`), none that ngspice ends slow or without a point | TIGHT | |
-| 3. no false point: `falsesteps.py`, `drawn.py` as in SC18 | FALSE | |
+| 2. makers' parts and typed decks at those tolerances (`open/hunt-two/tight.py`), none that ngspice ends slow or without a point | of 82 parts 77 end and 5 stop, as in ngspice (2 stopped and 1 crept); of 475 typed ones 452 end for 443. Three pass the judge's 25 s and do not creep: a loop round a 741 that swings at some megahertz, and the leak of two transformers that rings on a diode's 10 pF, in ngspice too, with as many points (325,236 and 458,397) | met; one stops that ngspice ends, a sigma-delta that never rests (T28) |
+| 3. no false point: `falsesteps.py`, `drawn.py` as in SC18 | of 180 jumps the same three are off as before; of 300 each without a point, with one, of gain stages and of limiters none is told or moves; of 300 that slew four move that were thousands of volts off and one of them stops now | met |
 *Where:* in the simulator. Nothing is asked of a run that converges, so no other byte moves.
 *Held by* `tests/assemble.zig`, the sum against one made device by device, and `tests/frontend/hard_steps.zig`, both decks' like.
 

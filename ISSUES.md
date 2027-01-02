@@ -37,8 +37,6 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 - **A run that no step leads on from takes minutes on a card to say so** (draw 56 of the same, a BSIM1 whose law stops ngspice 47 and our loop alike at 2.08 ps, "time step too small"): on a card it creeps on to 2.49 ps, 40,000 points and nine minutes, until SC19's look ends it aloud. In the simulator. Seen round by round (`last-faults`): every step of 1e-20 to 1e-16 s converges truly and ends short of the jump, the next one, twice as long, is over it and has ten rounds in vain, and so on; 1e-17 s an accepted step is ten times what SC19 takes for standing still. The loop has no such step that converges. Not tried: why not.
 - **HICUM, Mextram and `diode_cmc` with a transit time and next to no capacitance, switched on:** they have no limiter of their own, so T20 does nothing for them. Not tried.
 
-- **Two typed circuits creep at `reltol=1e-6 vntol=1e-9 abstol=1e-14`** and a tenth of their step, where ngspice 47 ends (1 January 2027, behind SC31, which mended the other three of `hunt-two`'s item 12): a rectifier with a centre tap on coupled coils, and a logarithmic amplifier round a UA741 of Boyle's. CREEP
-
 ## Ours: slow, and by much
 
 - **The operating point of 10,000 FinFETs of logic is most of their transient** (28 December, engine 0d8e62a7): 227 factors of some 33 M products each, 41 G instructions where the same circuit in BSIM4 takes 3 with its transient. The gates leak (`igcmod=1`), so at rest nothing parts the logic. Deck: `research/tran/finfets.py` on `logic_10k`.
