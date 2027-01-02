@@ -153,6 +153,12 @@ test "a product that the phases still move is told by its frequency and the tone
     errdefer for (quiet.rows.items) |note| std.debug.print("{s}\n", .{note.text});
     _ = try asks.answerWith(arena.allocator(), &quiet, circuit ++ ".param a=0.02\n.hb tones=1k 1.3k nharms=10 8\n");
     try testing.expectEqual(0, quiet.rows.items.len);
+    // Oracle: that a pulse of a fiftieth of the period has little in its first five harmonics.
+    var narrow: frontend.Notes = .init(testing.allocator);
+    defer narrow.deinit();
+    _ = try asks.answerWith(arena.allocator(), &narrow, "narrow\nv1 a 0 pulse(0 1 0.03u 1n 1n 20n 1u)\nv2 b a sin(0 1 1.3meg)\nr1 b 0 1k\n.qpss 1meg 1.3meg 5 1\n");
+    try testing.expectEqual(1, narrow.rows.items.len);
+    try testing.expect(std.mem.startsWith(u8, narrow.rows.items[0].text, "'v1' has a pulse of"));
 }
 
 test "the third order of a weakly driven amplifier falls by three for each of the drive from 60 dB under the tones to 120, and what is told to be unsettled is under it" {

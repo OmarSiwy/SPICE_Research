@@ -27,6 +27,7 @@
 //! - `pub fn findStarts(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, asked: *run.Session, initial: []const Nodeset, folded: *?run.Sizes) (Allocator.Error || run.Error)!?u32`
 //! - `pub fn runAlone(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, asked: *run.Session, comptime name: []const u8, folded: *?run.Sizes) (Allocator.Error || run.Error)!?Result`
 //! - `pub fn shaped(arena: Allocator, shape: Shape, result: core.Result) Allocator.Error!core.Result`
+//! - `pub fn sayUnseen(asker: *Asker, control: Control, tone: f64, points: u32, name: []const u8, kind: core.circuit.waveform.Kind, parameters: []const f64) Error!void`
 //! - `pub const harmonics_max: u16`: the most a period can give out.
 //! - `pub fn solvedWith(given: u16) u16`: the harmonics behind those given out.
 
@@ -532,7 +533,7 @@ fn mustRepeat(asker: *Asker, control: Control, tone: ?f64, points: ?u32) Error!v
 
 /// Warns of source `name` where a card that is solved at `points` of its period does not see it as it is: a sine that they take for a slower
 /// one, or corners between them, with nine tenths of the swing or less on them. A sawtooth's tip is always between two: it keeps 97% on 65.
-fn sayUnseen(asker: *Asker, control: Control, tone: f64, points: u32, name: []const u8, kind: core.circuit.waveform.Kind, parameters: []const f64) Error!void {
+pub fn sayUnseen(asker: *Asker, control: Control, tone: f64, points: u32, name: []const u8, kind: core.circuit.waveform.Kind, parameters: []const f64) Error!void {
     const evaluator = asker.evaluator;
     const files = &evaluator.outline.files;
     const count_of: f64 = @floatFromInt(points);
