@@ -211,12 +211,12 @@ pub const Points = struct {
                 return .{ .mean = mean, .sigma = @sqrt(@max(points.integral(mean, true), 1e-300)) };
             },
             .parts => {
-                const n: f64 = @floatFromInt(points.t.len);
                 var mean: f64 = 0;
                 for (points.y, 0..) |y, k| mean += points.share(k) * y;
                 var squares: f64 = 0;
                 for (points.y, 0..) |y, k| squares += points.share(k) * (y - mean) * (y - mean);
-                return .{ .mean = mean, .sigma = @sqrt(@max(squares * n / (n - 1), 1e-300)) };
+                // Not over one less than there are: circuits spread over t know the mean far better than as many drawn at random.
+                return .{ .mean = mean, .sigma = @sqrt(@max(squares, 1e-300)) };
             },
         }
     }
