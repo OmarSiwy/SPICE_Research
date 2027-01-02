@@ -10,7 +10,8 @@
 //!     - `pub fn behind(evaluator: *const Evaluator) ?*Reached`
 //!     - `pub fn toCard(reached: *Reached, from: usize, card: u32, geometry: []const device.Parameter) void`
 //!     - `pub fn toElement(reached: *Reached, from: usize, at: usize, amount: f64) Allocator.Error!void`
-//!     - `pub fn toStrayed(reached: *Reached, from: usize, frame: *Frame, value: f64, owner: Owner) Allocator.Error!void`
+//!     - `pub fn toStrayed(reached: *Reached, from: usize, frame: *Frame, value: f64, stray: Stray) Allocator.Error!void`
+//!     - `pub fn addTo(reached: *Reached, entry: *Entry, stray: Stray) Allocator.Error!void`
 //!     - `pub fn toSpot(reached: *Reached, at: *const anyopaque, table: Table, rows: usize) Allocator.Error!void`
 //!     - `pub fn toCall(reached: *Reached, evaluator: *Evaluator, variant: *const Variant, frame: *Frame, place: Place) Notes.Error!void`
 //!     - `pub fn toModel(reached: *Reached, from: usize, model: *Model, version: f64) Allocator.Error!void`
@@ -27,8 +28,10 @@ const core = @import("core");
 const device = @import("device");
 const Circuit = core.circuit.Circuit;
 const none = @import("reader").outline.none;
+const Card = @import("cards.zig").Card;
 const Model = @import("cards.zig").Model;
 const Exchange = @import("exchange.zig").Exchange;
+const Hoard = @import("exchange.zig").Hoard;
 const Like = @import("exchange.zig").Like;
 const Built = @import("place.zig").Built;
 const Key = @import("reader").names.Key;
@@ -44,9 +47,10 @@ const models = @import("models.zig");
 const Evaluator = @import("reader").expression.Evaluator;
 const Settings = @import("elaborate.zig").Settings;
 const Frame = @import("reader").expression.Frame;
+const Entry = @import("reader").noted.Entry;
 const Noted = @import("reader").noted.Noted;
 const Notes = @import("reader").notes.Notes;
-const Owner = @import("reader").dice.Owner;
+const Stray = @import("reader").dice.Stray;
 const Place = @import("reader").cursor.Place;
 
 /// An element that a card of its own computes, a source of a gain or one that follows the circuit by formula: what reads it again.
@@ -62,6 +66,7 @@ pub const Reached = struct {
     /// Per card that changes its part, which of `sets` are its own and by which card it is told; those of one such card stand together.
     changed: []const Changed = &.{},
     sets: []const Set = &.{},
+    hoard: ?Hoard = null,
     /// Which entries are the values of one parameter of one card or of one formula, and which parameters those of one body, for two
     /// elements or calls whose values were equal: where a run parts them it has other cards.
     twins: std.ArrayList([2]u32) = .empty,
@@ -74,6 +79,8 @@ pub const Reached = struct {
     /// The entry of each element, and where the elements stand in the circuit.
     elements: std.AutoHashMapUnmanaged(usize, u32) = .empty,
     spots: std.ArrayList(Spot) = .empty,
+    /// Whether a run reads the text of a value: then it has frames of its own, in which a name is worth what it is there.
+    reads_text: bool = true,
     /// The `.model` cards that move.
     units: std.ArrayList(Units) = .empty,
 
@@ -82,6 +89,8 @@ pub const Reached = struct {
         first: u32,
         count: u32,
         like: Like,
+        /// What all cards have in common that differ in these values alone.
+        family: u64,
 
         /// By the card that tells them, then in the order of the parts.
         fn before(_: void, one: Changed, other: Changed) bool {
@@ -89,7 +98,8 @@ pub const Reached = struct {
             return if (a != b) a < b else one.part < other.part;
         }
     };
-    const Set = struct { entry: u32, name: []const u8 };
+    /// `value` is that of the noted circuit, as its card has it.
+    const Set = struct { entry: u32, name: []const u8, value: f64 };
     const Alike = struct { name: Key, one: u32, other: u32 };
     const Spot = struct { entry: u32, row: u32, table: Table };
     const Units = struct { kind: device.Kind, version: f64, first: u32, end: u32 };
@@ -125,10 +135,15 @@ pub const Reached = struct {
         try reached.elements.put(reached.noted.arena.allocator(), at, found.?);
     }
 
-    /// The element whose value is read from `from` on, `value` before it strayed, strays by what is drawn for `owner`.
-    pub fn toStrayed(reached: *Reached, from: usize, frame: *Frame, value: f64, owner: Owner) Allocator.Error!void {
+    /// The element whose value is read from `from` on, `value` before it strayed, does so by `stray`, behind those it has.
+    pub fn toStrayed(reached: *Reached, from: usize, frame: *Frame, value: f64, stray: Stray) Allocator.Error!void {
         if (reached.noted.count() == from) try reached.noted.note(frame, .{ .place = null, .value = value, .into = .value });
-        for (reached.noted.entries.items[from..]) |*entry| entry.strays = owner;
+        for (reached.noted.entries.items[from..]) |*entry| try reached.addTo(entry, stray);
+    }
+
+    /// Has the value of `entry` stray by `stray` too.
+    pub fn addTo(reached: *Reached, entry: *Entry, stray: Stray) Allocator.Error!void {
+        entry.strays = try std.mem.concat(reached.noted.arena.allocator(), Stray, &.{ entry.strays, &.{stray} });
     }
 
     /// The element that the elaborator keeps at `at` has just become the last of the `rows` rows of `table` in the circuit.
@@ -195,6 +210,9 @@ pub const Reached = struct {
         for (reached.spots.items) |spot| stands[spot.entry] = true;
         for (stands) |is| reached.is_whole = reached.is_whole and is;
         if (!reached.is_whole) return;
+        reached.reads_text = reached.formulas.items.len + reached.alike.items.len > 0 or for (reached.noted.entries.items) |entry| {
+            if (entry.place != null and entry.tape == null) break true;
+        } else false;
         var by_model: std.AutoHashMapUnmanaged(*const anyopaque, std.ArrayList(u32)) = .empty;
         const by_card = try arena.alloc(std.ArrayList(u32), cards.rows.items.len);
         @memset(by_card, .empty);
@@ -225,7 +243,7 @@ pub const Reached = struct {
             // A later value of a name wins, and the element's come behind the model's.
             if (by_model.get(card.model.read orelse card.model)) |list| for (list.items) |row| {
                 const name = reached.noted.entries.items[row].into.model.name;
-                if (isAmong(card.model.parameters, name) and !isAmong(card.geometry, name)) try sets.append(arena, .{ .entry = row, .name = name });
+                if (isAmong(card.model.parameters, name) and !isAmong(card.geometry, name)) try sets.append(arena, .{ .entry = row, .name = name, .value = card.model.worth(name).? });
             };
             const begun = sets.items.len;
             for (own.items) |row| {
@@ -233,7 +251,10 @@ pub const Reached = struct {
                 const twin = for (sets.items[first..]) |set| {
                     if (std.mem.eql(u8, set.name, name)) break set.entry;
                 } else {
-                    try sets.append(arena, .{ .entry = row, .name = name });
+                    const value = for (card.geometry) |given| {
+                        if (std.mem.eql(u8, given.name, name)) break given.value;
+                    } else unreachable; // the entry is of this geometry
+                    try sets.append(arena, .{ .entry = row, .name = name, .value = value });
                     continue;
                 };
                 try reached.twins.append(arena, .{ twin, row });
@@ -242,10 +263,11 @@ pub const Reached = struct {
             if (own.items.len != card.asked * (sets.items.len - begun) and own.items.len > 0) reached.is_whole = false;
             if (sets.items.len == first) continue;
             const like: Like = try .of(arena, circuit, part, (try firsts.getOrPutValue(arena, card.model, null)).value_ptr);
-            try changed.append(arena, .{ .part = part, .first = @intCast(first), .count = @intCast(sets.items.len - first), .like = like });
+            try changed.append(arena, .{ .part = part, .first = @intCast(first), .count = @intCast(sets.items.len - first), .like = like, .family = familyOf(card, circuit.parts[part].batch, sets.items[first..]) });
         }
         std.mem.sort(Changed, changed.items, {}, Changed.before);
         reached.changed, reached.sets, reached.parts, reached.likes = .{ changed.items, sets.items, parts, likes };
+        reached.hoard = try .init(arena, changed.items.len);
     }
 
     /// `built`, which was noted, with the values that `evaluator`, in the frame of the deck's own body, gives the entries;
@@ -272,13 +294,26 @@ pub const Reached = struct {
                 if (!std.mem.eql(u8, old.name, new.name)) return null;
                 if (!isSame(old.value, new.value)) try moved.append(arena, new);
             }
+            if (moved.items.len == 0) continue;
             if (!try exchange.change(part, like, moved.items)) return null;
         }
         const parameters = try arena.alloc(device.Parameter, reached.sets.len);
+        const hoard: ?*const Hoard = if (evaluator.dice) |dice| if (!dice.draw.repeats()) null else if (reached.hoard) |*known| known else null else null;
         for (reached.changed) |*changed| {
             const sets = reached.sets[changed.first..][0..changed.count];
-            for (parameters[0..sets.len], sets) |*parameter, set| parameter.* = .{ .name = set.name, .value = values[set.entry] };
+            var is_still = true;
+            for (parameters[0..sets.len], sets) |*parameter, set| {
+                parameter.* = .{ .name = set.name, .value = values[set.entry] };
+                is_still = is_still and isSame(set.value, values[set.entry]);
+            }
+            // Most of them where one number alone is moved.
+            if (is_still) continue;
+            if (hoard) |known| if (known.find(changed.family, parameters[0..sets.len])) |kept| {
+                try exchange.put(changed.part, kept.card, kept.moved);
+                continue;
+            };
             if (!try exchange.change(changed.part, &changed.like, parameters[0..sets.len])) return null;
+            if (hoard) |known| try known.keep(changed.family, parameters[0..sets.len], &exchange.parts[changed.part]);
         }
         try exchange.finish();
         const batches = exchange.batches;
@@ -377,13 +412,15 @@ pub const Reached = struct {
     /// of one body part, or a formula follows other nodes. `computed`: per formula the parameters of its card.
     fn valuesOf(reached: *const Reached, arena: Allocator, evaluator: *Evaluator, computed: [][]const device.Parameter) Notes.Error!?[]const f64 {
         const root = evaluator.frame;
-        const owner = if (evaluator.dice) |dice| dice.owner else undefined;
+        const dice = evaluator.dice;
+        const owner = if (dice) |own| own.owner else undefined;
         defer {
             evaluator.frame = root;
-            if (evaluator.dice) |dice| dice.owner = owner;
+            if (dice) |own| own.owner = owner;
         }
-        const frames = try arena.alloc(Frame, reached.noted.frames.items.len);
-        for (frames, reached.noted.frames.items) |*own, given| {
+        // A run that draws nothing goes by the text: no tape has a function's nominal value.
+        const frames = try arena.alloc(Frame, if (reached.reads_text or dice == null) reached.noted.frames.items.len else 0);
+        for (frames, reached.noted.frames.items[0..frames.len]) |*own, given| {
             own.* = given.*;
             own.up = if (given.up) |up| &frames[reached.noted.ranks.get(up).?] else null;
             own.values = try arena.dupe(f64, given.values);
@@ -397,22 +434,24 @@ pub const Reached = struct {
         }
         const values = try arena.alloc(f64, reached.noted.entries.items.len);
         for (values, reached.noted.entries.items) |*value, entry| {
-            evaluator.frame = &frames[entry.frame];
-            if (evaluator.dice) |dice| dice.owner = entry.owner;
             value.* = entry.value;
-            if (entry.place) |place| {
-                var cursor = evaluator.outline.files.at(place);
-                value.* = try evaluator.value(&cursor);
+            if (entry.place != null and entry.tape != null and dice != null) {
+                value.* = entry.tape.?.value(dice.?);
+                // A reading of the deck says what is wrong with it.
+                if (!std.math.isFinite(value.*)) return null;
+            } else if (frames.len > 0) {
+                evaluator.frame = &frames[entry.frame];
+                if (dice) |own| own.owner = entry.owner;
+                if (entry.place) |place| {
+                    var cursor = evaluator.outline.files.at(place);
+                    value.* = try evaluator.value(&cursor);
+                }
             }
-            if (entry.strays) |strays| {
-                const dice = evaluator.dice.?;
-                dice.owner = strays;
-                value.* *= 1 + dice.draw.sigma * dice.normal();
-            }
+            for (entry.strays) |stray| value.* = stray.from(value.*, evaluator.dice.?);
             if (entry.into == .formula) computed[entry.into.formula] = try reached.compute(arena, evaluator, &reached.formulas.items[entry.into.formula]) orelse return null;
             for (0..entry.scales) |_| value.* *= reached.settings.scale;
             switch (entry.into) {
-                .argument => |of| {
+                .argument => |of| if (frames.len > 0) {
                     const frame = &frames[reached.noted.ranks.get(of.frame) orelse continue];
                     frame.values[of.row], frame.states[of.row] = .{ value.*, .known };
                 },
@@ -463,6 +502,21 @@ fn isEqual(one: []const device.Parameter, other: []const device.Parameter) bool 
 /// Whether both have the same bits, as two values must for one card.
 fn isSame(one: f64, other: f64) bool {
     return @as(u64, @bitCast(one)) == @as(u64, @bitCast(other));
+}
+
+/// A hash of all that a card is made of but the values of `sets`: cards that have it in common and are given the same values are the same words.
+/// In one batch `batch`, for what a card may be changed to is its kernel's to say.
+fn familyOf(card: *const Card, batch: u32, sets: anytype) u64 {
+    var hash: std.hash.Wyhash = .init(batch);
+    hash.update(std.mem.asBytes(&@backingInt(card.model.kind.?)));
+    for ([_][]const device.Parameter{ card.model.parameters, card.geometry }) |list| for (list) |parameter| {
+        hash.update(parameter.name);
+        const moves = for (sets) |set| {
+            if (std.ascii.eqlIgnoreCase(set.name, parameter.name)) break true;
+        } else false;
+        hash.update(if (moves) "?" else std.mem.asBytes(&parameter.value));
+    };
+    return hash.final();
 }
 
 fn isAmong(parameters: []const device.Parameter, name: []const u8) bool {

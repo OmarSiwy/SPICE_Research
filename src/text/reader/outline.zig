@@ -14,6 +14,7 @@
 //! - `pub const Scope = struct`: the deck's body or a subcircuit's.
 //! - `pub const Answer = struct`, `pub const Set = struct`: which branches of a body are read.
 //! - `pub const Control = struct`, `Control.Kind = enum`: a dot card the later stages read.
+//!     - `pub fn isOfSpread(control: Control) bool`
 //! - `pub const Outline = struct`
 //!     - `pub fn copied(outline: *const Outline, arena: std.mem.Allocator) std.mem.Allocator.Error!*Outline`
 //!     - `pub fn about(outline: *const Outline, kind: Control.Kind, row: u32) ?u32`
@@ -25,6 +26,7 @@ const Files = @import("files.zig").Files;
 const Key = @import("names.zig").Key;
 const Module = @import("brought.zig").Module;
 const Place = cursor.Place;
+const Variation = @import("variation.zig").Variation;
 
 /// No row of whatever table is asked.
 pub const none = std.math.maxInt(u32);
@@ -76,7 +78,12 @@ pub const Control = struct {
     card: Place,
     rest: Place,
 
-    pub const Kind = enum { option, temperature, initial, nodeset, save, probe, print, measure, step, op, dc, ac, tran, noise, tf, sens, pz, sp, pss, hb, pac, hbac, pnoise, hbnoise, ptdnoise, pxf, hbxf, trannoise, four, fft, moments, scatter, optimize };
+    pub const Kind = enum { option, temperature, initial, nodeset, save, probe, print, measure, step, op, dc, ac, tran, noise, tf, sens, pz, sp, pss, hb, pac, hbac, pnoise, hbnoise, ptdnoise, pxf, hbxf, trannoise, four, fft, moments, scatter, optimize, dcmatch, dcsens, acmatch };
+
+    /// Whether it asks how far an answer spreads: such a card runs the deck with numbers of its own.
+    pub fn isOfSpread(control: Control) bool {
+        return control.kind == .dcmatch or control.kind == .dcsens or control.kind == .acmatch;
+    }
 };
 
 /// The structure of one deck. Lives in the deck's arena.
@@ -98,6 +105,10 @@ pub const Outline = struct {
     turns: std.ArrayList(bool) = .empty,
     /// The random numbers these conditions asked for that may matter.
     drawn: u64 = 0,
+    /// Whether a card of the deck asks for a spread.
+    has_spread: bool = false,
+    /// What the `.variation` blocks draw.
+    variations: std.ArrayList(Variation) = .empty,
 
     /// A copy for one who adds bodies to it beside others: what it grows by is its own, all else the same memory.
     pub fn copied(outline: *const Outline, arena: std.mem.Allocator) std.mem.Allocator.Error!*Outline {

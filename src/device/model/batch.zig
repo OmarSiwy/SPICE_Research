@@ -35,7 +35,7 @@
 //! - `pub fn chargeOfPath(gpa: Allocator, batch: Batch) Allocator.Error!bool`: whether the batch's card has one.
 //! - `pub fn hasHysteresis(batch: Batch) bool`: whether it is of switches that remember.
 //! - `pub fn holdsPosition(batch: Batch) bool`: whether it is of digital primitives or switches.
-//! - `pub fn isDigital(batch: Batch) bool`: whether it is of the first.
+//! - `pub fn asksAnalysis(of: *const circuit.Circuit) bool`: whether some model of it asks which analysis it is in.
 //! - `pub fn leastEmission(batch: Batch) f64`: how many times kT/q its sharpest junction comes back by an iteration, 1 at the most.
 //! - `pub fn modelOf(comptime kind: HandWritten, batch: Batch) Device(kind).Model`: its card, typed.
 //! - `pub fn mergesOf(kind: Kind, model_card: []const f64, buffer: []u8) Merges`: the unknowns a card merges or grounds.
@@ -50,6 +50,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const circuit = @import("core").circuit;
+const abi = @import("model_abi");
 const contract = @import("contract.zig");
 const models = @import("models.zig");
 const library = @import("library.zig");
@@ -314,10 +315,9 @@ pub fn kindOf(batch: Batch) Kind {
 }
 
 /// Whether `kind` sums a charge along the path: a production model, or a kernel of one, to which VerA gives a state
-/// (`abi.Layout.state_count`) and that does not promise to remember something else. So a new model is refused until somebody has looked.
+/// that its charges read (`models.memoryOf`). So a new model is refused until somebody has looked.
 pub fn sumsCharge(kind: Kind) bool {
-    if (models.handWrittenOf(kind) != null) return false;
-    return models.layoutOf(models.modelOfKernel(kind)).state_count > 0 and models.propertiesOf(kind).remembers == .charge;
+    return models.memoryOf(kind) == .charge;
 }
 
 /// Whether `batch` stages a charge that only a path gives: Meyer's of the gate, and
@@ -336,19 +336,21 @@ pub fn chargeOfPath(gpa: Allocator, batch: Batch) Allocator.Error!bool {
 /// Whether `batch` is of switches with hysteresis: inside the band they stay
 /// where the points before left them (`ideal_switch.va`).
 pub fn hasHysteresis(gpa: Allocator, batch: Batch) Allocator.Error!bool {
-    return models.propertiesOf(kindOf(batch)).remembers == .position and try remembers(gpa, batch);
+    const kind = kindOf(batch);
+    return models.memoryOf(kind) == .position and models.handWrittenOf(kind) == null and try remembers(gpa, batch);
 }
 
 /// Whether `batch` is of a model whose position moves along a run: the
-/// digital primitives and switches.
+/// digital primitives, hand-written with a `State`, and switches.
 pub fn holdsPosition(batch: Batch) bool {
-    return models.propertiesOf(kindOf(batch)).remembers == .position or isDigital(batch);
+    return models.memoryOf(kindOf(batch)) == .position;
 }
 
-/// Whether `batch` is of a digital primitive, hand-written with a `State`.
-pub fn isDigital(batch: Batch) bool {
-    const kind = kindOf(batch);
-    return models.handWrittenOf(kind) != null and models.layoutOf(kind).state_count > 0;
+/// Whether some model of circuit `of` calls `analysis()`, which its field `$analysis` answers. None of `models/` does.
+pub fn asksAnalysis(of: *const circuit.Circuit) bool {
+    return for (of.batches) |batch| {
+        if (models.fieldOf(kindOf(batch), "$analysis") != null) break true;
+    } else false;
 }
 
 /// The least of 1 and the emission coefficients on the cards of `batch` (`Properties.emits_by`). Scalar: once a run, for a handful of cards.
@@ -465,8 +467,16 @@ pub fn inside(gpa: Allocator, batch: Batch, instance: u32, points: Points, out: 
         for (column, 0..) |*value, point| value.* = if (at == .none) 0 else points.data[point * points.stride + points.first + at.index()];
     }
     for (0..record.field_count) |field| @memset(columns[(unknowns + field) * count ..][0..count], batch.field(@intCast(field))[instance]);
-    if (points.timed) if (models.timeField(kindOf(batch))) |field| for (columns[(unknowns + field) * count ..][0..count], 0..) |*value, point| {
-        value.* = points.data[point * points.stride];
+    // What the run told the model there: that it is a transient, at rest where that begins, and the time.
+    if (points.timed) for ([_][:0]const u8{ "$analysis", "$static", "$abstime" }, 0..) |name, which| if (models.fieldOf(kindOf(batch), name)) |field| {
+        for (columns[(unknowns + field) * count ..][0..count], 0..) |*value, point| {
+            const time = points.data[point * points.stride];
+            value.* = switch (which) {
+                0 => @floatFromInt(@backingInt(abi.Analysis.tran)),
+                1 => if (time == 0) 1 else 0,
+                else => time,
+            };
+        }
     };
     for (record.state_defaults[0..record.state_count], unknowns + record.field_count..) |value, at| @memset(columns[at * count ..][0..count], value);
     library.inside(model, card_of, inputs, outputs, count);

@@ -228,15 +228,15 @@ pass	dc/second_voltage_source.sp
 pass	dc/single_point.sp	
 pass	dc/vdmos_quasi_saturation.sp	
 pass	dc/zero_crossing.sp	
-refused	dcmatch/divider_0_1000.sp	'.dcmatch' is no card this reader knows
-refused	dcmatch/divider_10_1000.sp	'.dcmatch' is no card this reader knows
-refused	dcmatch/divider_1_0p001.sp	'.dcmatch' is no card this reader knows
-refused	dcmatch/high_resistance.sp	'.dcmatch' is no card this reader knows
-refused	dcmatch/pelgrom_expression.sp	'.variation' is no card this reader knows
-refused	dcmatch/pelgrom_expression_ngspice.sp	'.variation' is no card this reader knows
-refused	dcmatch/sky130_pdk_mismatch.sp	'.dcmatch' is no card this reader knows
-refused	dcmatch/unit_source.sp	'.dcmatch' is no card this reader knows
-refused	dcmatch/zero_source.sp	'.dcmatch' is no card this reader knows
+pass	dcmatch/divider_0_1000.sp	
+pass	dcmatch/divider_10_1000.sp	
+refused	dcmatch/divider_1_0p001.sp	a sigma of 1 V, 1 A or 1 ohm is no small part of every value here, and most circuits drawn so have no operating point: say how far the values stray, by a '.variation' with 'r r=1%'
+pass	dcmatch/high_resistance.sp	
+pass	dcmatch/pelgrom_expression.sp	
+pass	dcmatch/pelgrom_expression_ngspice.sp	
+pass	dcmatch/sky130_pdk_mismatch.sp	
+pass	dcmatch/unit_source.sp	
+pass	dcmatch/zero_source.sp	
 refused	disto/bench_disto_bjt_ce.sp	'.disto' is no card this reader knows
 refused	disto/bench_disto_diode_clipper.sp	'.disto' is no card this reader knows
 refused	disto/bench_disto_mos_cs.sp	'.disto' is no card this reader knows
@@ -312,15 +312,15 @@ refused	hbnoise/multitone_multiplier.sp	a circuit driven by more than one tone i
 refused	hbxf/multitone_rc.sp	a circuit driven by more than one tone is not built
 pass	hbxf/rc.sp	
 pass	hbxf/two_poles_hspice.sp	
-refused	hdl/a09_absdelay_accepted_only.sp	'a09_absdelay_accepted_only.assets/a09_delayed_ramp.va' is not brought in: VerA refuses it: a09_absdelay_accepted_only.assets/a09_delayed_ramp.va:20:20: error[VA0908]: module `a09_delayed_ramp` cannot
-refused	hdl/a09_abstime_per_attempt.sp	'a09_abstime_per_attempt.assets/a09_cross_rejector.va' is not brought in: VerA refuses it: a09_abstime_per_attempt.assets/a09_cross_rejector.va:22:11: error[VA0908]: module `a09_cross_rejector` cannot
-refused	hdl/a09_analog_initial_once.sp	'a09_analog_initial_once.assets/a09_initial_once.va' is not brought in: VerA refuses it: a09_analog_initial_once.assets/a09_initial_once.va:16:5: error[VA0908]: module `a09_initial_once` cannot be a d
-refused	hdl/a09_analog_initial_once_lanes.sp	'a09_analog_initial_once.assets/a09_initial_once.va' is not brought in: VerA refuses it: a09_analog_initial_once.assets/a09_initial_once.va:16:5: error[VA0908]: module `a09_initial_once` cannot be a d
-refused	hdl/a09_cross_count_revert.sp	'a09_cross_count_revert.assets/a09_cross_rejector.va' is not brought in: VerA refuses it: a09_cross_count_revert.assets/a09_cross_rejector.va:22:11: error[VA0908]: module `a09_cross_rejector` cannot b
-refused	hdl/a09_idt_bystander_reject.sp	'a09_idt_bystander_reject.assets/a09_cross_rejector.va' is not brought in: VerA refuses it: a09_idt_bystander_reject.assets/a09_cross_rejector.va:22:11: error[VA0908]: module `a09_cross_rejector` cann
+refused	hdl/a09_absdelay_accepted_only.sp	module a09_delayed_ramp waits for something in time, an event or a delay, which this program does not watch for yet
+refused	hdl/a09_abstime_per_attempt.sp	module a09_cross_rejector waits for something in time, an event or a delay, which this program does not watch for yet
+refused	hdl/a09_analog_initial_once.sp	module a09_cross_rejector waits for something in time, an event or a delay, which this program does not watch for yet
+pass	hdl/a09_analog_initial_once_lanes.sp	
+refused	hdl/a09_cross_count_revert.sp	module a09_cross_rejector waits for something in time, an event or a delay, which this program does not watch for yet
+refused	hdl/a09_idt_bystander_reject.sp	module a09_cross_rejector waits for something in time, an event or a delay, which this program does not watch for yet
 pass	hdl/a09_idt_lte_reject.sp	
 pass	hdl/a09_idt_ramp_clean.sp	
-refused	hdl/a09_idt_self_reject.sp	'a09_idt_self_reject.assets/a09_idt_latched.va' is not brought in: VerA refuses it: a09_idt_self_reject.assets/a09_idt_latched.va:22:11: error[VA0908]: module `a09_idt_latched` cannot be a device of -
+refused	hdl/a09_idt_self_reject.sp	module a09_idt_latched waits for something in time, an event or a delay, which this program does not watch for yet
 pass	hdl/a09_limit_root_transient.sp	
 refused	hdl/verilog_adder_op.sp	'verilog_adder_op.assets/v_add.v' is not brought in: this program refuses it: a Verilog design beside a circuit is not built, a module of Verilog-A is ('.va')
 refused	hdl/verilog_d2a_rc.sp	'verilog_d2a_rc.assets/v_pulse.v' is not brought in: this program refuses it: a Verilog design beside a circuit is not built, a module of Verilog-A is ('.va')
@@ -331,7 +331,7 @@ pass	hdl/veriloga_idt_ac.sp
 pass	hdl/veriloga_idt_uic.sp	
 wrong	hdl/veriloga_internal_node.sp	Operating Point: no column v(n1#mid)
 pass	hdl/veriloga_limit.sp	
-refused	hdl/veriloga_optran_timer.sp	'veriloga_timer_rearm.assets/va_tick.va' is not brought in: VerA refuses it: veriloga_timer_rearm.assets/va_tick.va:12:11: error[VA0908]: module `va_tick` cannot be a device of --emit=core: it uses `i
+refused	hdl/veriloga_optran_timer.sp	module va_tick waits for something in time, an event or a delay, which this program does not watch for yet
 pass	hdl/veriloga_parallel.sp	
 pass	hdl/veriloga_pre_osdi_va.sp	no word of this element is a .model, nor a module: '.hdl "file.va"' brings one in Verilog-A
 pass	hdl/veriloga_res_divider.sp	
@@ -339,9 +339,9 @@ pass	hdl/veriloga_simparam.sp
 pass	hdl/veriloga_simparam_homotopy.sp	
 unjudged	hdl/veriloga_strobe.sp	display
 pass	hdl/veriloga_systf_task.sp	
-refused	hdl/veriloga_timer_rearm.sp	'veriloga_timer_rearm.assets/va_tick.va' is not brought in: VerA refuses it: veriloga_timer_rearm.assets/va_tick.va:12:11: error[VA0908]: module `va_tick` cannot be a device of --emit=core: it uses `i
+refused	hdl/veriloga_timer_rearm.sp	module va_tick waits for something in time, an event or a delay, which this program does not watch for yet
 pass	hdl/veriloga_trailing_port_floats.sp	
-refused	hdl/veriloga_transition_reject.sp	'veriloga_transition_reject.assets/va_cmp.va' is not brought in: VerA refuses it: veriloga_transition_reject.assets/va_cmp.va:11:11: error[VA0908]: module `va_cmp` cannot be a device of --emit=core: i
+refused	hdl/veriloga_transition_reject.sp	module va_cmp waits for something in time, an event or a delay, which this program does not watch for yet
 pass	hdl/veriloga_unknown_param.sp	'RR' is no parameter of module va_rh
 refused	hdl/veriloga_vpi_app.sp	'veriloga_vpi_app.assets/va_vpi_gain.va' is not brought in: VerA refuses it: veriloga_vpi_app.assets/va_vpi_gain.va:7:23: error[VA0636]: no VPI application registered the analog system function `$espi
 refused	hdl/veriloga_vpi_callbacks.sp	'veriloga_vpi_callbacks.assets/va_vpi_scaled.va' is not brought in: VerA refuses it: veriloga_vpi_callbacks.assets/va_vpi_scaled.va:8:23: error[VA0636]: no VPI application registered the analog system
@@ -371,8 +371,8 @@ pass	hspice/fft_hann.sp
 pass	hspice/fft_hann_ngspice.sp	
 pass	hspice/fft_kaiser.sp	
 pass	hspice/fft_kaiser_ngspice.sp	
-refused	hspice/fft_meas.sp	a measurement is over 'tran', 'ac', 'dc' or 'noise'
-refused	hspice/fft_meas_ngspice.sp	a measurement is over 'tran', 'ac', 'dc' or 'noise'
+refused	hspice/fft_meas.sp	a measurement is over 'tran', 'ac', 'dc', 'noise', 'dcmatch' or 'acmatch'
+refused	hspice/fft_meas_ngspice.sp	a measurement is over 'tran', 'ac', 'dc', 'noise', 'dcmatch' or 'acmatch'
 pass	hspice/fft_rect.sp	
 pass	hspice/fft_rect_ngspice.sp	
 pass	hspice/gmindc.sp	
@@ -394,18 +394,18 @@ refused	hspice/lin_rc_noise.sp	'.lin' is no card this reader knows
 refused	hspice/lin_rc_noise_ngspice.sp	'.lin' is no card this reader knows
 refused	hspice/load_ic.sp	'.load' is no card this reader knows
 refused	hspice/load_ic_ngspice.sp	'.load' is no card this reader knows
-refused	hspice/match_diode.sp	'.variation' is no card this reader knows
-refused	hspice/match_diode_is.sp	'.variation' is no card this reader knows
-refused	hspice/match_diode_is_ngspice.sp	'.variation' is no card this reader knows
-refused	hspice/match_diode_ngspice.sp	'.variation' is no card this reader knows
+wrong	hspice/match_diode.sp	AC Mismatch: acm_mag[0] = 1.86219241, not [1.8620130515857312, 0.0], 9.63254 tolerances off; kept: the kept answer is the limit of a very small spread, and ours the spread of a value that strays by 10%: three times sigma 7.711 mV for 7.612, and 100,000 runs of .mc on this deck have 7.70 and 7.73, known to 0.02; the columns are moves of a tenth of a sigma, 3e-5 from the limit (docs/DECISIONS.md NL51)
+wrong	hspice/match_diode_is.sp	AC Mismatch: acm_mag[0] = 0.0357933787, not [0.035315547962014894, 0.0], 135.303 tolerances off; kept: the kept answer is the limit of a very small spread, and ours the spread of a value that strays by 10%: three times sigma 7.711 mV for 7.612, and 100,000 runs of .mc on this deck have 7.70 and 7.73, known to 0.02; the columns are moves of a tenth of a sigma, 3e-5 from the limit (docs/DECISIONS.md NL51)
+wrong	hspice/match_diode_is_ngspice.sp	AC Mismatch: acm_mag[0] = 0.0357933787, not [0.035315547962014894, 0.0], 135.303 tolerances off; kept: the kept answer is the limit of a very small spread, and ours the spread of a value that strays by 10%: three times sigma 7.711 mV for 7.612, and 100,000 runs of .mc on this deck have 7.70 and 7.73, known to 0.02; the columns are moves of a tenth of a sigma, 3e-5 from the limit (docs/DECISIONS.md NL51)
+wrong	hspice/match_diode_ngspice.sp	AC Mismatch: acm_mag[0] = 1.86219241, not [1.8620130515857312, 0.0], 9.63254 tolerances off; kept: the kept answer is the limit of a very small spread, and ours the spread of a value that strays by 10%: three times sigma 7.711 mV for 7.612, and 100,000 runs of .mc on this deck have 7.70 and 7.73, known to 0.02; the columns are moves of a tenth of a sigma, 3e-5 from the limit (docs/DECISIONS.md NL51)
 refused	hspice/meas_events.sp	no parameter is called 'trig'
-refused	hspice/meas_forms.sp	a measurement is over 'tran', 'ac', 'dc' or 'noise'
+refused	hspice/meas_forms.sp	a measurement is over 'tran', 'ac', 'dc', 'noise', 'dcmatch' or 'acmatch'
 refused	hspice/meas_lstb.sp	'.lstb' is no card this reader knows
 refused	hspice/meas_lstb_ngspice.sp	'.lstb' is no card this reader knows
-refused	hspice/meas_match.sp	'.variation' is no card this reader knows
-refused	hspice/meas_match_ngspice.sp	'.variation' is no card this reader knows
+wrong	hspice/meas_match.sp	DC Mismatch: total_3sigma[0] = 0.00771097425, not 0.007612252362355989, 1296.88 tolerances off; kept: the kept answer is the limit of a very small spread, and ours the spread of a value that strays by 10%: three times sigma 7.711 mV for 7.612, and 100,000 runs of .mc on this deck have 7.70 and 7.73, known to 0.02; the columns are moves of a tenth of a sigma, 3e-5 from the limit (docs/DECISIONS.md NL51)
+wrong	hspice/meas_match_ngspice.sp	DC Mismatch: total_3sigma[0] = 0.00771097425, not 0.007612252362355989, 1296.88 tolerances off; kept: the kept answer is the limit of a very small spread, and ours the spread of a value that strays by 10%: three times sigma 7.711 mV for 7.612, and 100,000 runs of .mc on this deck have 7.70 and 7.73, known to 0.02; the columns are moves of a tenth of a sigma, 3e-5 from the limit (docs/DECISIONS.md NL51)
 refused	hspice/meas_ptdnoise.sp	'.sn' is no card this reader knows
-refused	hspice/meas_ptdnoise_ngspice.sp	a measurement is over 'tran', 'ac', 'dc' or 'noise'
+refused	hspice/meas_ptdnoise_ngspice.sp	a measurement is over 'tran', 'ac', 'dc', 'noise', 'dcmatch' or 'acmatch'
 refused	hspice/net_one_port.sp	'.net' is no card this reader knows
 refused	hspice/net_one_port_ngspice.sp	'.net' is no card this reader knows
 refused	hspice/net_tpad_y.sp	'.net' is no card this reader knows
@@ -581,11 +581,11 @@ wrong	noise/ngspice_mos3_cs.sp	Integrated Noise: v(inoise_total)[0] = 6.98142987
 pass	noise/ngspice_mos3_mos9_channel.sp	
 wrong	noise/ngspice_vdmos_cs.sp	Integrated Noise: v(onoise_total)[0] = 7.57293399e-06, not 7.161593949439569e-06, 574.369 tolerances off; kept: 3 points a decade: at 2,000 both programs have one total; at 3 the output's is 4.5% off here and 1.2% there, the input's 0.4% and 29%
 wrong	noise/ngspice_vdmos_theta.sp	Integrated Noise: v(onoise_total)[0] = 7.30071029e-06, not 6.904661395811812e-06, 573.596 tolerances off; kept: 3 points a decade: at 2,000 both programs have one total; at 3 the output's is 4.5% off here and 1.2% there, the input's 0.4% and 29%
-refused	noise/noise_table_card_knots.sp	this program refuses it, for VerA leaves a noise of module ntab_card out of its device, and the whole would come out too low: va_noise.assets/ntab_card.va:12:34: warning[VA0911]: the device has no noi
-refused	noise/noise_table_lin_clamp.sp	this program refuses it, for VerA leaves a noise of module ntab_lin out of its device, and the whole would come out too low: va_noise.assets/ntab_lin.va:12:34: warning[VA0911]: the device has no noise
-refused	noise/noise_table_lin_interior.sp	this program refuses it, for VerA leaves a noise of module ntab_lin out of its device, and the whole would come out too low: va_noise.assets/ntab_lin.va:12:34: warning[VA0911]: the device has no noise
-refused	noise/noise_table_log_clamp.sp	this program refuses it, for VerA leaves a noise of module ntab_log out of its device, and the whole would come out too low: va_noise.assets/ntab_log.va:12:34: warning[VA0911]: the device has no noise
-refused	noise/noise_table_log_interior.sp	this program refuses it, for VerA leaves a noise of module ntab_log out of its device, and the whole would come out too low: va_noise.assets/ntab_log.va:12:34: warning[VA0911]: the device has no noise
+refused	noise/noise_table_card_knots.sp	this program refuses it: the noise 'tbl' of module ntab_card is a table over frequency, which it does not read yet, and the whole would come out too low
+refused	noise/noise_table_lin_clamp.sp	this program refuses it: the noise 'tbl_lin' of module ntab_lin is a table over frequency, which it does not read yet, and the whole would come out too low
+refused	noise/noise_table_lin_interior.sp	this program refuses it: the noise 'tbl_lin' of module ntab_lin is a table over frequency, which it does not read yet, and the whole would come out too low
+refused	noise/noise_table_log_clamp.sp	this program refuses it: the noise 'tbl_log' of module ntab_log is a table over frequency, which it does not read yet, and the whole would come out too low
+refused	noise/noise_table_log_interior.sp	this program refuses it: the noise 'tbl_log' of module ntab_log is a table over frequency, which it does not read yet, and the whole would come out too low
 pass	noise/noise_va_coeff.sp	
 pass	noise/noise_va_correlated.sp	
 pass	noise/noise_va_ground.sp	
@@ -1083,8 +1083,8 @@ refused	variants/monte_divider.sp	'monte' is no source, no parameter and no 'tem
 refused	variants/monte_divider_ngspice.sp	'monte' is no source, no parameter and no 'temp'
 refused	variants/monte_list.sp	behind an '.op' stand moments of the transient and nothing else: '.op 1n 5n'
 refused	variants/monte_list_ngspice.sp	behind an '.op' stand moments of the transient and nothing else: '.op 1n 5n'
-refused	variants/monte_tran_meas.sp	'.variation' is no card this reader knows
-refused	variants/monte_tran_meas_ngspice.sp	'.variation' is no card this reader knows
+refused	variants/monte_tran_meas.sp	'sweep' on a transient is not read
+refused	variants/monte_tran_meas_ngspice.sp	'sweep' on a transient is not read
 refused	variants/step_alter_keeps_steps.sp	'.alter' is no card this reader knows
 refused	variants/step_alter_keeps_steps_ngspice.sp	'.alter' is no card this reader knows
 pass	variants/step_param_bsource_all_rebuilt.sp	

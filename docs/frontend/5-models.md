@@ -154,7 +154,7 @@ n1 out 0 vres r=3k
 - `$temperature` and `$vt` follow `.temp`, `$abstime` is the time of a transient, and `$simparam` knows `gmin`, `reltol`, `abstol`, `vntol` and `tnom`.
 - It runs in every analysis, in lanes of a `.step` and an `.mc` too, with the same bytes at any number of threads. It is as fast as a built-in model whose card has no code written for speed: a transistor takes some three times what the built-in BSIM4 does, and is not skipped while it rests. Never on a graphics card.
 
-**The first use compiles it.** That takes two programs, which a deck without an `.hdl` never asks for: VerA, the compiler ([github.com/Scouren/VerA](https://github.com/Scouren/VerA), for Linux; `vera` on the `PATH`, or `VERA=<its path>`), and Zig (`pip install ziglang==0.17.1`; or `ZIG=<its path>`). A resistor takes a third of a second, a BSIM4 some 17. What is made lies in `~/.cache/circuit-spice/hdl` (or under `XDG_CACHE_HOME`), and the next run opens it at once, until the source, a file it includes, or one of the two programs changes.
+**The first use compiles it.** That takes two programs, which a deck without an `.hdl` never asks for: VerA, the compiler ([github.com/Scouren/VerA](https://github.com/Scouren/VerA), for Linux, at the commit that `flake.nix` names: one that writes another version of the interface is named and not used; `vera` on the `PATH`, or `VERA=<its path>`), and Zig (`pip install ziglang==0.17.1`; or `ZIG=<its path>`). A resistor takes a third of a second, a BSIM4 some 17. What is made lies in `~/.cache/circuit-spice/hdl` (or under `XDG_CACHE_HOME`), and the next run opens it at once, until the source, a file it includes, or one of the two programs changes.
 
 **A module is a program.** Who runs a deck with an `.hdl` runs the code that it names, compiled, inside the simulator. VerA lets a module compute and nothing else: a source that opens a file is refused. But a module of a stranger's is a program of a stranger's, so read it first, as you would read a script. The folder of compiled modules is opened only if it is yours and nobody else may write it.
 
@@ -162,15 +162,16 @@ n1 out 0 vres r=3k
 
 | A module with | |
 |---|---|
-| `cross`, `above`, `timer`, `transition`, `slew`, `absdelay`, `@(initial_step)` and the other events | refused; but an `@(initial_step)` that computes values from the parameters runs |
+| `cross`, `above`, `timer`, `transition`, `slew`, `absdelay`, `$bound_step`, a filter in z (`zi_nd`) | runs in `.op` and `.dc`; every other analysis refuses it, for this program does not watch for what it waits for. An `@(initial_step)` that computes values from the parameters runs everywhere |
 | `noise_table` | refused in a deck with a noise; runs in any other |
-| `analysis("tran")` and its like | refused: the module would be told of an operating point in every analysis. `analysis("noise")` is answered |
-| `idt(x, ic, reset)` | refused: VerA's device does not stand at `ic` while the reset holds. `idt(x, ic)` runs, and begins at `ic` with and without `uic` |
+| `analysis("tran")` and its like | runs, and is answered as the standard has it, also at the operating point that an analysis begins with; a period counts as a transient, and `"nodeset"` is never so |
+| `idt(x, ic, reset)` | runs: it is `ic` while the reset holds and counts on from there. That the reset is over it sees at the points of the run, so that after a turn inside a step it may be off by what it gains in that step: a corner of a source is a point, and a smaller step of `.tran` puts others closer. A reset that hangs on the integral itself has no answer where it switches, and the run says so. `idt(x, ic)` begins at `ic` with and without `uic` |
 | `$port_connected`, in an element that leaves a port out | refused: it would be told that the port is there |
-| `$abstime`, or a variable that remembers the point before | runs in `.op`, `.ac`, `.noise` and `.tran`; what does not go from one point of time to the next, `.pss`, `.hb` and `.trannoise`, refuses it, and so does a `.dc` for one that remembers. `c(V) * ddt(V)` does: write the charge, `ddt(q(V))` |
+| `$abstime`, or a variable that remembers the point before | runs in `.op`, `.ac`, `.noise` and `.tran`; what does not go from one point of time to the next, `.pss`, `.hb` and `.trannoise`, refuses it, and so does a `.dc` for one whose current hangs on what it remembers. `c(V) * ddt(V)` remembers a charge: it runs in a `.dc` and in a `.pss` by shooting, and `.hb` refuses it; write the charge, `ddt(q(V))` |
 | `V(a, b) <+ 0` between two of its ports, by its text or by its parameters, or from a port to ground | refused where the deck has two nodes there: write one node for both, or 0 |
-| `$discontinuity(-1)`, by which it rejects an iterate | refused, with the lines that may say so: VerA's device does not pass it on. In a limiter of the module's own, `$limit(V(a), mine)`, it runs: the device does without that limiter, so nothing was moved. Of `$discontinuity(0)` and higher orders a warning says that no step is smaller for it |
+| `$discontinuity(-1)`, by which it rejects an iterate | runs: such a point is never an answer. In a limiter of the module's own, `$limit(V(a), mine)`, it says nothing: the device does without that limiter, so nothing was moved. Of `$discontinuity(0)` and higher orders a warning says that no step is smaller for it |
 | `$strobe` and its kind, `$finish`, `$stop` | runs; a warning says that the text is not shown and the run not ended |
+| a question to the simulator that VerA answers itself, `$simprobe` or a `$simparam` that it does not know in the default of a parameter | runs, by the value beside the name; a warning says so |
 | a task that no standard knows, `$my_note(...)` | runs; the call does nothing, and a warning says so. The value of such a function is refused |
 | string parameters, `$table_model`, files, random numbers, more than 64 nodes and currents | refused |
 

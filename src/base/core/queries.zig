@@ -16,6 +16,9 @@ const QueryId = @import("handles.zig").QueryId;
 pub const Query = struct {
     /// Which analysis runs this row: the backing integer of `analyses.Tag`.
     analysis: u16,
+    /// For an operating point that another analysis rests on, which one its models are told they are in (`abi.Analysis`), where one of them asks: rows that
+    /// differ in it are solved apart. 0: its own, or nobody asks.
+    within: u16 = 0,
     /// The row of this query in that analysis's own parameter table.
     params: u32,
 };

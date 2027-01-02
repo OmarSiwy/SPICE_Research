@@ -66,10 +66,12 @@ test "a long text, a deck's cards, its noise and its steps are shared out over t
     defer layout.deinit(gpa);
     var sources: small_signal.noise_sources.Sources = try .init(gpa, circuit, layout, 1, .white_and_flicker);
     defer sources.deinit(gpa);
+    var stage: assembly.Stage = try .init(gpa, circuit, layout, 1, .none);
+    defer stage.deinit(gpa);
     const x = try arena.allocator().alloc(f64, layout.entry_count);
     @memset(x, 0);
     const before = roundsOf(&pool);
-    sources.evaluate(circuit, layout, x, try arena.allocator().alloc(f64, layout.state_count), &pool);
+    sources.evaluate(circuit, layout, x, &stage, &pool);
     try testing.expectEqual(before + 1, roundsOf(&pool));
 
     var steps = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", "steps\nv1 a 0 1\nr1 a b {r}\nr2 b 0 1k\n.param r=1k\n.step param r list 1k 2k 3k 4k 5k\n.op\n");

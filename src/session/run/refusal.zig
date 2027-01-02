@@ -29,8 +29,8 @@ const window = @import("window");
 
 /// What an analysis does that no transient would: `strays` from the path a charge is summed along (`.charge`),
 /// `sweeps` over points that do not know one another (`.hysteresis`), `drops_positions` between its points (`.position`),
-/// has no way to say the `delays` of a line (`.delay`).
-pub const Path = struct { strays: bool, sweeps: bool, drops_positions: bool, delays: bool };
+/// has no way to say the `delays` of a line (`.delay`), asks what a device does `by_frequency`, about a point or a period (`.samples`), or has time in it that `moves` (`.events`).
+pub const Path = struct { strays: bool, sweeps: bool, drops_positions: bool, delays: bool, by_frequency: bool, moves: bool };
 
 /// Why a lane batch did not run. Its lanes are `failed`.
 pub const Refusal = union(enum) {
@@ -58,8 +58,11 @@ pub const Refusal = union(enum) {
     /// The analysis carries no device's position from one point of time to the next (a period, a
     /// transient's noise), and this model of the circuit, a switch or a digital one, has one.
     position: device.Kind,
-    /// This module, which the deck brought, asks for the time or remembers something of the points before, and the analysis does not go from one
-    /// to the next: what it is nobody here knows, so it is neither of the three above.
+    /// This model takes its input at moments of its own (`abi.Layout.no_small_signal`, a filter in z): what it does by frequency nobody here can say.
+    samples: device.Kind,
+    /// This model waits for something in time, an event, a moment or what went into a delay (`abi.Layout.watches`), and nobody here asks it yet what.
+    events: device.Kind,
+    /// This module, which the deck brought, asks for the time, and the analysis does not go from one point to the next.
     module: device.Kind,
     /// A row's point holds this node at other volts than a source gives it, whose current would carry the difference.
     held: operating_point.held.Clash,
@@ -112,15 +115,17 @@ pub const Refusal = union(enum) {
     /// The first model of `circuit` that an analysis without a path would
     /// get wrong; null for none. `gpa` holds a card meanwhile.
     pub fn ofPath(gpa: Allocator, circuit: *const Circuit, path: Path) Allocator.Error!?Refusal {
-        const walks = !path.strays and !path.sweeps and !path.drops_positions;
         for (circuit.batches, 0..) |batch, index| {
             const kind = device.kindOf(batch);
-            if (!walks and device.isBrought(kind) and (device.layoutOf(kind).state_count > 0 or !path.sweeps and device.timeField(kind) != null)) return .{ .module = kind };
-            if (path.delays and device.kindOf(batch) == .line) return .{ .delay = .from(index) };
+            const record = device.layoutOf(kind);
+            if (path.by_frequency and record.no_small_signal) return .{ .samples = kind };
+            if (path.moves and (record.watch_count > 0 or record.jumped != device.abi.no_state)) return .{ .events = kind };
+            if ((path.strays or path.drops_positions) and device.timeField(kind) != null) return .{ .module = kind };
+            if (path.delays and kind == .line) return .{ .delay = .from(index) };
             // A switch without a band remembers nothing: each evaluation takes where it stands from its own control. What has no path cannot follow it over its edge.
-            if (path.drops_positions and device.holdsPosition(batch) and (path.strays or device.isDigital(batch) or try device.hasHysteresis(gpa, batch))) return .{ .position = device.kindOf(batch) };
-            if (path.sweeps and try device.hasHysteresis(gpa, batch)) return .{ .hysteresis = device.kindOf(batch) };
-            if (path.strays and try device.chargeOfPath(gpa, batch)) return .{ .charge = device.modelOfKernel(device.kindOf(batch)) };
+            if (path.drops_positions and device.holdsPosition(batch) and (path.strays or device.handWrittenOf(kind) != null or try device.hasHysteresis(gpa, batch))) return .{ .position = kind };
+            if (path.sweeps and try device.hasHysteresis(gpa, batch)) return .{ .hysteresis = kind };
+            if (path.strays and try device.chargeOfPath(gpa, batch)) return .{ .charge = device.modelOfKernel(kind) };
         }
         return null;
     }

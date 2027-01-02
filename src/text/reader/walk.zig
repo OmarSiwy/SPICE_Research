@@ -28,6 +28,7 @@ const passes = @import("passes.zig");
 const Dice = @import("dice.zig").Dice;
 const Notes = @import("notes.zig").Notes;
 const unlessRefused = @import("notes.zig").unlessRefused;
+const Block = @import("variation.zig").Block;
 const Control = outlines.Control;
 const Cursor = cursors.Cursor;
 const Place = cursors.Place;
@@ -43,7 +44,7 @@ const depth_max = 32;
 const sets_max = 256;
 
 /// What a dot card does, by its keyword.
-const Card = enum { source, subcircuit, ends, parameter, function, model, include, library, end_library, when, otherwise_when, otherwise, end_when, global, control, silent, unsupported };
+const Card = enum { source, subcircuit, ends, parameter, function, model, include, library, end_library, when, otherwise_when, otherwise, end_when, global, control, variation, silent, unsupported };
 
 const Meaning = union(enum) { structure: Card, ask: outlines.Control.Kind };
 
@@ -83,7 +84,9 @@ const meanings: std.StaticStringMap(Meaning) = .initComptime(.{
     .{ ".hbnoise", Meaning{ .ask = .hbnoise } },             .{ ".trannoise", Meaning{ .ask = .trannoise } },
     .{ ".mc", Meaning{ .ask = .scatter } },                  .{ ".ptdnoise", Meaning{ .ask = .ptdnoise } },
     .{ ".pxf", Meaning{ .ask = .pxf } },                     .{ ".hbxf", Meaning{ .ask = .hbxf } },
-    .{ ".matex", Meaning{ .ask = .tran } },
+    .{ ".dcmatch", Meaning{ .ask = .dcmatch } },             .{ ".dcsens", Meaning{ .ask = .dcsens } },
+    .{ ".acmatch", Meaning{ .ask = .acmatch } },
+    .{ ".matex", Meaning{ .ask = .tran } },                  .{ ".variation", Meaning{ .structure = .variation } },
 });
 
 /// One `.if` still open: whether its branch at hand is read, and whether one was.
@@ -125,6 +128,8 @@ const Walker = struct {
     depth: u32 = 0,
     choices: std.ArrayList(Choice) = .empty,
     in_control: bool = false,
+    /// The `.variation` that is open, whose rows are no elements.
+    block: ?Block = null,
     /// The call that a body is read for, and what its conditions said; null while the deck itself is read.
     call: ?Call = null,
     answers: std.ArrayList(outlines.Answer) = .empty,
@@ -148,7 +153,9 @@ const Walker = struct {
             while (at < words.count()) {
                 const dot: u32 = @intCast(std.mem.findScalarPos(u8, words.letters, at, '.') orelse words.letters.len);
                 if (dot > at and reading and walker.isReading()) {
-                    try walker.outline.scopes.items[walker.scope].stretches.append(walker.arena, .{ .piece = @intCast(piece), .first = at, .last = dot });
+                    if (walker.block) |*block| {
+                        for (at..dot) |element| try unlessRefused(block.read(walker.outline, walker.arena, walker.notes, .{ .at = words.starts[words.cards[element]], .file = row }), {});
+                    } else try walker.outline.scopes.items[walker.scope].stretches.append(walker.arena, .{ .piece = @intCast(piece), .first = at, .last = dot });
                 }
                 at = dot + 1;
                 if (dot == words.count()) break;
@@ -176,11 +183,18 @@ const Walker = struct {
     fn structure(walker: *Walker, card: Place, section: Key, reading: *bool, found: *bool) Error!void {
         var cursor = walker.outline.files.at(card);
         const word = cursor.word();
-        var buffer: [16]u8 = undefined;
+        var buffer: [24]u8 = undefined;
         const lower = std.ascii.lowerString(&buffer, word[0..@min(word.len, buffer.len)]);
         if (walker.in_control) {
             walker.in_control = !std.mem.eql(u8, lower, ".endc");
             return;
+        }
+        if (walker.block) |*block| {
+            const ends = std.mem.eql(u8, lower, ".end_variation");
+            if (ends or block.turn(lower)) {
+                if (ends) walker.block = null;
+                return walker.alone(&cursor);
+            }
         }
         const meaning: Meaning = meanings.get(lower) orelse .{ .structure = .unsupported };
         // What decides whether the rest is read, first: it is read in what is left out too.
@@ -193,6 +207,7 @@ const Walker = struct {
                 const control: Control = .{ .kind = if (kind == .op and cursor.peek() != 0) .moments else kind, .card = card, .rest = cursor.place() };
                 if (walker.scope == 0) {
                     try walker.outline.controls.append(walker.arena, control);
+                    walker.outline.has_spread = walker.outline.has_spread or control.isOfSpread();
                     return if (kind == .dc or kind == .ac or kind == .tran) walker.search(control, &cursor);
                 }
                 if (kind == .initial or kind == .nodeset) return walker.outline.scopes.items[walker.scope].starts.append(walker.arena, control);
@@ -212,6 +227,11 @@ const Walker = struct {
                 },
             },
         }
+    }
+
+    /// Refuses what stands behind a card of one word.
+    fn alone(walker: *Walker, cursor: *Cursor) Error!void {
+        if (cursor.peek() != 0) return walker.refuse(.form, cursor.place(), "nothing stands behind this card's own word: its rows are lines of their own", .{});
     }
 
     /// A `.save` in a body, which names nodes of each of its calls: all there is holds them.
@@ -279,6 +299,11 @@ const Walker = struct {
             .control => {
                 walker.in_control = true;
                 try walker.notes.warn(&walker.outline.files, .ignored, card, "the control block is not run: the deck's own cards are", .{});
+            },
+            .variation => {
+                if (walker.scope != 0) return walker.refuse(.unsupported, card, "a '.variation' inside a subcircuit: it is the whole deck's", .{});
+                walker.block = .{};
+                return walker.alone(cursor);
             },
             .silent => {},
             .unsupported => return walker.refuse(.unsupported, card, "'{s}' is no card this reader knows{s}", .{ word, if (std.ascii.findIgnoreCase(word, "osdi") != null) ": bring the source of the model, '.hdl \"file.va\"'" else "" }),
@@ -522,6 +547,7 @@ pub fn walkWithin(outline: *Outline, arena: Allocator, io: std.Io, pool: *exec.P
     try outline.scopes.append(arena, .{ .up = outlines.none, .place = .{ .at = 0, .file = main } });
     var walker: Walker = .{ .outline = outline, .arena = arena, .io = io, .pool = pool, .notes = notes, .pass = pass };
     try walker.file(main, 0, title_end);
+    if (walker.block != null) try notes.fault(&outline.files, .structure, .{ .at = 0, .file = main }, "a .variation of this deck has no .end_variation", .{});
     if (walker.scope != 0) try notes.fault(&outline.files, .structure, outline.scopes.items[walker.scope].place, "this subcircuit has no .ends", .{});
     try notes.settled();
 }

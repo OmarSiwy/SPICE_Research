@@ -1,0 +1,14 @@
+// A resistor of 1 kohm beside a filter in z, which has no small signal, with a noise whose table is here and one whose table is in no file: for the tests of
+// what a run refuses or leaves out by name. In no build but the tests' own (build/models.zig, `unjudged`).
+`include "disciplines.vams"
+
+module samples(p, n);
+    inout p, n;
+    electrical p, n;
+
+    analog begin
+        I(p, n) <+ 1e-3 * V(p, n) + 1e-6 * zi_nd(V(p, n), '{1.0}, '{1.0}, 1e-6);
+        I(p, n) <+ noise_table('{1.0, 1e-20, 1e6, 1e-22}, "here");
+        I(p, n) <+ noise_table("nowhere.tbl", "nowhere");
+    end
+endmodule

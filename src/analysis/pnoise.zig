@@ -222,7 +222,7 @@ fn sharesOf(job: *const Job, context: Context(technique), lane: usize) Allocator
     const densities = probe.begin(site.io, site.ledger);
     var sources: noise_sources.Sources = try .init(gpa, context.circuit, context.layout, samples, carried_noise);
     defer sources.deinit(gpa);
-    sources.evaluate(context.circuit, context.layout, conversion.linearized.x, conversion.linearized.stage.state.committed, context.pool);
+    sources.evaluate(context.circuit, context.layout, conversion.linearized.x, &conversion.linearized.stage, context.pool);
     probe.end(densities, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, sources.count) * samples);
 
     const rhs = try gpa.alloc(f64, 2 * n * samples);

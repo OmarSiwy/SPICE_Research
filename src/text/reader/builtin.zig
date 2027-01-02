@@ -5,6 +5,7 @@
 //!
 //! Contents:
 //! - `pub const Builtin = enum`
+//!     - `pub fn isDrawn(known: Builtin) bool`
 //!     - `pub fn takes(function: Builtin) [2]usize`: the fewest and the most arguments.
 //!     - `pub fn of(function: Builtin, given: []const f64) f64`
 //! - `pub fn elsewhere(word: []const u8) []const u8`: what a refusal of a word of PSpice's says more.
@@ -54,6 +55,14 @@ pub const Builtin = enum {
     unif,
     aunif,
     limit,
+
+    /// Whether it asks for a number drawn at random.
+    pub fn isDrawn(known: Builtin) bool {
+        return switch (known) {
+            .agauss, .gauss, .aunif, .unif, .limit => true,
+            else => false,
+        };
+    }
 
     pub fn takes(function: Builtin) [2]usize {
         return switch (function) {

@@ -23,6 +23,7 @@
 //! - `pub fn shareOf(scratch: [][*]f64, batch: Batch, own: *const Part, offsets: Offsets, stage: *Stage, range: Range, report: Report, width: exec.Width) kernel.library.Run`
 //! - `pub fn accept(batch: Batch, offsets: Offsets, stage: *Stage, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn stopped(circuit: *const core.circuit.Circuit, layout: Layout, stage: *const Stage, lane: usize) u32`
+//! - `pub fn rejected(circuit: *const core.circuit.Circuit, layout: Layout, stage: *const Stage, lanes: []bool) void`
 //! - `pub fn seed(batch: Batch, offsets: Offsets, stage: *Stage) void`
 
 const std = @import("std");
@@ -117,6 +118,27 @@ const Pointers = struct {
     }
 };
 
+/// One device evaluated once more, alone, for the word of flags of a call is of all its elements. Its room.
+const Again = struct {
+    pointers: [columns_max][*]f64,
+    card: [core.circuit.held_words_max]f64,
+    values: [columns_max]f64,
+    outputs: [columns_max][*]f64,
+
+    /// What the model of `instance` in `lane`, a production model, says at the point where `stage` evaluated it last.
+    fn ask(again: *Again, batch: Batch, offsets: Offsets, stage: *const Stage, instance: usize, lane: usize) device.abi.Flags {
+        const kind = device.kindOf(batch);
+        const record = device.layoutOf(kind);
+        assert(record.linearize_count <= columns_max);
+        for (again.outputs[0..record.linearize_count], again.values[0..record.linearize_count]) |*pointer, *value| pointer.* = value[0..1];
+        const columns: Pointers = .fill(&again.pointers, record, stage.*, offsets, instance * stage.lane_count + lane, if (record.limits) stage.limited else stage.unknowns, stage.state.committed, 0);
+        var flags = device.entriesOf(kind).linearize(&.{ .inputs = columns.evaluation(), .outputs = &again.outputs, .card = batch.cardOf(@intCast(instance), &again.card).ptr, .first = 0, .end = 1 });
+        // A module of the deck's own that makes of numbers what is none has no value there either.
+        if (device.isBrought(kind)) flags.fatal = flags.fatal or !areNumbers(@ptrCast(&again.outputs), record.linearize_count) and areNumbers(columns.evaluation(), record.unknown_count);
+        return flags;
+    }
+};
+
 /// Gathers the `n` unknowns of the batch at `offsets` from `x` into their
 /// columns of `plane` (`stage.unknowns` or `stage.limited`). One pool run:
 /// a batch's unknown columns and their tape entries are each one
@@ -205,27 +227,28 @@ pub fn shareOf(scratch: [][*]f64, batch: Batch, own: *const Part, offsets: Offse
 /// The first device, counted through the batches in their order, whose model stops at the point where `stage` evaluated it last in `lane`: it calls
 /// `$fatal` there or cannot be evaluated (`abi.Flags`), or, a module of the deck's own, makes of numbers what is none. `maxInt` where none does. For a lane that failed: each device is evaluated once more, alone.
 pub fn stopped(circuit: *const core.circuit.Circuit, layout: Layout, stage: *const Stage, lane: usize) u32 {
-    var pointers: [columns_max][*]f64 = undefined;
-    var room: [core.circuit.held_words_max]f64 = undefined;
-    var values: [columns_max]f64 = undefined;
-    var outputs: [columns_max][*]f64 = undefined;
-    for (&outputs, &values) |*pointer, *value| pointer.* = value[0..1];
+    @branchHint(.cold); // a call and never a part of the iteration that asks: its room is 90 KB
+    var again: Again = undefined;
     assert(lane < stage.lane_count);
     var before: u32 = 0;
     for (circuit.batches, layout.offsets) |batch, offsets| {
         defer before += batch.instance_count;
         const kind = device.kindOf(batch);
         if (device.productionOf(kind) == null) continue;
-        const record = device.layoutOf(kind);
-        assert(record.linearize_count <= columns_max);
-        for (0..batch.instance_count) |instance| {
-            const columns: Pointers = .fill(&pointers, record, stage.*, offsets, instance * stage.lane_count + lane, if (record.limits) stage.limited else stage.unknowns, stage.state.committed, 0);
-            const flags = device.entriesOf(kind).linearize(&.{ .inputs = columns.evaluation(), .outputs = &outputs, .card = batch.cardOf(@intCast(instance), &room).ptr, .first = 0, .end = 1 });
-            const loses = device.isBrought(kind) and !areNumbers(@ptrCast(&outputs), record.linearize_count) and areNumbers(columns.evaluation(), record.unknown_count);
-            if (flags.fatal or loses) return before + @as(u32, @intCast(instance));
-        }
+        for (0..batch.instance_count) |instance| if (again.ask(batch, offsets, stage, instance, lane).fatal) return before + @as(u32, @intCast(instance));
     }
     return std.math.maxInt(u32);
+}
+
+/// Sets the flag of every lane in which some device says that the point where `stage` evaluated it last is no solution (`abi.Layout.rejects`).
+// ponytail: twice the evaluations for such a model, and serial: its word is one a chunk, and no run of the build's models has one. Where one is in a hot run,
+// `kernel.library` can evaluate its elements one by one and hand the word out.
+pub fn rejected(circuit: *const core.circuit.Circuit, layout: Layout, stage: *const Stage, lanes: []bool) void {
+    assert(lanes.len == stage.lane_count);
+    var again: Again = undefined;
+    for (circuit.batches, layout.offsets) |batch, offsets| if (device.layoutOf(device.kindOf(batch)).rejects) for (lanes, 0..) |*lane, at| {
+        for (0..batch.instance_count) |instance| lane.* = lane.* or again.ask(batch, offsets, stage, instance, at).limited;
+    };
 }
 
 /// Writes the cold-start point of the batch at `offsets` into its columns

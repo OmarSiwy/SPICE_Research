@@ -98,12 +98,12 @@ pub fn read(evaluator: *Evaluator) Error!Asked {
 
 fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Asked, rests: *bool) Error!void {
     switch (control.kind) {
-        .op, .dc, .ac, .noise, .tf, .sens, .pz, .sp => {
+        .op, .dc, .ac, .noise, .tf, .sens, .pz, .sp, .dcmatch, .dcsens, .acmatch => {
             rests.* = true;
             asked.settings.noise = asked.settings.noise or control.kind == .noise;
             asked.settings.sensitivity = asked.settings.sensitivity or control.kind == .sens;
             asked.settings.names = asked.settings.names or control.kind == .noise or control.kind == .sens;
-            asked.settings.moves = asked.settings.moves or control.kind == .ac or control.kind == .noise or control.kind == .pz or control.kind == .sp;
+            asked.settings.moves = asked.settings.moves or control.kind == .ac or control.kind == .noise or control.kind == .pz or control.kind == .sp or control.kind == .acmatch;
         },
         .trannoise => {
             asked.settings.noise = true;

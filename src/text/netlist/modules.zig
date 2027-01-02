@@ -121,7 +121,7 @@ pub fn elementAt(elaborator: *Elaborator, place: Place, parallel: f64, bound: *b
     const ports = device.layoutOf(kind).terminal_count;
     if (nodes > ports) return elaborator.refuse(.unsupported, named, "{s} has {d} nodes and this element names {d}", .{ device.nameOf(kind), ports, nodes });
     const module = outline.modules.get(names.of(device.nameOf(kind)[device.Brought.mark.len..])).?;
-    if (elaborator.settings.noise and module.noiseless.len > 0) return elaborator.refuse(.unsupported, named, "this program refuses it, for VerA leaves a noise of {s} out of its device, and the whole would come out too low: {s}", .{ device.nameOf(kind), module.noiseless });
+    if (elaborator.settings.noise) if (device.tabled(kind)) |noise| return elaborator.refuse(.unsupported, named, "this program refuses it: the noise '{s}' of {s} is a table over frequency, which it does not read yet, and the whole would come out too low", .{ noise, device.nameOf(kind) });
     if (nodes < ports and module.asks_ports)
         return elaborator.refuse(.unsupported, named, "this program refuses it: {s} asks which of its {d} nodes are connected ('$port_connected'), the device that VerA writes is told that all are, and this element names {d}", .{ device.nameOf(kind), ports, nodes });
     placed.nodes = @intCast(nodes);

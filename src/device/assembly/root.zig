@@ -28,7 +28,7 @@
 //!
 //! Contents:
 //! - `pub const Site = struct`: where a region is recorded.
-//! - `pub const Offsets`, `pub const Layout`, `pub const Staged`, `pub const Stage`, `pub const Bypass`, `pub const Kept`, `pub const stateCount`: the layout and the planes (`stage.zig`).
+//! - `pub const Offsets`, `pub const Own`, `pub const Layout`, `pub const Staged`, `pub const Stage`, `pub const Bypass`, `pub const Kept`, `pub const stateCount`: the layout and the planes (`stage.zig`).
 //! - `pub const Place`, `pub const places_max`, `pub const placesOf`: where a staged output enters the planes (`staged.zig`).
 //! - `pub const Foretold`: whether a lane's devices stand where their slopes foretold them (`foretold.zig`).
 //! - `pub const Lines`, `pub const Delay`, `pub const setMoving`, `pub const longestStep`, `pub const delaysOf`: what the lines without loss remember, and what of the matrix turns with the frequency (`lines.zig`).
@@ -113,6 +113,8 @@ pub const Site = struct { io: std.Io, ledger: ?*probe.Ledger, worker: u32, query
 pub const Offsets = planes.Offsets;
 /// The offsets of every batch and the gather tape, built once per topology.
 pub const Layout = planes.Layout;
+/// What one lane batch has of a layout of its own.
+pub const Own = planes.Own;
 /// What one batch stages per instance.
 pub const Staged = staged.Staged;
 /// Where an output of a layout record enters a plane, and the most places one has.
@@ -140,7 +142,7 @@ pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []c
     assert(x.len == @as(usize, layout.entry_count) * stage.lane_count and layout.offsets.len == circuit.batches.len);
     // Out of line: a circuit of a few nodes comes by at every step.
     if (stage.kept != null) @call(.never_inline, replay.seedLimits, .{ &layout, stage, x, pool }) else kernel.gather.run(pool, x, stage.lane_count, layout.entries, stage.limited);
-    stage.moved_known = false;
+    stage.moved_known = .no;
     @memset(stage.junction_lanes, false);
 }
 
@@ -209,7 +211,7 @@ pub fn linearize(
     // those not evaluated stand at their iterate, on their own line, and have not moved.
     if (plane == .iteration) {
         @memset(stage.moved_lanes, false);
-        stage.moved_known = true;
+        stage.moved_known = if (stage.rejects) .but_for_rejected else .yes;
     }
     // Limiting batches stamp the iteration plane: its pass spends the start.
     const starting = plane == .iteration and std.mem.findScalar(bool, stage.junction_lanes, true) != null;
@@ -271,13 +273,13 @@ pub fn linearizeMoved(circuit: *const Circuit, layout: Layout, stage: *Stage, x:
 
 /// Writes into `limited` whether each lane had some instance's branch
 /// voltage moved by its limit hook in the last `linearize`, or has a NaN
-/// iterate or point. A Newton step on such a lane is not accepted.
+/// iterate or point, or whose model says that this iterate is no solution (`run.rejected`). A Newton step on such a lane is not accepted.
 /// `linearize` has seen it as it evaluated; the walk over every instance is
 /// for a stage that was evaluated in part. Allocates nothing.
 /// Asserts that `limited` holds one flag per lane.
 pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: *const Stage, limited: []bool) void {
     assert(limited.len == stage.lane_count);
-    if (!stage.moved_known) return walkedLanes(circuit, layout, stage, limited);
+    if (stage.moved_known != .yes) return askedLanes(circuit, layout, stage, limited);
     @memcpy(limited, stage.moved_lanes);
     // The walk agrees, in every checked build; those that replay keep no columns to walk.
     if (stage.kept != null) return;
@@ -406,7 +408,7 @@ inline fn linearizeSome(circuit: *const Circuit, layout: Layout, stage: *Stage, 
         for (stage.unknowns[(column + first) * lanes .. (column + end) * lanes]) |*value| value.* += by.volts;
     };
     run.linearize(batch, offsets, stage, .{ .first = @as(usize, first) * lanes, .end = @as(usize, end) * lanes }, .nothing, pool, layout.widthOf(index, width));
-    stage.moved_known = false;
+    stage.moved_known = .no;
     @memset(stage.block_weights, std.math.nan(f64));
     probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, end - first) * lanes);
 }
@@ -419,6 +421,12 @@ fn gatherInstances(circuit: *const Circuit, layout: Layout, plane: []f64, lanes:
         const column = offsets.first_unknown + unknown * offsets.instance_count;
         kernel.gather.run(pool, x, lanes, layout.entries[column + first .. column + end], plane[(column + first) * lanes .. (column + end) * lanes]);
     }
+}
+
+/// `limitedLanes` where the last evaluation did not say it all.
+noinline fn askedLanes(circuit: *const Circuit, layout: Layout, stage: *const Stage, limited: []bool) void {
+    if (stage.moved_known == .no) walkedLanes(circuit, layout, stage, limited) else @memcpy(limited, stage.moved_lanes);
+    if (stage.rejects) run.rejected(circuit, layout, stage, limited);
 }
 
 /// `limitedLanes` by looking at every instance of every limiting batch.
