@@ -138,8 +138,6 @@ pub const Evaluator = struct {
     /// asks, and `moves` then says nothing.
     moves: bool = false,
     reached: ?*Noted = null,
-    /// `Dice.zeros` where the parameter that is worked out began.
-    silent: u32 = 0,
 
     /// The value at the cursor, which moves past it: a number, a name, or an
     /// expression in braces, in quotes or bare. A bare one goes on over an
@@ -315,10 +313,11 @@ pub const Evaluator = struct {
         }
         frame.states[row] = .reading;
         // Whether it moves is its own to say, also where who asks first multiplies it by zero.
-        const outer, const silent = .{ evaluator.moves, evaluator.silent };
-        evaluator.moves, evaluator.silent = .{ false, if (evaluator.dice) |dice| dice.zeros else 0 };
+        const outer, const silent = .{ evaluator.moves, if (evaluator.dice) |dice| dice.silent else 0 };
+        evaluator.moves = false;
+        if (evaluator.dice) |dice| dice.silent = dice.zeros;
         defer {
-            evaluator.silent = silent;
+            if (evaluator.dice) |dice| dice.silent = silent;
             evaluator.moves = outer or (evaluator.moves and evaluator.counts());
         }
         const caller = evaluator.enter(frame);
@@ -338,8 +337,8 @@ pub const Evaluator = struct {
     /// Whether what is read is multiplied by no zero within the parameter that is worked out.
     fn counts(evaluator: *const Evaluator) bool {
         const dice = evaluator.dice orelse return true;
-        assert(dice.zeros >= evaluator.silent);
-        return dice.zeros == evaluator.silent;
+        assert(dice.zeros >= dice.silent);
+        return dice.zeros == dice.silent;
     }
 
     fn formula(evaluator: *Evaluator, cursor: *Cursor, closed: bool) Error!f64 {

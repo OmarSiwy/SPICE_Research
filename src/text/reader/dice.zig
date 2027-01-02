@@ -82,6 +82,8 @@ pub const Dice = struct {
     /// How many were drawn where they may matter; those a zero multiplies do not.
     count: u64 = 0,
     zeros: u32 = 0,
+    /// `zeros` where the parameter that is worked out began: whether it moves is its own to say, also where who asks first multiplies it by zero.
+    silent: u32 = 0,
 
     /// From here on `name` of the call `path` is drawn for. Returns who was before: the caller puts it back in `owner`.
     pub fn own(dice: *Dice, path: u64, what: What, name: Key) Owner {
@@ -114,7 +116,7 @@ pub const Dice = struct {
     /// Notes the number that is drawn next, where somebody wants to know; and what was given for it in place of the `uniforms` uniform ones it takes.
     fn asked(dice: *Dice, kind: @FieldType(Drawn, "kind"), uniforms: u32) ?f64 {
         if (dice.draw.names) |names| {
-            if (dice.zeros > 0) names.idle += 1 else if (!names.rows.contains(dice.owner)) {
+            if (dice.zeros > dice.silent) names.idle += 1 else if (!names.rows.contains(dice.owner)) {
                 names.rows.put(names.arena, dice.owner, .{ .kind = kind, .entry = if (names.noted) |noted| @intCast(noted.count()) else 0 }) catch {
                     names.is_short = true;
                 };

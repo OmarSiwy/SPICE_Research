@@ -61,6 +61,30 @@ fn same(expected: []const f64, actual: []const f64) !void {
     try testing.expectEqualSlices(u64, @ptrCast(expected), @ptrCast(actual));
 }
 
+/// The circuit of `job` has every word that the one of `whole` has.
+fn sameCircuit(rooms: *[2][core.circuit.held_words_max]f64, job: *const frontend.Job, whole: *const frontend.Job) !void {
+    const one, const other = .{ &job.built.circuit, &whole.built.circuit };
+    try testing.expectEqual(other.batches.len, one.batches.len);
+    for (one.batches, other.batches) |a, b| {
+        try same(b.card, a.card);
+        try same(b.values, a.values);
+        try testing.expectEqual(b.parts.len, a.parts.len);
+        for (a.parts, b.parts) |x, y| try same(y.words(&rooms[0]), x.words(&rooms[1]));
+        // What is said to be one class is: a fold runs one device for all of it.
+        for (0..a.field_count) |index| for (a.field(@intCast(index)), a.class_of) |value, class| {
+            const first = std.mem.findScalar(u32, a.class_of, class).?;
+            try testing.expectEqual(a.field(@intCast(index))[first], value);
+        };
+    }
+    for (one.parts, other.parts) |x, y| try same(y.words(&rooms[0]), x.words(&rooms[1]));
+    try same(other.resistors.siemens, one.resistors.siemens);
+    try same(other.grounded_capacitors.farads, one.grounded_capacitors.farads);
+    try same(other.coupling_capacitors.farads, one.coupling_capacitors.farads);
+    try same(other.voltage_sources.volts, one.voltage_sources.volts);
+    try same(other.voltage_sources.parameters, one.voltage_sources.parameters);
+    for (whole.built.signals, job.built.signals) |b, a| try testing.expectEqual(b.constant, a.constant);
+}
+
 // ---- tests ----
 
 test "a run made of the values it reaches is its deck read whole" {
@@ -84,6 +108,8 @@ test "a run made of the values it reaches is its deck read whole" {
         var still = passes[0];
         still.draw.?.run, still.draw.?.is_still = .{ 0, true };
         var reached: frontend.Reached = .{ .noted = .{ .arena = .init(gpa) } };
+        var names: frontend.numbers.Names = .{ .arena = arena.allocator(), .noted = &reached.noted };
+        still.draw.?.names = &names;
         defer reached.noted.arena.deinit();
         var noted = try deck.buildNoting(&reached, gpa, &pool, &notes, &machine, still);
         defer noted.deinit();
@@ -94,28 +120,32 @@ test "a run made of the values it reaches is its deck read whole" {
             var job = try deck.buildFrom(&reached, &noted, gpa, &notes, &machine, pass) orelse continue;
             defer job.deinit();
             listed += 1;
-            const one, const other = .{ &job.built.circuit, &whole.built.circuit };
-            try testing.expectEqual(other.batches.len, one.batches.len);
-            for (one.batches, other.batches) |a, b| {
-                try same(b.card, a.card);
-                try same(b.values, a.values);
-                try testing.expectEqual(b.parts.len, a.parts.len);
-                for (a.parts, b.parts) |x, y| try same(y.words(&rooms[0]), x.words(&rooms[1]));
-                // What is said to be one class is: a fold runs one device for all of it.
-                for (0..a.field_count) |index| for (a.field(@intCast(index)), a.class_of) |value, class| {
-                    const first = std.mem.findScalar(u32, a.class_of, class).?;
-                    try testing.expectEqual(a.field(@intCast(index))[first], value);
-                };
-            }
-            for (one.parts, other.parts) |x, y| try same(y.words(&rooms[0]), x.words(&rooms[1]));
-            try same(other.resistors.siemens, one.resistors.siemens);
-            try same(other.grounded_capacitors.farads, one.grounded_capacitors.farads);
-            try same(other.coupling_capacitors.farads, one.coupling_capacitors.farads);
-            try same(other.voltage_sources.volts, one.voltage_sources.volts);
-            try same(other.voltage_sources.parameters, one.voltage_sources.parameters);
-            for (whole.built.signals, job.built.signals) |b, a| try testing.expectEqual(b.constant, a.constant);
+            try sameCircuit(rooms, &job, &whole);
         }
         try testing.expectEqual(case.listed, listed);
+        // One number moved by itself, the rest as in the circuit that was noted; and every number given, as the run draws it.
+        if (case.listed < case.runs) continue;
+        var given: frontend.numbers.Given = .{ .names = &names, .at = 0.5 };
+        var pass = still;
+        pass.draw.?.names, pass.draw.?.given = .{ null, &given };
+        for (0..names.rows.count()) |row| {
+            given.row = @intCast(row);
+            var whole = try deck.build(gpa, &pool, &notes, &machine, pass);
+            defer whole.deinit();
+            var job = (try deck.buildFrom(&reached, &noted, gpa, &notes, &machine, pass)).?;
+            defer job.deinit();
+            try sameCircuit(rooms, &job, &whole);
+        }
+        const all = try arena.allocator().alloc(f64, names.rows.count());
+        for (all, names.rows.keys()) |*z, owner| z.* = frontend.numbers.normalOf(passes[1].draw.?.seed, 1, owner);
+        given = .{ .names = &names, .all = all };
+        pass = passes[1];
+        pass.draw.?.given = &given;
+        var drawn = try deck.build(gpa, &pool, &notes, &machine, passes[1]);
+        defer drawn.deinit();
+        var put = (try deck.buildFrom(&reached, &noted, gpa, &notes, &machine, pass)).?;
+        defer put.deinit();
+        try sameCircuit(rooms, &put, &drawn);
     }
 }
 

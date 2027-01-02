@@ -20,6 +20,7 @@
 //! - `pub const Pass`: one run of a deck.
 //! - `pub const Answers`: the results of a deck's passes as its writer knows them.
 //! - `pub const hidden`: opens the names of nodes the deck does not have.
+//! - `pub const numbers`: the numbers that a deck draws, and how others are given in their place.
 //! - `pub const Error`
 //! - `pub const Within = struct`: what one pass works the deck's cards out with.
 //! - `pub const Deck = struct`: a netlist read.
@@ -55,7 +56,8 @@ const exec = @import("exec");
 const output = @import("output");
 const plan = @import("plan");
 const run = @import("run");
-const Dice = @import("reader").dice.Dice;
+pub const numbers = @import("reader").dice;
+const Dice = numbers.Dice;
 const elaborate = @import("netlist").elaborate;
 const expression = @import("reader").expression;
 const groups = @import("groups.zig");

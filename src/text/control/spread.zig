@@ -287,11 +287,12 @@ fn Study(comptime Setup: type) type {
             const line = study.slopes(which, 0, columns);
             const causes = try study.causesOf(columns, line);
             const y0 = study.rest.values[which][0];
-            if (d == 0) {
+            const found = try study.directionsOf(columns, line);
+            if (found.ways.len == 0) {
+                if (d > 0) try study.notes.warn(&study.deck.outline.files, .unsettled, card.place, "nothing that is drawn moves this output", .{});
                 try study.plot(card, "DC Mismatch", 0, causes);
                 return study.say(card, causes, 0, .{ .mean = y0, .sigma = 0, .off = 0, .ends = .{ y0, y0 } });
             }
-            const found = try study.directionsOf(columns, line);
             var points: std.ArrayList([]const f64) = .empty;
             var ys: std.ArrayList(f64) = .empty;
             for (found.ways) |u| try study.drawAt(&curve.first, u, &points);
@@ -370,9 +371,9 @@ fn Study(comptime Setup: type) type {
             const is_dead = order.items.len > 0 and line < 1e-3 * largest;
             var ways: std.ArrayList([]const f64) = .empty;
             var names: std.ArrayList([]const u8) = .empty;
-            if (!is_dead) {
+            if (line > 0 and !is_dead) {
                 const u = try way.dupe(f64, columns);
-                for (u) |*part| part.* /= @max(line, 1e-300);
+                for (u) |*part| part.* /= line;
                 try ways.append(way, u);
                 try names.append(way, "");
             }

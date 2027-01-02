@@ -89,7 +89,8 @@ pub const Reached = struct {
             return if (a != b) a < b else one.part < other.part;
         }
     };
-    const Set = struct { entry: u32, name: []const u8 };
+    /// `value` is that of the noted circuit, as its card has it.
+    const Set = struct { entry: u32, name: []const u8, value: f64 };
     const Alike = struct { name: Key, one: u32, other: u32 };
     const Spot = struct { entry: u32, row: u32, table: Table };
     const Units = struct { kind: device.Kind, version: f64, first: u32, end: u32 };
@@ -228,7 +229,7 @@ pub const Reached = struct {
             // A later value of a name wins, and the element's come behind the model's.
             if (by_model.get(card.model.read orelse card.model)) |list| for (list.items) |row| {
                 const name = reached.noted.entries.items[row].into.model.name;
-                if (isAmong(card.model.parameters, name) and !isAmong(card.geometry, name)) try sets.append(arena, .{ .entry = row, .name = name });
+                if (isAmong(card.model.parameters, name) and !isAmong(card.geometry, name)) try sets.append(arena, .{ .entry = row, .name = name, .value = card.model.worth(name).? });
             };
             const begun = sets.items.len;
             for (own.items) |row| {
@@ -236,7 +237,10 @@ pub const Reached = struct {
                 const twin = for (sets.items[first..]) |set| {
                     if (std.mem.eql(u8, set.name, name)) break set.entry;
                 } else {
-                    try sets.append(arena, .{ .entry = row, .name = name });
+                    const value = for (card.geometry) |given| {
+                        if (std.mem.eql(u8, given.name, name)) break given.value;
+                    } else unreachable; // the entry is of this geometry
+                    try sets.append(arena, .{ .entry = row, .name = name, .value = value });
                     continue;
                 };
                 try reached.twins.append(arena, .{ twin, row });
@@ -275,12 +279,19 @@ pub const Reached = struct {
                 if (!std.mem.eql(u8, old.name, new.name)) return null;
                 if (!isSame(old.value, new.value)) try moved.append(arena, new);
             }
+            if (moved.items.len == 0) continue;
             if (!try exchange.change(part, like, moved.items)) return null;
         }
         const parameters = try arena.alloc(device.Parameter, reached.sets.len);
         for (reached.changed) |*changed| {
             const sets = reached.sets[changed.first..][0..changed.count];
-            for (parameters[0..sets.len], sets) |*parameter, set| parameter.* = .{ .name = set.name, .value = values[set.entry] };
+            var is_still = true;
+            for (parameters[0..sets.len], sets) |*parameter, set| {
+                parameter.* = .{ .name = set.name, .value = values[set.entry] };
+                is_still = is_still and isSame(set.value, values[set.entry]);
+            }
+            // Most of them where one number alone is moved.
+            if (is_still) continue;
             if (!try exchange.change(changed.part, &changed.like, parameters[0..sets.len])) return null;
         }
         try exchange.finish();
