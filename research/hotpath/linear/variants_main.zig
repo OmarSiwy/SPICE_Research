@@ -224,7 +224,7 @@ fn bodyOf(comptime W: usize, comptime body: Body) fn (*const Context) void {
                 .supernodes => std.mem.doNotOptimizeAway(sparse_lu.refactorSupernodes(F, s, c.values, c.planes, c.estimates[0..W], c.estimates[W..], n, W, 0, 1e-3, 1e-13)),
                 .tiles => std.mem.doNotOptimizeAway(sparse_lu.tile.refactor(f64, tile_width, s, c.plan, c.values, c.planes, c.estimates[0..1], c.estimates[1..2], 1e-3, 1e-13)),
                 .solve_columns => sparse_lu.solveLanes(F, s, c.planes, c.rhs, n, W, 0),
-                .solve_transposed => sparse_lu.solveTransposedLanes(F, s, c.planes, c.rhs, n, W, 0),
+                .solve_transposed => sparse_lu.solveTransposedReplay(F, .per_lane, s, c.planes, c.rhs, W, 0),
             }
         }
     }.call;

@@ -4630,6 +4630,38 @@ Of the fifteen circuits at the card's 256 steps the flyback alone leaves 1% of i
 *Not taken.* Ten periods run before every search: coarse steps come as near for a third of the iterations. Cutting equal steps round for round by the error test: 6,700 to 12,000 steps for a boost, for the trapezoid's ringing behind an edge reads as an error that only shorter steps take away.
 *In parallel:* a period with edges goes alone, for its steps are its own; a deck has one. The test of equal steps has them for lanes. *On a card* a step is a lane only where all are solved at once (cA08-ms); there these are 1.1 to 1.7 times the equal ones, and ten times with a ringing one.
 
+**P37. Several tones that share no useful period are a box of phases, and Newton solves for all its products at once.** (2 January 2027; tones.)
+*The fault.* Two tones at 2.4 and 2.401 GHz have a period of 2,400 swings, and two at 1 and sqrt 2 kHz none: `.hb` refused `tones=` and `.qpss`, twelve decks.
+*What was built.* `steady.box`, `periodic/phases.zig`, `periodic/bunches.zig`, `periodic/tones.zig` and the analysis `qpss`. A wave is the sum of `Y_k exp(j k.p)` over all products `k` of the harmonics the card names, `p` one phase a tone. The strongest tone is found by one small-signal solve a tone at the operating point; its orbit alone is solved by `Balance`, loosely, and its slopes serve
+the first round, which evaluates nothing. Every further round evaluates the devices at the full product of the phases, `2K + 1` on every axis but the last, which has `K + 2`: a device gives its slopes with its value, and the slope along that axis is a second sample, so that what `K + 2` phases mistake for a harmonic is worked out and taken away. Newton solves for all products by flexible GMRES on the projection of
+those slopes, behind it the orbit's mean `G0 + j v C0` with one factor for all products within a tenth in frequency. Each block of products of one weak order is weighed by its own residual, or a product at -100 dBc would never see its digits.
+*Limits* go as in a transient: a device's volts are limited from where the wave stood at that phase a round before. The plan cut a round's step at 0.3 V; `.hb` has no such cut, and a source of 1 V behind it ran out of rounds.
+*When it ends, and what is told.* The phases move by a third of their spacing each round, so what the harmonics are too few for goes on moving. A solve ends where the last two rounds foretell the next under `reltol`, at the most a thousandth; where the products move no less than before, the rest is the phases', and the mean of the last two rounds is taken. Told is what still moves a product within 80 dB of the largest by half a
+hundredth, with twice the harmonics of every tone as the ones to take, and down to which level the products that mix tones are settled to a hundredth. A weakly driven amplifier (12 BSIM4) has its third order fall by 3 dB a dB of drive within 0.001 dB down to 126 dB under the tones at the default, within 0.06 down to 166, and at `reltol=1e-6`, a round more, within 0.001 down to 156.
+*The counts,* beside a box from rest with `2K + 1` phases everywhere (the plan's table):
+| of the plain box's, at 20, 200 and 2,000 transistors | evaluations | products solved |
+|---|---|---|
+| double balanced mixer, 5 mV | 0.48, 0.41, 0.45 | 0.36, 0.32, 0.35 |
+| the same, 50 mV | 0.50, 0.50, 0.49 | 0.35, 0.37, 0.38 |
+| the same, three tones | 0.49, 0.42 | 0.30, 0.29 |
+| switched mixer | 0.33, 0.32, 0.26 | 0.14, 0.13, 0.07 |
+| sampler | 0.33, 0.31 | 0.18, 0.14 |
+| amplifier, two tones of 20 mV | 0.76, 0.79, 0.79 | 0.98, 1.03, 1.03 |
+| the same, 60 mV | 0.68, 0.71, 0.71 | 0.62, 0.64, 0.64 |
+
+*Its words.* `nharms` is what is solved for, every node and device has every product, and `intmodmax` chooses what is printed.
+*Judged* against `.hb` of the 250 MHz that 1 and 1.25 GHz share, on eight circuits: of 115 products above -80 dBc five are over a hundredth off, four of them told and one 1.07%; 60 drawn circuits of five kinds against a box of half as many harmonics more: all have their answer, 17 are over 2% off above -80 dBc and each is told, and twice the harmonics, as the sentence says, bring 13 of them under it (the tone alone whose last harmonics were the largest brought 10, and named the wrong one twice); the third order at -100 dBc against a box twice as fine, 2e-5 on an amplifier and 7e-4 on a mixer, and on a switched mixer 0.2, told; the corpus's thirteen decks.
+*What it costs.* The slopes of `G` and `C` at every phase, and some 25 waves of all products: 0.34 GB for 2,000 transistors at 16 and 3 harmonics, 0.59 at 32 and 3. `.hb` and `.qpss` say so before they run and are refused where there is no such room (KM11). *Not here:* an oscillator among the tones, a card.
+*Not taken.* Devices that bend nothing along the weak tone, evaluated once for all its phases: a fifth fewer evaluations and up to 1.3 times the instructions, for the devices are a tenth of a box's work (`hb-asleep`).
+*In parallel:* the phases of one row of the box are the lanes of a stage, as the samples of a period are, and shared among the workers by devices; waves, projections and products by unknowns, factors by bunches; the same bytes at any number of workers.
+
+**P38. Small signals and noise about several tones stand on that box, and 1/f noise goes through it as white noise does.** (2 January 2027; tones.)
+`.hbac`, `.hbxf` and `.hbnoise` behind a card of several tones: `periodic/beside.zig`, `qpac`, `qpnoise`. `J(w) = J0 + j w C` on the products of the box, each at its own frequency `|k.w + w|`, whose mean has the same factors by bunches; a complex wave is two real ones, so the phases, the projection and the operator are P37's. GMRES ends at 1e-12. The transposed operator stands at the products' conjugates, where an answer is a wave as any other, and
+so the projection turned round is its own code path of thirty lines and not a second operator.
+*Noise.* A source whose density is `|m(p)|^2 / f^e` at the phases `p` is `m(p)` times one that stands still: its share of the output is the sum over the products `k` of `|T_k|^2 / |f - k.w|^e`, `T` the projection of `m` times the answer on a box of plain phases with two more harmonics on the last axis. White noise is `e = 0`, and there is no second way for it.
+*Judged:* against `.hbac` about the tone two share, every side band within 2e-7 of the largest on three circuits, the noise within 5e-6; with a second tone of nothing `.hbnoise` is one tone's to 1e-9, with 1/f noise and without, where the box has the harmonics that one tone is solved with, twice those of its card (the 1/f noise against the branch period-noise, which sums it another way; a switched mixer to 1e-6, as far as its harmonics move); a mixer beside a blocker of 50 mV against the difference of two transients, gain 1.6e-4, the other side bands within 7e-5 of it, and it is the blocker's five harmonics that leave so much: `.hbac` about the 200 MHz they share has the transients' numbers to 1e-4 of each, and of the box's with sixteen harmonics every one is within 7e-5 of itself; the corpus's four decks.
+*Nothing of* `Conversion` or the walk in time is used: a box has no time.
+
 ## The bottleneck research's remaining fixes (items 3, 4, 5 and 11)
 
 **K22. When no lane holds the planes, the next fallback re-keys them; the planes replay and solve only groups that hold one of their lanes.**

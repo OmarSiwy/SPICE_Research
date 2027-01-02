@@ -17,6 +17,8 @@
 //! - `pub const ahead`: the next point of a run by its last ones (`ahead.zig`).
 //! - `pub const Balance`, `pub const BalanceResult`, `pub const Hold`: harmonic balance of one query (`balance.zig`).
 //! - `pub const Eights`, `pub const Rows`: its harmonics' factors, eight in each, and a matrix by rows (`eights.zig`, `rows.zig`).
+//! - `pub const tones`: the steady state of a box of several tones' phases (`tones.zig`).
+//! - `pub const About`: small signals about that, forward and transposed (`beside.zig`).
 //! - `pub const Conversion`, `pub const Direction`, `pub const samplesOf`: the conversion matrix of an orbit, for PAC and PNOISE (`conversion.zig`, `march.zig`).
 //! - `pub const oneway`: whether a push of a circuit has a way back (`oneway.zig`).
 //! - `pub const alone`: items that do not read each other, handed to the workers one by one (`alone.zig`).
@@ -42,6 +44,10 @@ pub const Hold = @import("balance.zig").Hold;
 pub const Eights = @import("eights.zig").Eights;
 /// A matrix by rows, for its product with a period's samples.
 pub const Rows = @import("rows.zig").Rows;
+/// The steady state of one query under several tones.
+pub const tones = @import("tones.zig");
+/// Small signals about that.
+pub const About = @import("beside.zig").About;
 /// The conversion matrix of a periodic orbit.
 pub const Conversion = @import("conversion.zig").Conversion;
 /// How many samples a published orbit has.

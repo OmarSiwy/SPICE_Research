@@ -756,3 +756,28 @@ So a step begins at the point that the run's own last points foretell, as many o
 - **Assumed; does it still hold?** Five of the corpus' sixteen `.disto` decks have two tones.
 - **Improve or reopen.** The owner's word.
 - **Evidence.** measured, prototype.
+
+### hb-tones Several tones as a box of phases: TAKEN
+
+- **What it is.** Two tones that share no useful period have no period to sample. Each gets a phase of its own, and a wave is the sum over all products of their harmonics. Newton solves for all products at once, from the strongest tone's orbit on, whose slopes serve the first round. The last axis has `K + 2` phases for `2 K + 1`, for the devices' slopes along it are second samples. The phases move by a third of a spacing each round, and what still moves with them is told.
+- **Result, 2 January 2027.** Six circuits of 20, 200 and 2,000 BSIM4: 0.26 to 0.50 of the evaluations and 0.07 to 0.38 of the solves that a box from rest with all its phases takes, where there is an oscillator; 0.68 to 0.79 and 0.62 to 1.03 on an amplifier under two equal tones, whose orbit is half of the matter. Of 115 products above -80 dBc beside `.hb` of the tone two share one is 1.07% off untold. 60 drawn circuits all have their answer, and the 17 that are over 2% off are told.
+- **The third order.** An amplifier's falls by 3 dB a dB down to 126 dB under its tones within 0.001 dB at the default `reltol`. The products of one weak order are weighed by their own residual; without that the faintest would be noise.
+- **What it does not reach.** A switch has a corner where its current turns round, and its third order moves by 10 to 30% with the phases at any affordable count.
+- **On the way.** A cut of each step at 0.3 V, as the plan had, cost a 1 V source more rounds than there are; devices limit their own volts as in a transient, from where the wave stood at that phase. And `.hb` of one tone solves with twice the harmonics it gives out: beside it the box needs twice the first tone's to agree to 1e-10, and does.
+- **On a card.** See [ES-HBS](08a-gpu-runtime-and-evaluation.md): the phases are lanes as samples are.
+- **Evidence.** built. [DECISIONS P37](../../DECISIONS.md); `tests/frontend/tones.zig`.
+
+### hb-asleep Devices that sleep along a weak tone of a box: DISCARDED
+
+- **What it is.** A clock's buffers and the bias do not feel a mixer's weak input. After the first evaluated round a device whose current's and charge's bend along the last axis is under 1e-4 of the largest of any is evaluated once for all phases of that axis, at the mean wave, and gives its currents along its own slopes from there. Its slopes stay its own.
+- **Result, 2 January 2027, in core, nineteen decks of 20 to 2,000 transistors.** 0.74 to 0.95 of the evaluations, as the prototype had it, and 1.04 to 1.30 of the instructions. The devices' own kernel is 7 to 12% of a box's instructions; the sums between products and phases are some 40. So a fifth less of it gives 2%, and the sleepers' slopes, read term by term in every step of every solve, cost more than that.
+- **And a fault.** On the balanced mixer products above -60 dBc were off by more than themselves, and nothing was told. The prototype's form was right on it; why ours was not was not looked for, since the price had settled it.
+- **Improve or reopen.** Where devices take over half of a box: models ten times BSIM4's, or a third tone with many harmonics.
+- **Evidence.** measured; commit 0414c52d8 on the branch `tones`, taken out in the next but two.
+
+### hb-beside Small signals and noise about several tones: TAKEN
+
+- **What it is.** `.hbac`, `.hbxf` and `.hbnoise` behind such a card, for a receiver beside a blocker. The operator of [hb-tones](#hb-tones-several-tones-as-a-box-of-phases-taken) at `k.w + w`, its mean's factors by frequency, GMRES to 1e-12, and its transposed for a noise. One sum over the side bands for white noise and 1/f noise alike, each where it comes from.
+- **Result, 2 January 2027.** Side bands within 2e-7 of the largest of those about the shared tone, the noise within 5e-6, on three circuits. With a second tone of nothing it is one tone's noise to 1e-9, 1/f noise in it, which two programs of ours sum in different ways. Beside a blocker of 50 mV a mixer's gain is that of two transients' difference to 1.6e-4.
+- **Improve or reopen.** Each frequency is solved alone. Where a sweep has many, one space for all of them ([pac-space](#pac-space-one-space-of-directions-for-all-frequencies-of-a-small-signal-about-a-period-taken)).
+- **Evidence.** built. [DECISIONS P38](../../DECISIONS.md); `tests/frontend/tones.zig`.

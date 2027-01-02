@@ -1,11 +1,13 @@
 //! `replay.zig`'s solve with the factor's ownership a parameter: a factor per lane as the batch stores it (`entry * lane_count +
 //! lane`), or one that every lane shares, each lane a right-hand side, so that one loaded factor value feeds every lane. Generic
 //! over the lane family and the element: the width-1 instantiation is the oracle of every wider one.
-//! Cites: build brief 4.6 (ownership); docs/DECISIONS.md K16.
+//! Cites: build brief 4.6 (ownership); docs/DECISIONS.md K16; circuit-sim-by-hand `analyses/05-noise-and-sensitivity-adjoint.md`
+//! section 1 (one transposed solve with the existing factors).
 //!
 //! Contents:
 //! - `pub const Ownership = enum(u8)`: a factor per lane, or one all lanes share.
 //! - `pub fn solveReplay(comptime F: type, comptime ownership: Ownership, tables: anytype, planes: anytype, rhs: anytype, lane_count: usize, first: usize) void`
+//! - `pub fn solveTransposedReplay(comptime F: type, comptime ownership: Ownership, tables: anytype, planes: anytype, rhs: anytype, lane_count: usize, first: usize) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -49,6 +51,37 @@ pub fn solveReplay(comptime F: type, comptime ownership: Ownership, tables: anyt
         }
     }
     for (0..n) |at| E.store(rhs, laneIndex(@as(usize, tables.column_of_step[at]), first, lane_count), E.load(work, laneIndex(at, first, lane_count)));
+}
+
+/// Solves `A^T y = rhs` in place for lanes `first .. first + F.width` with the factors `replay.refactorLanes` wrote, or with the one
+/// that all share, the plain transpose (no conjugate) for a complex factor: `P A Q = L U` gives `A^T = Q U^T L^T P`, so the
+/// columns to their steps, `U^T` forward and the unit `L^T` backward, each a dot product over the column that was stored (no
+/// scatter), and the steps back to their rows. A lane whose refactor failed gets garbage. Uses the work plane as scratch.
+/// Asserts that the group lies inside `rhs`.
+pub fn solveTransposedReplay(comptime F: type, comptime ownership: Ownership, tables: anytype, planes: anytype, rhs: anytype, lane_count: usize, first: usize) void {
+    assert(first + F.width <= lane_count);
+    const E = element.Of(F, @TypeOf(planes.work));
+    comptime assert(element.kindOf(@TypeOf(rhs)) == E.kind);
+    const work = planes.work;
+    const n = tables.n;
+    for (0..n) |at| E.store(work, laneIndex(at, first, lane_count), E.load(rhs, laneIndex(@as(usize, tables.column_of_step[at]), first, lane_count)));
+    for (0..n) |step| {
+        var sum = E.load(work, laneIndex(step, first, lane_count));
+        for (tables.upper_starts[step]..tables.upper_starts[step + 1]) |entry| {
+            sum = E.sub(sum, E.mul(factorAt(E, ownership, planes.upper, entry, first, lane_count), E.load(work, laneIndex(@as(usize, tables.upper_steps[entry]), first, lane_count))));
+        }
+        E.store(work, laneIndex(step, first, lane_count), E.div(sum, factorAt(E, ownership, planes.diagonal, step, first, lane_count)));
+    }
+    var step: usize = n;
+    while (step > 0) {
+        step -= 1;
+        var sum = E.load(work, laneIndex(step, first, lane_count));
+        for (tables.lower_starts[step]..tables.lower_starts[step + 1]) |entry| {
+            sum = E.sub(sum, E.mul(factorAt(E, ownership, planes.lower, entry, first, lane_count), E.load(work, laneIndex(@as(usize, tables.lower_steps[entry]), first, lane_count))));
+        }
+        E.store(work, laneIndex(step, first, lane_count), sum);
+    }
+    for (0..n) |row| E.store(rhs, laneIndex(row, first, lane_count), E.load(work, laneIndex(@as(usize, tables.step_of_row[row]), first, lane_count)));
 }
 
 // ---- private ----
@@ -164,6 +197,10 @@ fn checkShared(comptime kind: element.Kind, gpa: Allocator, random: std.Random, 
     solveReplay(F, .per_lane, symbolic, planes, solved[1], lanes, 0);
     solveReplay(F, .shared, symbolic, single, solved[2], lanes, 0);
     try expectSameBits(kind, solved[0], solved[1]);
+    try expectSameBits(kind, solved[0], solved[2]);
+    // Of the transposed the first is held by its residual, in root.zig.
+    solveTransposedReplay(F, .per_lane, symbolic, planes, solved[0], lanes, 0);
+    solveTransposedReplay(F, .shared, symbolic, single, solved[2], lanes, 0);
     try expectSameBits(kind, solved[0], solved[2]);
 }
 

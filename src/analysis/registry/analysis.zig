@@ -288,6 +288,8 @@ pub const Strayed = struct {
     /// A step of its own transient did not converge: nothing was compared.
     unsolved: bool = false,
     push: Push = .{},
+    /// Under several tones: the product that `share` of itself is still moved of, by its harmonic of each tone.
+    product: ?[8]i16 = null,
 
     /// Whether `share` is between two periods by steps, of which the finer is given: nearer than that by itself.
     halved: bool = false,

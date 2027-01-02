@@ -1,8 +1,8 @@
 //! The numeric replay of a frozen factor, for a group of lanes: one
 //! `Symbolic` and the slot values of each lane in; each lane's L, U and
 //! pivots, its condition and growth estimates, and whether its pivots held,
-//! out; then each lane's right-hand side solved in place, with `A` or with
-//! `A^T` (R5). The element is real or complex as the planes are
+//! out; then each lane's right-hand side solved in place (with `A^T`:
+//! `solve_forms.zig`). The element is real or complex as the planes are
 //! (`element.zig`): `G` at an operating point and `G + jwC` at a frequency
 //! run the same bodies. No search, no allocation and no branch on a value: the walk is the symbolic step's
 //! index lists, step by step (a topological order, so each column reads
@@ -18,9 +18,7 @@
 //! `src/solver/lu_replay.zig` (`Replay.column`, the growth monitor's
 //! bit-pattern max) and `src/solver/lane/lu.zig` (lanes replaying one
 //! pivot tape) at 9578555; ngspice Sparse 1.3 `spOrderAndFactor` (a reused
-//! pivot must stay above `pivrel` times its column); build brief 4.2 and 4.3;
-//! circuit-sim-by-hand `analyses/05-noise-and-sensitivity-adjoint.md`
-//! section 1 (one transposed solve with the existing factors).
+//! pivot must stay above `pivrel` times its column); build brief 4.2 and 4.3.
 //!
 //! Contents:
 //! - `pub const NoWait = struct`: the `ready` of a replay on one worker.
@@ -28,7 +26,6 @@
 //! - `pub fn refactorLanes(comptime F: type, tables: anytype, values: anytype, planes: anytype, condition: anytype, growth: anytype, n: usize, lane_count: usize, first: usize, relative: f64, absolute: f64) F.Mask`
 //! - `pub fn solveLanes(comptime F: type, tables: anytype, planes: anytype, rhs: anytype, n: usize, lane_count: usize, first: usize) void`
 //! - `pub fn solveStep(tables: anytype, planes: anytype, residual: []const f64, places: []const u32, x: []f64) void`
-//! - `pub fn solveTransposedLanes(comptime F: type, tables: anytype, planes: anytype, rhs: anytype, n: usize, lane_count: usize, first: usize) void`
 //! - `pub fn refactorSupernodes(comptime F: type, tables: anytype, values: anytype, planes: anytype, condition: anytype, growth: anytype, n: usize, lane_count: usize, first: usize, relative: f64, absolute: f64) F.Mask`: `refactorLanes` by supernode runs, bitwise.
 //! - `pub fn Estimates(comptime F: type) type`: what a replay gathers over its columns, per lane.
 //!     - `pub inline fn input(estimates: *Self, magnitude: F.V) void`
@@ -306,42 +303,6 @@ pub fn solveStep(tables: anytype, planes: anytype, residual: []const f64, places
     for (places, tables.step_of_row[0..places.len]) |place, step| planes.work[step] = -residual[place];
     substitute(element.Of(F, @TypeOf(planes.work)), tables, planes, places.len, 1, 0);
     for (tables.column_of_step[0..places.len], planes.work[0..places.len]) |unknown, value| x[places[unknown]] = value;
-}
-
-/// Solves `A^T y = rhs` in place for lanes `first .. first + F.width` with
-/// the factors `refactorLanes` wrote, the plain transpose (no conjugate)
-/// for a complex factor: `P A Q = L U` gives `A^T = Q U^T L^T P`, so the
-/// columns to their steps, `U^T` forward and the unit `L^T` backward, each
-/// a dot product over the column `refactorLanes` stored (no scatter), and
-/// the steps back to their rows. A lane whose refactor failed gets
-/// garbage. Uses the work plane as scratch. Real or complex as the planes are.
-/// Asserts that the group lies inside the batch and that the system is not empty.
-pub fn solveTransposedLanes(comptime F: type, tables: anytype, planes: anytype, rhs: anytype, n: usize, lane_count: usize, first: usize) void {
-    assert(first + F.width <= lane_count);
-    assert(n >= 1);
-    const E = element.Of(F, @TypeOf(planes.work));
-    comptime assert(element.kindOf(@TypeOf(rhs)) == E.kind);
-    const work = planes.work;
-    for (0..n) |at| E.store(work, laneIndex(at, first, lane_count), E.load(rhs, laneIndex(@as(usize, tables.column_of_step[at]), first, lane_count)));
-    for (0..n) |step| {
-        var sum = E.load(work, laneIndex(step, first, lane_count));
-        for (tables.upper_starts[step]..tables.upper_starts[step + 1]) |above| {
-            const earlier = E.load(work, laneIndex(@as(usize, tables.upper_steps[above]), first, lane_count));
-            sum = E.sub(sum, E.mul(E.load(planes.upper, laneIndex(above, first, lane_count)), earlier));
-        }
-        E.store(work, laneIndex(step, first, lane_count), E.div(sum, E.load(planes.diagonal, laneIndex(step, first, lane_count))));
-    }
-    var step = n;
-    while (step > 0) {
-        step -= 1;
-        var sum = E.load(work, laneIndex(step, first, lane_count));
-        for (tables.lower_starts[step]..tables.lower_starts[step + 1]) |below| {
-            const later = E.load(work, laneIndex(@as(usize, tables.lower_steps[below]), first, lane_count));
-            sum = E.sub(sum, E.mul(E.load(planes.lower, laneIndex(below, first, lane_count)), later));
-        }
-        E.store(work, laneIndex(step, first, lane_count), sum);
-    }
-    for (0..n) |row| E.store(rhs, laneIndex(row, first, lane_count), E.load(work, laneIndex(@as(usize, tables.step_of_row[row]), first, lane_count)));
 }
 
 // ---- private ----
