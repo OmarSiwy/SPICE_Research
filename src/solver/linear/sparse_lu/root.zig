@@ -47,7 +47,7 @@
 //! - `pub fn factor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: Pivoting, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
 //! - `pub fn solve(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn solveStep(numeric: *Numeric, residual: []const f64, places: []const u32, x: []f64) bool`
-//! - `pub fn solveShared(numeric: *const Numeric, rhs: []f64, work: []f64, lane_count: u32, pool: *exec.Pool, width: exec.Width) bool`
+//! - `pub fn solveShared(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, work: @TypeOf(numeric.*).Plane, lane_count: u32, pool: *exec.Pool, width: exec.Width) bool`
 //! - `pub fn solveTransposed(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn solveLane(comptime orientation: Orientation, numeric: anytype, lane: u32, rhs: @TypeOf(numeric.*).Plane) void`
 //! - `pub const refactorLanes`, `pub const solveLanes`, `pub const solveTransposedLanes`: the column walks, the oracle of
@@ -377,7 +377,7 @@ pub fn solveStep(numeric: *Numeric, residual: []const f64, places: []const u32, 
 }
 
 /// Solves `A x = rhs` in place for each of `lane_count` right-hand sides
-/// with the one factor of the single-lane batch `numeric`: B4's shared
+/// with the one factor of the single-lane batch `numeric`, real or complex: B4's shared
 /// nominal factor (request 19), the replay's sums with one factor value
 /// feeding every lane (`solve_forms.Ownership.shared`), so each lane's
 /// bits are a single-lane solve's of its own right-hand side. `work` is
@@ -385,13 +385,13 @@ pub fn solveStep(numeric: *Numeric, residual: []const f64, places: []const u32, 
 /// the lane is singular or holds a factor of its own, off the planes.
 /// Allocates nothing.
 /// Asserts a single-lane batch and the sizes of `rhs` and `work`.
-pub fn solveShared(numeric: *const Numeric, rhs: []f64, work: []f64, lane_count: u32, pool: *exec.Pool, width: exec.Width) bool {
+pub fn solveShared(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, work: @TypeOf(numeric.*).Plane, lane_count: u32, pool: *exec.Pool, width: exec.Width) bool {
     assert(numeric.lane_count == 1);
-    assert(rhs.len == work.len);
+    assert(lengthOf(rhs) == lengthOf(work));
     if (numeric.singular[0] or numeric.epoch_of_lane[0] != shared) return false;
     const structure = numeric.structure().?;
-    assert(rhs.len == @as(usize, structure.n) * lane_count);
-    const Context = struct { structure: *const Symbolic, numeric: *const Numeric, rhs: []f64, work: []f64, lane_count: u32 };
+    assert(lengthOf(rhs) == @as(usize, structure.n) * lane_count);
+    const Context = struct { structure: *const Symbolic, numeric: @TypeOf(numeric), rhs: @TypeOf(rhs), work: @TypeOf(rhs), lane_count: u32 };
     const context: Context = .{ .structure = structure, .numeric = numeric, .rhs = rhs, .work = work, .lane_count = lane_count };
     groups.run(pool, width, lane_count, &context, struct {
         fn group(comptime F: type, shared_context: *const Context, first: usize) void {
