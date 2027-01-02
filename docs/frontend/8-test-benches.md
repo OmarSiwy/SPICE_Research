@@ -216,6 +216,87 @@ Monte Carlo: 200 runs
 
 `.mc 200 0.05`, with a second number, lets every resistor, capacitor, coil and source of a deck stray by 5% of itself: a quick look, with no expressions.
 
+### How far each thing strays, in one place
+
+A `.variation` block says it beside the circuit, as in HSPICE, and the circuit keeps its plain numbers. Each row is drawn for by `.mc`, and by the cards of the [next section](#who-makes-the-spread):
+
+```spice
+An offset: two transistors at one current
+.param avt=5m
+.model nch nmos level=1 vto=0.5 kp=100u
+i1 0 a 10u
+i2 0 b 10u
+m1 a a 0 0 nch w=1u l=1u
+m2 b b 0 0 nch w=4u l=1u
+e1 offset 0 a b 1
+.variation
+.local_variation
+nmos nch vto='avt*1u/sqrt(w*l)'
+.end_local_variation
+.end_variation
+.op
+.save v(offset)
+.mc 200
+.end
+```
+
+```text
+Monte Carlo: 200 runs
+                           mean           sigma          least (run)            greatest (run)
+  v(offset)                2.232547e-1    5.707133e-3    2.033470e-1 (1)        2.374446e-1 (101)
+```
+
+| Part of the block | A row | Drawn |
+|---|---|---|
+| `.local_variation` | `nmos nch vto=5m kp=2%`: the type, the name of the `.model`, what strays | once a device |
+| `.global_variation` | the same | once for all devices of the model |
+| `.element_variation`, inside either or alone | `r r=10%`, `c c=5%`, `l l=5%`, `v dc=3m`, `i dc=1%`: the letter of the elements | once an element |
+
+- A number is one sigma of a normal spread; with `%` behind it, it is a share of the value. An expression in quotes may name the deck's parameters, which count with their nominal values, and the device's own `w`, `l` and `m`.
+- What strays needs a value on the `.model`, for it strays about that.
+
+## Who makes the spread
+
+`.mc` says how far an output spreads, and not why. `.dcmatch v(out)` says both, and with far fewer runs:
+
+```spice
+Who makes the offset of a follower
+.param avt=5m
+.model n nmos level=1 vto=0.5 kp=200u lambda=0.1
+.model p pmos level=1 vto=-0.5 kp=80u lambda=0.1
+vdd vdd 0 1.8
+vin in 0 1
+ib vdd bias 20u
+mb bias bias 0 0 n w=10u l=1u
+mt tail bias 0 0 n w=20u l=1u
+m1 d in tail 0 n w=10u l=0.5u
+m2 out out tail 0 n w=10u l=0.5u
+m3 d d vdd vdd p w=8u l=1u
+m4 out d vdd vdd p w=8u l=1u
+.variation
+.local_variation
+nmos n vto='avt*1u/sqrt(w*l)'
+pmos p vto='avt*1u/sqrt(w*l)'
+.end_local_variation
+.end_variation
+.dcmatch v(out)
+.end
+```
+
+PRINTED
+
+Every number that the deck draws, by `agauss(...)` and the others or by a `.variation`, is first moved by itself, and the operating point solved for it: that gives its column, `m1@vto`, the volts by which the output moves for one sigma of it. Then some whole circuits are drawn and solved, and the sigma is read from them, so that an output which bends, jumps or stands at a supply has its right one too, where the columns alone would not say it.
+
+- The plot `DC Mismatch` has `total_3sigma`, three times sigma, and then a column a cause, the largest first. Printed beside it are the mean, sigma with how well it is known, the output three sigmas out on either side, and the ten largest causes with their part of sigma squared.
+- `.dcmatch v(a,b)` is of a difference, `i(v1)` of a source's current.
+- `.dcsens v(out)` gives the columns alone, and is ready after the moves.
+- `.acmatch v(out)` goes over the `.ac` of the deck. Its plot `AC Mismatch` has the sigmas of the size (`acm_mag`), of the phase in degrees (`acm_phase`), of the real and of the imaginary part (`acm_re`, `acm_im`), and a complex column a cause.
+- `.meas dcmatch s find total_3sigma`, `.meas dcmatch a find m1@vto` and `.meas acmatch g find acm_mag at=1meg` read them.
+- **With a kit,** switch its mismatch on as for `.mc`. A transistor of SkyWater's then draws three numbers or four: `x1@vth0`, `x1@toxe`, `x1@voff`.
+- **What it costs:** two small runs a number, and 8 to 256 whole circuits. From some thousand transistors on `.mc` is the shorter way, and the program says so.
+- **What it does not see:** a fall that happens in fewer than one circuit of a thousand. Nor does an `.mc` of that many runs.
+- A deck that draws nothing has each source stray by 1 V or 1 A and each resistor by 1 ohm, and a warning says so.
+
 ## Letting the simulator find the sizes
 
 Say which parameters may move and what the measurements should come to. The program looks for the values, and then every analysis of the deck runs with them.
