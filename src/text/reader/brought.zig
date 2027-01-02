@@ -32,15 +32,15 @@ const zig: Program = .{ .variable = "ZIG", .called = &.{ "zig", "python-zig" } }
 const how = "a module of Verilog-A is compiled by two programs: VerA (github.com/Scouren/VerA has it; 'vera' on the PATH, or VERA=<its path>) and Zig 0.17.1 (pip install ziglang==0.17.1; 'zig' or 'python-zig' on the PATH, or ZIG=<its path>)";
 
 /// The first line of a record: another one is another program's, or an older one's, and is made anew.
-const opening = "circuit-spice module 2";
+const opening = "circuit-spice module 3";
 /// The most of VerA's messages that are passed on: a file that is missing makes one of every line behind it.
 const told_most = 8;
 /// The largest source, include or record that is read.
 const bytes_max = 64 << 20;
 
-// Of VerA's warnings of a device that it writes (VA09..) three are no reason to refuse it: VA0909, a `$limit` without an effect, with which the answers are
-// the same, VA0911, a noise that it has not, which its record names and a run without a noise does not miss, and VA0912, what it answers by itself where the
-// source asks the simulator, which is passed on. What another one says is left out of every run.
+// Of VerA's warnings of a device that it writes (VA09..) four are no reason to refuse it: VA0909, a `$limit` without an effect, with which the answers are
+// the same, VA0911, a noise that it has not, which its record names and a run without a noise does not miss, and two that are passed on: VA0912, what it
+// answers by itself where the source asks the simulator, and VA0913, a `$discontinuity` that nobody hears of. What another one says is left out of every run.
 
 /// What VerA says of a call of a task that nobody has defined: a warning, and of a function an error.
 const no_task = "registered the analog system task";
@@ -155,9 +155,7 @@ const Task = struct {
         const command = [_][]const u8{ compiler, "--error-format=short", "--color=never", "--emit=core", "--depfile", rule, "-o", first, path };
         const told = try task.run(&command, null);
         if (!told.succeeded) return task.fail("{s}", .{try task.complaints(told.errors, path)});
-        // A call of a task that nobody has defined does nothing, as in ESpice. A function that nobody has defined has no value: there VerA's word stands.
-        const idle = try task.linesOf(told.errors, no_task, &.{});
-        const left_out = try task.linesOf(told.errors, "warning[VA09", &.{ "VA0909", "VA0911", "VA0912" });
+        const left_out = try task.linesOf(told.errors, "warning[VA09", &.{ "VA0909", "VA0911", "VA0912", "VA0913" });
         if (left_out.len > 0) return task.fail("this program refuses it, for VerA leaves a part of it out: {s}", .{left_out});
         const values = try task.run(&.{ compiler, "-w", "--color=never", "--emit=core", "--values", "-DINSIDE", "-o", second, path }, null);
         if (!values.succeeded) return task.fail("{s}", .{try task.complaints(values.errors, path)});
@@ -165,7 +163,7 @@ const Task = struct {
         const text = try task.read(first);
         const name = nameIn(text) orelse return task.fail("'{s}' writes a text without a device of version {d}: {s}", .{ compiler, abi.version, std.mem.sliceTo(text, '\n') });
         var record: Record = .{ .module = name, .files = try task.filesOf(try task.read(rule)) };
-        try task.look(try task.run(&.{ compiler, "-w", "--dump=amir", path }, null), idle, try task.linesOf(told.errors, "warning[VA0912]", &.{"$port_connected"}), &record);
+        try task.look(try task.run(&.{ compiler, "-w", "--dump=amir", path }, null), told.errors, &record);
 
         record.library = try arena.print("{s}.{s}.so", .{ name, try task.digest(&.{ makers, text, try task.read(second) }) });
         if (cache.access(io, record.library, .{})) |_| {} else |_| {
@@ -227,54 +225,21 @@ const Task = struct {
         return kind;
     }
 
-    /// Reads from VerA's intermediate form, `dumped`, what it says nowhere else: what the device leaves out of `record`'s module. `idle`: VerA's
-    /// lines about the tasks that nobody has defined; `answered`: about what the device says by itself where the source asks the simulator.
-    fn look(task: Task, dumped: Done, idle: []const u8, answered: []const u8, record: *Record) Error!void {
+    /// Reads from VerA's warnings, and from its intermediate form, `dumped`, what it says nowhere else: what the device leaves out of `record`'s module.
+    fn look(task: Task, dumped: Done, warnings: []const u8, record: *Record) Error!void {
         const form = dumped.output;
         if (!dumped.succeeded) return task.fail("VerA does not say what it calls: {s}", .{std.mem.trim(u8, dumped.errors, " \n")});
         record.asks_ports = std.mem.find(u8, form, "calln $port_connected,") != null;
         var notes: std.ArrayList([]const u8) = .empty;
         for (texts) |name| if (calls(form, name)) try notes.append(task.arena, try task.arena.print("what '{s}' of module {s} says is not shown", .{ name, record.module }));
-        if (try task.jumps(form)) try notes.append(task.arena, try task.arena.print("'$discontinuity' of module {s} makes no step smaller", .{record.module}));
+        if (std.mem.find(u8, warnings, "warning[VA0913]") != null) try notes.append(task.arena, try task.arena.print("'$discontinuity' of module {s} makes no step smaller", .{record.module}));
         for ([_][]const u8{ "$finish", "$stop" }) |name| if (calls(form, name)) try notes.append(task.arena, try task.arena.print("'{s}' of module {s} ends no run", .{ name, record.module }));
+        // A call of a task that nobody has defined does nothing, as in ESpice. A function that nobody has defined has no value: there VerA's word stands.
+        const idle = try task.linesOf(warnings, no_task, &.{});
         if (idle.len > 0) try notes.append(task.arena, try task.arena.print("no standard knows a task that module {s} calls, and nothing that would define it is loaded (VPI): the call does nothing. VerA: {s}", .{ record.module, idle }));
+        const answered = try task.linesOf(warnings, "warning[VA0912]", &.{"$port_connected"});
         if (answered.len > 0) try notes.append(task.arena, try task.arena.print("module {s} asks this program for something that VerA answers itself: {s}", .{ record.module, answered }));
         record.notes = notes.items;
-    }
-
-    /// Whether `form` calls `$discontinuity` of an order of 0 or more, or of one that is no number there: -1 rejects an iterate, which the device says itself.
-    fn jumps(task: Task, form: []const u8) Allocator.Error!bool {
-        const call = "systask $discontinuity";
-        var at: usize = 0;
-        while (std.mem.findPos(u8, form, at, call)) |found| {
-            at = found + call.len;
-            if (!std.mem.startsWith(u8, form[at..], ", ")) return true;
-            for (try task.argumentsOf(form, at + ", ".len)) |degree| {
-                if ((std.fmt.parseFloat(f64, std.mem.cutPrefix(u8, degree, "const ") orelse "") catch 0) >= 0) return true;
-            }
-        }
-        return false;
-    }
-
-    /// What the arguments of a call are in the intermediate form `form`, whose list begins with the value named at `first`: `%7 = arg %6, 0` is the last
-    /// of one that `%8 = arg %2, %7, 0` opens, and `%2 = const 0.25` what an argument is.
-    fn argumentsOf(task: Task, form: []const u8, first: usize) Allocator.Error![]const []const u8 {
-        var list: std.ArrayList([]const u8) = .empty;
-        var named = wordAt(form, first);
-        while (try task.meaning(form, named)) |cell| {
-            const held = std.mem.cutPrefix(u8, cell, "arg ") orelse break;
-            const value = wordAt(held, 0);
-            try list.append(task.arena, try task.meaning(form, value) orelse value);
-            named = wordAt(held, value.len + ", ".len);
-        }
-        return list.items;
-    }
-
-    /// What `form` says the value `name` is; null for none of its values.
-    fn meaning(task: Task, form: []const u8, name: []const u8) Allocator.Error!?[]const u8 {
-        const opens = try task.arena.print("\n    {s} = ", .{name});
-        const at = (std.mem.find(u8, form, opens) orelse return null) + opens.len;
-        return std.mem.sliceTo(form[at..], '\n');
     }
 
     /// Each file that the rule of make `text` names behind its colon, by its digest and its path.
@@ -397,12 +362,6 @@ fn nameIn(text: []const u8) ?[]const u8 {
     return text[start + before.len .. end];
 }
 
-/// The word of `text` from `at` on, up to a comma or the line's end.
-fn wordAt(text: []const u8, at: usize) []const u8 {
-    const from = @min(at, text.len);
-    return text[from .. std.mem.findAnyPos(u8, text, from, ",\n") orelse text.len];
-}
-
 /// Whether the intermediate form `form` calls the task `name`.
 fn calls(form: []const u8, name: []const u8) bool {
     var from: usize = 0;
@@ -451,24 +410,6 @@ test "a folder or a file that others may write is not the user's own" {
     var root = try Dir.cwd().openDir(testing.io, "/", .{});
     defer root.close(testing.io);
     if (std.os.linux.geteuid() != 0) try testing.expect(!isOwn(root.handle, "", 0o022));
-}
-
-test "the arguments of a call are read from VerA's intermediate form" {
-    // Oracle: `vera --dump=amir` of `idt(V(i), 0.25, V(r) > 0.5)` and `analysis("tran", "ac")`, 0.30.0, and the source, by hand.
-    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
-    defer arena.deinit();
-    var said: []const u8 = "";
-    const task: Task = .{ .arena = arena.allocator(), .io = testing.io, .said = &said };
-    const form = "  b0:\n    %1 = potential i, gnd\n    %2 = const 0.25\n    %6 = itor %5\n    %7 = arg %6, 0\n    %8 = arg %2, %7, 0\n    %9 = arg %1, %8, 0\n" ++
-        "    %10 = callop idt, %9, state0\n    %12 = const \"ac\"\n    %13 = arg %12, 512\n    %14 = const \"tran\"\n    %15 = arg %14, %13, 512\n    %16 = calln analysis, %15\n";
-    for ([_]struct { []const u8, []const []const u8 }{
-        .{ "callop idt, ", &.{ "potential i, gnd", "const 0.25", "itor %5" } },
-        .{ "calln analysis, ", &.{ "const \"tran\"", "const \"ac\"" } },
-    }) |case| {
-        const found = try task.argumentsOf(form, std.mem.find(u8, form, case[0]).? + case[0].len);
-        try testing.expectEqual(case[1].len, found.len);
-        for (case[1], found) |due, one| try testing.expectEqualStrings(due, one);
-    }
 }
 
 test "a task is called by its whole name" {

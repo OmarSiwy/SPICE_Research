@@ -45,9 +45,6 @@ pub const Properties = struct {
     spares_ground: bool = false,
     /// It has a gate: what leaks through the oxide counts as nothing, and no card of it is asked for its pattern at DC (RM6; `tests/model_kernels.zig`).
     gate: bool = false,
-    /// One instance of multiplier m is m devices side by side, noise and mismatch as well, though its record does not say so (`abi.Layout.copies`): it reads
-    /// `$mfactor` for what it prints or names of itself alone. Circuits fold by it (FO1; the test in `src/session/run/folded.zig`).
-    copies: bool = false,
     /// What it keeps reaches no current and no charge that hangs on the path, though its record says that one reads it (`abi.Layout.remembers`; M20, `tests/spine.zig`).
     aside: bool = false,
     /// The parameters that give it what it remembers: a card on which each is zero or not given remembers nothing. None named: every card does.
@@ -69,13 +66,12 @@ pub const rows = [_]Properties{
     .{ .name = "asmesd", .emits_by = &.{ "nf", "ne", "nr" } },
     .{ .name = "asmesd_dio", .emits_by = &.{ "nf", "ne", "nr" } },
     .{ .name = "bsim3", .bounded_by = .nodes_but_return },
-    .{ .name = "bsim4va", .replays = true, .spares_ground = true, .gate = true, .aside = true, .bounded_by = .nodes_but_return },
+    .{ .name = "bsim4va", .replays = true, .spares_ground = true, .gate = true, .bounded_by = .nodes_but_return },
     .{ .name = "bsimcmg", .replays = true, .gate = true },
     .{ .name = "diode", .bounded_by = .{ .sites = .{ .first = 0, .count = 1 } }, .stores = .{ .first = 0, .count = 1 }, .emits_by = &.{ "n", "ns", "nr", "nbv" } },
     .{ .name = "gummel_poon", .bipolar = true, .stores = .{ .first = 0, .count = 8 }, .emits_by = &.{ "nf", "nr", "ne", "nc", "ns" } },
     .{ .name = "hicumL0", .bipolar = true },
     .{ .name = "hicumL2_va", .bipolar = true },
-    .{ .name = "hisim2_va", .copies = true },
     .{ .name = "ideal_switch", .remembers_by = &.{"vh"} },
     .{ .name = "jfet", .emits_by = &.{"n"} },
     .{ .name = "jfet2", .remembers_by = &.{ "cgs", "cgd" } },
@@ -88,8 +84,7 @@ pub const rows = [_]Properties{
     .{ .name = "mos3", .remembers_by = &.{"tox"}, .bounded_by = .meyer },
     .{ .name = "mos6", .remembers_by = &.{"tox"}, .bounded_by = .meyer },
     .{ .name = "mos9", .remembers_by = &.{"tox"}, .bounded_by = .meyer },
-    .{ .name = "psp103", .copies = true, .gate = true },
-    .{ .name = "psp103t", .copies = true },
+    .{ .name = "psp103", .gate = true },
     .{ .name = "vbic13_4t", .bipolar = true, .stores = .{ .first = 0, .count = 13 }, .emits_by = &.{ "nf", "nr", "nfp", "nei", "nen", "nci", "ncn", "ncip", "ncnp", "nbbe" } },
     .{ .name = "vdmos", .stores = .{ .first = 0, .count = 1 }, .emits_by = &.{ "n", "nbv" } },
 };

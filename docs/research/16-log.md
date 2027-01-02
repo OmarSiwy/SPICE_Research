@@ -3,6 +3,12 @@
 One line a trial, taken or not, with where its numbers stand; the reasons are in the verdicts. It is for the question "did we ever try that, and when", and for what has no row of its own. Newest first. Whoever ends a trial adds its line in the same commit; a decision made in a message is one too, and whoever makes it writes the line that day.
 The words: **in** (built, in `main`), **out** (measured and not taken), **fault** (something of ours or of another program was wrong), **open** (a lead with a number, not built), **measured** (a number worth finding again). A branch is named where `main` has not the thing yet.
 
+## 2 January 2027
+
+| What | Result | Where |
+|---|---|---|
+| in (vera-shared): VerA at 1875f488, whose record says of PSP103 and HiSIM2 that they fold and of BSIM4 that nothing reads its state | 169 texts: no line of a function differs; three `copies`, one `aside` and a field of `build/properties.zig` are gone | DECISIONS ML25 |
+
 ## 1 January 2027
 
 | What | Result | Where |
