@@ -6190,11 +6190,12 @@ Our own research had closed it twice (`r3-C1b`, `RS-Acc0`), for a step that publ
 | | SC28 alone | With it |
 |---|---|---|
 | work of today's: typed circuits, converters, bipolars | 1.18, 1.36, 1.15 | 1.05, 1.30, 1.03 |
-| the 103 large ones: work, the most | 1.065, 1.68 | 1.027, 1.68 |
+| the 103 large ones: work, the most | 1.065, 1.68 | 1.025, 1.67 |
 | error left of SC28's in the median of each group; the mean | 1, 1, 1 | 1.000, 1.000, 1.000; 1.008, 0.989, 1.000 |
 | of 375 circuits over 1, 2, 5% | 30, 19, 13 | 31, 19, 13 |
 | charge of a node between two shut junctions after a thousand periods | 9e-9% | 9e-9% |
 | 40 drawn comparators by formula: the worst period | 0.20% | 0.20% |
+*Read as a viewer draws it,* along straight lines at 20,001 even times, both together against the program before: the median error of typed circuits goes from 0.137 to 0.049% of a swing, of converters from 0.326 to 0.085%, of bipolars from 0.261 to 0.116%, and none leaves its 1%. Read at the points a run gives: 0.173 to 0.071, 0.638 to 0.207 and 0.221 to 0.052%, and one leaves it, `switch-current-controlled`, 0.37 to 1.47%, by one point 5 ns before an ideal switch turns, where the careful run's has turned (along lines 0.57 to 0.14%).
 *Its conditions.* The error left at most 1.02 of SC28's in the median of each group: met. None lost: met. By itself, on ngspice's steps with the updated point, no answer worse: met (0.92, 0.97 and 0.93 of the work; none leaves its 1%, none goes farther by half; of those over 0.3% three end farther by a twentieth and three nearer).
 No circuit within 1% with SC28 alone leaves it: **missed, by one of 375.** `converters/48/buck/mos1` goes from 0.96 to 1.31%; over 19 settings a hair apart 13 are over 1% with SC28 alone and 18 with this, medians 1.10 and 1.19%. Beside it, over 1% either way, `schmitt-tanh-no-capacitance` goes from 3.01 to 5.14%.
 The lead took it all the same: against the program before both, nothing leaves its 1%, nothing is lost and nothing goes farther (the first comes from 2.56%, the second from 5.14%), the medians are the same, and it takes most of SC28's price away. The rule was not changed for either.

@@ -117,3 +117,17 @@ base                                         work 1.000 of 103, over 1.5: 0, mos
 -- 450-p6
 base                                         work 1.000 of 103, over 1.5: 0, most 1.00 v_ring_0v6; error left 1.000 of 92, lost []
                                              work 1.065 of 103, over 1.5: 6, most 1.68 g1310; error left 0.833 of 92, lost []
+
+== q1: with SC30
+judged: {'typed': 188, 'converters': 87, 'bipolars': 100} of {'typed': 222, 'converters': 120, 'bipolars': 100}
+arm                                          over 1,2,5%      | error left:       typed  converters    bipolars | work:      typed converters   bipolars | lost, out of 1%, farther | most work
+base                                           78  40  17     |              1.00/ 1.00  1.00/ 1.00  1.00/ 1.00 |            1.000      1.000      1.000 |   0   0   0 | 1.0 t_high_voltage/voltage-tripler-mains@plain
+                                               31  19  13     |              0.41/ 0.57  0.23/ 0.24  0.13/ 0.13 |            1.049      1.304      1.034 |   0   0   0 | 13.5 e_supplies/centre-tap@plain
+
+== f5: the last program, against batch-165
+judged: {'typed': 188, 'converters': 87, 'bipolars': 100} of {'typed': 222, 'converters': 120, 'bipolars': 100}
+arm                                          over 1,2,5%      | error left:       typed  converters    bipolars | work:      typed converters   bipolars | lost, out of 1%, farther | most work
+base                                           78  40  17     |              1.00/ 1.00  1.00/ 1.00  1.00/ 1.00 |            1.000      1.000      1.000 |   0   0   0 | 1.0 t_high_voltage/voltage-tripler-mains@plain
+                                               31  19  13     |              0.41/ 0.57  0.23/ 0.24  0.13/ 0.13 |            1.048      1.304      1.033 |   0   0   0 | 13.5 e_supplies/centre-tap@plain
+base                                         work 1.000 of 103, over 1.5: 0, most 1.00 v_ring_0v6; error left 1.000 of 92, lost []
+                                             work 1.025 of 103, over 1.5: 6, most 1.67 rich3; error left 0.832 of 92, lost []

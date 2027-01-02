@@ -2,7 +2,7 @@
 
 What is asked: at SPICE's default tolerances a fifth of the circuits that people type are off by over 1% of a swing, since ngspice's truncation test counts an error six times too small and lets seven times that pass. `trtol=1` mends most of it for 1.16 of the work on typed circuits, 1.37 on converters, 1.11 on bipolars and 1.19 on large ones. Can the same be had for less?
 
-**Answer:** in part, and it is built (DECISIONS SC28, SC29, SC30): 1.027 on the large circuits for 1.19, 1.05, 1.30 and 1.03 on typed ones, converters and bipolars for 1.20, 1.40 and 1.12, the error of bipolars at a third of what `trtol=1` leaves, no charge lost. What is saved on small circuits is saved within the step, for their steps are needed.
+**Answer:** in part, and it is built (DECISIONS SC28, SC29, SC30): 1.025 on the large circuits for 1.19, 1.05, 1.30 and 1.03 on typed ones, converters and bipolars for 1.20, 1.40 and 1.12, the error of bipolars at a third of what `trtol=1` leaves, no charge lost. What is saved on small circuits is saved within the step, for their steps are needed.
 
 ## Judges
 
