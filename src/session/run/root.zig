@@ -103,6 +103,8 @@ pub const Session = struct {
     worth: ?exec.Worth = null,
     /// The disk for the points of transients that are too many for memory: the results that lie there do until their owner gives them back. Null keeps all in memory.
     spool: ?*core.Spool = null,
+    /// Whether they stay in memory all the same; the disk is then asked for the answers alone.
+    stays: bool = false,
     /// Where the results are written, in query order; a null path writes none.
     destination: output.Selection = .{},
     /// The title of every plot written.
@@ -576,8 +578,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     var folded = try folding.look(gpa, arena, io, ledger, told);
     defer if (folded) |*one| one.deinit();
     const session = if (folded) |one| one.session else told;
-    const query_count = session.queries.len;
-    const n: usize = session.circuit.unknown_count;
+    const query_count, const n: usize = .{ session.queries.len, session.circuit.unknown_count };
     assert(n >= 1);
 
     const scheduled = probe.begin(io, ledger);
@@ -602,7 +603,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     var table: std.MultiArrayList(Row) = .empty;
     try table.ensureTotalCapacity(held, row_count);
     // The points that another analysis reads stay in memory; so do those of equal parts that were run once, which are spread over all of them there.
-    for (0..row_count) |row| table.appendAssumeCapacity(.{ .waveform = .{ .io = io, .spool = if (folded != null or std.mem.findScalar(core.QueryId, schedule.prerequisites, .from(@intCast(row))) != null) null else session.spool } });
+    for (0..row_count) |row| table.appendAssumeCapacity(.{ .waveform = .{ .io = io, .spool = session.spool, .stays = session.stays or folded != null or std.mem.findScalar(core.QueryId, schedule.prerequisites, .from(@intCast(row))) != null } });
     // Kept where the caller says, or freed with the run; one that another run kept is only read, but for the values.
     var own: ?Topology = null;
     defer if (session.beside == null) if (own) |*topology| topology.deinit(gpa);

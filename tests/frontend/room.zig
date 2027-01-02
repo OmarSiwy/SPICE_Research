@@ -10,6 +10,7 @@ const core = @import("core");
 const exec = @import("exec");
 const frontend = @import("frontend");
 const output = @import("output");
+const registry = @import("registry");
 const run = @import("run");
 const asked = @import("asked.zig");
 const machine = asked.machine;
@@ -70,7 +71,7 @@ fn checked(notes: *frontend.Notes, cards: []const u8) !void {
     deck.ahead = try deck.build(gpa, &pool, notes, &machine, passes[0]);
     var spool: core.Spool = .init(gpa, testing.io, null, 1);
     defer spool.deinit();
-    return frontend.checkRoom(&deck, gpa, &pool, notes, &machine, passes, &spool, true);
+    return frontend.checkRoom(&deck, gpa, &pool, notes, &machine, passes, &spool);
 }
 
 /// A file of `answers` in `format`, as it is written. In `arena`.
@@ -84,12 +85,12 @@ fn fileOf(arena: Allocator, folder: std.testing.TmpDir, answers: *const frontend
 test "what surely has no room is refused before it runs, whatever asks for it" {
     // Oracle: by hand, each over 10 TB, which no machine that runs this has free, on its disk or in memory.
     for ([_][2][]const u8{
-        .{ ".tran 1f 1", "1000000000 million points of 6 columns: " },
-        .{ ".ac lin 100meg 1 1g\n.step param t 1 1000 1", "100 million points of 6 columns in each of 1000 runs: " },
-        .{ ".dc v1 0 1 10n\n.step param t 1 10000 1", "100 million points of 6 columns in each of 10000 runs: " },
-        .{ ".noise v(b) v1 lin 100meg 1 1g\n.mc 10000", "100 million points of 5 columns in each of 10000 runs: " },
-        .{ ".dc v1 0 1 10n v2 0 1 100u", "points of 6 columns: " },
-        .{ ".tran 1p 1\n.mc 10", "1000000 million points of 6 columns in each of 10 runs: " },
+        .{ ".tran 1f 1", "1000000000 million points of 6 columns, " },
+        .{ ".ac lin 100meg 1 1g\n.step param t 1 1000 1", "100 million points of 6 columns in each of 1000 runs, " },
+        .{ ".dc v1 0 1 10n\n.step param t 1 10000 1", "100 million points of 6 columns in each of 10000 runs, " },
+        .{ ".noise v(b) v1 lin 100meg 1 1g\n.mc 10000", "100 million points of 5 columns in each of 10000 runs, " },
+        .{ ".dc v1 0 1 10n v2 0 1 100u", "points of 6 columns, " },
+        .{ ".tran 1p 1\n.mc 10", "1000000 million points of 6 columns in each of 10 runs, " },
     }) |row| {
         var notes: frontend.Notes = .init(testing.allocator);
         defer notes.deinit();
@@ -210,5 +211,42 @@ test "points that lie on a disk are those that memory has, and so is every file 
             errdefer std.debug.print("{t}\n", .{format});
             try testing.expectEqualStrings(try fileOf(own, folder, &due, format), try fileOf(own, folder, &got, format));
         }
+    }
+}
+
+test "where the disk has no more the points come back into memory, and where that has no room either the run ends with those it has" {
+    // Oracle: the numbers by their place; that every one of them is there, or the first of them without a gap.
+    if (@import("builtin").os.tag != .linux) return error.SkipZigTest;
+    const count = 40_000;
+    for ([_]bool{ true, false }) |has_room| {
+        var spool: core.Spool = .init(testing.allocator, testing.io, null, 1);
+        defer spool.deinit();
+        spool.begins_at = 16 << 10;
+        // A block has room in such a system, and two together have not.
+        var short: Short = .{ .longest = if (has_room) 1 << 30 else core.Spool.block_bytes + 64 };
+        const gpa = short.allocator();
+        var wave: registry.analysis.Waveform = .{ .io = testing.io, .spool = &spool };
+        defer wave.deinit(gpa);
+        const last = for (0..count) |point| {
+            // Half of the way the disk is full: it is asked at the next block, which is the first over 64 MB.
+            if (point == count / 2) {
+                try testing.expect(wave.stream.?.length > 0);
+                spool.picked = 1 << 30;
+                spool.held.store((64 << 20) - 1, .monotonic);
+            }
+            const first: f64 = @floatFromInt(3 * point);
+            if (!try wave.append(gpa, first, &.{ first + 1, first + 2 }, 0, 1)) break point;
+        } else count;
+        var converged = [1]bool{true};
+        var steps = [1]registry.analysis.Steps{.{}};
+        const outcome: registry.analysis.Outcome = .{ .values = &.{}, .converged = &converged, .iterations = &.{}, .continuation = &.{}, .waveforms = (&wave)[0..1], .steps = &steps };
+        outcome.end(.from(0));
+        const points = if (has_room) wave.points.items else wave.whole;
+        try testing.expectEqual(3 * last, points.len);
+        for (points, 0..) |value, at| try testing.expectEqual(@as(f64, @floatFromInt(at)), value);
+        try testing.expectEqual(has_room, last == count);
+        try testing.expect(last > count / 2);
+        try testing.expectEqual(if (has_room) registry.analysis.Lack.nothing else .disk, steps[0].lacks);
+        try testing.expectEqual(has_room, converged[0]);
     }
 }

@@ -111,8 +111,9 @@ pub const Waveform = struct {
     io: ?std.Io = null,
     /// What had no room for a point more.
     lacks: Lack = .nothing,
-    /// The disk that takes the points once they are many, a block at a time; null keeps all of them in memory. The caller's.
+    /// The disk that takes the points once they are many, a block at a time, or, where they stay in memory, that will take the answers made of them. The caller's; null asks no disk.
     spool: ?*core.Spool = null,
+    stays: bool = false,
     /// Those points on their way, and `points` the last block of them; and where they lie once the run has ended, the last block among them.
     stream: ?core.Stream = null,
     whole: []const f64 = &.{},
@@ -121,7 +122,7 @@ pub const Waveform = struct {
 
     /// How often the points lie in memory on their way to the caller: as they grow, the run's copy and the reader's.
     const copies = 3;
-    /// The bytes from which on each growth asks what is free, for the system grants what it does not have and then ends whoever uses it;
+    /// The bytes from which on each growth asks what is free in memory, and on the disk for the answers' file, for the system grants what it does not have and then ends whoever uses it;
     /// and those from which on a growth refused ends the run, where the points of a shorter one are not worth keeping.
     const asks_from = 256 << 20;
     const keeps_from = 1 << 20;
@@ -167,7 +168,7 @@ pub const Waveform = struct {
     fn spill(waveform: *Waveform, gpa: std.mem.Allocator, count: usize) std.mem.Allocator.Error!bool {
         const spool = waveform.spool orelse return false;
         const points = waveform.points.items;
-        if (waveform.stream == null and points.len * @sizeOf(f64) < spool.begins_at) return false;
+        if (waveform.stays or waveform.stream == null and points.len * @sizeOf(f64) < spool.begins_at) return false;
         if (points[points.len - count] < waveform.from) {
             // Nobody reads these. The later half stays, for whoever asks how the last steps went.
             const gone = points.len / count / 2 * count;
@@ -177,10 +178,10 @@ pub const Waveform = struct {
         if (waveform.stream == null) waveform.stream = spool.begin();
         const stream = if (waveform.stream) |*made| made else return false;
         if (!stream.write(points)) {
-            if (stream.length > 0) waveform.lacks = .disk else {
-                // Not one block has room there.
+            // What lies there comes back where memory has room for all of it; else the run ends.
+            if (stream.length > 0 and !waveform.recall(gpa)) waveform.lacks = .disk else {
                 stream.drop();
-                waveform.stream, waveform.spool = .{ null, null };
+                waveform.stream = null;
             }
             return false;
         }
@@ -190,15 +191,36 @@ pub const Waveform = struct {
         return true;
     }
 
+    /// Puts what lies on the disk before `points` again; false where memory has no room for that and what follows.
+    fn recall(waveform: *Waveform, gpa: std.mem.Allocator) bool {
+        const before = waveform.stream.?.length / @sizeOf(f64);
+        const due = before + waveform.points.items.len;
+        if (waveform.io) |io| if (core.freeMemory(io)) |free| if (free < copies * @sizeOf(f64) * (due + due / 2)) return false;
+        var all = std.ArrayList(f64).initCapacity(gpa, due) catch return false;
+        if (!waveform.stream.?.read(all.addManyAsSliceAssumeCapacity(before))) {
+            all.deinit(gpa);
+            return false;
+        }
+        all.appendSliceAssumeCapacity(waveform.points.items);
+        waveform.points.deinit(gpa);
+        waveform.points = all;
+        return true;
+    }
+
     /// Makes room for `count` more numbers, and says whether there is any.
     noinline fn grow(waveform: *Waveform, gpa: std.mem.Allocator, count: usize) std.mem.Allocator.Error!bool {
         if (waveform.lacks != .nothing) return false;
         if (try waveform.spill(gpa, count)) return true;
         if (waveform.lacks != .nothing) return false;
         const held = @sizeOf(f64) * (waveform.points.items.len + count);
-        if (held >= asks_from) if (waveform.io) |io| if (core.freeMemory(io)) |free| {
-            if (free < copies * (held + held / 2)) waveform.lacks = .memory;
-        };
+        if (held >= asks_from) {
+            if (waveform.spool) |spool| if (spool.free()) |free| if (free < spool.written * (held + held / 2)) {
+                waveform.lacks = .disk;
+            };
+            if (waveform.io) |io| if (core.freeMemory(io)) |free| if (free < copies * (held + held / 2)) {
+                waveform.lacks = .memory;
+            };
+        }
         if (waveform.lacks == .nothing) waveform.points.ensureUnusedCapacity(gpa, count) catch |err| {
             if (held < keeps_from) return err;
             waveform.lacks = .memory;

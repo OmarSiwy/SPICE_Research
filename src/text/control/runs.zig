@@ -340,7 +340,7 @@ fn solve(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, job: *Job
     setup.prepare(&job.session);
     // What is inside a device is worked out from all points at once.
     for (answers.saved) |one| if (one.column[0] == '@') {
-        job.session.spool = null;
+        job.session.stays = true;
     };
     if (try periodic.findStarts(gpa, job.arena.allocator(), setting.io, setting.pool, &job.session, job.initial, &answers.folded)) |still| {
         const card = deck.outline.controls.items[job.asks[still].control].card;
@@ -533,7 +533,7 @@ fn sayStopped(deck: *const Deck, notes: *Notes, job: *const Job, report: *const 
         const columns = result.varnames.len;
         if (control.kind != .tran or status != .failed or refusal != null) continue;
         if (steps.lacks != .nothing and result.npoints > 0) {
-            const where = if (steps.lacks == .memory) "in memory" else "on the disk, which has the points twice while they are written";
+            const where = if (steps.lacks == .memory) "in memory" else "on the disk, a twentieth of which, or 20 GB, is left to others";
             try notes.warn(&deck.outline.files, .unsettled, control.card, "the run ends at {e:.6} s, for no room is left {s}: its {d} points are kept. {s}", .{ result.data[(result.npoints - 1) * columns], where, result.npoints, room.needs_less });
             continue;
         }

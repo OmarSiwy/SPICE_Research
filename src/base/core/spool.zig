@@ -7,12 +7,13 @@
 //! Contents:
 //! - `pub const Spool = struct`: a place on a disk.
 //!     - `pub const block_bytes`: how many go there at a time.
-//!     - `pub fn init(gpa: Allocator, io: std.Io, file: ?[]const u8, again: u64) Spool`, `pub fn deinit(spool: *Spool) void`
-//!     - `pub fn free(spool: *Spool) ?u64`, `pub fn begin(spool: *Spool) ?Stream`
+//!     - `pub const rest_max`: what it leaves to others of a disk, or a twentieth of it.
+//!     - `pub fn init(gpa: Allocator, io: std.Io, file: ?[]const u8, written: u64) Spool`, `pub fn deinit(spool: *Spool) void`
+//!     - `pub fn free(spool: *Spool) ?u64`, `pub fn again(spool: *const Spool) u64`, `pub fn begin(spool: *Spool) ?Stream`
 //!     - `pub fn letGo(spool: *Spool, numbers: []const f64) void`, `pub fn giveBack(spool: *Spool, numbers: []const f64) void`
 //!     - `pub fn keep(spool: ?*Spool, arena: Allocator, result: Result) Allocator.Error!Result`
 //! - `pub const Stream = struct`: numbers on their way there.
-//!     - `pub fn write(stream: *Stream, numbers: []const f64) bool`, `pub fn put(stream: *Stream, numbers: []const f64) bool`, `pub fn end(stream: *Stream, last: []const f64) ?[]f64`, `pub fn clear(stream: *Stream) void`, `pub fn drop(stream: *Stream) void`
+//!     - `pub fn write(stream: *Stream, numbers: []const f64) bool`, `pub fn put(stream: *Stream, numbers: []const f64) bool`, `pub fn end(stream: *Stream, last: []const f64) ?[]f64`, `pub fn read(stream: *const Stream, into: []f64) bool`, `pub fn clear(stream: *Stream) void`, `pub fn drop(stream: *Stream) void`
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -31,8 +32,10 @@ pub const Spool = struct {
     io: std.Io,
     /// A path in the folder whose disk takes them.
     beside: []const u8,
-    /// How many bytes that disk still has to take for each that lies here, until the answers are written: a run stops before they have no room.
-    again: u64,
+    /// How many bytes that disk still has to take for each that lies here: the answers' file, none where there is none, and a copy where columns are picked
+    /// out of all that are held. A run stops before they have no room.
+    written: u64,
+    picked: u64 = 1,
     /// What a run has in memory before its points go to the disk: the many that are shorter never touch it. And what results may have there together.
     begins_at: u64 = 16 << 20,
     mutex: std.Io.Mutex = .init,
@@ -43,17 +46,18 @@ pub const Spool = struct {
 
     /// Half a second cache, in which it is filled.
     pub const block_bytes = 256 << 10;
-    /// What is left to others of a disk, and after how many bytes it is asked what it has.
-    const margin = 1 << 30;
+    /// A twentieth of a disk is left to others, and no more than this: it may be the system's own, which stands still without room.
+    pub const rest_max = 20_000_000_000;
+    /// After how many bytes the disk is asked what it has.
     const asked_every = 64 << 20;
     /// Results of fewer bytes stay in memory however many they are: a file each would be more than a process may map.
     const result_min = 1 << 20;
 
-    /// Nothing lies there yet, and no file is made. `file`, null for none, is where the answers go, with `again` bytes for each of theirs; the spool borrows its path.
-    pub fn init(gpa: Allocator, io: std.Io, file: ?[]const u8, again: u64) Spool {
+    /// Nothing lies there yet, and no file is made. `file`, null for none, is where the answers go, which takes `written` bytes for each of theirs; the spool borrows its path.
+    pub fn init(gpa: Allocator, io: std.Io, file: ?[]const u8, written: u64) Spool {
         // A device has no folder to put anything in.
         const is_file = if (file) |path| (if (std.Io.Dir.cwd().statFile(io, path, .{})) |known| known.kind == .file else |_| true) else false;
-        return .{ .gpa = gpa, .io = io, .beside = if (is_file) file.? else "answers", .again = again };
+        return .{ .gpa = gpa, .io = io, .beside = if (is_file) file.? else "answers", .written = if (is_file) written else 0 };
     }
 
     /// Gives the disk and the addresses back: no slice of them is read any more.
@@ -63,11 +67,16 @@ pub const Spool = struct {
         spool.* = undefined;
     }
 
-    /// The bytes that its disk has for the points and the answers made of them together; null where it takes none.
+    /// The bytes that its disk has for the points and the answers made of them together, beside what is left to others; null where it takes none.
     pub fn free(spool: *Spool) ?u64 {
         var stream = spool.begin() orelse return null;
         defer stream.drop();
-        return (freeOn(spool.io, stream.file) orelse return null) -| margin;
+        return freeOn(spool.io, stream.file);
+    }
+
+    /// `written` and `picked`.
+    pub fn again(spool: *const Spool) u64 {
+        return spool.written + spool.picked;
     }
 
     /// A file for the numbers of one run; null where the system or the folder has none to give.
@@ -138,7 +147,7 @@ pub const Stream = struct {
         const spool, const count = .{ stream.spool, @sizeOf(f64) * numbers.len };
         const before = spool.held.load(.monotonic);
         const asks = stream.length == 0 or before / Spool.asked_every != (before + count) / Spool.asked_every;
-        if (asks) if (freeOn(spool.io, stream.file)) |free| if (free < count + spool.again * (before + count) + Spool.margin) return false;
+        if (asks) if (freeOn(spool.io, stream.file)) |free| if (free < count + spool.again() * (before + count)) return false;
         return stream.put(numbers);
     }
 
@@ -166,6 +175,12 @@ pub const Stream = struct {
         return std.mem.bytesAsSlice(f64, memory);
     }
 
+    /// Reads the first of what was written back into `into`; false where the disk does not give them.
+    pub fn read(stream: *const Stream, into: []f64) bool {
+        const bytes = std.mem.sliceAsBytes(into);
+        return (stream.file.readPositionalAll(stream.spool.io, bytes, 0) catch 0) == bytes.len;
+    }
+
     /// Begins anew: what was written is nobody's.
     pub fn clear(stream: *Stream) void {
         _ = stream.spool.held.fetchSub(stream.length, .monotonic);
@@ -184,16 +199,28 @@ const Disk = extern struct { kind: usize, block: usize, blocks: u64, free: u64, 
 
 // ---- private ----
 
-/// The bytes that the disk of `file` has free for whoever runs this, and where that is memory no more than that has; null where nobody says.
+/// The bytes that the disk of `file` has free for whoever runs this beside what is left to others, and where that is memory no more than that has; null where nobody says.
 fn freeOn(io: std.Io, file: std.Io.File) ?u64 {
     const in_memory = 0x01021994; // `TMPFS_MAGIC`
     var disk: Disk = undefined;
     if (linux.errno(linux.syscall2(.fstatfs, @intCast(file.handle), @intFromPtr(&disk))) != .SUCCESS) return null;
-    const free = disk.open * disk.block;
+    const free = disk.open * disk.block -| restOf(disk.blocks * disk.block);
     return if (disk.kind == in_memory) @min(free, freeMemory(io) orelse free) else free;
 }
 
+/// What is left to others of a disk of `bytes`.
+fn restOf(bytes: u64) u64 {
+    return @min(bytes / 20, Spool.rest_max);
+}
+
 // ---- tests ----
+
+test restOf {
+    // Oracle: by hand, a twentieth up to 400 GB, and 20 GB from there on.
+    try testing.expectEqual(2_000_000_000, restOf(40_000_000_000));
+    try testing.expectEqual(20_000_000_000, restOf(400_000_000_000));
+    try testing.expectEqual(20_000_000_000, restOf(4_000_000_000_000));
+}
 
 test Stream {
     // Oracle: the numbers themselves, known by their place; and the system's own word on the files of this process, among which nothing stays open.

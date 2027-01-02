@@ -205,9 +205,8 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
     const groups = if (deck.searches()) @max(2, exec.coresAllowed(io)) else frontend.groupsIn(passes);
     var alone = arguments.threads orelse 1;
     var threads = alone;
-    // For each number on the disk the file takes eight bytes, or some twenty as text; and what a .save names may be picked out of the rest once more.
-    const picks: u64 = for (deck.outline.controls.items) |control| (if (control.kind == .save) break 1) else 0;
-    var spool: core.Spool = .init(gpa, io, arguments.out, picks + @as(u64, if (arguments.out == null) 0 else if (arguments.format == .binary or arguments.format == .fsdb or arguments.format == .sst2) 1 else 3));
+    // For each number the file takes eight bytes, or some twenty as text.
+    var spool: core.Spool = .init(gpa, io, arguments.out, if (arguments.format == .binary or arguments.format == .fsdb or arguments.format == .sst2) 1 else 3);
     defer spool.deinit();
     var chosen: Chosen = .{ .alone = alone, .evaluate = arguments.evaluate, .spool = &spool };
     // The prices the runs are planned by: this machine's own where they were read.
@@ -236,7 +235,7 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
         try writer.print("{s}\n{d} node{s}, {d} element{s}, {d} run{s}\n", .{ deck.title(), nodes, plural(nodes), elements, plural(elements), passes.len, plural(passes.len) });
         if (arguments.checks) return 0;
         const warnings = notes.warnings;
-        try frontend.checkRoom(&deck, gpa, &readers, notes, &advise.borrowed.machine, passes, &spool, arguments.out != null);
+        try frontend.checkRoom(&deck, gpa, &readers, notes, &advise.borrowed.machine, passes, &spool);
         // Of a run that may not fit one wants to hear before it, not behind it.
         if (notes.warnings > warnings) {
             try notes.write(complaints);
