@@ -410,6 +410,22 @@ test "a shape repeats with a period it divides, and is then what a run has long 
     }
 }
 
+test "the corners of a shape that repeats are its own wherever its first one began" {
+    // Oracle: by hand. A pulse of 8 that first begins at 7 has begun at -1, 7 and 15 once it repeats, and has its corners 0, 1, 4 and 6 behind each; one without a period of
+    // its own is run once in each, a sine has none, and its delay is over.
+    var buffer: [16]f64 = undefined;
+    const pulse = stored(.{ .pulse = .{ .low = 0, .high = 2, .delay = 7, .rise = 1, .fall = 2, .width = 3, .period = 8 } }, &buffer);
+    var corners: [8]f64 = undefined;
+    try testing.expectEqual(8, steadyBreakpoints(.pulse, pulse, 16, null));
+    try testing.expectEqual(8, steadyBreakpoints(.pulse, pulse, 16, &corners));
+    try testing.expectEqualSlices(f64, &.{ 3, 5, 7, 8, 11, 13, 15, 16 }, &corners);
+    const once = stored(.{ .pulse = .{ .low = 0, .high = 2, .delay = 7, .rise = 1, .fall = 2, .width = 3 } }, &buffer);
+    try testing.expectEqual(4, steadyBreakpoints(.pulse, once, 16, &corners));
+    try testing.expectEqualSlices(f64, &.{ 7, 8, 11, 13 }, corners[0..4]);
+    const sine = stored(.{ .sine = .{ .offset = 0, .amplitude = 1, .frequency = 1, .delay = 3 } }, &buffer);
+    try testing.expectEqual(0, steadyBreakpoints(.sine, sine, 16, null));
+}
+
 test "a shape's span is the range of the values it takes" {
     // Oracle: `value` at 4,001 times, whose range the span contains and, at
     // corners and quarter periods that are samples, equals.
