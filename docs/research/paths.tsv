@@ -627,6 +627,7 @@ four-stop	measured: 0.4 of a run of 5 periods, where the owner allows it	as on a
 ground-row	taken for BSIM4 alone, measured: 0.930 of the instructions; two lines missed by little, the owner's word; over its added error on FinFETs	worth nothing without ce-certify: evaluations are cheap there
 guess-period	measured on one amplifier: wins from 50 steps a period down	one more array read a step; it wins what an iteration less wins
 kept-cards	taken, measured: the peak falls 6.7 and 11.6 times	taken: only what is kept goes home each step
+disk-points	taken, measured: the peak no longer grows with the points	taken: the points come home each step and go the same way
 cmg-replay	taken, built and measured: 0.59 of the instructions on 45 circuits	as BSIM4's: every transistor of a window is evaluated there, choosing costs more than it saves
 cmg-width	taken, built and measured: 0.88 to 0.90 of the time	does not apply: a card's lanes are its threads
 wake-floor	closed, measured: 0.879 with the ground row, but over its added error on a ring and on resonators	nothing: a card evaluates every transistor of a window
@@ -663,6 +664,7 @@ sh-felt	closed, measured: 1.1 to 1.9 times the work at equal error	closed, argue
 sh-swing	closed, measured: nothing	closed with it: the same steps
 sh-leave	closed, measured: nothing saved, and steps sent too far down	closed, argued: in a window a step has been iterated several times before it is judged
 sh-again	closed, measured: nothing	closed with it: the same steps
+wire-sum	taken, built: asked only behind a pivot of rounding or a climb without a point, and by a run's strongest resistor; 1.00 to 1.07 of six layouts' operating points	not built: a card refuses a run that wants these rows, and the processor has it
 own-module	built: it runs in lanes, on threads and in every analysis as a built-in model without a kernel does	none: an image takes a shape known before, and the program refuses to send a circuit with such a module to a card
 shoot-again	built	a chain of steps, as shooting is: a processor's
 hb-parts	built	built with the balance: a part is a balance, and the parts a chain

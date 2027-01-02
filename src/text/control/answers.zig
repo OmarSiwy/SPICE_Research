@@ -17,6 +17,7 @@
 //!     - `pub fn add(answers: *Answers, job: *const Job, report: *const run.Report) Allocator.Error!void`
 //!     - `pub fn gather(answers: *Answers, pass: passes.Pass, cards: []const core.Measure) Allocator.Error!void`
 //!     - `pub fn read(answers: *const Answers, cards: []const core.Measure, into: []f64) Allocator.Error!void`
+//!     - `pub fn clear(answers: *Answers) void`, `pub fn release(answers: *const Answers, report: *const run.Report) void`
 //!     - `pub fn rowsRead(answers: *const Answers, arena: Allocator, cards: []const core.Measure, values: []const f64, of: []const []const u32, into: ?[][]const u32) Allocator.Error!bool`
 //!     - `pub fn addSpectra(answers: *Answers, files: *const Files, notes: *Notes, card: *const spectra.Card) Allocator.Error!void`
 //!     - `pub fn addMoments(answers: *Answers, card: *const moments.Card) Allocator.Error!void`
@@ -65,6 +66,8 @@ pub const Answers = struct {
     all: bool,
     /// Per `.step` of a Monte Carlo its table.
     tables: std.ArrayList(Table) = .empty,
+    /// The disk that the runs' points may lie on, as the last of them had it.
+    spool: ?*core.Spool = null,
 
     /// What the table of a Monte Carlo is called.
     pub const scatter_plot = "Monte Carlo";
@@ -91,9 +94,9 @@ pub const Answers = struct {
             own.label = try arena.dupe(u8, row.label);
             own.gathered = .empty;
             if (row.gathered.items.len != 0) try own.gathered.appendSlice(arena, row.gathered.items);
+            own.result = try core.Spool.keep(answers.spool, arena, row.result);
             own.result.plotname = try arena.dupe(u8, row.result.plotname);
             own.result.varnames = try namesIn(arena, row.result.varnames);
-            own.result.data = try arena.dupe(f64, row.result.data);
             own.ohms = try arena.dupe(f64, row.ohms);
             try copy.rows.append(arena, own);
         }
@@ -138,6 +141,7 @@ pub const Answers = struct {
     /// Takes the results of one pass, whose data it copies.
     pub fn add(answers: *Answers, job: *const Job, report: *const run.Report) Allocator.Error!void {
         const arena = answers.arena;
+        answers.spool = job.session.spool;
         for (report.refusals) |refusal| answers.refusal = answers.refusal orelse refusal;
         answers.folded = answers.folded orelse report.folded;
         for (report.results, report.statuses, job.asks, 0..) |result, status, ask, query| {
@@ -226,7 +230,10 @@ pub const Answers = struct {
                     goes = goes or card.analysis == .noise;
                 };
             }
-            if (goes) continue;
+            if (goes) {
+                row.giveBack();
+                continue;
+            }
             answers.rows.items[stays] = row.*;
             stays += 1;
         }
@@ -245,6 +252,22 @@ pub const Answers = struct {
         assert(table.varnames.len == values.items.len + 1);
         try table.data.append(arena, @floatFromInt(which));
         try table.data.appendSlice(arena, values.items);
+    }
+
+    /// Forgets the results, and gives the disk back that they lie on.
+    pub fn clear(answers: *Answers) void {
+        for (answers.rows.items) |*row| row.giveBack();
+        answers.rows.clearRetainingCapacity();
+    }
+
+    /// Gives the disk back that points of `report` lie on which these results, added from it, did not take over as they lie.
+    pub fn release(answers: *const Answers, report: *const run.Report) void {
+        for (report.results) |result| if (result.spool) |spool| {
+            const first, const last = .{ @intFromPtr(result.data.ptr), @intFromPtr(result.data.ptr) + @sizeOf(f64) * result.data.len };
+            for (answers.rows.items) |row| {
+                if (@intFromPtr(row.result.data.ptr) >= first and @intFromPtr(row.result.data.ptr) < last) break;
+            } else spool.giveBack(result.data);
+        };
     }
 
     /// What `cards` measure of these results `into` a value a card: not a number for one that finds nothing, or whose
@@ -444,6 +467,10 @@ const Row = struct {
             if (at % stride >= 2) into.* += value;
         }
         row.result.data = sum;
+    }
+
+    fn giveBack(row: *const Row) void {
+        if (row.result.spool) |spool| spool.giveBack(row.result.data);
     }
 
     fn before(_: void, a: Row, b: Row) bool {

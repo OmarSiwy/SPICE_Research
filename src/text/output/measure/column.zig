@@ -8,7 +8,7 @@
 //! - `pub const Part = enum(u8) { real, imag, mag, phase, db, degrees }` with `pub fn fromVectype(u8) Part`, `pub fn of(Part, f64, f64) f64`
 //! - `pub const Column = struct` with `pub fn get(Column, usize) f64`
 //! - `pub const Waveform = union(enum) { column: Column, par: Par }` with `pub fn get(Waveform, usize) f64`
-//! - `pub const Par = struct` with `pub const cache_len`
+//! - `pub const Par = struct` with `pub const cache_len`, `pub inline fn get(*const Par, usize) f64`
 //! - `Sample.leaf`, public for `fold`
 //! - `pub fn columnIndex(names: []const []const u8, name: []const u8) ?usize`
 //! - `pub fn placesOf(names: []const []const u8, vector: core.MeasureVector) ?[2]u32`
@@ -87,6 +87,11 @@ pub const Par = struct {
     cached: u8 = 0,
 
     pub const cache_len = 8;
+
+    /// Returns sample `i`; NaN where a column past the cached ones is missing.
+    pub inline fn get(p: *const Par, i: usize) f64 {
+        return fold(p.ops, Sample{ .par = p, .i = i });
+    }
 };
 
 /// What a card reads: a plain column or a `par()` waveform.
@@ -98,8 +103,7 @@ pub const Waveform = union(enum) {
     /// past its cached ones reads NaN there.
     pub inline fn get(w: *const Waveform, i: usize) f64 {
         return switch (w.*) {
-            .column => |c| c.get(i),
-            .par => |*p| fold(p.ops, Sample{ .par = p, .i = i }),
+            inline else => |*source| source.get(i),
         };
     }
 };

@@ -393,6 +393,7 @@ OURS = {"dc/diode_area_sidewall.sp": "IBV counts per area at level 1 too, by the
         "invalid/hspice_unquoted_expression.sp": "HSPICE's rule, no expression without quotes; ours reads one after `key=` (docs/frontend/2-language.md) and says 2 kohm",
         "invalid/netlist_swept_param_on_analysis.sp": STEPPED, "invalid/netlist_swept_param_on_analysis_order.sp": STEPPED,
         "tf/tiny_input_conductance.sp": "1e30 ohm by hand; ngspice says 1e20 for whatever is above it",
+        "ac/hicum2_collapsed_resistors.sp": "the kept answer is VACASK's of the maker's 3.2.0, whose silent card has the constants that it keeps for its own 3.1.0; a silent card of level 8 is ngspice's here, and with them its currents at rest are 1e-5 from ngspice 47's for 7e-4 before; `flcomp=310` has the kept answer to ten digits (docs/DECISIONS.md M27)",
         "dc/device_jfet2_temp.sp": "the kept answer is ngspice's at reltol=1e-3, whose Newton ends 8.8e-5 short there; at reltol=1e-9 ngspice 47 is within 2.5e-12 of ours",
         "noise/device_bsim4_noise_rsh_nrd.sp": f"Boltzmann's constant of 2014 in ngspice's load resistor: with the resistor quiet, or warmer by the ratio of the two, the spectra are alike to 4e-15; and {TOTAL}",
         "stress/scaling_inverter_chain_4k.sp": "the kept answer is ngspice's at its own steps, by which the wave passes stage 347 1.2% late in both programs, so that both are 1.8 V off on an edge; the careful runs of the two are 0.04 mV apart",

@@ -84,6 +84,15 @@ q                   =   -1.65943e-14 from=  0.00000e+00 to=  1.00000e-09
 
 By default a plot holds every node and every source's current. `.save v(out) i(vsup)` keeps only what you name, and a transient then holds nothing else in memory: of a large circuit every node at every step is gigabytes. `.probe v(b)` beside it keeps `v(b)` too; alone it changes nothing, for then everything is kept. `.print` and `.plot` are read and ignored: every plot goes to the file you name on the command line. Where a `.save` leaves out what such a card names, a warning says so.
 
+**A long run.** From 16 MB of points on a transient puts them on the disk as it goes, beside the file you name with `out=` (without one, in the folder you are in), and holds a few megabytes of memory however long it runs: 10 million points of five nodes take 60 MB where the file has 560. The files there have no name and are gone with the program, also when it is stopped. While the answers are written the disk has the points twice. A twentieth of the disk, or 20 GB where that is less, is left to others.
+
+- Before it starts a run that cannot fit is refused: `no room: at least 1000 million points of 7 columns, 56.0 GB, and 47.3 GB are free on the disk beside a twentieth of it or 20 GB for others ...`. Of one that may not, a warning says what it will take: `this takes some 112.0 GB of the disk, 56.0 of them for the file, and often 4 times as much`. What counts is the fewest points there can be: the length over the longest step.
+- A run that comes to the end of the room on its way, on the disk and in memory, ends there by itself. Its points are kept and written, the warning says at what time, and the program ends with 1.
+- Two programs that write long runs to one disk at once do not know of each other, and may together take what is left to others.
+- What needs less: a longer step, a shorter run, a later start of what is printed (the third number of `.tran`: the points before it are let go), or a `.save`.
+- `.dc`, `.ac`, `.noise`, `.sp` and the analyses of a period have all their points in memory until they are written, three times over and some of them five. How many they are their card says, so they are refused or warned of before they start; none ends by itself on its way.
+- In memory too are the points of a transient that a `.trannoise` stands on, of one with a value inside a device among what is saved (`@m1[id]`), and of a circuit [run once for its equal parts](7-analyses.md#equal-parts). Those end by themselves where the memory does.
+
 ## Inside a transistor
 
 `@name[value]` is a value the device's model works out for itself. Save it, and it is a column like any other:
@@ -202,7 +211,7 @@ Monte Carlo: 200 runs
 - **With a kit,** switch its own statistics on: `.param mc_mm_switch=1` for mismatch and `mc_pr_switch=1` for process with SkyWater's, `sw_stat_mismatch=1` and `sw_stat_global=1` with GlobalFoundries', whose process moves in the corner `statistical` alone. Without them every run is the same, and a warning says so.
 - **What is collected:** the operating point and every `.meas`, a row a run; `out=` writes the table. With no `.meas` on it, each waveform is kept, with `(mc=17)` in its name.
 - **Threads:** the runs go side by side on all your cores, and the program says how many at a time; `threads=4` keeps it to four. The results are the same to the last bit on any number: 1,000 runs of 1,000 transistors at rest in about 35 seconds on 16 cores. So do the values of a `.step`. A warning that holds for every run is said once.
-- **Memory:** as much as the runs that go at once, not as all of them: 33 MB for 10 runs and for 160 of a small circuit, some 80 kB a transistor and run with mismatch. Waves that a `.meas` has read are let go; without one, every run's are kept.
+- **Memory:** as much as the runs that go at once, not as all of them: 33 MB for 10 runs and for 160 of a small circuit, some 80 kB a transistor and run with mismatch. Waves that a `.meas` has read are let go; without one, every run's are kept, on the disk where they are many.
 - **To look at one run,** the worst perhaps: `.mc 1 first=176` is run 176 again, alone; they are counted from 0. `seed=2` is another set of numbers.
 - **One chip without a table:** `.option seed=7` and no `.mc` draws every number once. It is run 0 of `.mc 1 seed=7`, with its waves.
 - **How many?** A sigma from `n` runs is known to 1 in `√(2n)`: 13% from 30, 5% from 200, 2% from 1,000. The mean is known sooner. To say something of 1 chip in 1,000 you need several thousand. Two examples from checking this against ngspice:

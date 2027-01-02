@@ -1,6 +1,5 @@
 * BSIM-CMG nqsmod=2, its gate on 0.2 fF to 1.2 V: no point on main bd40fd90 (loud); let-go 5ac13578 told 0.923 V, silent. Slow rises of 1 us to 1 ms, trapezoid and gear, say 0.8374 V, and so does the point with nqsmod=0
 * rest: g0=0.8374
-* known: no point is found
 .model x nmos(level=72 nqsmod=2)
 vdd vdd 0 1.2
 vin in 0 1.2

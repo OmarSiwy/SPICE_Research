@@ -22,7 +22,7 @@ pub fn encode(w: *Io.Writer, plot: Plot) Io.Writer.Error!void {
     assert(plot.result.varnames.len > 0);
     assert(plot.result.data.len == plot.result.npoints * plot.stride());
     try writeHeader(w, plot, .binary);
-    try w.writeAll(std.mem.sliceAsBytes(plot.result.data));
+    try plot.writeSamples(w);
 }
 
 /// Writes the raw header up to and including `Binary:` or `Values:`. The

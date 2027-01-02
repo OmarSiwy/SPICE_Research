@@ -5,6 +5,7 @@
 //! Contents:
 //! - `pub const Refusal = union(enum)`: why a lane batch did not run.
 //!     - `pub fn ofCard(refusals: []const ?Refusal) ?Refusal`
+//!     - `pub fn ofRow(comptime A: type, gpa: Allocator, circuit: *const Circuit, system: *const technique.System, row: A.Params) Allocator.Error!?Refusal`
 //!     - `pub fn strays(comptime A: type, row: A.Params, steady: plan.Steady) bool`
 //!     - `pub fn ofPath(gpa: Allocator, circuit: *const Circuit, path: Path) Allocator.Error!?Refusal`
 //! - `pub const Path = struct`: what an analysis does not have of a transient's.
@@ -18,7 +19,10 @@ const exec = @import("exec");
 const plan = @import("plan");
 const nonlinear = @import("nonlinear");
 const Published = @import("integrate").published.Published;
-const Fault = @import("small_signal").changed.Fault;
+const changed = @import("small_signal").changed;
+const assembly = @import("assembly");
+const integrate = @import("integrate");
+const technique = @import("technique");
 const operating_point = @import("operating_point");
 const registry = @import("registry");
 const window = @import("window");
@@ -41,7 +45,7 @@ pub const Refusal = union(enum) {
     /// window of steps, its replay, or its integrator, does not publish.
     published: Published,
     /// A row asks for the derivative by a device parameter that has none, and why.
-    parameter: Fault,
+    parameter: changed.Fault,
     /// The analysis walks no path from one accepted point to the next (a periodic one, an
     /// alternating sensitivity), and this model of the circuit has a gate charge that only a
     /// path gives (`device.chargeOfPath`).
@@ -80,6 +84,21 @@ pub const Refusal = union(enum) {
             const why = refusal orelse continue;
             if (why == .card or why == .off_card or (why == .pin and why.pin.field == .evaluate)) break why;
         } else null;
+    }
+
+    /// Why row `row` of analysis `A` would not run on `circuit`, whose system is `system`: a derivative by a parameter that cannot move, steps that are no
+    /// numbers, or a node to be held at other volts than a source gives it. Null for nothing. Errors: `OutOfMemory`.
+    pub fn ofRow(comptime A: type, gpa: Allocator, circuit: *const Circuit, system: *const technique.System, row: A.Params) Allocator.Error!?Refusal {
+        if (@hasField(A.Params, "devices")) if (try changed.faultOf(gpa, circuit, row.devices)) |found| return .{ .parameter = found };
+        if (@hasField(A.Params, "step_max")) {
+            const longest, const line = assembly.longestStep(circuit, row);
+            if (!integrate.policy.isSteppable(longest, row.end)) return .{ .steps = .{ .longest = longest, .end = row.end, .line = line } };
+        }
+        if (@hasField(A.Params, "held")) switch (try operating_point.held.of(gpa, .{ .circuit = circuit, .system = system }, row)) {
+            .clash => |clash| return .{ .held = clash },
+            .free => |free| gpa.free(free),
+        };
+        return null;
     }
 
     /// Whether the row `row` of analysis `A` walks no path: a periodic one but for a period by shooting, which a row names or the plan's `steady` is, and

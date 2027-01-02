@@ -28,7 +28,7 @@ pub const Resting = struct {
     /// Holds `closed`, `island_of` and `scale`.
     arena: std.heap.ArenaAllocator,
     closed: charged.Closed,
-    island_of: []const u32,
+    island_of: []u32,
     /// Per replaced row the capacitance it was divided by.
     scale: []const f64,
     /// `G` as it was given, and room for a value a row.
@@ -59,6 +59,16 @@ pub const Resting = struct {
         const islands = try adrift.islandsOf(gpa, context.circuit, system.voltage, context.pool, context.site, x);
         defer gpa.free(islands);
         resting.island_of = try arena.dupe(u32, islands);
+        if (system.summed) |*rows| {
+            // The sum of an island that is one of its wires stands in a row already, and its charge with it.
+            rows.judge(system, &linearized.planes);
+            @memset(resting.island_of, none);
+            @memset(islands, none);
+            for (rows.wires.list, 0..) |wire, index| if (!rows.isHeld(&linearized.planes, index)) {
+                islands[wire.row] = wire.row;
+                for (rows.wires.order[wire.first..][0..wire.count]) |node| resting.island_of[node] = wire.row;
+            };
+        }
         const loops = if (with_loops) try @import("loops.zig").of(arena, context.circuit, true) else &.{};
         if (loops.len == 0 and std.mem.allEqual(u32, islands, none) or try isFed(arena, g, siemens, islands)) return false;
         const scale = try arena.alloc(f64, n);
@@ -100,7 +110,7 @@ pub const Resting = struct {
     }
 
     /// Takes the entries of `adjoint` that are by a charge, or a flux, out of it and into `held`, a value a row of the island by the coulomb there: `adjoint` is by
-    /// currents alone then, into any row that takes one. Whether there is any.
+    /// currents alone then, into any row that takes one. Whether there is any. Where wires are summed (`System.summed`) both are still by those rows.
     pub fn charges(resting: Resting, adjoint: []f64, held: []f64) bool {
         assert(adjoint.len == resting.island_of.len and held.len == adjoint.len);
         @memset(held, 0);

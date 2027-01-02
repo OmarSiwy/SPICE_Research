@@ -471,6 +471,10 @@ pub const Elaborator = struct {
         const settings = &elaborator.settings;
         const degrees = own orelse settings.temperature + warmer;
         if (!(degrees > absolute_zero)) return elaborator.refuse(.value, place, "a temperature of {d} degrees Celsius", .{degrees});
+        // Inside the narrowest of these bounds no transistor pays for the look.
+        if (degrees < -100 or degrees > 326.85) for (models.bounded) |row| if (std.mem.eql(u8, row.model, @tagName(kind)) and (degrees < row.least or degrees > row.most)) {
+            try evaluator.notes.warn(&elaborator.outline.files, .ignored, model.place, "this model holds its temperature between {d} and {d} degrees Celsius: colder or hotter, as here, it answers as at that end", .{ row.least, row.most });
+        };
         try settings.tell(elaborator.arena, &geometry, degrees);
         const layout = device.layoutOf(kind);
         const is_resistor = std.mem.eql(u8, @tagName(kind), "r2_cmc"); // by its own text without a charge

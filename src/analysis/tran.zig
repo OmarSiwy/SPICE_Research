@@ -138,6 +138,8 @@ pub const Params = struct {
     /// which a row that another analysis reads must have. Of a large circuit
     /// the points of all of them are most of what a run holds. The caller owns them for the run.
     kept: []const core.UnknownId = &.{},
+    /// The time from which on the caller reads the points: of a run with more of them than memory should hold those before it may be missing.
+    from: f64 = 0,
 
     /// The breakpoint ngspice's grid and ours have where no source has one: the first
     /// print step of a run from given values (`dctran.c`, `uic`), "to reduce
@@ -201,21 +203,21 @@ pub fn Context(comptime T: type) type {
 /// `OutOfMemory`. Asserts that `outcome` holds waveforms and step counts.
 pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void {
     assert(outcome.waveforms.len == outcome.converged.len and outcome.steps.len == outcome.converged.len);
-    for (lanes.rows, 0..) |row, lane| outcome.waveforms[row.index()].kept = table[lanes.parameterRow(lane)].kept;
+    for (lanes.rows, 0..) |row, lane| outcome.waveforms[row.index()].kept, outcome.waveforms[row.index()].from = .{ table[lanes.parameterRow(lane)].kept, table[lanes.parameterRow(lane)].from };
     try once(technique, gpa, context, lanes, table, outcome);
     if (context.circuit.isLinear()) return; // has no trace (`loosen`)
     // What the trace moved may bring a node that only resistors tie to it where a formula has no value, and no step leads on from there: a run that ends
     // before anything has left its start begins once more at that start itself.
     for (lanes.rows, 0..) |*row, lane| {
         const index, const id, const n: usize = .{ lanes.parameterRow(lane), row.index(), context.system.unknown_count };
-        if (outcome.converged[id] or table[index].trace == 0 or outcome.waveforms[id].points.items.len == 0) continue;
+        if (outcome.converged[id] or table[index].trace == 0 or outcome.waveforms[id].points.items.len == 0 or outcome.waveforms[id].lacks != .nothing) continue;
         for (outcome.values[id * n ..][0..context.circuit.nodeCount()], startOf(n, lanes, lane, table[index], outcome)[0..context.circuit.nodeCount()]) |ended, began| {
             if (!(@abs(ended - began) <= context.accuracy.vntol)) break;
         } else {
             const again = try gpa.dupe(Params, table);
             defer gpa.free(again);
             again[index].trace = 0;
-            outcome.waveforms[id].points.clearRetainingCapacity();
+            outcome.waveforms[id].clear();
             var alone = lanes;
             alone.rows = row[0..1];
             try once(technique, gpa, context, alone, again, outcome);
@@ -756,12 +758,11 @@ fn Batch(comptime T: type) type {
         /// unknowns, and the time of an event it completed (`output`, its
         /// items the bytes written).
         fn record(self: *Self, gpa: Allocator, lanes: registry.analysis.Lanes, outcome: registry.analysis.Outcome, results: []const clock.Result, site: assembly.Site) Allocator.Error!void {
-            const recorded = probe.begin(site.io, site.ledger);
-            var bytes: u64 = 0;
+            const recorded, var bytes: u64 = .{ probe.begin(site.io, site.ledger), 0 };
             for (lanes.rows, 0..) |row, lane| {
                 if (results.len > 0 and results[lane] != .accepted) continue;
                 const waveform_of = &outcome.waveforms[row.index()];
-                try waveform_of.append(gpa, self.clock.column(.time)[lane], self.x[0..self.dx.len], lane, self.lane_count);
+                if (!try waveform_of.append(gpa, self.clock.column(.time)[lane], self.x[0..self.dx.len], lane, self.lane_count)) self.clock.column(.status)[lane] = .failed;
                 if (!std.math.isNan(self.clock.column(.event_time)[lane])) try waveform_of.events.append(gpa, self.clock.column(.event_time)[lane]);
                 bytes += (if (waveform_of.kept.len > 0) waveform_of.kept.len + 1 else self.dx.len / self.lane_count + 1) * @sizeOf(f64);
             }

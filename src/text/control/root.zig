@@ -35,6 +35,7 @@
 //!     - `pub fn simulate(deck: *Deck, memory: *run.Memory, arena: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, setup: anytype) (Error || run.Error)!Simulated`
 //! - `pub const groupsIn`: how many of a deck's passes, steps, runs or stretches of a sweep, may go side by side.
 //! - `pub const aheadIn`: what the first of a deck's passes is built in ahead of the others.
+//! - `pub const checkRoom`: whether what a deck asks for has room, before it runs.
 //! - `pub const Simulated = struct`: a deck's answers.
 //!     - `pub fn printFits(simulated: *const Simulated, writer: *std.Io.Writer) std.Io.Writer.Error!void`
 //!     - `pub fn printMeasures(simulated: *const Simulated, writer: *std.Io.Writer) std.Io.Writer.Error!void`
@@ -64,6 +65,7 @@ const outlines = @import("reader").outline;
 const passes_module = @import("reader").passes;
 const place = @import("netlist").place;
 const session = @import("session.zig");
+const room = @import("room.zig");
 const runs = @import("runs.zig");
 const search = @import("search.zig");
 const walk = @import("reader").walk;
@@ -80,6 +82,8 @@ pub const hidden = place.hidden;
 pub const groupsIn = groups.count;
 /// What the first of a deck's passes is built in ahead of the others.
 pub const aheadIn = runs.aheadIn;
+/// Whether what a deck asks for has room, before it runs.
+pub const checkRoom = room.check;
 
 pub const Pass = passes_module.Pass;
 
