@@ -126,7 +126,7 @@ const Again = struct {
     outputs: [columns_max][*]f64,
 
     /// What the model of `instance` in `lane`, a production model, says at the point where `stage` evaluated it last.
-    noinline fn ask(again: *Again, batch: Batch, offsets: Offsets, stage: *const Stage, instance: usize, lane: usize) device.abi.Flags {
+    fn ask(again: *Again, batch: Batch, offsets: Offsets, stage: *const Stage, instance: usize, lane: usize) device.abi.Flags {
         const kind = device.kindOf(batch);
         const record = device.layoutOf(kind);
         assert(record.linearize_count <= columns_max);
@@ -227,6 +227,7 @@ pub fn shareOf(scratch: [][*]f64, batch: Batch, own: *const Part, offsets: Offse
 /// The first device, counted through the batches in their order, whose model stops at the point where `stage` evaluated it last in `lane`: it calls
 /// `$fatal` there or cannot be evaluated (`abi.Flags`), or, a module of the deck's own, makes of numbers what is none. `maxInt` where none does. For a lane that failed: each device is evaluated once more, alone.
 pub fn stopped(circuit: *const core.circuit.Circuit, layout: Layout, stage: *const Stage, lane: usize) u32 {
+    @branchHint(.cold); // a call and never a part of the iteration that asks: its room is 90 KB
     var again: Again = undefined;
     assert(lane < stage.lane_count);
     var before: u32 = 0;

@@ -424,7 +424,7 @@ fn gatherInstances(circuit: *const Circuit, layout: Layout, plane: []f64, lanes:
 }
 
 /// `limitedLanes` where the last evaluation did not say it all.
-fn askedLanes(circuit: *const Circuit, layout: Layout, stage: *const Stage, limited: []bool) void {
+noinline fn askedLanes(circuit: *const Circuit, layout: Layout, stage: *const Stage, limited: []bool) void {
     if (stage.moved_known == .no) walkedLanes(circuit, layout, stage, limited) else @memcpy(limited, stage.moved_lanes);
     if (stage.rejects) run.rejected(circuit, layout, stage, limited);
 }
